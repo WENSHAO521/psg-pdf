@@ -58,11 +58,6 @@ destination = "assets/app-icon-academic/LICENSE.txt"
 sha256 = "08815b4684f7fa8966758497ca301d63faf1a79262fcbb7f9deb77592b89e6af"
 
 [[document]]
-source = "templates/academic/LICENSE.txt"
-destination = "templates/academic/LICENSE.txt"
-sha256 = "7df98ade4f6f26547320b7102683d8809c61f921567b50986c3c1675486e14b0"
-
-[[document]]
 source = "assets/fonts/OFL-DancingScript.txt"
 destination = "assets/fonts/OFL-DancingScript.txt"
 sha256 = "6f090277c00af96651ce6dbcc38ff1591047a3bffef486e80b6a32e8276a8201"
@@ -165,6 +160,12 @@ licences = ["MIT"]
 destination = "vendor/vello_common/LICENSE-MIT"
 sha256 = "adf157330f722fe7cfd5964a2a6974eff851b718228c6735724a11706e6f4dec"
 
+[[document]]
+source = "licenses/CC0-1.0.txt"
+licences = ["CC0-1.0"]
+destination = "licenses/CC0-1.0.txt"
+sha256 = "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+
 [[bundled]]
 crate = "epaint_default_fonts"
 path = "fonts/Ubuntu-Light.ttf"
@@ -206,3 +207,15 @@ crate = "icu_segmenter_data"
 path = "data/segmenter_dictionary_extended_v1.rs.data"
 licence = "Unicode-3.0"
 documents = ["licenses/ICU4X-LICENSE.txt"]
+
+[[bundled]]
+crate = "craft-cms"
+path = "profiles/craft-coated-fogra39.icc"
+licence = "CC0-1.0"
+documents = ["licenses/CC0-1.0.txt"]
+
+[[bundled]]
+crate = "craft-cms"
+path = "profiles/photocraft-coated-cmyk.icc"
+licence = "CC0-1.0"
+documents = ["licenses/CC0-1.0.txt"]

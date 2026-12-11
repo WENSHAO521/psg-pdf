@@ -14,17 +14,12 @@ Rules for contributors and agents are in [AGENTS.md](../AGENTS.md).
 Cargo.toml                  workspace: crates/*, apps/*, xtask
 apps/
   psg-pdf/                  Pagewise desktop app (formerly apps/pdfcraft)
-  psg-academic-pdf/         PSG Academic PDF desktop app + headless commands
   pdfcraft-cli/             headless CLI and MCP server (shared engine)
   pdfcraft-web/             web build of the viewer
   pdfcraft-ocr-worker/      OCR helper process
 crates/
-  academic/                 psg-academic: TeX detection, sandboxed latexmk compilation,
-                            log diagnostics, templates, publication metadata, projects,
-                            DOCX import interface (Pandoc, experimental)
   engine/ render/ cos/ …    the PdfCraft PDF engine, shared by both programs
   ui-egui/                  Pagewise's user interface (brand.rs holds the PSG name)
-templates/academic/         journal templates (both are also compiled into the app)
 assets/brand/               the editable PSG logo master (one SVG for both products)
 crates/brand/               psg-brand: the PSG design system (names, colours, release badge)
 assets/app-icon/            Pagewise icons, generated from the master (packaging/psg-icons.py)
@@ -44,11 +39,7 @@ On Linux, eframe also needs the usual X11/Wayland development packages.
 cargo build --release -p psg-pdf
 ./target/release/psg-pdf [file.pdf]
 
-# PSG Academic PDF
-cargo build --release -p psg-academic-pdf
-./target/release/psg-academic-pdf
-
-# both, plus the CLI (the default members)
+# PSG PDF plus the CLI (the default members)
 cargo build --release
 ```
 
@@ -67,17 +58,16 @@ translated interface says Pagewise (crates/ui-egui/build.rs).
 Japanese interface text and writing Japanese into PDFs need the optional `CRAFT_FONTS_DIR` build
 input, as in PdfCraft (see AGENTS.md §1.4). Without it everything else works.
 
-The TeX tools PSG Academic PDF needs at run time are listed in the
-[PSG Academic PDF guide](academic-guide.md#what-it-needs-tex).
+PSG Academic PDF was withdrawn and is no longer in this workspace ([academic.md](academic.md)).
 
-## Two independent products
+## Product identities
 
-Pagewise and PSG Academic PDF are separate products with separate installers. Each has its own
-identity, recorded once in [`packaging/products.toml`](../packaging/products.toml) and checked
-against every packaging file by `cargo xtask products check`. They never share or overwrite each
-other's files, settings or updates. See [products.md](products.md).
+Pagewise's identity is recorded once in [`packaging/products.toml`](../packaging/products.toml)
+and checked against every packaging file by `cargo xtask products check`. PSG Academic PDF was a
+second, independent product until 2026-11; it is no longer built, and the table keeps its
+identities because they stay reserved. See [products.md](products.md).
 
-| | Pagewise | PSG Academic PDF |
+| | Pagewise | PSG Academic PDF (withdrawn, reserved) |
 |---|---|---|
 | Cargo package / binary | `psg-pdf` (and `pdfcraft-cli`) | `psg-academic-pdf` |
 | App ID (Linux desktop, macOS bundle) | `com.panoramascholarly.psgpdf` | `com.panoramascholarly.psgacademicpdf` |
@@ -87,15 +77,14 @@ other's files, settings or updates. See [products.md](products.md).
 | Update channel | release files named `psg-pdf-…` | release files named `psg-academic-pdf-…` |
 | Brand colour | deep blue `#1e4384` | academic purple `#5b2a78` ([brand.md](brand.md)) |
 
-| Platform | Pagewise | PSG Academic PDF |
+| Platform | Pagewise | PSG Academic PDF (last built in v0.20.2) |
 |---|---|---|
 | Windows | `psg-pdf-<v>-windows-x64.msi`, `…-portable.zip` | `psg-academic-pdf-<v>-windows-x64.msi`, `…-portable.zip` |
 | macOS | `psg-pdf-<v>-macos-universal.dmg` | `psg-academic-pdf-<v>-macos-universal.dmg` |
 | Linux | `psg-pdf-<v>-linux-x86_64.deb` / `.rpm` / `.AppImage` / `.tar.gz` | `psg-academic-pdf-<v>-linux-x86_64.deb` / `.rpm` / `.AppImage` / `.tar.gz` |
 | Script | `packaging/<os>/package.* --product psg-pdf` | `packaging/<os>/package.* --product psg-academic-pdf` |
 
-PSG Academic PDF's **Open in Pagewise** finds a separately installed Pagewise (and falls back to the
-system's PDF viewer without it). Installs of the old combined **PSG PDF Suite** (0.18.x) are
+Installs of the old combined **PSG PDF Suite** (0.18.x) are
 migrated safely: see [products.md](products.md#migrating-from-the-suite).
 
 ## Testing
@@ -103,8 +92,6 @@ migrated safely: see [products.md](products.md#migrating-from-the-suite).
 Set `CRAFT_I18N_DIR` (above) to run the interface tests that need the translations too.
 
 ```sh
-cargo test -p psg-academic          # typesetting core; the TeX tests skip when TeX is missing
-cargo test -p psg-academic-pdf      # academic app
 cargo test -p psg-pdf               # Pagewise app
 cargo test -p pdfcraft-ui-egui      # shared interface (long)
 cargo xtask layers                  # dependency layering
