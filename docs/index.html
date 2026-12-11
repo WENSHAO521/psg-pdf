@@ -14,9 +14,6 @@
 <meta property="og:image" content="https://pdf.panorama-sg.com/images/pagewise/social-preview.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="images/pagewise/pagewise.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+TC:wght@400;500;700&amp;display=swap" rel="stylesheet">
 <style>
 /* Swiss grid: one 12-column grid, flush-left type, hairline rules, ink + paper + one vermilion. */
 :root {
@@ -30,8 +27,9 @@
   --on-red: #FFFFFF;
   --block: #1B1F27;
   --on-block: #F2EEE5;
-  --sans: Inter, "Noto Sans TC", system-ui, -apple-system, sans-serif;
-  --zh: "Noto Sans TC", Inter, system-ui, sans-serif;
+  /* Visitors' own system faces only: the site loads and ships no font files. */
+  --sans: "Helvetica Neue", Helvetica, Inter, system-ui, -apple-system, "Segoe UI", Arial, "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", sans-serif;
+  --zh: "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC", "Heiti TC", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --mono: ui-monospace, Menlo, Consolas, monospace;
   color-scheme: light;
 }
@@ -357,7 +355,7 @@ footer .fine { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-cont
     <div class="col"><h4 data-zh="產品">Product</h4><ul><li><a href="#features" data-zh="功能">Features</a></li><li><a href="#download" data-zh="下載">Download</a></li><li><a href="https://github.com/WENSHAO521/psg-pdf/releases" data-zh="所有版本">Releases</a></li><li><a href="https://github.com/WENSHAO521/psg-pdf/blob/main/CHANGELOG.md" data-zh="更新紀錄">Changelog</a></li></ul></div>
     <div class="col"><h4 data-zh="資源">Resources</h4><ul><li><a href="https://github.com/WENSHAO521/psg-pdf/blob/main/docs/README.md" data-zh="文件中心">Documentation</a></li><li><a href="https://github.com/WENSHAO521/psg-pdf/blob/main/docs/building.md" data-zh="從原始碼建置">Building</a></li><li><a href="https://github.com/WENSHAO521/psg-pdf/blob/main/docs/brand.md" data-zh="品牌規範">Brand guide</a></li></ul></div>
     <div class="col"><h4 data-zh="社群">Community</h4><ul><li><a href="https://github.com/WENSHAO521/psg-pdf">GitHub</a></li><li><a href="https://github.com/WENSHAO521/psg-pdf/issues" data-zh="問題回報">Issues</a></li><li><a href="https://github.com/WENSHAO521/psg-pdf/blob/main/ATTRIBUTION.md" data-zh="素材授權">Asset licences</a></li><li><a href="https://panorama-sg.com/">Panorama Scholarly Group</a></li></ul></div>
-    <div class="fine"><span>© Panorama Scholarly Group · MIT OR Apache-2.0</span><span data-zh="本網站不使用 Cookie、不追蹤訪客；字體由 Google Fonts 提供。">This site sets no cookies and does no tracking. Fonts are served by Google Fonts.</span></div>
+    <div class="fine"><span>© Panorama Scholarly Group · MIT OR Apache-2.0</span><span data-zh="本網站不使用 Cookie、不追蹤訪客，也不載入外部字體。">This site sets no cookies, does no tracking and loads no external fonts.</span></div>
   </div>
 </footer>
 
