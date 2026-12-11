@@ -1,4 +1,4 @@
-# PSG PDF's own interface strings in zh-hant, appended to the craft-i18n catalog at build time
+# Pagewise's own interface strings in zh-hant, appended to the craft-i18n catalog at build time
 # (crates/ui-egui/build.rs). Same format: context <TAB> English source <TAB> translation.
 # Written from the plain meaning of the English; no other product's translations were consulted.
 	No signature font can draw “{char}”. Use other letters, or draw or import your signature.	沒有簽名字型能繪製「{char}」。請改用其他文字，或手寫簽名、匯入簽名圖片。
@@ -40,7 +40,7 @@
 	Change Keywords	變更關鍵詞
 	Change Subject	變更主旨
 	Change Title	變更標題
-	Check for updates when PSG PDF starts	PSG PDF 啟動時檢查更新
+	Check for updates when Pagewise starts	頁衡啟動時檢查更新
 	Checking for updates…	正在檢查更新…
 	Cleans up the scanned pictures in place: recognized text, comments and links on the pages stay as they are.	直接清理掃描影像：頁面上已辨識的文字、註解和連結保持不變。
 	Close menu	關閉選單
@@ -102,10 +102,10 @@
 	Installing update…	正在安裝更新…
 	Invert middle-button drag	反轉中鍵拖曳
 	Join beta	加入測試版
-	Join the beta channel? Betas can have unfinished features and bugs. PSG PDF then updates to every new beta, and to each stable release as soon as it is newer.	加入測試版通道？測試版可能有未完成的功能和錯誤。之後 PSG PDF 會更新到每個新測試版，以及較新的正式版。
+	Join the beta channel? Betas can have unfinished features and bugs. Pagewise then updates to every new beta, and to each stable release as soon as it is newer.	加入測試版通道？測試版可能有未完成的功能和錯誤。之後頁衡會更新到每個新測試版，以及較新的正式版。
 	Layout & Sizing	版面與尺寸
 	Leave beta	退出測試版
-	Leave the beta channel? PSG PDF keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version.	退出測試版通道？PSG PDF 保留目前版本，直到出現比它更新的正式版才會再更新。它不會退回舊版本。
+	Leave the beta channel? Pagewise keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version.	退出測試版通道？頁衡保留目前版本，直到出現比它更新的正式版才會再更新。它不會退回舊版本。
 	Level {n}	第 {n} 層
 	Lightens shadows along the edges of the scan, such as a book's gutter or a copier's dark border	減淡掃描件邊緣的陰影，例如書籍的裝訂縫或影印機留下的黑邊
 	Mark differences	標記差異
@@ -119,13 +119,13 @@
 	No page has text: the document appears to be images of pages	沒有頁面含文字：文件似乎是頁面影像
 	No printers match.	沒有符合的印表機。
 	No scanned pages were cleaned up.	沒有清理任何掃描頁面。
-	Only web (http, https) and email addresses open, and PSG PDF asks first, as for other links.	只會開啟網頁（http、https）和電子郵件地址，而且 PSG PDF 會像處理其他連結一樣先詢問。
+	Only web (http, https) and email addresses open, and Pagewise asks first, as for other links.	只會開啟網頁（http、https）和電子郵件地址，而且頁衡會像處理其他連結一樣先詢問。
 	Open web and email addresses written in the page text	開啟頁面文字中寫出的網址和電子郵件地址
 	Optimizing… reading page {d} of {t}	正在最佳化…正在讀取第 {d} 頁，共 {t} 頁
 	Optimizing… reading the pages	正在最佳化…正在讀取頁面
-	PSG PDF can't check this signature yet: {}.	PSG PDF 暫時無法檢查此簽章：{}。
-	PSG PDF's checks found no problems for {level}. This is not a validator result.	PSG PDF 的檢查未發現 {level} 方面的問題。這不是驗證工具的結論。
-	PSG PDF's checks now find no problems for {level}. This is not a validator result. Save to keep the changes.	PSG PDF 的檢查現在未發現 {level} 方面的問題。這不是驗證工具的結論。請儲存以保留變更。
+	Pagewise can't check this signature yet: {}.	頁衡暫時無法檢查此簽章：{}。
+	Pagewise's checks found no problems for {level}. This is not a validator result.	頁衡的檢查未發現 {level} 方面的問題。這不是驗證工具的結論。
+	Pagewise's checks now find no problems for {level}. This is not a validator result. Save to keep the changes.	頁衡的檢查現在未發現 {level} 方面的問題。這不是驗證工具的結論。請儲存以保留變更。
 	Page Properties	頁面內容
 	Page Setup…	版面設定…
 	Page properties…	頁面內容…
@@ -138,7 +138,7 @@
 	Page {} has transparency but no device-independent blending colour space or PDF/A output intent	第 {} 頁含透明效果，但沒有與裝置無關的混合色彩空間，也沒有 PDF/A 輸出意圖
 	Panning or auto-scrolling with the middle (wheel) button moves the page the other way.	用中鍵（滾輪）平移或自動捲動時，頁面朝相反方向移動。
 	Paste bookmarks	貼上書籤
-	PSG PDF website	PSG PDF 網站
+	Pagewise website	頁衡網站
 	Panorama Scholarly Group website	Panorama Scholarly Group 官網
 	Prepare grouped text	準備分組文字
 	Re-reading the page…	正在重新辨識頁面…
@@ -187,7 +187,7 @@
 	The XMP property {property} in metadata stream {object} should have the value type {type}	中繼資料串流 {object} 中的 XMP 屬性 {property} 應為值類型 {type}
 	The XMP property {property} in metadata stream {object}, written {written}, should have the value type {type}	中繼資料串流 {object} 中的 XMP 屬性 {property}（寫作 {written}）應為值類型 {type}
 	The certificate of {} does not allow this many CA certificates below it (path length), so it is not used to vouch for {}.	{} 的憑證不允許其下有這麼多 CA 憑證（路徑長度），因此不用於擔保 {}。
-	The certificate of {} has critical extensions PSG PDF does not recognize, so it is not used to vouch for {}.	{} 的憑證帶有 PSG PDF 無法辨識的關鍵延伸，因此不會用它來擔保 {}。
+	The certificate of {} has critical extensions Pagewise does not recognize, so it is not used to vouch for {}.	{} 的憑證帶有頁衡無法辨識的關鍵延伸，因此不會用它來擔保 {}。
 	The certificate of {} is not a CA certificate that may issue certificates, so it is not used to vouch for {}.	{} 的憑證不是可簽發憑證的 CA 憑證，因此不用於擔保 {}。
 	The certificate of {} was not valid at the time of signing, so it is not used to vouch for {}.	{} 的憑證在簽署時無效，因此不用於擔保 {}。
 	The checker found problems which may prevent the document from being fully accessible.	檢查發現了一些問題，可能使文件無法做到完全無障礙。
@@ -234,7 +234,7 @@
 	The signed content is a constructed (segmented) OCTET STRING, as BER allows; it was read anyway.	已簽署內容是 BER 允許的建構型（分段）OCTET STRING；仍已讀取。
 	The signer's certificate does not allow digital signatures (its key usage has neither digital signature nor non-repudiation).	簽署者的憑證不允許數位簽章（其金鑰使用方式既沒有數位簽章也沒有不可否認性）。
 	The signer's certificate has been revoked ({}).	簽署者的憑證已被撤銷（{}）。
-	The signer's certificate has critical extensions PSG PDF does not recognize ({}).	簽署者的憑證含有 PSG PDF 無法辨識的重要延伸（{}）。
+	The signer's certificate has critical extensions Pagewise does not recognize ({}).	簽署者的憑證含有頁衡無法辨識的重要延伸（{}）。
 	The signer's certificate is not in the signature.	簽章中沒有簽署者的憑證。
 	The signer's certificate is not issued for signing documents (its extended key usage has no document-signing purpose).	簽署者的憑證不是為簽署文件而簽發的（其延伸金鑰使用方式沒有文件簽署用途）。
 	The signer's certificate was not valid at the time of signing.	簽署者的憑證在簽署時無效。
@@ -259,7 +259,7 @@
 	This document has no text to make bookmarks from.	此文件中沒有可用來產生書籤的文字。
 	This document has not been modified since this signature was applied.	自套用此簽章以來，文件未被修改。
 	This document has not been modified since this timestamp was applied.	自套用此時間戳記以來，文件未被修改。
-	This form has too many fields, or a field name too long, for PSG PDF to read them all. Any signature among the rest is not listed, so the document is treated as signed.	此表單的欄位太多或某個欄位名稱太長，PSG PDF 無法全部讀取。其餘欄位中的簽章不會列出，因此文件被視為已簽署。
+	This form has too many fields, or a field name too long, for Pagewise to read them all. Any signature among the rest is not listed, so the document is treated as signed.	此表單的欄位太多或某個欄位名稱太長，頁衡無法全部讀取。其餘欄位中的簽章不會列出，因此文件被視為已簽署。
 	This script is too long to edit here ({kib} KiB); its start is shown. It is kept as it is.	此指令碼太長（{kib} KiB），無法在此編輯；只顯示開頭部分。指令碼保持不變。
 	This signature carries certification permissions, but the document does not name it as its certification, so it is checked as an approval signature.	此簽章帶有認證權限，但文件並未將其指定為認證簽章，因此按核准簽章進行檢查。
 	This signature uses RIPEMD-160, a legacy 160-bit hash algorithm that is no longer recommended for signatures. It still validates, but it should not be relied on.	此簽章使用 RIPEMD-160，這是一種已不再建議用於簽章的舊式 160 位元雜湊演算法。簽章仍可通過驗證，但不應依賴。
@@ -357,7 +357,7 @@
 	The provider's answer couldn't be read: {detail}	無法讀取提供者的回應：{detail}
 	The provider's rate limit or quota was reached: {detail}	已達提供者的速率限制或配額：{detail}
 	The request stopped unexpectedly.	請求意外中止。
-	The system keychain isn't available, so the key is kept only until PSG PDF quits.	系統鑰匙圈無法使用，因此金鑰只保留到 PSG PDF 結束為止。
+	The system keychain isn't available, so the key is kept only until Pagewise quits.	系統鑰匙圈無法使用，因此金鑰只保留到頁衡結束為止。
 	The system keychain refused: {detail}	系統鑰匙圈拒絕了操作：{detail}
 	The text of this document is sent to {provider}.	此文件的文字會傳送給 {provider}。
 	This address isn't encrypted (http://): the key and the document cross the network as plain text.	此位址未加密（http://）：金鑰和文件會以明文在網路上傳輸。
@@ -374,7 +374,7 @@
 	no key	無金鑰
 	tokens (0: the provider's default)	個 token（0：提供者預設值）
 	Use the AI service you choose, with your own API key: OpenAI, Anthropic Claude, Google Gemini, Azure OpenAI, DeepSeek, Qwen, a model on your own computer through Ollama, or any OpenAI-compatible service.	使用您自己選擇的 AI 服務和自己的 API 金鑰：OpenAI、Anthropic Claude、Google Gemini、Azure OpenAI、DeepSeek、通義千問、透過 Ollama 在本機執行的模型，或任何相容 OpenAI 的服務。
-	Off until you add a provider. Use your own API key with any AI service; the key is kept in your system's keychain, never in PSG PDF's settings. Only the document you ask about is sent, and only when you ask.	新增提供者之前保持關閉。可用自己的 API 金鑰連接任何 AI 服務；金鑰存放在系統鑰匙圈中，絕不寫入 PSG PDF 的設定。只有在您提問時，才會傳送您詢問的文件。
+	Off until you add a provider. Use your own API key with any AI service; the key is kept in your system's keychain, never in Pagewise's settings. Only the document you ask about is sent, and only when you ask.	新增提供者之前保持關閉。可用自己的 API 金鑰連接任何 AI 服務；金鑰存放在系統鑰匙圈中，絕不寫入頁衡的設定。只有在您提問時，才會傳送您詢問的文件。
 	OpenAI-compatible	相容 OpenAI
 
 # Outlined PDF export
@@ -420,3 +420,5 @@
 	Translate the selection into {language}	將選取的文字翻譯成{language}
 	Translating: part {done} of {total}	正在翻譯：第 {done} 部分，共 {total} 部分
 	Translation into {language} · {n} pages	{language}譯文 · {n} 頁
+	A Panorama Scholarly Group product	Panorama Scholarly Group 出品
+brand lockup	Pagewise	Pagewise 頁衡

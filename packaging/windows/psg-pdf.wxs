@@ -1,18 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <!-- PSG PDF's identity (packaging/products.toml; `cargo xtask products check` compares them). -->
+  <!-- Pagewise's identity (packaging/products.toml; `cargo xtask products check` compares them).
+       Pagewise was PSG PDF: the names people read say Pagewise, while the install folder,
+       registry key, ProgIDs and UpgradeCode keep the old name so upgrades find the installed copy
+       (docs/products.md, "Renamed products"). -->
   <?define ProductFolder="PSG PDF" ?>
   <?define ProductRegKey="Software\PSG PDF" ?>
   <?define ProductExe="psg-pdf.exe" ?>
   <!-- installer-ui.wxs shows the PDF menu checkbox only with -d HasPdfContextMenu=1 (package.ps1). -->
   <?ifndef HasPdfContextMenu ?>
-  <?error PSG PDF's MSI needs -d HasPdfContextMenu=1, or its welcome dialog loses the PDF menu checkbox ?>
+  <?error Pagewise's MSI needs -d HasPdfContextMenu=1, or its welcome dialog loses the PDF menu checkbox ?>
   <?endif?>
   <?ifndef HasCraftFontLicences ?>
   <?define HasCraftFontLicences=0 ?>
   <?endif?>
-  <Package Name="PSG PDF" Manufacturer="Panorama Scholarly Group" Version="$(var.Version)" UpgradeCode="C984AB08-3E67-48B7-8DC2-6F1428165299" Scope="perUserOrMachine" Compressed="yes" Language="1033">
-    <SummaryInformation Description="PSG PDF: reading, organizing and protecting PDFs" Manufacturer="Panorama Scholarly Group" />
+  <Package Name="Pagewise" Manufacturer="Panorama Scholarly Group" Version="$(var.Version)" UpgradeCode="C984AB08-3E67-48B7-8DC2-6F1428165299" Scope="perUserOrMachine" Compressed="yes" Language="1033">
+    <SummaryInformation Description="Pagewise: reading, organizing and protecting PDFs" Manufacturer="Panorama Scholarly Group" />
     <?include $(sys.SOURCEFILEDIR)install-policy.wxi?>
     <!-- HKLM registrations must never point into a per-user installation (#305). Allow removal
          of an existing installation even if an older MSI let it install per-user. -->
@@ -22,7 +25,7 @@
          so installing PSG PDF replaces a suite install like any update: same folder, scope,
          shortcuts and menu choices, and settings untouched. The suite's copy of PSG Academic PDF
          goes with it; its own installer puts it back (docs/products.md). -->
-    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of PSG PDF is already installed." />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Pagewise is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <!-- Windows Installer requires an Icon id ending in .ico or .exe, or advertised shortcuts and
@@ -43,14 +46,28 @@
          names the user's desktop then. Search both desktops and keep the one for the chosen scope. -->
     <Property Id="EXISTINGDESKTOPSHORTCUT_USER">
       <DirectorySearch Id="DesktopSearchUser" Path="[DesktopFolder]" Depth="0">
-        <FileSearch Name="PSG PDF.lnk" />
+        <FileSearch Name="Pagewise.lnk" />
       </DirectorySearch>
     </Property>
     <Property Id="EXISTINGDESKTOPSHORTCUT_MACHINE">
       <DirectorySearch Id="DesktopSearchMachine" Path="[%PUBLIC]\Desktop" Depth="0">
+        <FileSearch Name="Pagewise.lnk" />
+      </DirectorySearch>
+    </Property>
+    <!-- The shortcut was called "PSG PDF" before the rename: an update from such a release finds
+         it under that name (the update then replaces it with "Pagewise"). -->
+    <Property Id="FORMERDESKTOPSHORTCUT_USER">
+      <DirectorySearch Id="FormerDesktopSearchUser" Path="[DesktopFolder]" Depth="0">
         <FileSearch Name="PSG PDF.lnk" />
       </DirectorySearch>
     </Property>
+    <Property Id="FORMERDESKTOPSHORTCUT_MACHINE">
+      <DirectorySearch Id="FormerDesktopSearchMachine" Path="[%PUBLIC]\Desktop" Depth="0">
+        <FileSearch Name="PSG PDF.lnk" />
+      </DirectorySearch>
+    </Property>
+    <SetProperty Id="EXISTINGDESKTOPSHORTCUT_USER" Action="CraftFormerUserShortcut" Value="[FORMERDESKTOPSHORTCUT_USER]" After="AppSearch" Sequence="first" Condition="NOT EXISTINGDESKTOPSHORTCUT_USER AND FORMERDESKTOPSHORTCUT_USER" />
+    <SetProperty Id="EXISTINGDESKTOPSHORTCUT_MACHINE" Action="CraftFormerMachineShortcut" Value="[FORMERDESKTOPSHORTCUT_MACHINE]" After="CraftFormerUserShortcut" Sequence="first" Condition="NOT EXISTINGDESKTOPSHORTCUT_MACHINE AND FORMERDESKTOPSHORTCUT_MACHINE" />
     <SetProperty Id="EXISTINGDESKTOPSHORTCUT" Action="CraftExistingMachineShortcut" Value="[EXISTINGDESKTOPSHORTCUT_MACHINE]" After="CraftLoadOption2U" Sequence="first" Condition="ALLUSERS = 1 AND EXISTINGDESKTOPSHORTCUT_MACHINE" />
     <SetProperty Id="EXISTINGDESKTOPSHORTCUT" Action="CraftExistingUserShortcut" Value="[EXISTINGDESKTOPSHORTCUT_USER]" After="CraftExistingMachineShortcut" Sequence="first" Condition="ALLUSERS &lt;&gt; 1 AND EXISTINGDESKTOPSHORTCUT_USER" />
     <SetProperty Id="INSTALLDESKTOPSHORTCUT" Value="1" After="CraftExistingUserShortcut" Sequence="first" Condition="NOT INSTALLDESKTOPSHORTCUT AND (NOT WIX_UPGRADE_DETECTED OR EXISTINGDESKTOPSHORTCUT)" />
@@ -87,7 +104,7 @@
     <StandardDirectory Id="ProgramMenuFolder" />
     <StandardDirectory Id="DesktopFolder" />
 
-    <Feature Id="Main" Title="PSG PDF" Level="1">
+    <Feature Id="Main" Title="Pagewise" Level="1">
       <?if $(var.HasCraftFontLicences) = 1 ?>
       <ComponentGroupRef Id="CraftFontLicences" />
       <?endif?>
@@ -129,15 +146,15 @@
              Handlers", Microsoft Learn). -->
         <RegistryValue Root="HKMU" Key="Software\Classes\PSGPDF.Document" Name="TypeOverlay" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\.pdf\OpenWithProgids" Name="PSGPDF.Document" Value="" Type="string" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\Applications\psg-pdf.exe" Name="FriendlyAppName" Value="PSG PDF" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Applications\psg-pdf.exe" Name="FriendlyAppName" Value="Pagewise" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\psg-pdf.exe\DefaultIcon" Value="&quot;[#PdfcraftExe]&quot;,-2" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\psg-pdf.exe\SupportedTypes" Name=".pdf" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\psg-pdf.exe\shell\open\command" Value="&quot;[#PdfcraftExe]&quot; &quot;%1&quot;" Type="string" />
-        <RegistryValue Root="HKMU" Key="Software\PSG PDF\Capabilities" Name="ApplicationName" Value="PSG PDF" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\PSG PDF\Capabilities" Name="ApplicationName" Value="Pagewise" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\PSG PDF\Capabilities" Name="ApplicationDescription" Value="Open-source PDF workbench" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\PSG PDF\Capabilities" Name="ApplicationIcon" Value="[#PdfcraftExe],0" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\PSG PDF\Capabilities\FileAssociations" Name=".pdf" Value="PSGPDF.Document" Type="string" />
-        <RegistryValue Root="HKMU" Key="Software\RegisteredApplications" Name="PSG PDF" Value="Software\PSG PDF\Capabilities" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\RegisteredApplications" Name="Pagewise" Value="Software\PSG PDF\Capabilities" Type="string" />
       <RegistryValue Root="HKMU" Key="Software\PSG PDF" Name="InstallDir" Value="[INSTALLFOLDER]" Type="string" />
       </Component>
 
@@ -150,12 +167,12 @@
            the ProductCode, which every release changes, so a taskbar pin made from a shortcut that
            named it shows a blank icon once an update removes the old release. -->
       <Component Id="PdfcraftStartMenuShortcut" Directory="ProgramMenuFolder" Guid="0D43C916-5A82-4A51-B696-D5F89FAF047F">
-        <Shortcut Id="StartMenuShortcut" Name="PSG PDF" Description="Reading, organizing and protecting PDFs" Target="[#PdfcraftExe]" WorkingDirectory="INSTALLFOLDER" />
+        <Shortcut Id="StartMenuShortcut" Name="Pagewise" Description="Reading, organizing and protecting PDFs" Target="[#PdfcraftExe]" WorkingDirectory="INSTALLFOLDER" />
         <RegistryValue Root="HKMU" Key="Software\PSG PDF\Shortcuts" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
       </Component>
 
       <Component Id="PdfcraftDesktopShortcut" Directory="DesktopFolder" Guid="A3838481-BE84-41BA-A2C7-CE25095C6967" Condition="INSTALLDESKTOPSHORTCUT = 1">
-        <Shortcut Id="DesktopShortcut" Name="PSG PDF" Description="Reading, organizing and protecting PDFs" Target="[#PdfcraftExe]" WorkingDirectory="INSTALLFOLDER" />
+        <Shortcut Id="DesktopShortcut" Name="Pagewise" Description="Reading, organizing and protecting PDFs" Target="[#PdfcraftExe]" WorkingDirectory="INSTALLFOLDER" />
         <RegistryValue Root="HKMU" Key="Software\PSG PDF\Shortcuts" Name="Desktop" Type="integer" Value="1" KeyPath="yes" />
       </Component>
 
@@ -167,14 +184,14 @@
            packaged apps' (IExplorerCommand) entries. Its own component with an HKLM key path, so
            INSTALLPDFCONTEXTMENU=0 leaves it out and uninstall removes it. -->
       <Component Id="PdfcraftPdfContextMenu" Guid="2DC18A76-416B-4A8C-A1AF-29AFAD635FAC" Condition="INSTALLPDFCONTEXTMENU = 1">
-        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.pdf\shell\PSGPDF.Edit" Value="Edit with PSG PDF" Type="string" KeyPath="yes" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.pdf\shell\PSGPDF.Edit" Value="Edit with Pagewise" Type="string" KeyPath="yes" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.pdf\shell\PSGPDF.Edit" Name="Icon" Value="&quot;[#PdfcraftExe]&quot;,0" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.pdf\shell\PSGPDF.Edit" Name="MultiSelectModel" Value="Document" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.pdf\shell\PSGPDF.Edit\command" Value="&quot;[#PdfcraftExe]&quot; &quot;%1&quot;" Type="string" />
         <!-- "Combine files in PSG PDF" (#585), on the same switch: each selected file starts one
              launch of psg-pdf.exe with the combine option, and the running PSG PDF collects them into its Combine
              files tab (single_instance). -->
-        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.pdf\shell\PSGPDF.Combine" Value="Combine files in PSG PDF" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.pdf\shell\PSGPDF.Combine" Value="Combine files in Pagewise" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.pdf\shell\PSGPDF.Combine" Name="Icon" Value="&quot;[#PdfcraftExe]&quot;,0" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.pdf\shell\PSGPDF.Combine" Name="MultiSelectModel" Value="Document" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.pdf\shell\PSGPDF.Combine\command" Value="&quot;[#PdfcraftExe]&quot; --combine &quot;%1&quot;" Type="string" />
@@ -186,34 +203,34 @@
            PdfcraftApp up to 0.7.1; moving them is safe because MajorUpgrade removes the old version
            before installing (afterInstallValidate), so no old row is left behind. -->
       <Component Id="PdfcraftImageContextMenu" Guid="27472117-4670-48DF-90DD-FAB8B74CB255" Condition="INSTALLIMAGECONTEXTMENU = 1">
-        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.png\shell\PSGPDF.CreatePdf" Value="Create PDF with PSG PDF…" Type="string" KeyPath="yes" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.png\shell\PSGPDF.CreatePdf" Value="Create PDF with Pagewise…" Type="string" KeyPath="yes" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.png\shell\PSGPDF.CreatePdf" Name="MultiSelectModel" Value="Single" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.png\shell\PSGPDF.CreatePdf\command" Value="&quot;[#PdfcraftExe]&quot; --create-images &quot;%1&quot;" Type="string" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.jpg\shell\PSGPDF.CreatePdf" Value="Create PDF with PSG PDF…" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.jpg\shell\PSGPDF.CreatePdf" Value="Create PDF with Pagewise…" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.jpg\shell\PSGPDF.CreatePdf" Name="MultiSelectModel" Value="Single" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.jpg\shell\PSGPDF.CreatePdf\command" Value="&quot;[#PdfcraftExe]&quot; --create-images &quot;%1&quot;" Type="string" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.jpeg\shell\PSGPDF.CreatePdf" Value="Create PDF with PSG PDF…" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.jpeg\shell\PSGPDF.CreatePdf" Value="Create PDF with Pagewise…" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.jpeg\shell\PSGPDF.CreatePdf" Name="MultiSelectModel" Value="Single" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.jpeg\shell\PSGPDF.CreatePdf\command" Value="&quot;[#PdfcraftExe]&quot; --create-images &quot;%1&quot;" Type="string" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.tif\shell\PSGPDF.CreatePdf" Value="Create PDF with PSG PDF…" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.tif\shell\PSGPDF.CreatePdf" Value="Create PDF with Pagewise…" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.tif\shell\PSGPDF.CreatePdf" Name="MultiSelectModel" Value="Single" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.tif\shell\PSGPDF.CreatePdf\command" Value="&quot;[#PdfcraftExe]&quot; --create-images &quot;%1&quot;" Type="string" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.tiff\shell\PSGPDF.CreatePdf" Value="Create PDF with PSG PDF…" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.tiff\shell\PSGPDF.CreatePdf" Value="Create PDF with Pagewise…" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.tiff\shell\PSGPDF.CreatePdf" Name="MultiSelectModel" Value="Single" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.tiff\shell\PSGPDF.CreatePdf\command" Value="&quot;[#PdfcraftExe]&quot; --create-images &quot;%1&quot;" Type="string" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.gif\shell\PSGPDF.CreatePdf" Value="Create PDF with PSG PDF…" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.gif\shell\PSGPDF.CreatePdf" Value="Create PDF with Pagewise…" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.gif\shell\PSGPDF.CreatePdf" Name="MultiSelectModel" Value="Single" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.gif\shell\PSGPDF.CreatePdf\command" Value="&quot;[#PdfcraftExe]&quot; --create-images &quot;%1&quot;" Type="string" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.bmp\shell\PSGPDF.CreatePdf" Value="Create PDF with PSG PDF…" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.bmp\shell\PSGPDF.CreatePdf" Value="Create PDF with Pagewise…" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.bmp\shell\PSGPDF.CreatePdf" Name="MultiSelectModel" Value="Single" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.bmp\shell\PSGPDF.CreatePdf\command" Value="&quot;[#PdfcraftExe]&quot; --create-images &quot;%1&quot;" Type="string" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.jp2\shell\PSGPDF.CreatePdf" Value="Create PDF with PSG PDF…" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.jp2\shell\PSGPDF.CreatePdf" Value="Create PDF with Pagewise…" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.jp2\shell\PSGPDF.CreatePdf" Name="MultiSelectModel" Value="Single" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.jp2\shell\PSGPDF.CreatePdf\command" Value="&quot;[#PdfcraftExe]&quot; --create-images &quot;%1&quot;" Type="string" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.j2k\shell\PSGPDF.CreatePdf" Value="Create PDF with PSG PDF…" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.j2k\shell\PSGPDF.CreatePdf" Value="Create PDF with Pagewise…" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.j2k\shell\PSGPDF.CreatePdf" Name="MultiSelectModel" Value="Single" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.j2k\shell\PSGPDF.CreatePdf\command" Value="&quot;[#PdfcraftExe]&quot; --create-images &quot;%1&quot;" Type="string" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.jpx\shell\PSGPDF.CreatePdf" Value="Create PDF with PSG PDF…" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.jpx\shell\PSGPDF.CreatePdf" Value="Create PDF with Pagewise…" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.jpx\shell\PSGPDF.CreatePdf" Name="MultiSelectModel" Value="Single" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.jpx\shell\PSGPDF.CreatePdf\command" Value="&quot;[#PdfcraftExe]&quot; --create-images &quot;%1&quot;" Type="string" />
       </Component>

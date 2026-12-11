@@ -1,4 +1,5 @@
-//! The PSG design system: what PSG PDF and PSG Academic PDF share, and what tells them apart.
+//! The PSG design system: what Pagewise (頁衡, formerly PSG PDF) and the retired PSG Academic PDF
+//! share, and what tells them apart.
 //!
 //! Both products take their names, brand colours, shape and spacing tokens and the release label
 //! ("Beta") from here, so the two apps, their About windows and their window titles agree. The
@@ -17,9 +18,12 @@ pub type Rgb = [u8; 3];
 pub const PUBLISHER: &str = "Panorama Scholarly Group";
 /// The short form of [`PUBLISHER`], as in the product names.
 pub const PUBLISHER_SHORT: &str = "PSG";
+/// The publisher line under a product name, in English: "A Panorama Scholarly Group product".
+/// Interfaces translate it (Traditional Chinese "Panorama Scholarly Group 出品").
+pub const BYLINE: &str = "A Panorama Scholarly Group product";
 /// Panorama Scholarly Group's website.
 pub const WEBSITE: &str = "https://panorama-sg.com/";
-/// PSG PDF's own website.
+/// Pagewise's own website (it kept the address it had as PSG PDF).
 pub const PDF_WEBSITE: &str = "https://pdf.panorama-sg.com/";
 /// The repository both products are developed and released from.
 pub const REPOSITORY: &str = "https://github.com/WENSHAO521/psg-pdf";
@@ -36,7 +40,7 @@ pub const CREAM: Rgb = [0xf5, 0xef, 0xe1];
 /// One of the two PSG products.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Product {
-    /// PSG PDF: professional PDF reading, editing and management.
+    /// Pagewise (頁衡), formerly PSG PDF: professional PDF reading, editing and management.
     Pdf,
     /// PSG Academic PDF: scholarly typesetting and publication-grade PDF production.
     Academic,
@@ -54,11 +58,40 @@ impl Product {
         }
     }
 
-    /// The product name, in window titles, menus, installers and the About window.
+    /// The product name, in window titles, menus, installers and the About window. Pagewise was
+    /// called PSG PDF until 2026-12; see [`Product::former_name`].
     pub const fn name(self) -> &'static str {
         match self {
-            Product::Pdf => "PSG PDF",
+            Product::Pdf => "Pagewise",
             Product::Academic => "PSG Academic PDF",
+        }
+    }
+
+    /// The product's Chinese name, written beside the Latin one ("Pagewise 頁衡") and used for it in
+    /// Traditional Chinese text; `None` for a product without one.
+    pub const fn name_hant(self) -> Option<&'static str> {
+        match self {
+            Product::Pdf => Some("頁衡"),
+            Product::Academic => None,
+        }
+    }
+
+    /// The product's name in Simplified Chinese text; `None` for a product without one.
+    pub const fn name_hans(self) -> Option<&'static str> {
+        match self {
+            Product::Pdf => Some("页衡"),
+            Product::Academic => None,
+        }
+    }
+
+    /// The name the product's installs were registered under before it was renamed, which they
+    /// still use for their install footprint: the Windows install folder and registry key, the
+    /// macOS bundle's file name, the settings folder. Those never change, so installed copies
+    /// keep updating (`docs/products.md`, "Renamed products").
+    pub const fn former_name(self) -> Option<&'static str> {
+        match self {
+            Product::Pdf => Some("PSG PDF"),
+            Product::Academic => None,
         }
     }
 
@@ -123,7 +156,7 @@ impl Product {
     }
 
     /// The window title for a build of `version`: the product name, then the release label when
-    /// the build is not a stable release ("PSG PDF Beta").
+    /// the build is not a stable release ("Pagewise Beta").
     pub fn window_title(self, version: &str) -> String {
         match Release::of(version).badge() {
             Some(badge) => format!("{} {badge}", self.name()),

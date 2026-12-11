@@ -653,7 +653,7 @@ impl PdfCraftApp {
             match self.ai.secrets.save(&profile.id, &key) {
                 Ok(Saved::Keychain) => {}
                 Ok(Saved::SessionOnly) => {
-                    self.ai.key_note = Some(tl!("The system keychain isn't available, so the key is kept only until PSG PDF quits.").to_string());
+                    self.ai.key_note = Some(tl!("The system keychain isn't available, so the key is kept only until Pagewise quits.").to_string());
                 }
                 Err(e) => return Err(error_text(&e)),
             }
@@ -973,7 +973,7 @@ pub(crate) fn preferences_card(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
     ctx.label_secondary(
         ui,
         tl!(
-            "Off until you add a provider. Use your own API key with any AI service; the key is kept in your system's keychain, never in PSG PDF's settings. Only the document you ask about is sent, and only when you ask."
+            "Off until you add a provider. Use your own API key with any AI service; the key is kept in your system's keychain, never in Pagewise's settings. Only the document you ask about is sent, and only when you ask."
         ),
         t,
     );

@@ -27,7 +27,7 @@ dmg_stem = "psg-pdf-suite"
 
 [[product]]
 id = "psg-pdf"
-name = "PSG PDF"
+name = "Pagewise"
 tagline = "Reading, organizing and protecting PDFs"
 # Cargo packages built into this product's installers; the first is the app.
 cargo_packages = ["psg-pdf", "pdfcraft-cli"]

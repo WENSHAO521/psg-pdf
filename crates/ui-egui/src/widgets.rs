@@ -703,7 +703,7 @@ pub fn progress_notice(app: &PdfCraftApp, ctx: &egui::Context) -> bool {
     cancel
 }
 
-/// The PSG PDF mark (assets/app-icon/psg-pdf.svg), `size` points square.
+/// The Pagewise mark (assets/app-icon/psg-pdf.svg), `size` points square.
 pub fn psg_mark(ui: &mut egui::Ui, size: f32) -> Response {
     ui.add(
         egui::Image::from_bytes("bytes://psg-pdf.svg", include_bytes!("../../../assets/app-icon/psg-pdf.svg"))

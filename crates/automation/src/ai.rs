@@ -94,7 +94,7 @@ impl Automation {
         let profile = provider(a.get("provider"))?;
         let Some(transport) = self.ai_transport.clone() else {
             return Err(failed(
-                "this host has no network access for AI providers: the automation tools and pdfcraft-cli open no sockets. Use the AI assistant in PSG PDF, or a host that provides a transport",
+                "this host has no network access for AI providers: the automation tools and pdfcraft-cli open no sockets. Use the AI assistant in Pagewise, or a host that provides a transport",
             ));
         };
         let doc = self.doc_to_copy(a)?;

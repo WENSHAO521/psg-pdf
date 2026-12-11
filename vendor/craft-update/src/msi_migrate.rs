@@ -135,12 +135,12 @@ pub(crate) mod windows {
         let profile = Profile {
             roots: ["USERPROFILE", "LOCALAPPDATA", "APPDATA"].into_iter().filter_map(env_path).map(canonical).collect(),
             defaults: crate::folders::data_local_dir()
-                .map(|local| super::default_folders(&local, app.name).into_iter().map(canonical).collect())
+                .map(|local| super::default_folders(&local, app.install_name()).into_iter().map(canonical).collect())
                 .unwrap_or_default(),
         };
         // This process has the package's architecture (the helper is a copy of the app), so its
         // own `ProgramFiles` is the right root: `Program Files (x86)` for a 32-bit app.
-        Ok(plan(resolved, &dir, app.name, &profile, env_path("ProgramFiles").as_deref()))
+        Ok(plan(resolved, &dir, app.install_name(), &profile, env_path("ProgramFiles").as_deref()))
     }
 
     /// Runs `step` with the downloaded package `msi`.

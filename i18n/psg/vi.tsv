@@ -1,4 +1,4 @@
-# PSG PDF's own interface strings in vi, appended to the craft-i18n catalog at build time
+# Pagewise's own interface strings in vi, appended to the craft-i18n catalog at build time
 # (crates/ui-egui/build.rs). Same format: context <TAB> English source <TAB> translation.
 # Written from the plain meaning of the English; no other product's translations were consulted.
 	+ Dictionary	+ Từ điển
@@ -44,7 +44,7 @@
 	Cancel re-read	Hủy đọc lại
 	Cancelled — {n} words were read on {m} of {t} pages; the rest were not read	Đã hủy — đã đọc {n} từ trên {m}/{t} trang; phần còn lại chưa được đọc
 	Cannot auto-update this installation type. Please download manually.	Kiểu cài đặt này không tự cập nhật được. Vui lòng tải về thủ công.
-	Check for updates when PSG PDF starts	Kiểm tra bản cập nhật khi PSG PDF khởi động
+	Check for updates when Pagewise starts	Kiểm tra bản cập nhật khi Pagewise khởi động
 	Checking for updates…	Đang kiểm tra bản cập nhật…
 	Cleans up the scanned pictures in place: recognized text, comments and links on the pages stay as they are.	Làm sạch ảnh quét ngay tại chỗ: văn bản đã nhận dạng, bình luận và liên kết trên trang được giữ nguyên.
 	Click a word to inspect it; drag a rectangle to re-read part of the page	Nhấp vào một từ để xem chi tiết; kéo một hình chữ nhật để đọc lại một phần trang
@@ -109,12 +109,12 @@
 	Installing update…	Đang cài đặt bản cập nhật…
 	Invert middle-button drag	Đảo chiều kéo bằng nút giữa
 	Join beta	Tham gia thử nghiệm
-	Join the beta channel? Betas can have unfinished features and bugs. PSG PDF then updates to every new beta, and to each stable release as soon as it is newer.	Tham gia kênh thử nghiệm? Bản thử nghiệm có thể có tính năng chưa hoàn thiện và lỗi. Khi đó PSG PDF sẽ cập nhật lên mọi bản thử nghiệm mới, và lên từng bản ổn định ngay khi bản đó mới hơn.
+	Join the beta channel? Betas can have unfinished features and bugs. Pagewise then updates to every new beta, and to each stable release as soon as it is newer.	Tham gia kênh thử nghiệm? Bản thử nghiệm có thể có tính năng chưa hoàn thiện và lỗi. Khi đó Pagewise sẽ cập nhật lên mọi bản thử nghiệm mới, và lên từng bản ổn định ngay khi bản đó mới hơn.
 	LOW (< 70%)	THẤP (< 70%)
 	LOW-CONFIDENCE WORDS	TỪ CÓ ĐỘ TIN CẬY THẤP
 	Layout & Sizing	Bố cục & Kích thước
 	Leave beta	Rời thử nghiệm
-	Leave the beta channel? PSG PDF keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version.	Rời kênh thử nghiệm? PSG PDF giữ phiên bản hiện có và chỉ cập nhật lại khi có bản ổn định đầu tiên mới hơn. Ứng dụng không bao giờ quay về phiên bản cũ hơn.
+	Leave the beta channel? Pagewise keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version.	Rời kênh thử nghiệm? Pagewise giữ phiên bản hiện có và chỉ cập nhật lại khi có bản ổn định đầu tiên mới hơn. Ứng dụng không bao giờ quay về phiên bản cũ hơn.
 	Level {n}	Cấp {n}
 	Lightens shadows along the edges of the scan, such as a book's gutter or a copier's dark border	Làm sáng bóng đổ dọc mép bản quét, như gáy sách hoặc viền tối của máy photocopy
 	MEDIUM (70-89%)	TRUNG BÌNH (70-89%)
@@ -129,13 +129,13 @@
 	No scanned pages were cleaned up.	Không có trang quét nào được làm sạch.
 	No signature font can draw “{char}”. Use other letters, or draw or import your signature.	Không phông chữ ký nào vẽ được “{char}”. Hãy dùng chữ khác, hoặc vẽ hay nhập chữ ký của bạn.
 	OCR complete — no text recognized on this page.	Đã xong OCR — không nhận dạng được văn bản nào trên trang này.
-	Only web (http, https) and email addresses open, and PSG PDF asks first, as for other links.	Chỉ mở địa chỉ web (http, https) và email, và PSG PDF sẽ hỏi trước, giống như với các liên kết khác.
+	Only web (http, https) and email addresses open, and Pagewise asks first, as for other links.	Chỉ mở địa chỉ web (http, https) và email, và Pagewise sẽ hỏi trước, giống như với các liên kết khác.
 	Open web and email addresses written in the page text	Mở địa chỉ web và email được viết trong văn bản trang
 	Optimizing… reading page {d} of {t}	Đang tối ưu… đang đọc trang {d}/{t}
 	Optimizing… reading the pages	Đang tối ưu… đang đọc các trang
 	PAGE	TRANG
-	PSG PDF's checks found no problems for {level}. This is not a validator result.	Các bước kiểm tra của PSG PDF không thấy vấn đề nào cho {level}. Đây không phải kết quả của trình xác thực.
-	PSG PDF's checks now find no problems for {level}. This is not a validator result. Save to keep the changes.	Các bước kiểm tra của PSG PDF giờ không còn thấy vấn đề nào cho {level}. Đây không phải kết quả của trình xác thực. Hãy lưu để giữ các thay đổi.
+	Pagewise's checks found no problems for {level}. This is not a validator result.	Các bước kiểm tra của Pagewise không thấy vấn đề nào cho {level}. Đây không phải kết quả của trình xác thực.
+	Pagewise's checks now find no problems for {level}. This is not a validator result. Save to keep the changes.	Các bước kiểm tra của Pagewise giờ không còn thấy vấn đề nào cho {level}. Đây không phải kết quả của trình xác thực. Hãy lưu để giữ các thay đổi.
 	Page Properties	Thuộc tính trang
 	Page Setup…	Thiết lập trang…
 	Page properties…	Thuộc tính trang…
@@ -146,7 +146,7 @@
 	Pages with renderable text are left alone and reported as skipped	Các trang có văn bản hiển thị được sẽ giữ nguyên và được báo là đã bỏ qua
 	Panning or auto-scrolling with the middle (wheel) button moves the page the other way.	Khi kéo hoặc tự cuộn bằng nút giữa (con lăn), trang di chuyển theo chiều ngược lại.
 	Paste bookmarks	Dán dấu trang
-	PSG PDF website	Trang web PSG PDF
+	Pagewise website	Trang web Pagewise
 	Panorama Scholarly Group website	Trang web Panorama Scholarly Group
 	Prepare grouped text	Chuẩn bị văn bản theo nhóm
 	Previous uncertain	Từ chưa chắc trước đó
@@ -295,7 +295,7 @@
 	The provider's answer couldn't be read: {detail}	Không đọc được phản hồi của nhà cung cấp: {detail}
 	The provider's rate limit or quota was reached: {detail}	Đã chạm giới hạn tốc độ hoặc hạn mức của nhà cung cấp: {detail}
 	The request stopped unexpectedly.	Yêu cầu dừng đột ngột.
-	The system keychain isn't available, so the key is kept only until PSG PDF quits.	Chuỗi khóa hệ thống không khả dụng nên khóa chỉ được giữ đến khi thoát PSG PDF.
+	The system keychain isn't available, so the key is kept only until Pagewise quits.	Chuỗi khóa hệ thống không khả dụng nên khóa chỉ được giữ đến khi thoát Pagewise.
 	The system keychain refused: {detail}	Chuỗi khóa hệ thống từ chối: {detail}
 	The text of this document is sent to {provider}.	Văn bản của tài liệu này được gửi tới {provider}.
 	This address isn't encrypted (http://): the key and the document cross the network as plain text.	Địa chỉ này không mã hóa (http://): khóa và tài liệu đi qua mạng dưới dạng văn bản thường.
@@ -312,7 +312,7 @@
 	no key	chưa có khóa
 	tokens (0: the provider's default)	token (0: mặc định của nhà cung cấp)
 	Use the AI service you choose, with your own API key: OpenAI, Anthropic Claude, Google Gemini, Azure OpenAI, DeepSeek, Qwen, a model on your own computer through Ollama, or any OpenAI-compatible service.	Dùng dịch vụ AI bạn chọn với khóa API của riêng bạn: OpenAI, Anthropic Claude, Google Gemini, Azure OpenAI, DeepSeek, Qwen, mô hình chạy trên máy bạn qua Ollama, hoặc bất kỳ dịch vụ tương thích OpenAI nào.
-	Off until you add a provider. Use your own API key with any AI service; the key is kept in your system's keychain, never in PSG PDF's settings. Only the document you ask about is sent, and only when you ask.	Tắt cho đến khi bạn thêm nhà cung cấp. Dùng khóa API của riêng bạn với bất kỳ dịch vụ AI nào; khóa được giữ trong chuỗi khóa hệ thống, không bao giờ trong cài đặt của PSG PDF. Chỉ tài liệu bạn hỏi mới được gửi, và chỉ khi bạn hỏi.
+	Off until you add a provider. Use your own API key with any AI service; the key is kept in your system's keychain, never in Pagewise's settings. Only the document you ask about is sent, and only when you ask.	Tắt cho đến khi bạn thêm nhà cung cấp. Dùng khóa API của riêng bạn với bất kỳ dịch vụ AI nào; khóa được giữ trong chuỗi khóa hệ thống, không bao giờ trong cài đặt của Pagewise. Chỉ tài liệu bạn hỏi mới được gửi, và chỉ khi bạn hỏi.
 	Ask	Hỏi
 	OpenAI-compatible	Tương thích OpenAI
 
@@ -358,3 +358,5 @@
 	Translate the selection into {language}	Dịch phần đã chọn sang {language}
 	Translating: part {done} of {total}	Đang dịch: phần {done} / {total}
 	Translation into {language} · {n} pages	Bản dịch sang {language} · {n} trang
+	A Panorama Scholarly Group product	Một sản phẩm của Panorama Scholarly Group
+brand lockup	Pagewise	Pagewise

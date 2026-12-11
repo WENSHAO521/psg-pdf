@@ -10,11 +10,11 @@ use super::pdf::{Content, Font, Fonts, Stamp, colors, name, text};
 /// Links to this prefix in showcase.html mark where annotations go.
 const MARKER_PREFIX: &str = "https://mark.pdfcraft.invalid/";
 
-const TITLE: &str = "PSG PDF Showcase";
-const AUTHOR: &str = "PSG PDF";
+const TITLE: &str = "Pagewise Showcase";
+const AUTHOR: &str = "Pagewise";
 const SUBJECT: &str = "A specimen document exercising typography, world scripts, vector graphics, \
                        MathML, forms, annotations, layers and attachments.";
-const KEYWORDS: &[&str] = &["PDF", "typography", "OpenType", "AcroForm", "annotations", "optional content", "PSG PDF"];
+const KEYWORDS: &[&str] = &["PDF", "typography", "OpenType", "AcroForm", "annotations", "optional content", "Pagewise"];
 const CREATOR: &str = "pdfcraft xtask demo-pdf";
 
 /// Chrome-printed page indices (0-based) that the post-processor refers to.

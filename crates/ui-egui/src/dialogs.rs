@@ -1592,7 +1592,7 @@ fn dialog_recovery(ui: &mut egui::Ui, app: &mut PdfCraftApp) -> bool {
         ui.label(egui::RichText::new(tl!("Recover unsaved documents?")).font(theme::semibold(18.0)));
     });
     ui.add_space(6.0);
-    ui.label(tl!("PSG PDF didn't shut down normally. These documents had changes that were autosaved:"));
+    ui.label(tl!("Pagewise didn't shut down normally. These documents had changes that were autosaved:"));
     ui.add_space(8.0);
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     egui::Grid::new("recoverable").num_columns(2).spacing([18.0, 6.0]).show(ui, |ui| {
@@ -1697,7 +1697,7 @@ fn dialog_about(ui: &mut egui::Ui, req: &mut Pending) -> bool {
                 widgets::psg_mark(ui, 40.0);
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new(crate::brand::APP_NAME).font(theme::semibold(20.0)));
+                        ui.label(egui::RichText::new(crate::brand::lockup()).font(theme::semibold(20.0)));
                         crate::brand::badge(ui);
                     });
                     ui.label(crate::i18n::fmt(tl!("Version {v}"), &[("v", &crate::brand::display_version())]));
@@ -1713,7 +1713,7 @@ fn dialog_about(ui: &mut egui::Ui, req: &mut Pending) -> bool {
                 .small(),
             );
             ui.add_space(12.0);
-            ui.label(egui::RichText::new(crate::brand::PUBLISHER).color(t.text_muted));
+            ui.label(egui::RichText::new(crate::brand::byline()).color(t.text_muted));
             ui.label(egui::RichText::new(crate::brand::BASED_ON).color(t.text_muted).small());
             ui.add_space(6.0);
             if let Some(cmd) = widgets::community_links(ui) {

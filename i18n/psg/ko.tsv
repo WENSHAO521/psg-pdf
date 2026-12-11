@@ -1,4 +1,4 @@
-# PSG PDF's own interface strings in ko, appended to the craft-i18n catalog at build time
+# Pagewise's own interface strings in ko, appended to the craft-i18n catalog at build time
 # (crates/ui-egui/build.rs). Same format: context <TAB> English source <TAB> translation.
 # Written from the plain meaning of the English; no other product's translations were consulted.
 	No signature font can draw “{char}”. Use other letters, or draw or import your signature.	“{char}”을(를) 그릴 수 있는 서명 글꼴이 없습니다. 다른 문자를 쓰거나 직접 그린 서명이나 이미지 서명을 사용하세요.
@@ -45,7 +45,7 @@
 	Cancel re-read	다시 읽기 취소
 	Cancelled — {n} words were read on {m} of {t} pages; the rest were not read	취소됨 — {t}페이지 중 {m}페이지에서 단어 {n}개를 인식했고 나머지는 인식하지 않았습니다
 	Cannot auto-update this installation type. Please download manually.	이 설치 유형은 자동 업데이트할 수 없습니다. 직접 다운로드하세요.
-	Check for updates when PSG PDF starts	PSG PDF 시작 시 업데이트 확인
+	Check for updates when Pagewise starts	Pagewise 시작 시 업데이트 확인
 	Checking for updates…	업데이트 확인 중…
 	Cleans up the scanned pictures in place: recognized text, comments and links on the pages stay as they are.	스캔한 그림을 그 자리에서 정리합니다. 페이지의 인식된 텍스트, 주석, 링크는 그대로 유지됩니다.
 	Click a word to inspect it; drag a rectangle to re-read part of the page	단어를 클릭하면 살펴볼 수 있고, 사각형을 끌면 페이지 일부를 다시 인식합니다
@@ -113,12 +113,12 @@
 	Installing update…	업데이트 설치 중…
 	Invert middle-button drag	가운데 버튼 끌기 방향 반전
 	Join beta	베타 참여
-	Join the beta channel? Betas can have unfinished features and bugs. PSG PDF then updates to every new beta, and to each stable release as soon as it is newer.	베타 채널에 참여할까요? 베타에는 미완성 기능과 버그가 있을 수 있습니다. 이후 PSG PDF는 새 베타마다, 그리고 더 새로운 정식 버전이 나오면 업데이트합니다.
+	Join the beta channel? Betas can have unfinished features and bugs. Pagewise then updates to every new beta, and to each stable release as soon as it is newer.	베타 채널에 참여할까요? 베타에는 미완성 기능과 버그가 있을 수 있습니다. 이후 Pagewise는 새 베타마다, 그리고 더 새로운 정식 버전이 나오면 업데이트합니다.
 	LOW (< 70%)	낮음 (< 70%)
 	LOW-CONFIDENCE WORDS	신뢰도 낮은 단어
 	Layout & Sizing	레이아웃 및 크기
 	Leave beta	베타 나가기
-	Leave the beta channel? PSG PDF keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version.	베타 채널을 나갈까요? PSG PDF는 현재 버전을 유지하고, 이보다 새로운 정식 버전이 나오면 다시 업데이트합니다. 이전 버전으로 돌아가지는 않습니다.
+	Leave the beta channel? Pagewise keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version.	베타 채널을 나갈까요? Pagewise는 현재 버전을 유지하고, 이보다 새로운 정식 버전이 나오면 다시 업데이트합니다. 이전 버전으로 돌아가지는 않습니다.
 	Level {n}	{n}수준
 	Lightens shadows along the edges of the scan, such as a book's gutter or a copier's dark border	책의 제본 부분이나 복사기의 어두운 테두리처럼 스캔 가장자리를 따라 생긴 그림자를 밝게 합니다
 	MEDIUM (70-89%)	보통 (70-89%)
@@ -134,14 +134,14 @@
 	No field in this form calculates its value yet. Give a field a calculation on the Calculate tab of its properties, and it shows here.	이 양식에는 아직 값을 계산하는 필드가 없습니다. 필드 속성의 계산 탭에서 계산을 지정하면 여기에 표시됩니다.
 	No scanned pages were cleaned up.	정리된 스캔 페이지가 없습니다.
 	OCR complete — no text recognized on this page.	OCR 완료 — 이 페이지에서 인식된 텍스트가 없습니다.
-	Only web (http, https) and email addresses open, and PSG PDF asks first, as for other links.	웹(http, https) 주소와 이메일 주소만 열리며, 다른 링크처럼 PSG PDF가 먼저 묻습니다.
+	Only web (http, https) and email addresses open, and Pagewise asks first, as for other links.	웹(http, https) 주소와 이메일 주소만 열리며, 다른 링크처럼 Pagewise가 먼저 묻습니다.
 	Open comment pop-up	주석 팝업 열기
 	Open web and email addresses written in the page text	페이지 텍스트에 적힌 웹 주소와 이메일 주소 열기
 	Optimizing… reading page {d} of {t}	최적화 중… {t}쪽 중 {d}쪽 읽는 중
 	Optimizing… reading the pages	최적화 중… 페이지 읽는 중
 	PAGE	페이지
-	PSG PDF's checks found no problems for {level}. This is not a validator result.	PSG PDF 검사에서 {level} 관련 문제를 찾지 못했습니다. 검증 도구의 결과는 아닙니다.
-	PSG PDF's checks now find no problems for {level}. This is not a validator result. Save to keep the changes.	이제 PSG PDF 검사에서 {level} 관련 문제가 없습니다. 검증 도구의 결과는 아닙니다. 변경 사항을 유지하려면 저장하세요.
+	Pagewise's checks found no problems for {level}. This is not a validator result.	Pagewise 검사에서 {level} 관련 문제를 찾지 못했습니다. 검증 도구의 결과는 아닙니다.
+	Pagewise's checks now find no problems for {level}. This is not a validator result. Save to keep the changes.	이제 Pagewise 검사에서 {level} 관련 문제가 없습니다. 검증 도구의 결과는 아닙니다. 변경 사항을 유지하려면 저장하세요.
 	Page Properties	페이지 속성
 	Page Setup…	페이지 설정…
 	Page properties…	페이지 속성…
@@ -152,7 +152,7 @@
 	Pages with renderable text are left alone and reported as skipped	표시 가능한 텍스트가 있는 페이지는 그대로 두고 건너뜀으로 보고합니다
 	Panning or auto-scrolling with the middle (wheel) button moves the page the other way.	가운데(휠) 버튼으로 이동하거나 자동 스크롤할 때 페이지가 반대 방향으로 움직입니다.
 	Paste bookmarks	책갈피 붙여넣기
-	PSG PDF website	PSG PDF 웹사이트
+	Pagewise website	Pagewise 웹사이트
 	Panorama Scholarly Group website	Panorama Scholarly Group 웹사이트
 	Prepare grouped text	그룹 텍스트 준비
 	Previous uncertain	이전 불확실 항목
@@ -212,7 +212,7 @@
 	The XMP property {property} in metadata stream {object} should have the value type {type}	메타데이터 스트림 {object}의 XMP 속성 {property}은(는) 값 유형이 {type}이어야 합니다
 	The XMP property {property} in metadata stream {object}, written {written}, should have the value type {type}	메타데이터 스트림 {object}의 XMP 속성 {property}({written}(으)로 기록됨)은(는) 값 유형이 {type}이어야 합니다
 	The built-in engine (pure Rust)	내장 엔진 (순수 Rust)
-	The certificate of {} has critical extensions PSG PDF does not recognize, so it is not used to vouch for {}.	{}의 인증서에 PSG PDF가 인식하지 못하는 중요 확장이 있어 {}을(를) 보증하는 데 사용하지 않습니다.
+	The certificate of {} has critical extensions Pagewise does not recognize, so it is not used to vouch for {}.	{}의 인증서에 Pagewise가 인식하지 못하는 중요 확장이 있어 {}을(를) 보증하는 데 사용하지 않습니다.
 	The creep moves the innermost sheet's pages too far for this many pages. Reduce Creep.	이 페이지 수에서는 크립 때문에 가장 안쪽 낱장의 페이지가 너무 많이 이동합니다. 크립을 줄이세요.
 	The document changed. Reopen Document Properties to edit the current version.	문서가 변경되었습니다. 현재 버전을 편집하려면 문서 속성을 다시 여세요.
 	The file doesn't start with a %PDF-1.0 to %PDF-1.7 header line	파일이 %PDF-1.0~%PDF-1.7 헤더 줄로 시작하지 않습니다
@@ -238,7 +238,7 @@
 	The update is installed. Close {app} to finish; it restarts by itself.	업데이트가 설치되었습니다. 마치려면 {app}을(를) 닫으세요. 자동으로 다시 시작됩니다.
 	The update stopped unexpectedly.	업데이트가 예기치 않게 중단되었습니다.
 	This document has no text to make bookmarks from.	이 문서에는 책갈피를 만들 텍스트가 없습니다.
-	This form has too many fields, or a field name too long, for PSG PDF to read them all. Any signature among the rest is not listed, so the document is treated as signed.	이 양식은 필드가 너무 많거나 필드 이름이 너무 길어 PSG PDF가 모두 읽을 수 없습니다. 나머지 필드의 서명은 목록에 나오지 않으므로 문서를 서명된 것으로 취급합니다.
+	This form has too many fields, or a field name too long, for Pagewise to read them all. Any signature among the rest is not listed, so the document is treated as signed.	이 양식은 필드가 너무 많거나 필드 이름이 너무 길어 Pagewise가 모두 읽을 수 없습니다. 나머지 필드의 서명은 목록에 나오지 않으므로 문서를 서명된 것으로 취급합니다.
 	This script is too long to edit here ({kib} KiB); its start is shown. It is kept as it is.	이 스크립트는 너무 길어서({kib}KiB) 여기서 편집할 수 없습니다. 앞부분만 표시되며, 스크립트는 그대로 유지됩니다.
 	This signature carries certification permissions, but the document does not name it as its certification, so it is checked as an approval signature.	이 서명에는 인증 권한이 있지만 문서가 이를 인증 서명으로 지정하지 않으므로 승인 서명으로 검사합니다.
 	This signature uses an RSA key shorter than 2048 bits, which is no longer considered strong enough for signatures. It still validates, but it should not be relied on.	이 서명은 2048비트보다 짧은 RSA 키를 사용하며, 이는 더 이상 서명에 충분히 안전하다고 보지 않습니다. 검증은 되지만 신뢰해서는 안 됩니다.
@@ -313,7 +313,7 @@
 	The provider's answer couldn't be read: {detail}	공급자의 응답을 읽을 수 없습니다: {detail}
 	The provider's rate limit or quota was reached: {detail}	공급자의 사용량 제한 또는 할당량에 도달했습니다: {detail}
 	The request stopped unexpectedly.	요청이 예기치 않게 중단되었습니다.
-	The system keychain isn't available, so the key is kept only until PSG PDF quits.	시스템 키체인을 사용할 수 없어 키는 PSG PDF를 종료할 때까지만 보관됩니다.
+	The system keychain isn't available, so the key is kept only until Pagewise quits.	시스템 키체인을 사용할 수 없어 키는 Pagewise를 종료할 때까지만 보관됩니다.
 	The system keychain refused: {detail}	시스템 키체인이 거부했습니다: {detail}
 	The text of this document is sent to {provider}.	이 문서의 텍스트가 {provider}(으)로 전송됩니다.
 	This address isn't encrypted (http://): the key and the document cross the network as plain text.	이 주소는 암호화되지 않았습니다(http://). 키와 문서가 평문으로 네트워크를 지나갑니다.
@@ -330,7 +330,7 @@
 	no key	키 없음
 	tokens (0: the provider's default)	토큰(0: 공급자 기본값)
 	Use the AI service you choose, with your own API key: OpenAI, Anthropic Claude, Google Gemini, Azure OpenAI, DeepSeek, Qwen, a model on your own computer through Ollama, or any OpenAI-compatible service.	원하는 AI 서비스를 내 API 키로 사용하세요: OpenAI, Anthropic Claude, Google Gemini, Azure OpenAI, DeepSeek, Qwen, Ollama로 내 컴퓨터에서 실행하는 모델, 또는 OpenAI 호환 서비스.
-	Off until you add a provider. Use your own API key with any AI service; the key is kept in your system's keychain, never in PSG PDF's settings. Only the document you ask about is sent, and only when you ask.	공급자를 추가하기 전까지는 꺼져 있습니다. 어떤 AI 서비스든 내 API 키로 쓸 수 있고, 키는 PSG PDF 설정이 아니라 시스템 키체인에 보관됩니다. 질문한 문서만, 질문할 때만 전송됩니다.
+	Off until you add a provider. Use your own API key with any AI service; the key is kept in your system's keychain, never in Pagewise's settings. Only the document you ask about is sent, and only when you ask.	공급자를 추가하기 전까지는 꺼져 있습니다. 어떤 AI 서비스든 내 API 키로 쓸 수 있고, 키는 Pagewise 설정이 아니라 시스템 키체인에 보관됩니다. 질문한 문서만, 질문할 때만 전송됩니다.
 	Ask	묻기
 	OpenAI-compatible	OpenAI 호환
 
@@ -376,3 +376,5 @@
 	Translate the selection into {language}	선택한 텍스트를 {language}(으)로 번역
 	Translating: part {done} of {total}	번역 중: {total}개 중 {done}번째 부분
 	Translation into {language} · {n} pages	{language} 번역 · {n}페이지
+	A Panorama Scholarly Group product	Panorama Scholarly Group 제품
+brand lockup	Pagewise	Pagewise

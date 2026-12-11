@@ -1,4 +1,4 @@
-# PSG PDF's own interface strings in pt-br, appended to the craft-i18n catalog at build time
+# Pagewise's own interface strings in pt-br, appended to the craft-i18n catalog at build time
 # (crates/ui-egui/build.rs). Same format: context <TAB> English source <TAB> translation.
 # Written from the plain meaning of the English; no other product's translations were consulted.
 	1 line	1 linha
@@ -29,7 +29,7 @@
 	Built-in	Integrado
 	Cancel re-read	Cancelar a releitura
 	Cannot auto-update this installation type. Please download manually.	Este tipo de instalação não pode ser atualizado automaticamente. Baixe a atualização manualmente.
-	Check for updates when PSG PDF starts	Procurar atualizações ao iniciar o PSG PDF
+	Check for updates when Pagewise starts	Procurar atualizações ao iniciar o Pagewise
 	Checking for updates…	Procurando atualizações…
 	Cleans up the scanned pictures in place: recognized text, comments and links on the pages stay as they are.	Limpa as imagens digitalizadas no próprio lugar: o texto reconhecido, os comentários e os links das páginas ficam como estão.
 	Close menu	Fechar o menu
@@ -80,10 +80,10 @@
 	Installing update…	Instalando a atualização…
 	Invert middle-button drag	Inverter o arraste com o botão do meio
 	Join beta	Entrar na beta
-	Join the beta channel? Betas can have unfinished features and bugs. PSG PDF then updates to every new beta, and to each stable release as soon as it is newer.	Entrar no canal beta? Versões beta podem ter recursos inacabados e bugs. O PSG PDF passa então a atualizar para cada nova beta e para cada versão estável assim que ela for mais nova.
+	Join the beta channel? Betas can have unfinished features and bugs. Pagewise then updates to every new beta, and to each stable release as soon as it is newer.	Entrar no canal beta? Versões beta podem ter recursos inacabados e bugs. O Pagewise passa então a atualizar para cada nova beta e para cada versão estável assim que ela for mais nova.
 	Layout & Sizing	Layout e tamanho
 	Leave beta	Sair da beta
-	Leave the beta channel? PSG PDF keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version.	Sair do canal beta? O PSG PDF mantém a versão atual e volta a atualizar com a primeira versão estável mais nova. Ele nunca volta para uma versão mais antiga.
+	Leave the beta channel? Pagewise keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version.	Sair do canal beta? O Pagewise mantém a versão atual e volta a atualizar com a primeira versão estável mais nova. Ele nunca volta para uma versão mais antiga.
 	Level {n}	Nível {n}
 	Lightens shadows along the edges of the scan, such as a book's gutter or a copier's dark border	Clareia as sombras nas bordas da digitalização, como a dobra de um livro ou a borda escura de uma copiadora
 	Metadata stream {object} writes the namespace {namespace} with the prefix {written}, not {prefix}	O fluxo de metadados {object} grava o namespace {namespace} com o prefixo {written}, e não {prefix}
@@ -94,12 +94,12 @@
 	New bookmarks from text styles…	Novos marcadores a partir de estilos de texto…
 	No scanned pages were cleaned up.	Nenhuma página digitalizada foi limpa.
 	No signature font can draw “{char}”. Use other letters, or draw or import your signature.	Nenhuma fonte de assinatura consegue desenhar “{char}”. Use outras letras, ou desenhe ou importe sua assinatura.
-	Only web (http, https) and email addresses open, and PSG PDF asks first, as for other links.	Só endereços web (http, https) e de e-mail são abertos, e o PSG PDF pergunta antes, como nos outros links.
+	Only web (http, https) and email addresses open, and Pagewise asks first, as for other links.	Só endereços web (http, https) e de e-mail são abertos, e o Pagewise pergunta antes, como nos outros links.
 	Open web and email addresses written in the page text	Abrir endereços web e de e-mail escritos no texto da página
 	Optimizing… reading page {d} of {t}	Otimizando… lendo a página {d} de {t}
 	Optimizing… reading the pages	Otimizando… lendo as páginas
-	PSG PDF's checks found no problems for {level}. This is not a validator result.	As verificações do PSG PDF não encontraram problemas para {level}. Isto não é o resultado de um validador.
-	PSG PDF's checks now find no problems for {level}. This is not a validator result. Save to keep the changes.	As verificações do PSG PDF agora não encontram problemas para {level}. Isto não é o resultado de um validador. Salve para manter as alterações.
+	Pagewise's checks found no problems for {level}. This is not a validator result.	As verificações do Pagewise não encontraram problemas para {level}. Isto não é o resultado de um validador.
+	Pagewise's checks now find no problems for {level}. This is not a validator result. Save to keep the changes.	As verificações do Pagewise agora não encontram problemas para {level}. Isto não é o resultado de um validador. Salve para manter as alterações.
 	Page Properties	Propriedades da página
 	Page Setup…	Configurar página…
 	Page properties…	Propriedades da página…
@@ -108,7 +108,7 @@
 	Page {} has transparency but no device-independent blending colour space or PDF/A output intent	A página {} tem transparência, mas nem espaço de cor de mesclagem independente de dispositivo nem intenção de saída PDF/A
 	Panning or auto-scrolling with the middle (wheel) button moves the page the other way.	Ao arrastar ou rolar automaticamente com o botão do meio (roda), a página se move no sentido oposto.
 	Paste bookmarks	Colar marcadores
-	PSG PDF website	Site do PSG PDF
+	Pagewise website	Site do Pagewise
 	Panorama Scholarly Group website	Site do Panorama Scholarly Group
 	Prepare grouped text	Preparar o texto agrupado
 	Re-reading the page…	Relendo a página…
@@ -213,7 +213,7 @@
 	The provider's answer couldn't be read: {detail}	Não foi possível ler a resposta do provedor: {detail}
 	The provider's rate limit or quota was reached: {detail}	O limite de uso ou a cota do provedor foi atingido: {detail}
 	The request stopped unexpectedly.	A solicitação parou inesperadamente.
-	The system keychain isn't available, so the key is kept only until PSG PDF quits.	O chaveiro do sistema não está disponível; a chave fica guardada só até o PSG PDF ser fechado.
+	The system keychain isn't available, so the key is kept only until Pagewise quits.	O chaveiro do sistema não está disponível; a chave fica guardada só até o Pagewise ser fechado.
 	The system keychain refused: {detail}	O chaveiro do sistema recusou: {detail}
 	The text of this document is sent to {provider}.	O texto deste documento é enviado para {provider}.
 	This address isn't encrypted (http://): the key and the document cross the network as plain text.	Este endereço não é criptografado (http://): a chave e o documento passam pela rede como texto simples.
@@ -230,7 +230,7 @@
 	no key	sem chave
 	tokens (0: the provider's default)	tokens (0: o padrão do provedor)
 	Use the AI service you choose, with your own API key: OpenAI, Anthropic Claude, Google Gemini, Azure OpenAI, DeepSeek, Qwen, a model on your own computer through Ollama, or any OpenAI-compatible service.	Use o serviço de IA que preferir com sua própria chave de API: OpenAI, Anthropic Claude, Google Gemini, Azure OpenAI, DeepSeek, Qwen, um modelo no seu computador pelo Ollama ou qualquer serviço compatível com a OpenAI.
-	Off until you add a provider. Use your own API key with any AI service; the key is kept in your system's keychain, never in PSG PDF's settings. Only the document you ask about is sent, and only when you ask.	Desativado até você adicionar um provedor. Use sua própria chave de API com qualquer serviço de IA; a chave fica no chaveiro do sistema, nunca nas configurações do PSG PDF. Só o documento sobre o qual você pergunta é enviado, e só quando você pergunta.
+	Off until you add a provider. Use your own API key with any AI service; the key is kept in your system's keychain, never in Pagewise's settings. Only the document you ask about is sent, and only when you ask.	Desativado até você adicionar um provedor. Use sua própria chave de API com qualquer serviço de IA; a chave fica no chaveiro do sistema, nunca nas configurações do Pagewise. Só o documento sobre o qual você pergunta é enviado, e só quando você pergunta.
 	OpenAI-compatible	Compatível com OpenAI
 
 # Outlined PDF export
@@ -275,3 +275,5 @@
 	Translate the selection into {language}	Traduzir a seleção para {language}
 	Translating: part {done} of {total}	Traduzindo: parte {done} de {total}
 	Translation into {language} · {n} pages	Tradução para {language} · {n} páginas
+	A Panorama Scholarly Group product	Um produto da Panorama Scholarly Group
+brand lockup	Pagewise	Pagewise

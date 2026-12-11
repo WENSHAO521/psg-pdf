@@ -1,6 +1,6 @@
 # Update signing and channels
 
-PSG PDF and PSG Academic PDF update themselves from this repository's GitHub releases. Each
+Pagewise and PSG Academic PDF update themselves from this repository's GitHub releases. Each
 release is signed with PSG's own Ed25519 key, so updates need no paid code-signing certificate.
 
 ## How a release is checked
@@ -60,10 +60,10 @@ expect an Authenticode signature): install the first signed release by hand, onc
 Until the user picks a channel, each copy follows its own build's: an installed beta follows the
 betas, so it is offered the next beta. (Before this, every copy started on stable, and a beta
 newer than the latest stable release kept saying it was up to date.) A picked channel is kept
-and always wins, also across updates: PSG PDF keeps it as `update_channel` in its settings, PSG
+and always wins, also across updates: Pagewise keeps it as `update_channel` in its settings, PSG
 Academic PDF in `update-channel.txt`.
 
-PSG PDF: *Preferences ▸ General ▸ Get beta updates* (`beta_updates`). PSG Academic PDF: *Get beta
+Pagewise: *Preferences ▸ General ▸ Get beta updates* (`beta_updates`). PSG Academic PDF: *Get beta
 updates* under *Check for updates*. Joining and leaving each ask for a second confirmation.
 Leaving never installs an older version: the copy stays on its beta until a newer stable release
 ships.

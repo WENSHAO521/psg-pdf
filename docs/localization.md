@@ -1,10 +1,10 @@
 # Interface language
 
-PSG PDF and PSG Academic PDF offer the same ten interface languages: English, 简体中文, 繁體中文,
+Pagewise and PSG Academic PDF offer the same ten interface languages: English, 简体中文, 繁體中文,
 한국어, 日本語, Deutsch, Français, Español, Português (Brasil) and Tiếng Việt. They are listed once,
 in the shared `psg-i18n` crate (`crates/i18n`, `LANGUAGES`), with the locale matching, plural
 rules, catalog format and checks both apps use. See [PSG's ten languages](#psgs-ten-languages).
-The rest of this page describes the PdfCraft engine catalogs PSG PDF builds on; of those, PSG PDF
+The rest of this page describes the PdfCraft engine catalogs Pagewise builds on; of those, Pagewise
 offers only the ten, in its language menu and in **Auto**. A language saved before this change
 that is not one of the ten keeps working, but is no longer offered.
 
@@ -105,7 +105,7 @@ The egui 0.37 migration pins craft-fonts `b076417b5880bd4154bd22f00695b1d28c6bea
 
 ## PSG's own interface strings
 
-craft-i18n carries PdfCraft's catalogs. Strings that only PSG PDF has, and every row the craft-i18n
+craft-i18n carries PdfCraft's catalogs. Strings that only Pagewise has, and every row the craft-i18n
 revision in `craft-i18n.rev` lacks for one of the ten languages, live in `i18n/psg/<code>.tsv`
 (same columns as craft-i18n) and are appended to the app catalog by `crates/ui-egui/build.rs`, so
 they need `CRAFT_I18N_DIR` like every other translation. PSG Academic PDF has its own catalogs in
@@ -132,14 +132,14 @@ they need `CRAFT_I18N_DIR` like every other translation. PSG Academic PDF has it
 - **Glossary.** `i18n/glossary.tsv` fixes the academic publishing terms (manuscript, template,
   typesetting, abstract, affiliation, corresponding author, citation, licence, compile…) in every
   language, and the names that are never translated (LaTeX, pdfLaTeX, Biber, latexmk, Pandoc, TeX
-  Live, ORCID, DOI, ISSN, PSG PDF, PSG Academic PDF).
+  Live, ORCID, DOI, ISSN, Pagewise, PSG Academic PDF).
 - **Checks.** These tests fail on a gap, so no language ships incomplete:
   - `psg-i18n`: locale matching, plurals, catalog parsing (columns, placeholders, duplicates) and
     the source scanner.
   - PSG Academic PDF (`cargo test -p psg-academic-pdf i18n`): every string its source, the shared
     widgets and the updater show has a row in all nine catalogs, no row is stale, every glossary
     term and protected name is used, and no sentence is left in English.
-  - PSG PDF (`psg_languages_are_complete` in `crates/ui-egui`, with `CRAFT_I18N_DIR` at the pinned
+  - Pagewise (`psg_languages_are_complete` in `crates/ui-egui`, with `CRAFT_I18N_DIR` at the pinned
     revision): every source string has a row in all nine languages. Set `PSG_I18N_GAPS_DIR=<dir>`
     to write each language's missing rows to `<dir>/<code>.tsv`.
   - `psg-desktop-ui` (`inter_draws_every_latin_translation`): Inter's three weights draw every
