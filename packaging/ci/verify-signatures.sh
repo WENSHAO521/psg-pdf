@@ -35,7 +35,9 @@ for product in "${products[@]}"; do
       [[ "$signed" == 1 ]] || echo "Windows: $name is not Authenticode-signed (no signing certificate)." >>"$summary"
       ;;
     macos-universal)
-      app="${CARGO_TARGET_DIR:-target}/macos-package/$product/$name.app"
+      # The bundle keeps its install name (bundle_name) when the display name changes.
+      bundle="$(cargo xtask products get "$product" bundle_name 2>/dev/null)"
+      app="${CARGO_TARGET_DIR:-target}/macos-package/$product/$bundle.app"
       codesign --verify --deep --strict --verbose=2 "$app"
       for dmg in "$UPLOAD/$product"/*.dmg; do codesign --verify --verbose=2 "$dmg" || [[ "$signed" == 0 ]]; done
       if [[ "$signed" == 1 ]]; then
