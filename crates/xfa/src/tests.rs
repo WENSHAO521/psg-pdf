@@ -8099,3 +8099,23 @@ fn xfa_line_without_width_is_vertical_and_without_height_is_horizontal() {
         lines[5]
     );
 }
+
+/// A signed form whose signature field names its type through an indirect object (`/FT 8 0 R`)
+/// is still signed, so it isn't laid out again, as when `/FT` is direct.
+#[test]
+fn a_signed_form_whose_field_type_is_indirect_is_not_dynamic() {
+    let bytes = crate::fixtures::saved_with_pages_shell_indirect_field_type();
+    let doc = pdfcraft_cos::Document::open(std::sync::Arc::new(bytes)).unwrap();
+    assert!(!crate::is_dynamic(&doc));
+    let direct = crate::fixtures::saved_with_pages_shell("required", false);
+    assert!(crate::is_dynamic(&pdfcraft_cos::Document::open(std::sync::Arc::new(direct)).unwrap()), "unsigned: laid out");
+}
+
+/// A packet nested deeper than `MAX_XML_DEPTH` isn't handed to the recursive XML parser to read
+/// its dynamic-render setting, so it asks for nothing.
+#[test]
+fn a_form_nested_past_the_depth_limit_does_not_ask_for_dynamic_rendering() {
+    let bytes = crate::fixtures::deeply_nested_saved_with_pages_shell(crate::MAX_XML_DEPTH + 10);
+    let doc = pdfcraft_cos::Document::open(std::sync::Arc::new(bytes)).unwrap();
+    assert!(!crate::is_dynamic(&doc));
+}

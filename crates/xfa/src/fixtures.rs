@@ -945,8 +945,31 @@ pub fn deep_saved_with_pages_shell(depth: usize) -> Vec<u8> {
     assemble(objs)
 }
 
+/// [`saved_with_pages_shell`]`("required", true)` whose signature box names its type through an
+/// indirect object (`/FT 8 0 R`, object 8 being `/Sig`).
+pub fn saved_with_pages_shell_indirect_field_type() -> Vec<u8> {
+    let mut objs = saved_with_pages_objects("required", true);
+    if let Some(sig) = objs.get_mut(5) {
+        *sig = String::from_utf8_lossy(sig).replacen("/FT /Sig", "/FT 8 0 R", 1).into_bytes();
+    }
+    objs.push(b"/Sig".to_vec());
+    assemble(objs)
+}
+
+/// [`saved_with_pages_shell`]`("required", false)` whose template holds `depth` subforms, each
+/// inside the last.
+pub fn deeply_nested_saved_with_pages_shell(depth: usize) -> Vec<u8> {
+    let nested = format!("{}{}", "<subform>".repeat(depth), "</subform>".repeat(depth));
+    assemble(saved_with_pages_objects_with("required", false, &nested))
+}
+
 /// The objects of [`saved_with_pages_shell`], in order (the signature box is object 6).
 fn saved_with_pages_objects(render: &str, signed: bool) -> Vec<Vec<u8>> {
+    saved_with_pages_objects_with(render, signed, "")
+}
+
+/// [`saved_with_pages_objects`] with `extra` added to the template's root subform.
+fn saved_with_pages_objects_with(render: &str, signed: bool, extra: &str) -> Vec<Vec<u8>> {
     let config = if render.is_empty() {
         String::new()
     } else {
@@ -963,6 +986,7 @@ fn saved_with_pages_objects(render: &str, signed: bool) -> Vec<Vec<u8>> {
  <pageSet><pageArea name="page"><contentArea x="0.5in" y="0.5in" w="7.5in" h="10in"/><medium short="8.5in" long="11in"/></pageArea></pageSet>
  <field name="name" w="3in" h="0.3in"><ui><textEdit/></ui></field>
  <field name="sign" w="3in" h="1in"><ui><signature/></ui></field>
+{extra}
 </subform>
 </template>
 </xdp:xdp>
