@@ -1,5 +1,5 @@
 //! The shared components. Each one reads the [`Palette`] of the product the app installed, so the
-//! same call draws a deep-blue control in PSG PDF and a purple one in PSG Academic PDF.
+//! same call draws a deep-blue control in Pagewise and a purple one in PSG Academic PDF.
 
 use egui::{Align, CornerRadius, Layout, Response, RichText, Sense, Stroke, StrokeKind, Ui, Vec2, vec2};
 use psg_brand::{Tone, radius, size, space, text};

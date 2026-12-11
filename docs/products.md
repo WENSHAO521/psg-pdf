@@ -1,8 +1,10 @@
 # PSG products
 
-PSG PDF is built from this Rust workspace on the PdfCraft engine in `crates/`, with its own
-installers, identity, updates and uninstaller. Until 0.18 it shipped together with PSG Academic PDF
-as the **PSG PDF Suite**, one package per platform; from 0.19.0 on the two shipped separately.
+Pagewise (頁衡), a Panorama Scholarly Group product, is built from this Rust workspace on the
+PdfCraft engine in `crates/`, with its own installers, identity, updates and uninstaller. It was
+called **PSG PDF** until December 2026 (see [renamed products](#renamed-products)). Until 0.18 it
+shipped together with PSG Academic PDF as the **PSG PDF Suite**, one package per platform; from
+0.19.0 on the two shipped separately.
 
 **PSG Academic PDF is retired** (2026-11). It is no longer built, packaged, install-tested or
 released, and copies already installed get no more updates: its in-app updater finds no newer
@@ -29,7 +31,7 @@ installs beside the old one instead of replacing it, a renamed Linux package doe
 old one, and the in-app updater stops finding releases under a new stem. Don't, unless the change
 comes with a migration like the one below.
 
-| | PSG PDF | PSG Academic PDF (retired, reserved) |
+| | Pagewise (product id `psg-pdf`) | PSG Academic PDF (retired, reserved) |
 |---|---|---|
 | Programs | `psg-pdf`, `pdfcraft-cli` | `psg-academic-pdf` |
 | App id (Linux, macOS bundle id) | `com.panoramascholarly.psgpdf` | `com.panoramascholarly.psgacademicpdf` |
@@ -46,7 +48,7 @@ with" and leaves the default program alone.
 
 ## Installers
 
-| Platform | Built by | PSG PDF gets |
+| Platform | Built by | Pagewise gets |
 |---|---|---|
 | Windows | `packaging/windows/package.ps1 -Product <id>` | a dual-scope MSI (per user or per machine) and a portable zip |
 | macOS | `packaging/macos/package.sh --product <id>` | a DMG with the one app and an Applications link |
@@ -57,19 +59,47 @@ in `PSGPDFData`.
 
 ## Updates
 
-PSG PDF publishes GitHub releases (stable `vX.Y.Z` from `main`, beta `vX.Y.Z-beta.N` from `beta`;
+Pagewise publishes GitHub releases (stable `vX.Y.Z` from `main`, beta `vX.Y.Z-beta.N` from `beta`;
 see [releasing.md](releasing.md)). The in-app updater (craft-update) only takes files whose name
 starts with its product's stem followed by a version (`psg-pdf-*`), and the AppImage carries the
 same zsync update pattern. Older releases also hold PSG Academic PDF's files under their own stem.
 Each release lists its files' checksums in `SHA256SUMS.txt` (which the updaters read) and per product in
 `SHA256SUMS-<product>.txt`.
 
+## Renamed products
+
+A product can take a new name without moving its installs. The name people read changes; every
+value an installed copy or its updater looks for keeps the old name. PSG PDF became Pagewise this
+way (December 2026):
+
+| Says **Pagewise** | Keeps **PSG PDF** / `psg-pdf` |
+|---|---|
+| window title, menus, About window, the interface's own text (頁衡 / 页衡 in Chinese) | settings, logs, recovery and cache folders (`PSG PDF`, `psgpdf`, `PSGPDFData`), the keychain entry for AI keys |
+| Windows: Programs and Features entry, Start menu and desktop shortcuts, "Open with", Default apps, Explorer menus | Windows: UpgradeCode, install folder `Panorama Scholarly Group\PSG PDF`, registry key `Software\PSG PDF`, ProgIDs `PSGPDF.*`, `psg-pdf.exe` |
+| macOS: menu bar and Dock name (`CFBundleName`, `CFBundleDisplayName`) | macOS: bundle id, the bundle's file name `PSG PDF.app` and its executable |
+| Linux: menu entry and AppStream name | Linux: package `psg-pdf`, app id, binaries |
+| release titles and notes, the website | release files `psg-pdf-*` (the update channel), the repository |
+
+How each platform takes the rename:
+
+- **Windows.** The MSI keeps its UpgradeCode, so an update is an ordinary major upgrade: the
+  `PSG PDF` entry, shortcuts and menus are removed and the `Pagewise` ones installed, in the same
+  folder. The desktop shortcut is kept or left out as before: the installer also looks for the old
+  `PSG PDF.lnk`. The in-app updater (craft-update's `install_name`, a PSG patch) still finds the
+  install by its folder and registry key, and accepts both names in Programs and Features.
+- **macOS.** The bundle keeps its file name, so the in-app updater replaces `PSG PDF.app` in place
+  and Launch Services sees the same app; the Dock and menu bar read Pagewise from `Info.plist`.
+- **Linux.** Nothing moves: the package, desktop file id and binaries are the same.
+
+Renaming one of the kept values needs its own migration (a transition release that publishes both
+file stems, moving the install folder, renaming the bundle) and is not done.
+
 ## Migrating from the suite
 
 Every suite release is below 0.19.0 (`legacy_suite.split_version`); every independent release is
 at or above it, so packaging rules can tell them apart by version.
 
-**Windows.** The new PSG PDF MSI keeps the suite's UpgradeCode, so installing it, or updating from
+**Windows.** The Pagewise (then PSG PDF) MSI keeps the suite's UpgradeCode, so installing it, or updating from
 the suite's own updater, replaces the suite like any upgrade: settings stay, and the suite's copy of
 PSG Academic PDF is removed with it.
 

@@ -1,4 +1,4 @@
-# The academic publishing glossary shared by PSG PDF and PSG Academic PDF. Read by psg_i18n::check::Glossary.
+# The academic publishing glossary shared by Pagewise and PSG Academic PDF. Read by psg_i18n::check::Glossary.
 # A row whose English uses the term (whole word, any case) must use this translation: alternatives are
 # separated by |, matched as a substring (so compounds and inflections count). = keeps a name as written.
 # An empty cell sets no rule. Placeholders such as {error} are values, not words, and are ignored.
@@ -16,6 +16,7 @@ TeX Live	=	=	=	=	=	=	=	=	=
 ORCID	=	=	=	=	=	=	=	=	=
 DOI	=	=	=	=	=	=	=	=	=
 ISSN	=	=	=	=	=	=	=	=	=
+Pagewise	页衡	頁衡	=	=	=	=	=	=	=
 PSG PDF	=	=	=	=	=	=	=	=	=
 PSG Academic PDF	=	=	=	=	=	=	=	=	=
 PdfCraft	=	=	=	=	=	=	=	=	=

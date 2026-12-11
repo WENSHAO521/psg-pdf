@@ -237,7 +237,21 @@ mod tests {
             "the MSI registers another name or publisher"
         );
         assert!(wxs.contains(&format!(r"App Paths\{}.exe", app.id)));
-        assert_eq!(app.former_names, ["PSG PDF Suite"]);
+        assert_eq!(app.former_names, ["PSG PDF", "PSG PDF Suite"]);
+    }
+
+    #[test]
+    fn the_rename_keeps_the_install_footprint() {
+        // Pagewise was PSG PDF: installed copies live in "PSG PDF" folders and bundles, so the
+        // updater must keep looking there (packaging/products.toml windows_folder, bundle_name).
+        let app = &crate::UPDATE_APP;
+        assert_eq!(app.name, "Pagewise");
+        assert_eq!(app.install_name(), "PSG PDF");
+        let wxs = include_str!("../../../../packaging/windows/psg-pdf.wxs");
+        assert!(wxs.contains(&format!(r#"<?define ProductFolder="{}" ?>"#, app.install_name())));
+        assert!(wxs.contains(&format!(r#"<?define ProductRegKey="Software\{}" ?>"#, app.install_name())));
+        let plist = include_str!("../../../../packaging/macos/Info.plist.in");
+        assert!(plist.contains(&format!("<key>CFBundleExecutable</key>\n  <string>{}</string>", app.install_name())));
     }
 
     /// An app with one open document holding a form, and with `dirty` an unsaved change to it.
@@ -356,7 +370,7 @@ mod tests {
         app.updates.updater.offer(craft_update::Release {
             tag: "v99.0.0".into(),
             version: craft_update::parse_version("99.0.0"),
-            name: "PSG PDF 99.0.0".into(),
+            name: "Pagewise 99.0.0".into(),
             html_url: "https://github.com/WENSHAO521/psg-pdf/releases/tag/v99.0.0".into(),
             ..Default::default()
         });

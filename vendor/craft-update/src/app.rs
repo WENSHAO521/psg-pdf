@@ -36,6 +36,12 @@ pub struct App {
     /// this must match the package or an MSI copy finds no record of itself and can't update.
     /// [`PUBLISHER`] unless the app says otherwise.
     pub publisher: &'static str,
+    /// PSG patch: the name its install footprint uses, when the app was renamed but its installs
+    /// were not: the Windows install folder and `SOFTWARE\<name>` key, the macOS `<name>.app`
+    /// bundle, the updater's own per-user folders and the portable `<Name>Data` folder. Those
+    /// can't move without breaking installed copies, so they keep the old name while [`App::name`]
+    /// is the one people read. `None`: [`App::name`].
+    pub install_name: Option<&'static str>,
 }
 
 /// The developer of every app in the storytold organisation.
@@ -60,7 +66,13 @@ impl App {
             app_id: None,
             update_key: None,
             publisher: PUBLISHER,
+            install_name: None,
         }
+    }
+
+    /// The name of its install footprint ([`App::install_name`], else [`App::name`]).
+    pub fn install_name(&self) -> &'static str {
+        self.install_name.unwrap_or(self.name)
     }
 
     /// macOS bundle id, Flatpak id and Linux desktop-file id: [`App::app_id`], else
@@ -87,9 +99,11 @@ impl App {
         std::iter::once(self.id).chain(self.former_ids.iter().copied())
     }
 
-    /// Display names this app's installers may have registered, current first.
+    /// Display names this app's installers may have registered, current first, then the install
+    /// name if it differs from them (PSG patch).
     pub fn names(&self) -> impl Iterator<Item = &'static str> + '_ {
-        std::iter::once(self.name).chain(self.former_names.iter().copied())
+        let install = self.install_name.filter(|n| *n != self.name && !self.former_names.contains(n));
+        std::iter::once(self.name).chain(self.former_names.iter().copied()).chain(install)
     }
 
     /// Looks up an app in the Craft App Suite catalog by its id.
@@ -110,5 +124,15 @@ mod tests {
         assert_eq!(pdf.names().collect::<Vec<_>>(), ["PdfCraft", "PrintCraft"]);
         assert_eq!(pdf.bundle_id(), "ai.storyteller.pdfcraft");
         assert_eq!(pdf.releases_url(), "https://github.com/storytold/pdfcraft/releases");
+        assert_eq!(pdf.install_name(), "PdfCraft");
+    }
+
+    #[test]
+    fn a_renamed_app_keeps_its_install_name() {
+        let app = App { install_name: Some("PSG PDF"), former_names: &["PSG PDF Suite"], ..App::new("psg-pdf", "Pagewise", "PDFs", "o/psg-pdf") };
+        assert_eq!(app.install_name(), "PSG PDF");
+        assert_eq!(app.names().collect::<Vec<_>>(), ["Pagewise", "PSG PDF Suite", "PSG PDF"]);
+        let listed = App { former_names: &["PSG PDF"], ..app };
+        assert_eq!(listed.names().collect::<Vec<_>>(), ["Pagewise", "PSG PDF"]);
     }
 }

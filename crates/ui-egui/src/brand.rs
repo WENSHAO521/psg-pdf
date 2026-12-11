@@ -1,18 +1,32 @@
-//! PSG PDF's name and identity, in one place. PSG PDF is Panorama Scholarly Group's edition of
-//! PdfCraft (MIT OR Apache-2.0); the PDF engine underneath is PdfCraft's, unchanged. The names,
-//! colours and release label come from the PSG design system (`psg-brand`, `docs/brand.md`),
-//! which PSG Academic PDF uses too.
+//! Pagewise's name and identity, in one place. Pagewise (頁衡), called PSG PDF until 2026-12, is
+//! Panorama Scholarly Group's edition of PdfCraft (MIT OR Apache-2.0); the PDF engine underneath
+//! is PdfCraft's, unchanged. The names, colours and release label come from the PSG design system
+//! (`psg-brand`, `docs/brand.md`), which PSG Academic PDF uses too.
 
 /// This product in the PSG design system.
 pub const PRODUCT: psg_brand::Product = psg_brand::Product::Pdf;
 /// The product name, in window titles, menus and the About dialog.
 pub const APP_NAME: &str = PRODUCT.name();
-/// The organisation that publishes PSG PDF.
+/// The name as the About window and the home card show it: "Pagewise", and in Chinese the logo
+/// lockup with the Chinese name ("Pagewise 頁衡"). A translation, so a build without a Chinese face
+/// (no `CRAFT_FONTS_DIR`) never has to draw 頁衡 in English.
+pub fn lockup() -> &'static str {
+    tl_ctx!("brand lockup", "Pagewise")
+}
+/// The name installs were registered under before the rename ("PSG PDF"). The install footprint
+/// keeps it: the Windows folder and registry key, the macOS bundle's file name and this crate's
+/// [`DATA_FOLDER`], so installed copies keep their settings and keep updating.
+pub const INSTALL_NAME: &str = match PRODUCT.former_name() {
+    Some(name) => name,
+    None => APP_NAME,
+};
+/// The organisation that publishes Pagewise.
 pub const PUBLISHER: &str = psg_brand::PUBLISHER;
-/// The folder name for settings, recovery, logs and caches, so PSG PDF never shares them with an
-/// installed PdfCraft. Never change it: installed copies keep their settings there.
+/// The folder name for settings, recovery, logs and caches, so Pagewise never shares them with an
+/// installed PdfCraft. It is still "PSG PDF", the name before the rename. Never change it:
+/// installed copies keep their settings there.
 pub const DATA_FOLDER: &str = "PSG PDF";
-/// The upstream project PSG PDF is based on (plain-text attribution, as its licence allows).
+/// The upstream project Pagewise is based on (plain-text attribution, as its licence allows).
 pub const BASED_ON: &str = "Based on PdfCraft by the ArtCraft team (MIT OR Apache-2.0).";
 
 /// What kind of release this build is (stable, beta or a development build).
@@ -20,7 +34,12 @@ pub fn release() -> psg_brand::Release {
     psg_brand::Release::of(pdfcraft_engine::build_info::VERSION)
 }
 
-/// The window title with no document open: "PSG PDF", or "PSG PDF Beta" in a beta build.
+/// The publisher line under the name, translated: "A Panorama Scholarly Group product".
+pub fn byline() -> &'static str {
+    tl!("A Panorama Scholarly Group product")
+}
+
+/// The window title with no document open: "Pagewise", or "Pagewise Beta" in a beta build.
 pub fn window_title() -> String {
     PRODUCT.window_title(pdfcraft_engine::build_info::VERSION)
 }

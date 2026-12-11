@@ -1,5 +1,5 @@
 name: Report a problem
-description: Something in PSG PDF doesn't work as it should.
+description: Something in Pagewise doesn't work as it should.
 labels: ["bug"]
 body:
   - type: markdown
@@ -12,7 +12,7 @@ body:
     attributes:
       label: Product
       options:
-        - PSG PDF
+        - Pagewise
         - The pdfcraft-cli command-line tool
     validations:
       required: true

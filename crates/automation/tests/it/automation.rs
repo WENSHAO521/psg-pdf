@@ -6404,7 +6404,7 @@ fn printing_through_tools() {
     let mut a = auto(&dir);
     let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
     assert!(ok(&mut a, "printers", json!({}))["printers"].is_array());
-    let none = ok(&mut a, "printer_options", json!({ "printer": "No_Such_Queue_PSG PDF" }));
+    let none = ok(&mut a, "printer_options", json!({ "printer": "No_Such_Queue_Pagewise" }));
     assert_eq!((none["count"].as_u64(), none["options"].as_array().map(Vec::len)), (Some(0), Some(0)));
     assert!(matches!(a.call("printer_options", &json!({})), Err(ToolError::InvalidArgs(_))));
     assert!(matches!(
@@ -6433,7 +6433,7 @@ fn printing_through_tools() {
 fn printer_papers_through_tools() {
     let dir = workdir("printer-papers");
     let mut a = auto(&dir);
-    let none = ok(&mut a, "printer_papers", json!({ "printer": "No_Such_Queue_PSG PDF" }));
+    let none = ok(&mut a, "printer_papers", json!({ "printer": "No_Such_Queue_Pagewise" }));
     assert_eq!((none["count"].as_u64(), none["papers"].as_array().map(Vec::len)), (Some(0), Some(0)));
     assert!(none["default"].is_null());
     assert!(matches!(a.call("printer_papers", &json!({})), Err(ToolError::InvalidArgs(_))));

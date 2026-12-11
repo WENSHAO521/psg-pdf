@@ -26,7 +26,7 @@ function Find-Msi([string] $Stem) {
   return $msi.FullName
 }
 $PdfMsi = Find-Msi 'psg-pdf'
-Write-Host "PSG PDF: $PdfMsi"
+Write-Host "Pagewise: $PdfMsi"
 
 function Step([string] $What) { Write-Host ''; Write-Host "==> $What" }
 function Invoke-Msi([string] $Verb, [string] $Msi, [string] $Name) {
@@ -73,14 +73,14 @@ function Assert-Gone([string] $Name, [string] $Exe, [string] $OldPath) {
   if ($OldPath -and (Test-Path -LiteralPath $OldPath)) { throw "$OldPath is still there" }
 }
 
-Step 'PSG PDF alone'
+Step 'Pagewise alone'
 Install $PdfMsi 'psg-pdf'
-$pdfExe = Assert-Installed 'PSG PDF' 'psg-pdf.exe' @('--version')
-if (Get-AppPath 'psg-academic-pdf.exe') { throw 'PSG PDF installed psg-academic-pdf.exe' }
+$pdfExe = Assert-Installed 'Pagewise' 'psg-pdf.exe' @('--version')
+if (Get-AppPath 'psg-academic-pdf.exe') { throw 'Pagewise installed psg-academic-pdf.exe' }
 
-Step 'Uninstalling PSG PDF'
+Step 'Uninstalling Pagewise'
 Uninstall $PdfMsi 'psg-pdf'
-Assert-Gone 'PSG PDF' 'psg-pdf.exe' $pdfExe
+Assert-Gone 'Pagewise' 'psg-pdf.exe' $pdfExe
 
 if ($SuiteMsi) {
   Step "Migrating from the PSG PDF Suite ($SuiteMsi)"
@@ -93,12 +93,14 @@ if ($SuiteMsi) {
   }
   # PSG PDF replaces the suite (major upgrade over the same UpgradeCode).
   Install $PdfMsi 'psg-pdf-over-suite'
-  if (@(Get-Entries 'PSG PDF Suite').Count -ne 0) { throw 'the suite is still installed after PSG PDF replaced it' }
+  if (@(Get-Entries 'PSG PDF Suite').Count -ne 0) { throw 'the suite is still installed after Pagewise replaced it' }
+  # Pagewise was PSG PDF: the upgrade renames the entry rather than leaving one under the old name.
+  if (@(Get-Entries 'PSG PDF').Count -ne 0) { throw "a 'PSG PDF' entry is left beside Pagewise" }
   if (Test-Path -LiteralPath $suiteAcademic) { throw "the suite's $suiteAcademic is still there" }
-  $pdfExe = Assert-Installed 'PSG PDF' 'psg-pdf.exe' @('--version')
+  $pdfExe = Assert-Installed 'Pagewise' 'psg-pdf.exe' @('--version')
   if (Get-AppPath 'psg-academic-pdf.exe') { throw "the suite's psg-academic-pdf.exe is still registered" }
   Uninstall $PdfMsi 'psg-pdf'
-  Assert-Gone 'PSG PDF' 'psg-pdf.exe' $pdfExe
+  Assert-Gone 'Pagewise' 'psg-pdf.exe' $pdfExe
 }
 
 Write-Host ''

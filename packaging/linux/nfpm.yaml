@@ -1,4 +1,4 @@
-# PSG PDF's .deb and .rpm packages (nfpm: https://nfpm.goreleaser.com). Run by package.sh, which
+# Pagewise's .deb and .rpm packages (nfpm: https://nfpm.goreleaser.com). Run by package.sh, which
 # stages the file tree, substitutes its path for ${STAGE} (nfpm doesn't expand env vars in `src`) and
 # exports VERSION, RELEASE and NFPM_ARCH.
 #
@@ -21,7 +21,7 @@ vendor: Panorama Scholarly Group
 homepage: https://github.com/WENSHAO521/psg-pdf
 license: MIT OR Apache-2.0
 description: |-
-  PSG PDF: an open-source, native PDF workbench to read, comment, fill and
+  Pagewise (formerly PSG PDF): an open-source, native PDF workbench to read, comment, fill and
   sign forms, organize, combine, split, edit, redact, protect and export PDFs.
   Includes pdfcraft-cli, a headless command runner and opt-in MCP server.
 
