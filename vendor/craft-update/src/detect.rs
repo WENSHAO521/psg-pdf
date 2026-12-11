@@ -241,7 +241,8 @@ pub mod windows {
     /// launcher chose the folder.
     fn install_dir(app: &App) -> Option<PathBuf> {
         [KEY_WOW64_64KEY, KEY_WOW64_32KEY].into_iter().find_map(|flags| {
-            let key = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(format!(r"SOFTWARE\{}", app.install_name()), KEY_READ | flags).ok()?;
+            let key =
+                RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(format!(r"SOFTWARE\{}", app.install_name()), KEY_READ | flags).ok()?;
             key.get_value::<String, _>("InstallDir").ok().filter(|d| !d.is_empty()).map(PathBuf::from)
         })
     }
