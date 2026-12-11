@@ -1,6 +1,6 @@
 [package]
 name = "psg-translate"
-description = "Pagewise document translation core: the Translation Provider interface, segments with stable ids, protected spans (DOI, URL, citations, formulas), caching keys, quality checks and a job runner; no network or OS access of its own"
+description = "Pagewise document translation core: the Translation Provider interface, segments with stable ids, protected spans (DOI, URL, citations, formulas), caching keys, quality checks, a job runner and an adapter for the AI assistant's providers; no network or OS access of its own"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,6 +10,8 @@ publish = false
 workspace = true
 
 [dependencies]
+psg-ai = { workspace = true }
+serde_json = { workspace = true }
 regex = { workspace = true }
 sha2 = "0.11"
 thiserror = { workspace = true }

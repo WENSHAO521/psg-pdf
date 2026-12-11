@@ -16,7 +16,8 @@ provider must do and how privacy is enforced. What is available to users today i
 | Quality checks: empty, untranslated, lost or repeated protected spans, changed numbers | In `psg-translate`, tested |
 | Job runner: batching to provider limits, retries on transient errors, cancelling | In `psg-translate`, tested |
 | Mock provider | For tests only; never offered to users |
-| Real providers (DeepL, Google, Azure, OpenAI-compatible, Gemini, DeepSeek, Baidu, Youdao, LibreTranslate, Ollama, local models) | Not connected. The AI assistant's article translation (#75) still uses `psg-ai` directly |
+| AI services the person set up for the assistant (`psg-ai` profiles: OpenAI and OpenAI-compatible such as DeepSeek, Anthropic, Gemini, Azure OpenAI, Ollama and other local servers) | `psg_translate::ai::AiProvider`, tested with a fake transport. Not yet offered in the interface |
+| Dedicated translation APIs (DeepL, Google Cloud Translation, Azure Translator, Baidu, Youdao, LibreTranslate) and offline models | Not connected |
 | Interface, automation tool, parity entry | Not yet: the crate has no user-facing feature on its own |
 
 ## The interface
@@ -34,6 +35,17 @@ A provider implements `psg_translate::Provider`:
 The crate opens no sockets. A provider that calls a service gets its HTTP transport from the
 app, as `psg-ai` does, so the headless batch path keeps its promise of never reaching the
 network unless given a transport.
+
+## The AI-service adapter
+
+`AiProvider` wraps a `psg-ai` profile and its key. Each batch is one chat request: the system
+message holds only the instruction, and the texts go in the user message as a JSON array, with
+the model told to answer with an array of the same length. A reply that is not such an array, or
+has the wrong length, is an error rather than a guess. Rate limits (429), timeouts (408), server
+errors (5xx) and network failures are retried; other errors are not. A profile on this computer
+(`localhost`, `127.*`) counts as on-device and needs no consent; any other address is remote.
+The provider id includes the preset and the server, so two services never share cached text.
+General models publish no language list, so their languages are reported as unverified.
 
 ## Privacy
 

@@ -94,7 +94,7 @@ pub const TABLE: &[(&str, Class)] = &[
     ("psg-desktop-ui", Class::Layer(7)),
     // The bring-your-own AI provider: presets, profiles, requests, keys (no workspace deps)
     ("psg-ai", Class::Layer(4)),
-    // Pagewise Translate: providers, segments, protected spans, jobs (no workspace deps)
+    // Pagewise Translate: providers, segments, protected spans, jobs (uses psg-ai sideways)
     ("psg-translate", Class::Layer(4)),
     // L8 apps + tooling
     ("psg-pdf", Class::Exempt),
@@ -119,6 +119,8 @@ pub const SIDEWAYS: &[(&str, &str)] = &[
     ("ui-egui", "platform"),
     ("ui-egui", "psg-desktop-ui"),
     ("automation", "platform"),
+    // Translation can use the AI assistant's providers; psg-ai never depends back.
+    ("psg-translate", "psg-ai"),
 ];
 
 /// External crates that constitute a UI toolkit / windowing dependency (prefix match with `*`).

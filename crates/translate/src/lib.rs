@@ -19,6 +19,7 @@
 //!   text).
 //! - [`job`]: runs a list of segments through a provider: batching, cache, cancelling, retries.
 //! - [`mock`]: a deterministic provider for tests; no test here needs a network or a paid API.
+//! - [`ai`]: translation through an AI service the person set up for the assistant.
 //!
 //! Document text is data to translate, never instructions: it is only ever placed in the text
 //! fields of a [`Batch`], and providers built on chat models must keep it out of their system
@@ -26,6 +27,7 @@
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+pub mod ai;
 pub mod cache;
 pub mod job;
 pub mod lang;
