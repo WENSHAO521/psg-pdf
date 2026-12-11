@@ -4308,3 +4308,22 @@ fn an_unattached_alphabetic_mark_reads_with_the_glyphs_at_its_place() {
     let text = layout(v).plain_text();
     assert_eq!(text, "שלום\u{345}ab");
 }
+
+/// #3172's covered-blank pass is bounded: one very wide glyph puts every ink glyph before a blank within its reach, so
+/// a line of many blanks used to cost blanks x glyphs. The pass now shares the sweep's per-glyph budget.
+#[test]
+fn covered_blank_scans_stay_linear_beside_one_very_wide_glyph() {
+    let n = 4_000;
+    let mut v = Vec::new();
+    for k in 0..n {
+        let x = k as f32 * 12.0;
+        v.push(tall("a", x, 6.0, x + 6.0, 28.0));
+        v.push(tall(" ", x + 6.0, 6.0, x + 12.0, 28.0));
+    }
+    // Another run, drawn after the line: one glyph as wide as all of it.
+    v.push(tall("W", 0.0, 3.0, 2.0 * n as f32 * 6.0, 34.0));
+    super::order::BLANK_SCAN_STEPS.with(|c| c.set(0));
+    let _ = layout(v);
+    let steps = super::order::BLANK_SCAN_STEPS.with(std::cell::Cell::get);
+    assert!(steps <= 16 * (2 * n + 1), "{steps} ink glyphs looked at for {n} blanks");
+}
