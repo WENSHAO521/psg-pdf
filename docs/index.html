@@ -187,6 +187,11 @@ footer .fine { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-cont
   :lang(zh-Hant) .hero h1 { font-size: 40px; }
   footer .col, footer .col:first-of-type { grid-column: 1 / -1; }
 }
+@media (max-width: 400px) {
+  .top .wrap { gap: 8px; padding-inline: 16px; }
+  .mark > span { display: none; }
+  .tools { gap: 6px; }
+}
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
