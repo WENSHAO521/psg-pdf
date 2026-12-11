@@ -43,7 +43,7 @@ open-source project they are based on. These notes come from it and describe the
 PDF's interface in depth; they keep PdfCraft's name where they describe its design and history.
 
 - [Architecture](architecture.md), [MCP conventions](mcp.md), [page display](page-display.md)
-- Status: [gaps](gaps.md), [roadmap](roadmap.md), [feature parity](target-app-parity.md),
+- Status: [Pagewise roadmap](pagewise-roadmap.md), [upstream integration](upstream-integration.md), [gaps](gaps.md), [roadmap](roadmap.md), [feature parity](target-app-parity.md),
   [UI parity](ui-parity.md), [file formats](file-format-parity.md),
   [PDF specification](pdf-spec-parity.md), [localization](localization-parity.md),
   [hardware](hardware-parity.md)
