@@ -68,14 +68,27 @@ embedded once (`psg_desktop_ui::fonts`).
 Chosen by the owner on 2026-12-11 from three studied directions (grid, ink frame, paper). The
 chrome recedes so the pages are what you see:
 
-- **Tab strip** on top (window controls, Home, document tabs), in paper.
-- **Mode bar**: the menus at the left, the modes **centred** as a row of pills with icons
-  (`widgets::mode_pill`; the active one is an ink pill, a paper one in the dark theme), search and
-  the document actions at the right. A window too narrow for the row folds the modes into one menu.
+- **Tab strip** on top (window controls, Home, document tabs, Open), in paper, with the command
+  search field at its right end beside help, theme and Preferences.
+- **Mode bar**: the menus at the left, the workspaces **centred** as a row of pills with icons
+  (`widgets::mode_pill`; the active one is an ink pill, a paper one in the dark theme), the
+  document actions at the right. The workspaces (`chrome::WORKSPACES`) are Read, All tools, Edit,
+  Organize, Convert, E-Sign, Protect and Publish; Organize, Protect and Publish are tool panels of
+  All tools named as workspaces. A bar too narrow for every name keeps the current one's name and
+  shows the others as icons; narrower still, the workspaces fold into one menu.
 - **Desk**: below the bars everything lies on the canvas colour. The Tools and Inspector panels
   and the navigation rail are sheets floating on it (`side_panels::floating_sheet`: radius
-  `radius::SHEET`, a hairline, a soft shadow, a 10 px margin), and the quick tools bar floats over
-  the page.
+  `radius::SHEET`, a soft shadow, a 10 px margin), and the quick tools bar floats over the page.
+- **Status bar** at the foot (`chrome::status_bar`): view history, the page field with the page
+  count, whether the document is saved, and zoom, fit, rotation and page display, each group a card
+  centred on the desk. The rail keeps only the panel buttons and where it docks.
+- **No hairlines.** Areas are told apart by colour, radius and shadow, never by a thin line:
+  egui's panel separators are hidden (`side_panels::hide_dividers`, which keeps their width so the
+  layout doesn't move), and panels, cards and bars draw no outline. Lines stay where they mean
+  something inside content (a list's rules, a field's box).
+- **Home**: the welcome and a headline centred over a drop zone holding Open file, a row of quick
+  actions (Create, Combine, Export, Fill & Sign, Scan & OCR), then Recent, the recommended tools
+  and the rest.
 
 ## Behaviour both products share
 

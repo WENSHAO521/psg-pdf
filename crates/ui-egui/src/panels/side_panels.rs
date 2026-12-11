@@ -342,6 +342,7 @@ impl PaneContent<Pane> for Content<'_> {
     }
 
     fn body(&mut self, ui: &mut egui::Ui, pane: &Pane) {
+        restore_dividers(ui);
         match pane {
             Pane::Tools => crate::panels::left_panel(self.app, ui),
             Pane::Side => {
@@ -461,10 +462,37 @@ pub(crate) fn floating_sheet(ctx: &egui::Context, t: &crate::theme::Tokens) -> e
     }
     egui::Frame::NONE
         .fill(t.panel)
-        .stroke(egui::Stroke::new(1.0, t.border))
+        // No outline: the sheet stands off the desk by its colour and shadow. The stroke keeps its
+        // width (in `FLOATING_SPAN`) so the layout doesn't move.
+        .stroke(egui::Stroke::new(1.0, egui::Color32::TRANSPARENT))
         .corner_radius(egui::CornerRadius::same(psg_brand::radius::SHEET))
         .outer_margin(egui::Margin::same(SHEET_MARGIN))
         .shadow(egui::Shadow { offset: [0, 6], blur: 22, spread: 0, color: t.page_shadow.gamma_multiply(0.6) })
+}
+
+/// Where [`show`] keeps the divider stroke it hides, for [`restore_dividers`].
+fn divider_key() -> egui::Id {
+    egui::Id::unique("pagewise-divider-stroke")
+}
+
+/// Puts back, inside a panel or the rail, the divider stroke [`show`] hid around them, so
+/// separators within a panel's own content still draw.
+pub(crate) fn restore_dividers(ui: &mut egui::Ui) {
+    if let Some(stroke) = ui.data(|d| d.get_temp::<egui::Stroke>(divider_key())) {
+        ui.style_mut().visuals.widgets.noninteractive.bg_stroke = stroke;
+    }
+}
+
+/// The Pagewise "paper" frame draws no hairlines between areas: egui's separator line at each
+/// bar's and panel's inner edge (and under a pane's header) is drawn in the parent's divider
+/// stroke, which this makes transparent, keeping its width so the layout is the same. Returns the
+/// stroke for the caller to put back once the bars and panels are drawn; inside them
+/// [`restore_dividers`] puts it back for their own separators.
+pub(crate) fn hide_dividers(ui: &mut egui::Ui) -> egui::Stroke {
+    let stroke = ui.style().visuals.widgets.noninteractive.bg_stroke;
+    ui.data_mut(|d| d.insert_temp(divider_key(), stroke));
+    ui.style_mut().visuals.widgets.noninteractive.bg_stroke.color = egui::Color32::TRANSPARENT;
+    stroke
 }
 
 /// Draws the rail and the open panes. Call after the top bars and before the central panel.

@@ -244,7 +244,7 @@ pub const fn surfaces(dark: bool) -> Surfaces {
     // paper-toned and quiet so the pages, and the vermilion accent, are what stands out.
     if dark {
         Surfaces {
-            titlebar: [0x10, 0x12, 0x17],
+            titlebar: [0x16, 0x19, 0x20],
             chrome: [0x16, 0x19, 0x20],
             panel: neutral::DARK_PANEL,
             canvas: neutral::DARK_CANVAS,

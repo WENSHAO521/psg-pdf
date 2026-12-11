@@ -659,7 +659,8 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, page_left: Option<f32>, ui
         } else {
             egui::Frame::new()
                 .fill(t.card)
-                .stroke(egui::Stroke::new(1.0, t.border))
+                // No outline (the "paper" frame draws no hairlines); the width keeps the bar's size.
+                .stroke(egui::Stroke::new(1.0, Color32::TRANSPARENT))
                 .corner_radius(CornerRadius::same(12))
                 .shadow(egui::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(if t.dark() { 100 } else { 28 }) })
                 .inner_margin(6)

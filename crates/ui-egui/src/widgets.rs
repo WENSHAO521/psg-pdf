@@ -221,8 +221,10 @@ pub const MODE_PILL_GAP: f32 = 2.0;
 
 /// One of the mode bar's modes, as a pill with an icon (the Pagewise "paper" frame): the active
 /// mode is filled with ink in the light theme and paper in the dark one, its icon in vermilion,
-/// so the current mode reads at a glance without a second accent colour in the bar.
-pub fn mode_pill(ui: &mut egui::Ui, icon: &str, label: &str, active: bool) -> Response {
+/// so the current mode reads at a glance without a second accent colour in the bar. Without
+/// `show_label` (a bar too narrow for every name) the pill is its icon alone, named by its tooltip
+/// and for assistive tech.
+pub fn mode_pill(ui: &mut egui::Ui, icon: &str, label: &str, active: bool, show_label: bool) -> Response {
     let t = Tokens::get(ui.ctx());
     let font = if active { theme::semibold(MODE_TAB_SIZE) } else { theme::medium(MODE_TAB_SIZE) };
     let rgb = |[r, g, b]: psg_brand::Rgb| Color32::from_rgb(r, g, b);
@@ -234,7 +236,7 @@ pub fn mode_pill(ui: &mut egui::Ui, icon: &str, label: &str, active: bool) -> Re
     };
     let galley = crate::bidi::layout_ui(ui, label.to_owned(), font, text);
     // Keep in step with `mode_pill_width`.
-    let (rect, resp) = ui.allocate_exact_size(vec2(mode_pill_width(ui, label), MODE_TAB_HEIGHT), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(mode_pill_width(ui, label, show_label), MODE_TAB_HEIGHT), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), active, label));
     let press = theme::Press::track(ui, &resp);
     let well = Rect::from_center_size(rect.center(), vec2(rect.width(), MODE_PILL_HEIGHT));
@@ -244,6 +246,10 @@ pub fn mode_pill(ui: &mut egui::Ui, icon: &str, label: &str, active: bool) -> Re
         press.wash(ui, well, 9, false);
     }
     let body = well.translate(press.offset());
+    if !show_label {
+        crate::icons::paint(ui, Rect::from_center_size(body.center(), egui::Vec2::splat(16.0)), icon, 16.0, glyph);
+        return theme::hand(resp).on_hover_text(label);
+    }
     let icon_rect = Rect::from_center_size(egui::pos2(body.left() + 14.0 + 8.0, body.center().y), egui::Vec2::splat(16.0));
     crate::icons::paint(ui, icon_rect, icon, 16.0, glyph);
     let text_pos = egui::pos2(icon_rect.right() + 7.0, body.center().y - galley.size().y / 2.0);
@@ -251,8 +257,12 @@ pub fn mode_pill(ui: &mut egui::Ui, icon: &str, label: &str, active: bool) -> Re
     theme::hand(resp)
 }
 
-/// Width [`mode_pill`] takes for `label`: padding, the icon, the gap and the (semibold) label.
-pub fn mode_pill_width(ui: &egui::Ui, label: &str) -> f32 {
+/// Width [`mode_pill`] takes for `label`: padding, the icon, the gap and the (semibold) label, or
+/// the padding and the icon alone without `show_label`.
+pub fn mode_pill_width(ui: &egui::Ui, label: &str, show_label: bool) -> f32 {
+    if !show_label {
+        return 14.0 + 16.0 + 14.0;
+    }
     let t = Tokens::get(ui.ctx());
     let w = ui.fonts_mut(|f| f.layout_no_wrap(label.to_owned(), theme::semibold(MODE_TAB_SIZE), t.text).size().x);
     (14.0 + 16.0 + 7.0 + w + 14.0).ceil()
