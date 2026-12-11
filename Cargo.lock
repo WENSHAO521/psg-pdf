@@ -5371,6 +5371,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "psg-translate"
+version = "0.20.3"
+dependencies = [
+ "log",
+ "regex",
+ "sha2 0.11.1",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "pxfm"
 version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"

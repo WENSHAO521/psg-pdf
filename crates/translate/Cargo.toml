@@ -1,0 +1,16 @@
+[package]
+name = "psg-translate"
+description = "Pagewise document translation core: the Translation Provider interface, segments with stable ids, protected spans (DOI, URL, citations, formulas), caching keys, quality checks and a job runner; no network or OS access of its own"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+regex = { workspace = true }
+sha2 = "0.11"
+thiserror = { workspace = true }
+log = { workspace = true }
