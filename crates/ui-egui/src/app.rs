@@ -867,6 +867,10 @@ impl PdfCraftApp {
         if self.draws_window_frame() {
             window_controls::resize_edges(&ctx);
         }
+        // No hairlines between the bars and panels (`side_panels::hide_dividers`); put back below.
+        let dividers = side_panels::hide_dividers(ui);
+        // The ground those hidden lines' room shows: the bars' paper, not the clear colour.
+        ui.painter().rect_filled(ui.max_rect(), 0.0, theme::Tokens::get(&ctx).chrome);
         chrome::tab_strip(self, ui);
         // A document can hide the toolbars, the menu and the panels around it in its tab (ISO
         // 32000-2 Table 147); the tab strip stays, and F8 brings the rest back (`viewer_prefs`).
@@ -884,6 +888,7 @@ impl PdfCraftApp {
             // The OCR Verify screen takes the document area (its four panes) under the window's
             // tabs, menus and toolbar, which stay (#6485); the palette, dialogs and notices
             // still show above it.
+            ui.style_mut().visuals.widgets.noninteractive.bg_stroke = dividers;
             workflows::ocr_verify::show(self, ui);
             palette::show(self, &ctx);
             dialogs::show(self, &ctx);
@@ -900,10 +905,17 @@ impl PdfCraftApp {
         if self.all_tools_full && self.all_tools_tab != self.shown_tab() {
             self.all_tools_full = false;
         }
+        let t = theme::Tokens::get(&ctx);
+        // The desk under everything below the bars: the side panels float on it as sheets with a
+        // margin around them (the Pagewise "paper" frame), so the gaps show the same ground as the
+        // page area.
+        ui.painter().rect_filled(ui.available_rect_before_wrap(), 0.0, t.pasteboard);
         if !hidden.window_ui {
+            // Under the panels, across the window, as the "paper" frame's mockups place it.
+            chrome::status_bar(self, ui);
             side_panels::show(self, ui);
         }
-        let t = theme::Tokens::get(&ctx);
+        ui.style_mut().visuals.widgets.noninteractive.bg_stroke = dividers;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.pasteboard)).show(ui, |ui| {
             if self.mode == Mode::AllTools && self.all_tools_full && !hidden.window_ui {
                 all_tools_ui::show(self, ui);

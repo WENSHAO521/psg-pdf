@@ -189,6 +189,8 @@ fn open(pdf: Vec<u8>, zoom: &'static str, left_open: bool) -> Harness<'static, P
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("test.pdf", None, pdf).unwrap();
         if !left_open {
             app.set_option("left", "closed").unwrap();

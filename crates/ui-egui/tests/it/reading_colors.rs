@@ -117,7 +117,12 @@ fn reading_presets_follow_appearance_and_do_not_change_the_interface_theme() {
     let theme = h.state().theme_preference;
     let appearance = h.get_by_label("Light theme").rect();
     let preset = h.get_by(|n| n.role() == Role::Button && n.label().as_deref() == Some("White on black")).rect();
-    let documents = h.get_by_label("Documents and view").rect();
+    // The card's title, not the side list's row of the same name.
+    let documents = h
+        .get_by(|n| {
+            n.role() != Role::Button && (n.label().as_deref() == Some("Documents and view") || n.value().as_deref() == Some("Documents and view"))
+        })
+        .rect();
     assert!(appearance.bottom() < preset.top() && preset.bottom() < documents.top());
     for (label, expected) in [
         ("White on black", ReadingColors::WHITE_ON_BLACK),

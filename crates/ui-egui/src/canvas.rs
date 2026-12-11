@@ -3268,6 +3268,8 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
     let keys = app.page_keys;
     let organize_zoom = app.organize_zoom;
     let invert_middle = app.invert_middle_drag;
+    let bar_shown = !app.hotbar_hidden() && !app.views.get(index).is_some_and(|v| v.interface.hidden.toolbar);
+    let strip_h = app.hotbar.strip_height();
     let view = &mut app.views[index];
     if view.organize {
         // One remembered grid size for every document, kept in the settings.
@@ -3277,6 +3279,14 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
         return;
     }
 
+    // The default quick tools bar stands in a strip of its own above the pages (the Pagewise
+    // "paper" frame), shown when the bar is (as below).
+    let strip = if bar_shown && strip_h > 0.0 {
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), strip_h), egui::Sense::hover());
+        Some(rect)
+    } else {
+        None
+    };
     let avail = ui.available_rect_before_wrap();
     view.viewport_w = avail.width();
     view.viewport_h = avail.height();
@@ -3613,6 +3623,7 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
         form,
         generation,
         avail,
+        strip,
     };
     apply_frame_requests(app, index, ui, requests);
 }
@@ -3642,6 +3653,8 @@ struct FrameRequests {
     form: Arc<Vec<pdfcraft_engine::FormField>>,
     generation: u64,
     avail: Rect,
+    /// The strip above the pages kept for the default quick tools bar, if any.
+    strip: Option<Rect>,
 }
 
 /// Opens the dialogs and runs the app commands the frame asked for.
@@ -3668,6 +3681,7 @@ fn apply_frame_requests(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui, 
         form,
         generation,
         avail,
+        strip,
     } = requests;
     if let Some((page, at)) = app.views[index].comments.attach_at.take() {
         app.attach_file_comment(page, at);
@@ -3882,7 +3896,7 @@ fn apply_frame_requests(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui, 
     if !app.hotbar_hidden() && !app.views.get(index).is_some_and(|v| v.interface.hidden.toolbar) {
         // The page nearest the left edge, whose margin the bar sits in.
         let page_left = app.views[index].screen_rects.iter().map(|(_, r)| r.left()).reduce(f32::min);
-        quick_bar(app, avail, page_left, ui);
+        quick_bar(app, avail, strip, page_left, ui);
     }
     if let Some((source, file, destination)) = remote_open {
         app.open_remote_link(source, file, destination);

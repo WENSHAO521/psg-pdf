@@ -8,7 +8,7 @@ use crate::canvas::{Fit, PageLayout, ViewDefaults};
 use crate::motion::AnimationEffects;
 use crate::scroll_speed::ScrollSpeed;
 use crate::side_panels::ToolsSide;
-use crate::theme::{self, ThemeKind, Tokens};
+use crate::theme::{self, Tokens};
 use crate::units::Unit;
 use crate::widgets::{self, icons};
 
@@ -148,12 +148,13 @@ pub fn preference_card<R>(
     ctx: &mut PrefSearchContext,
     content: impl FnOnce(&mut egui::Ui, &mut PrefSearchContext) -> R,
 ) -> R {
-    let card_fill = if t.kind == ThemeKind::Light { Color32::from_rgb(0xF7, 0xF8, 0xFA) } else { Color32::from_rgb(0x24, 0x24, 0x28) };
-    egui::Frame::new()
-        .fill(card_fill)
-        .stroke(Stroke::new(1.0, t.border))
-        .corner_radius(CornerRadius::same(8))
-        .inner_margin(Margin::symmetric(14, 12))
+    // A card in the panel colour without an outline (the Pagewise "paper" frame has no hairlines).
+    let section = ctx.next_section;
+    ctx.next_section = section.saturating_add(1);
+    let shown = egui::Frame::new()
+        .fill(t.panel)
+        .corner_radius(CornerRadius::same(psg_brand::radius::SHEET))
+        .inner_margin(Margin::symmetric(16, 14))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
@@ -165,8 +166,62 @@ pub fn preference_card<R>(
             });
             ui.add_space(8.0);
             content(ui, ctx)
-        })
-        .inner
+        });
+    let rect = shown.response.rect;
+    if ctx.nav_target == Some(section) {
+        shown.response.scroll_to_me(Some(egui::Align::TOP));
+        ctx.nav_target = None;
+    }
+    // The card the scroll's top edge (plus a little) falls in is the current section.
+    let line = ui.clip_rect().top() + 24.0;
+    if ctx.nav_current.is_none() && rect.bottom() > line {
+        ctx.nav_current = Some(section);
+    }
+    shown.inner
+}
+
+/// The Preferences sections, in the order of their cards: icon and (translated) title.
+pub(crate) fn sections() -> [(&'static str, &'static str); 7] {
+    [
+        ("settings", tl!("General & Interface")),
+        ("sun", tl_ctx!("theme", "Appearance")),
+        ("file-text", tl!("Documents and view")),
+        ("message-square-text", tl!("Comment")),
+        ("pen-tool", tl!("Fill & Sign")),
+        ("code-xml", "JavaScript"),
+        ("sparkles", tl!("AI assistant")),
+    ]
+}
+
+/// The side list of the Preferences dialog (the Pagewise "paper" frame's settings page): one row
+/// per section, the one in view marked as an ink pill; a click scrolls its card to the top.
+pub(crate) fn preferences_nav(ui: &mut egui::Ui, t: &Tokens) {
+    let target_id = egui::Id::unique("pdfcraft_pref_nav_target");
+    let current_id = egui::Id::unique("pdfcraft_pref_nav_current");
+    let current: usize = ui.data(|d| d.get_temp(current_id)).unwrap_or(0);
+    ui.spacing_mut().item_spacing.y = 2.0;
+    for (i, (icon, title)) in sections().into_iter().enumerate() {
+        let active = i == current;
+        let font = if active { theme::semibold(13.5) } else { theme::regular(13.5) };
+        let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, title));
+        let rgb = |[r, g, b]: psg_brand::Rgb| Color32::from_rgb(r, g, b);
+        let (fill, text, glyph) = match (active, t.dark()) {
+            (true, false) => (rgb(psg_brand::INK), rgb(psg_brand::PAPER), Color32::from_rgb(0xf0, 0x7a, 0x63)),
+            (true, true) => (rgb(psg_brand::PAPER), rgb(psg_brand::INK), t.accent),
+            (false, _) => (if resp.hovered() { t.hover } else { Color32::TRANSPARENT }, t.text, t.icon),
+        };
+        ui.painter().rect_filled(rect, CornerRadius::same(9), fill);
+        let icon_rect = Rect::from_center_size(pos2(rect.left() + 12.0 + 8.0, rect.center().y), vec2(16.0, 16.0));
+        crate::icons::paint(ui, icon_rect, icon, 16.0, glyph);
+        ui.painter().text(pos2(icon_rect.right() + 10.0, rect.center().y), egui::Align2::LEFT_CENTER, title, font, text);
+        if theme::hand(resp).clicked() {
+            ui.data_mut(|d| {
+                d.insert_temp(target_id, i);
+                d.insert_temp(current_id, i);
+            });
+        }
+    }
 }
 
 /// Folds a character for case-insensitive search, folding dotted/dotless i variants
@@ -296,11 +351,17 @@ pub(crate) struct PrefSearchContext<'a> {
     pub total_matches: usize,
     pub first_match_scrolled: bool,
     pub should_scroll: bool,
+    /// The section the side list asked to show, scrolled to the top once its card is laid out.
+    pub nav_target: Option<usize>,
+    /// The section whose card is at the top of the scroll this frame (the side list marks it).
+    pub nav_current: Option<usize>,
+    /// The index the next [`preference_card`] has in [`SECTIONS`].
+    next_section: usize,
 }
 
 impl<'a> PrefSearchContext<'a> {
     pub fn new(query: &'a str, should_scroll: bool) -> Self {
-        Self { query, total_matches: 0, first_match_scrolled: false, should_scroll }
+        Self { query, total_matches: 0, first_match_scrolled: false, should_scroll, nav_target: None, nav_current: None, next_section: 0 }
     }
 
     pub fn scroll_if_first_match(&mut self, resp: &egui::Response, count: usize) {
@@ -501,6 +562,9 @@ pub(crate) fn preferences_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
 
     let should_scroll = !query.trim().is_empty() && query != last_scrolled_query;
     let mut ctx = PrefSearchContext::new(&query, should_scroll);
+    let target_id = egui::Id::unique("pdfcraft_pref_nav_target");
+    ctx.nav_target = ui.data_mut(|d| d.remove_temp::<usize>(target_id));
+    let asked = ctx.nav_target;
 
     // Card 1: General & Interface
     let title1 = tl!("General & Interface");
@@ -550,6 +614,16 @@ pub(crate) fn preferences_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
     });
     ui.add_space(12.0);
 
+    // The side list marks the card in view, except on the frame a click scrolls to another.
+    if asked.is_none()
+        && let Some(current) = ctx.nav_current
+    {
+        let current_id = egui::Id::unique("pdfcraft_pref_nav_current");
+        if ui.data(|d| d.get_temp::<usize>(current_id)) != Some(current) {
+            ui.data_mut(|d| d.insert_temp(current_id, current));
+            ui.ctx().request_repaint();
+        }
+    }
     if ctx.first_match_scrolled {
         ui.data_mut(|d| d.insert_temp(last_scrolled_id, query.clone()));
     } else if query.trim().is_empty() {

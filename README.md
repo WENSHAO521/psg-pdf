@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/WENSHAO521/psg-pdf/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/WENSHAO521/psg-pdf?label=release&amp;color=1e4384&amp;style=flat-square"></a>
+  <a href="https://github.com/WENSHAO521/psg-pdf/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/WENSHAO521/psg-pdf?label=release&amp;color=c8381f&amp;style=flat-square"></a>
   <a href="https://github.com/WENSHAO521/psg-pdf/releases"><img alt="Latest beta" src="https://img.shields.io/github/v/release/WENSHAO521/psg-pdf?include_prereleases&amp;label=beta&amp;color=5b2a78&amp;style=flat-square"></a>
-  <img alt="Windows, macOS and Linux" src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-desktop-1e4384?style=flat-square">
+  <img alt="Windows, macOS and Linux" src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-desktop-c8381f?style=flat-square">
   <img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-5b2a78?style=flat-square">
 </p>
 

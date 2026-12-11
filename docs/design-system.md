@@ -18,11 +18,13 @@ spacing step, font file and size from these two crates. Only the accent differs.
 
 ## Colour
 
-- **Accent**: Pagewise deep blue `#1E4384`, PSG Academic PDF academic purple `#5B2A78` (dark
-  theme `#4472C4` / `#9A55C0`). Primary buttons, focus rings, the selected navigation entry,
-  links, progress.
+- **Accent**: Pagewise vermilion `#C8381F` in both themes (accent text `#A8321C` light,
+  `#F2846D` dark), PSG Academic PDF academic purple `#5B2A78` (dark theme `#9A55C0`). Primary
+  buttons, focus rings, the active tool, links, progress. The selected *mode* is not accent but
+  ink: an ink pill in the light theme, a paper pill in the dark one, with a vermilion icon.
 - **Neutrals** (`psg_brand::surfaces`): titlebar, chrome, panel, canvas, card, border, divider,
-  text, muted text, faint text, icon, hover, pressed, field — identical in both products.
+  text, muted text, faint text, icon, hover, pressed, field — identical in both products. Warm
+  paper (`#F2EEE5`) and ink (`#1B1F27`) from the Pagewise brand.
 - **Tones** (`psg_brand::Tone`): Neutral, Info (the product accent), Success, Warning, Danger.
   Each has a text colour, a soft wash and a solid mark. Badges, banners, notifications, status
   dots and the problem list use them.
@@ -60,6 +62,38 @@ embedded once (`psg_desktop_ui::fonts`).
 | `layout::toolbar`, `status_bar`, `side_panel`, `split`, `pane_header` | The workspace frame: toolbar, status bar, resizable panels, a two-pane split that is dragged, double-clicked to reset, and moved with the arrow keys. |
 | `notice::Notices` | Notifications in the window corner. Information and successes fade after six seconds; warnings and errors stay until dismissed. |
 | `keys::command` | Shortcuts written per platform: `⌘S` on macOS, `Ctrl+S` elsewhere. |
+
+## Pagewise's window: the "paper" frame
+
+Chosen by the owner on 2026-12-11 from three studied directions (grid, ink frame, paper). The
+chrome recedes so the pages are what you see:
+
+- **Tab strip** on top (window controls, Home, document tabs, Open), in paper, with the command
+  search field at its right end beside help, theme and Preferences.
+- **Mode bar**: the menus at the left, the workspaces **centred** as a row of pills with icons
+  (`widgets::mode_pill`; the active one is an ink pill, a paper one in the dark theme), the
+  document actions at the right. The workspaces (`chrome::WORKSPACES`) are Read, All tools, Edit,
+  Organize, Convert, E-Sign, Protect and Publish; Organize, Protect and Publish are tool panels of
+  All tools named as workspaces. A bar too narrow for every name keeps the current one's name and
+  shows the others as icons; narrower still, the workspaces fold into one menu.
+- **Desk**: below the bars everything lies on the canvas colour. The Tools and Inspector panels
+  and the navigation rail are sheets floating on it (`side_panels::floating_sheet`: radius
+  `radius::SHEET`, a soft shadow, a 10 px margin). The quick tools bar runs across a strip of its
+  own above the pages, centred (`Hotbar::strip_height`), so it covers no page; a bar the user
+  moves, docks or turns vertical leaves the strip (`hotbar-layout` sets the layout headlessly).
+- **Status bar** at the foot (`chrome::status_bar`): view history, the page field with the page
+  count, whether the document is saved, and zoom, fit, rotation and page display, each group a card
+  centred on the desk. The rail keeps only the panel buttons and where it docks.
+- **No hairlines.** Areas are told apart by colour, radius and shadow, never by a thin line:
+  egui's panel separators are hidden (`side_panels::hide_dividers`, which keeps their width so the
+  layout doesn't move), and panels, cards and bars draw no outline. Lines stay where they mean
+  something inside content (a list's rules, a field's box).
+- **Settings** (Preferences): the sections listed down the left (`preferences::preferences_nav`,
+  the one in view an ink pill; a click scrolls its card to the top), their cards on the right in
+  the panel colour without outlines; the search stays at the top right.
+- **Home**: the welcome and a headline centred over a drop zone holding Open file, a row of quick
+  actions (Create, Combine, Export, Fill & Sign, Scan & OCR), then Recent, the recommended tools
+  and the rest.
 
 ## Behaviour both products share
 

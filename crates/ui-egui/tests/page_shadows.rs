@@ -259,6 +259,8 @@ fn harness(theme: &str) -> Harness<'static, PdfCraftApp> {
         // Save comparisons must not depend on crossing a /ModDate second boundary.
         app.session = app.session.with_clock(|| 1_700_000_000);
         app.set_option("language", "en").unwrap();
+        // Laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.set_option("theme", &theme).unwrap();
         app.open_bytes("pages.pdf", None, pdf()).unwrap();
         app.set_option("zoom", "100").unwrap();

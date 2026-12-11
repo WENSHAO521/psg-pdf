@@ -39,8 +39,8 @@ app_id = "com.panoramascholarly.psgpdf"
 asset_stem = "psg-pdf"
 icon_dir = "assets/app-icon"
 icon_name = "psg-pdf"
-# Brand: deep blue, simple, professional, general purpose.
-accent = "#1e4384"
+# Brand: Pagewise vermilion (the logo's level line, deepened for white text on it).
+accent = "#c8381f"
 # Windows
 msi_upgrade_code = "C984AB08-3E67-48B7-8DC2-6F1428165299"
 msi_source = "packaging/windows/psg-pdf.wxs"

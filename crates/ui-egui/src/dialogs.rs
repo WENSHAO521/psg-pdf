@@ -1488,7 +1488,9 @@ fn dialog_signature(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending)
 
 /// `Dialog::Preferences` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_preferences(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
-    ui.set_width(610.0);
+    // The Pagewise "paper" frame's settings page: the sections listed down the left, their cards
+    // scrolling on the right (the cards keep 610 pt, as before).
+    ui.set_width(PREFERENCES_NAV_WIDTH + 16.0 + 610.0);
     let t = Tokens::get(ui.ctx());
     preferences::preferences_header(ui, &t);
     ui.add_space(10.0);
@@ -1501,10 +1503,26 @@ fn dialog_preferences(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pendin
     // (which only applies when the settings overflow it) opens the dialog at full size.
     // A scrollbar of its own: the floating one lies over the right edge of the theme
     // cards and other full-width rows (#3557).
-    preferences_scroll(ui, max, |ui| preferences::preferences_body(ui, app, &t));
+    ui.horizontal_top(|ui| {
+        ui.allocate_ui_with_layout(egui::vec2(PREFERENCES_NAV_WIDTH, max), egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.set_width(PREFERENCES_NAV_WIDTH);
+            // No taller than the settings beside it, so a short window keeps OK in sight.
+            egui::ScrollArea::vertical().id_salt("preferences-nav-scroll").max_height(max).show(ui, |ui| {
+                preferences::preferences_nav(ui, &t);
+            });
+        });
+        ui.add_space(16.0);
+        ui.vertical(|ui| {
+            ui.set_width(610.0);
+            preferences_scroll(ui, max, |ui| preferences::preferences_body(ui, app, &t));
+        });
+    });
     req.close = preferences::preferences_buttons(ui);
     false
 }
+
+/// Width of the Preferences dialog's side list of sections.
+const PREFERENCES_NAV_WIDTH: f32 = 200.0;
 
 fn preferences_scroll(ui: &mut egui::Ui, max: f32, add_contents: impl FnOnce(&mut egui::Ui)) {
     ui.scope(|ui| {

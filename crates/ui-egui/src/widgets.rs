@@ -213,10 +213,59 @@ pub fn mode_tab(ui: &mut egui::Ui, label: &str, active: bool) -> Response {
     theme::hand(resp)
 }
 
-/// Width [`mode_tab`] takes for `label` (the semibold, active, form is the widest).
-pub fn mode_tab_width(ui: &egui::Ui, label: &str) -> f32 {
+/// The height of [`mode_pill`]'s filled well, inside the mode bar's row.
+pub const MODE_PILL_HEIGHT: f32 = 34.0;
+
+/// Gap between two [`mode_pill`]s.
+pub const MODE_PILL_GAP: f32 = 2.0;
+
+/// One of the mode bar's modes, as a pill with an icon (the Pagewise "paper" frame): the active
+/// mode is filled with ink in the light theme and paper in the dark one, its icon in vermilion,
+/// so the current mode reads at a glance without a second accent colour in the bar. Without
+/// `show_label` (a bar too narrow for every name) the pill is its icon alone, named by its tooltip
+/// and for assistive tech.
+pub fn mode_pill(ui: &mut egui::Ui, icon: &str, label: &str, active: bool, show_label: bool) -> Response {
     let t = Tokens::get(ui.ctx());
-    ui.fonts_mut(|f| f.layout_no_wrap(label.to_owned(), theme::semibold(MODE_TAB_SIZE), t.text).size().x) + 22.0
+    let font = if active { theme::semibold(MODE_TAB_SIZE) } else { theme::medium(MODE_TAB_SIZE) };
+    let rgb = |[r, g, b]: psg_brand::Rgb| Color32::from_rgb(r, g, b);
+    let (ink, paper) = (rgb(psg_brand::INK), rgb(psg_brand::PAPER));
+    let (fill, text, glyph) = match (active, t.dark()) {
+        (true, false) => (ink, paper, Color32::from_rgb(0xf0, 0x7a, 0x63)),
+        (true, true) => (paper, ink, t.accent),
+        (false, _) => (Color32::TRANSPARENT, t.text_muted, t.icon),
+    };
+    let galley = crate::bidi::layout_ui(ui, label.to_owned(), font, text);
+    // Keep in step with `mode_pill_width`.
+    let (rect, resp) = ui.allocate_exact_size(vec2(mode_pill_width(ui, label, show_label), MODE_TAB_HEIGHT), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), active, label));
+    let press = theme::Press::track(ui, &resp);
+    let well = Rect::from_center_size(rect.center(), vec2(rect.width(), MODE_PILL_HEIGHT));
+    if active {
+        ui.painter().rect_filled(well, CornerRadius::same(9), fill);
+    } else {
+        press.wash(ui, well, 9, false);
+    }
+    let body = well.translate(press.offset());
+    if !show_label {
+        crate::icons::paint(ui, Rect::from_center_size(body.center(), egui::Vec2::splat(16.0)), icon, 16.0, glyph);
+        return theme::hand(resp).on_hover_text(label);
+    }
+    let icon_rect = Rect::from_center_size(egui::pos2(body.left() + 14.0 + 8.0, body.center().y), egui::Vec2::splat(16.0));
+    crate::icons::paint(ui, icon_rect, icon, 16.0, glyph);
+    let text_pos = egui::pos2(icon_rect.right() + 7.0, body.center().y - galley.size().y / 2.0);
+    ui.painter().galley(text_pos, galley, text);
+    theme::hand(resp)
+}
+
+/// Width [`mode_pill`] takes for `label`: padding, the icon, the gap and the (semibold) label, or
+/// the padding and the icon alone without `show_label`.
+pub fn mode_pill_width(ui: &egui::Ui, label: &str, show_label: bool) -> f32 {
+    if !show_label {
+        return 14.0 + 16.0 + 14.0;
+    }
+    let t = Tokens::get(ui.ctx());
+    let w = ui.fonts_mut(|f| f.layout_no_wrap(label.to_owned(), theme::semibold(MODE_TAB_SIZE), t.text).size().x);
+    (14.0 + 16.0 + 7.0 + w + 14.0).ceil()
 }
 
 /// Rounded pill button; `primary` fills with the accent.

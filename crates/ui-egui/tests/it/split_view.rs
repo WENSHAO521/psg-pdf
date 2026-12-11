@@ -41,6 +41,8 @@ fn harness(names: &'static [&'static str]) -> Harness<'static, PdfCraftApp> {
         let mut app = PdfCraftApp::new();
         app.run_inline = true;
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         for name in names {
             app.open_bytes(name, None, fixture(3)).unwrap();
         }
