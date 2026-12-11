@@ -735,37 +735,57 @@ pub fn mode_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 }
                 // Acrobat's mode bar has no Read tab: reading is what the viewer does with no tool
                 // in use. Read mode (the panes hidden) stays a View command and a default workspace.
-                let modes = [(Mode::AllTools, "All tools"), (Mode::Edit, "Edit"), (Mode::Convert, "Convert"), (Mode::Sign, "E-Sign")];
-                // What the right side needs (three 32 px buttons, gaps) and the least search box worth showing.
-                let avail = ui.available_width();
-                let tabs_w: f32 = modes.iter().map(|(_, l)| widgets::mode_tab_width(ui, tl!(*l))).sum::<f32>() + 2.0 * (modes.len() as f32 - 1.0);
-                let inline_tabs = avail >= tabs_w + MODE_BAR_RIGHT + MODE_BAR_SEARCH_MIN;
-                if inline_tabs {
-                    for (mode, label) in modes {
-                        if widgets::mode_tab(ui, tl!(label), app.mode == mode).clicked() {
-                            app.switch_mode(mode, true);
+                let modes = [
+                    (Mode::AllTools, "layout-grid", "All tools"),
+                    (Mode::Edit, "pen-line", "Edit"),
+                    (Mode::Convert, "arrow-left-right", "Convert"),
+                    (Mode::Sign, "signature", "E-Sign"),
+                ];
+                // The Pagewise "paper" frame centres the modes in the window, as one row of pills;
+                // the menus keep the left end and search and the document actions the right.
+                let row = ui.max_rect();
+                let left_end = ui.cursor().left();
+                let pills_w: f32 = modes.iter().map(|(_, _, l)| widgets::mode_pill_width(ui, tl!(*l))).sum::<f32>()
+                    + widgets::MODE_PILL_GAP * (modes.len() as f32 - 1.0);
+                let right_need = MODE_BAR_RIGHT + MODE_BAR_SEARCH_MIN;
+                let inline_tabs = row.right() - left_end >= pills_w + right_need + 8.0;
+                let pills_end = if inline_tabs {
+                    // Centred when the menus and the right group leave room for that; otherwise
+                    // straight after the menus.
+                    let centred = row.center().x - pills_w / 2.0;
+                    let x0 = if centred >= left_end + 8.0 && centred + pills_w <= row.right() - right_need - 8.0 { centred } else { left_end };
+                    let strip = Rect::from_min_size(egui::pos2(x0, row.top()), vec2(pills_w, row.height()));
+                    ui.scope_builder(egui::UiBuilder::new().max_rect(strip).layout(Layout::left_to_right(Align::Center)), |ui| {
+                        ui.spacing_mut().item_spacing.x = widgets::MODE_PILL_GAP;
+                        for (mode, icon, label) in modes {
+                            if widgets::mode_pill(ui, icon, tl!(label), app.mode == mode).clicked() {
+                                app.switch_mode(mode, true);
+                            }
                         }
-                    }
+                    });
+                    x0 + pills_w + 8.0
                 } else {
                     // Narrow window: the modes fold into one menu named after the current one.
                     // Read is not one of the four choices but can be active (View command): name it too.
                     let current = if app.mode == Mode::Read {
                         tl!("Read")
                     } else {
-                        tl!(modes.iter().find(|(m, _)| *m == app.mode).map_or("All tools", |(_, l)| *l))
+                        tl!(modes.iter().find(|(m, _, _)| *m == app.mode).map_or("All tools", |(_, _, l)| *l))
                     };
                     let resp = widgets::ghost_button(ui, "chevron-down", current);
                     egui::Popup::menu(&resp).show(|ui| {
                         ui.set_min_width(160.0);
-                        for (mode, label) in modes {
+                        for (mode, _, label) in modes {
                             if ui.add(egui::Button::selectable(app.mode == mode, tl!(label))).clicked() {
                                 app.switch_mode(mode, true);
                             }
                         }
                     });
-                }
-                let left = ui.available_width();
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.cursor().left()
+                };
+                let right_rect = Rect::from_min_max(egui::pos2(pills_end.min(row.right()), row.top()), row.right_bottom());
+                let left = right_rect.width();
+                ui.scope_builder(egui::UiBuilder::new().max_rect(right_rect).layout(Layout::right_to_left(Align::Center)), |ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     let has_doc = app.active.is_some();
                     ui.add_enabled_ui(has_doc, |ui| {
@@ -866,8 +886,10 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let mut page_display = None;
     let rail = Rail::new(egui::Id::unique("rail"))
         .edge(app.side_panels.rail_edge())
-        .width(49.0)
-        .frame(egui::Frame::NONE.fill(t.chrome).inner_margin(egui::Margin::symmetric(1, 8)).stroke(Stroke::new(1.0, t.divider)))
+        // The rail's 49 pt column and what floats it, in a wide window (`side_panels::sheet_span`).
+        .width(49.0 + crate::side_panels::sheet_span(ui.ctx()))
+        // A narrow sheet floating on the desk like the side panels (`side_panels::floating_sheet`).
+        .frame(crate::side_panels::floating_sheet(ui.ctx(), &t).inner_margin(egui::Margin::symmetric(1, 8)))
         .show(ui, &items, app.right.as_ref(), |ui| {
             // Page navigation cluster at the bottom, a panel of its own so that in a short
             // window the buttons above scroll instead of running into it (#3282).

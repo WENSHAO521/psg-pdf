@@ -1,4 +1,4 @@
-//! Design tokens and egui style (neutral chrome, white panels, one accent: Pagewise's deep blue).
+//! Design tokens and egui style (paper chrome, ink text, one accent: Pagewise's vermilion).
 //! The colours come from the PSG Desktop Design System (`psg-brand`, `psg-desktop-ui`), shared
 //! with PSG Academic PDF; Dark Gray keeps pages white. Every custom widget reads `Tokens::get`.
 
@@ -75,7 +75,7 @@ pub struct Tokens {
 
 impl Tokens {
     /// The tokens of `kind`: the PSG Desktop Design System's shared neutrals (`psg_brand::surfaces`,
-    /// the same ones PSG Academic PDF draws with) and Pagewise's deep-blue accent.
+    /// the same ones PSG Academic PDF draws with) and Pagewise's vermilion accent.
     pub fn for_kind(kind: ThemeKind) -> Self {
         let dark = kind == ThemeKind::Dark;
         let p = psg_desktop_ui::Palette::new(crate::brand::PRODUCT, dark);

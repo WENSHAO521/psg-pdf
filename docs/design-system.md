@@ -18,11 +18,13 @@ spacing step, font file and size from these two crates. Only the accent differs.
 
 ## Colour
 
-- **Accent**: Pagewise deep blue `#1E4384`, PSG Academic PDF academic purple `#5B2A78` (dark
-  theme `#4472C4` / `#9A55C0`). Primary buttons, focus rings, the selected navigation entry,
-  links, progress.
+- **Accent**: Pagewise vermilion `#C8381F` in both themes (accent text `#A8321C` light,
+  `#F2846D` dark), PSG Academic PDF academic purple `#5B2A78` (dark theme `#9A55C0`). Primary
+  buttons, focus rings, the active tool, links, progress. The selected *mode* is not accent but
+  ink: an ink pill in the light theme, a paper pill in the dark one, with a vermilion icon.
 - **Neutrals** (`psg_brand::surfaces`): titlebar, chrome, panel, canvas, card, border, divider,
-  text, muted text, faint text, icon, hover, pressed, field — identical in both products.
+  text, muted text, faint text, icon, hover, pressed, field — identical in both products. Warm
+  paper (`#F2EEE5`) and ink (`#1B1F27`) from the Pagewise brand.
 - **Tones** (`psg_brand::Tone`): Neutral, Info (the product accent), Success, Warning, Danger.
   Each has a text colour, a soft wash and a solid mark. Badges, banners, notifications, status
   dots and the problem list use them.
@@ -60,6 +62,20 @@ embedded once (`psg_desktop_ui::fonts`).
 | `layout::toolbar`, `status_bar`, `side_panel`, `split`, `pane_header` | The workspace frame: toolbar, status bar, resizable panels, a two-pane split that is dragged, double-clicked to reset, and moved with the arrow keys. |
 | `notice::Notices` | Notifications in the window corner. Information and successes fade after six seconds; warnings and errors stay until dismissed. |
 | `keys::command` | Shortcuts written per platform: `⌘S` on macOS, `Ctrl+S` elsewhere. |
+
+## Pagewise's window: the "paper" frame
+
+Chosen by the owner on 2026-12-11 from three studied directions (grid, ink frame, paper). The
+chrome recedes so the pages are what you see:
+
+- **Tab strip** on top (window controls, Home, document tabs), in paper.
+- **Mode bar**: the menus at the left, the modes **centred** as a row of pills with icons
+  (`widgets::mode_pill`; the active one is an ink pill, a paper one in the dark theme), search and
+  the document actions at the right. A window too narrow for the row folds the modes into one menu.
+- **Desk**: below the bars everything lies on the canvas colour. The Tools and Inspector panels
+  and the navigation rail are sheets floating on it (`side_panels::floating_sheet`: radius
+  `radius::SHEET`, a hairline, a soft shadow, a 10 px margin), and the quick tools bar floats over
+  the page.
 
 ## Behaviour both products share
 

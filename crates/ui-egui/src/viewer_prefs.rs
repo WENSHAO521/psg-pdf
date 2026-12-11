@@ -99,6 +99,9 @@ pub struct WindowNow {
     pub monitor: Option<Vec2>,
     /// The document area inside the window.
     pub document_area: Vec2,
+    /// The width the side panels' floating margins take now, which a window narrower than
+    /// `psg_brand::size::COMPACT_WIDTH` gives back to the document area (`side_panels::panels_float`).
+    pub float_margins: f32,
     pub maximized: bool,
     pub fullscreen: bool,
 }
@@ -146,6 +149,11 @@ pub fn window_commands(now: WindowNow, page: PageNow, fit: bool, center: bool) -
             Some(zoom) => page.size * zoom + page.margins,
         };
         let mut target = area + chrome;
+        // A window that becomes too narrow for floating panels docks them flush: the chrome
+        // beside the document area loses their margins.
+        if now.inner.x >= psg_brand::size::COMPACT_WIDTH && target.x < psg_brand::size::COMPACT_WIDTH && now.float_margins.is_finite() {
+            target.x -= now.float_margins.max(0.0);
+        }
         if let Some(monitor) = now.monitor.filter(|m| usable(*m)) {
             target = target.min(monitor * MONITOR_SHARE);
         }
@@ -245,6 +253,7 @@ impl crate::PdfCraftApp {
             return;
         };
         let content = ctx.content_rect().size();
+        let float_margins = crate::side_panels::floating_margins(self, ctx);
         let now = ctx.input(|i| {
             let vp = i.viewport();
             WindowNow {
@@ -252,6 +261,7 @@ impl crate::PdfCraftApp {
                 outer: vp.outer_rect,
                 monitor: vp.monitor_size,
                 document_area: area.size(),
+                float_margins,
                 maximized: vp.maximized.unwrap_or(false),
                 fullscreen: vp.fullscreen.unwrap_or(false),
             }
@@ -272,12 +282,21 @@ mod tests {
             outer: Some(Rect::from_min_size(Pos2::new(50.0, 40.0), vec2(1400.0, 930.0))),
             monitor: Some(vec2(1920.0, 1080.0)),
             document_area: vec2(1300.0, 800.0),
+            float_margins: 0.0,
             maximized: false,
             fullscreen: false,
         }
     }
 
     const FITTED: PageNow = PageNow { size: vec2(200.0, 300.0), margins: vec2(140.0, 56.0), zoom: None };
+
+    /// Fitting the page to a window too narrow for floating panels takes their margins off the
+    /// chrome, so the page fills the narrower window's document area as it does in a wide one.
+    #[test]
+    fn a_narrower_window_gives_the_floating_margins_back() {
+        let c = window_commands(WindowNow { float_margins: 64.0, ..now() }, FITTED, true, false);
+        assert_eq!(c, vec![ViewportCommand::InnerSize(vec2(736.0 - 64.0, 900.0))]);
+    }
 
     #[test]
     fn a_fitted_page_gets_a_window_of_its_shape() {

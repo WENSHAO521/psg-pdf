@@ -12,7 +12,7 @@ page is the guide. The values live in code in [`crates/brand`](../crates/brand/s
 |---|---|---|
 | Role | Professional PDF reading, editing and management | Scholarly typesetting and publication-grade PDF production |
 | One line (installers, shortcuts) | Reading, organizing and protecting PDFs | Typesetting accepted articles with pdfLaTeX |
-| Brand colour | Deep blue `#1E4384` | Academic purple `#5B2A78` |
+| Brand colour | Vermilion `#C8381F` (the logo's level line, `#D9432B`, deepened for white text) on ink `#1B1F27` and paper `#F2EEE5` | Academic purple `#5B2A78` |
 | Character | Simple, modern, professional | Refined, rigorous, academic |
 | Mark | Gold line-art page with a folded corner in a rounded hexagon | Letter P whose stem is a pen nib and whose bowl is a rolled page, gold keyline and corner flourishes |
 
@@ -59,17 +59,19 @@ line "A Panorama Scholarly Group product" (PSG 出品); the website uses it
 
 | Token | Pagewise | PSG Academic PDF | Use |
 |---|---|---|---|
-| Brand | `#1E4384` | `#5B2A78` | Icon tile, product name, accent in the light theme |
-| Brand deep | `#0B1D45` | `#26103A` | Dark end of the icon tile |
-| Accent, light theme | `#1E4384` | `#5B2A78` | Primary buttons, focus, active tab, links |
-| Accent, dark theme | `#4472C4` | `#9A55C0` | The same, in the dark theme |
-| Accent text, dark theme | `#A9C1EC` | `#CDB0E2` | Links and accent text on dark panels |
-| Selected, light / dark | `#DCE5F3` / `#24365A` | `#E6DAEE` / `#3A2848` | Selected rows |
+| Brand | `#C8381F` | `#5B2A78` | Product name, accent in the light theme |
+| Brand deep | `#1B1F27` (ink) | `#26103A` | Pagewise: the icon tile and the selected mode; Academic: dark end of the icon tile |
+| Paper | `#F2EEE5` | — | Pagewise's light chrome and the logo's page |
+| Accent, light theme | `#C8381F` | `#5B2A78` | Primary buttons, focus, the active tool, progress |
+| Accent, dark theme | `#C8381F` | `#9A55C0` | The same, in the dark theme |
+| Accent text, light / dark | `#A8321C` / `#F2846D` | `#5B2A78` / `#CDB0E2` | Links and accent text |
+| Selected, light / dark | `#F3DBD3` / `#452620` | `#E6DAEE` / `#3A2848` | Selected rows |
 | Gold (shared) | `#D8AE5C` | `#D8AE5C` | Logo line work, the release badge |
 | Cream (shared) | `#F5EFE1` | `#F5EFE1` | Logo paper |
 
-Neutral surfaces are shared: white panels on `#F1F1F3` in the light theme, `#26262A` panels on
-`#19191C` in the dark one. Text on an accent fill is white in both themes.
+Neutral surfaces are shared, warm paper and ink from the Pagewise brand: `#F7F4EE` panels on a
+`#E7E2D7` desk with `#F2EEE5` chrome in the light theme, ink `#1B1F27` panels on `#121419` in the
+dark one. Text on an accent fill is white in both themes.
 
 Contrast is tested (`cargo test -p psg-brand`): accent text meets WCAG AA (4.5:1) on every panel
 and on its soft wash, white on the accent fill meets 4.5:1, and accents used as non-text marks

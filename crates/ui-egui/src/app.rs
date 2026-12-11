@@ -900,10 +900,14 @@ impl PdfCraftApp {
         if self.all_tools_full && self.all_tools_tab != self.shown_tab() {
             self.all_tools_full = false;
         }
+        let t = theme::Tokens::get(&ctx);
+        // The desk under everything below the bars: the side panels float on it as sheets with a
+        // margin around them (the Pagewise "paper" frame), so the gaps show the same ground as the
+        // page area.
+        ui.painter().rect_filled(ui.available_rect_before_wrap(), 0.0, t.pasteboard);
         if !hidden.window_ui {
             side_panels::show(self, ui);
         }
-        let t = theme::Tokens::get(&ctx);
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.pasteboard)).show(ui, |ui| {
             if self.mode == Mode::AllTools && self.all_tools_full && !hidden.window_ui {
                 all_tools_ui::show(self, ui);

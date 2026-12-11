@@ -2910,7 +2910,8 @@ fn password_prompt_opens_and_security_tab_reports_the_details() {
 #[test]
 fn the_security_notice_wraps_beside_its_buttons_and_lines_up_with_them() {
     // Wide: one line. Narrower: wrapped. Narrowest: cut short (the full text is on hover).
-    for (width, wraps) in [(1700.0, false), (1250.0, true), (900.0, false)] {
+    // (In a window this wide the panels float with margins, 64 pt in all, so "narrower" is 1320.)
+    for (width, wraps) in [(1700.0, false), (1320.0, true), (900.0, false)] {
         let mut h = Harness::builder().with_size(egui::vec2(width, 800.0)).build_eframe(|_cc| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
@@ -10109,23 +10110,34 @@ fn mode_tab(h: &Harness<'static, PdfCraftApp>, label: &str) -> egui::Rect {
 }
 
 /// The cursor over each mode bar tab that page 1's text lies under, once that text is scrolled
-/// up under the bar. With the All tools panel closed it lies under Edit, Convert and E-Sign; it
-/// starts right of All tools.
-fn mode_tab_cursors(h: &mut Harness<'static, PdfCraftApp>, text: egui::Rect) -> [(&'static str, egui::CursorIcon); 3] {
+/// up under the bar, hovered where tab and text overlap. The modes are centred in the bar, so the
+/// text lies under some of them, not all: at least two.
+fn mode_tab_cursors(h: &mut Harness<'static, PdfCraftApp>, text: egui::Rect) -> Vec<(&'static str, egui::CursorIcon)> {
     h.state_mut().views[0].goto = Some((0, 0.5));
     h.run_steps(4);
     let offset = h.state().views[0].page_screen_rect(0).expect("on screen").top();
-    ["Edit", "Convert", "E-Sign"].map(|label| {
-        let at = mode_tab(h, label).center();
-        assert!(text.translate(egui::vec2(0.0, offset)).contains(at), "the text lies under {label}");
-        h.hover_at(at);
+    let under = text.translate(egui::vec2(0.0, offset));
+    let mut cursors = Vec::new();
+    for label in ["All tools", "Edit", "Convert", "E-Sign"] {
+        let overlap = mode_tab(h, label).intersect(under);
+        if !overlap.is_positive() {
+            continue;
+        }
+        h.hover_at(overlap.center());
         h.run_steps(2);
-        (label, h.output().platform_output.cursor_icon)
-    })
+        cursors.push((label, h.output().platform_output.cursor_icon));
+    }
+    assert!(cursors.len() >= 2, "the text lies under at least two tabs: {cursors:?}");
+    cursors
 }
 
-const HAND_ON_EVERY_TAB: [(&str, egui::CursorIcon); 3] =
-    [("Edit", egui::CursorIcon::PointingHand), ("Convert", egui::CursorIcon::PointingHand), ("E-Sign", egui::CursorIcon::PointingHand)];
+/// Every tab the text lies under keeps the hand.
+#[track_caller]
+fn assert_hand_on_every_tab(cursors: Vec<(&'static str, egui::CursorIcon)>, what: &str) {
+    for (label, cursor) in cursors {
+        assert_eq!(cursor, egui::CursorIcon::PointingHand, "{what}: {label}");
+    }
+}
 
 /// Page 1's text block on screen, relative to the page's top edge, in the window as it is now.
 fn page_text(h: &Harness<'static, PdfCraftApp>) -> egui::Rect {
@@ -10155,7 +10167,7 @@ fn mode_tabs_keep_the_hand_over_page_text_scrolled_under_them() {
         cursor == egui::CursorIcon::Text
     });
     assert!(text_cursor, "the I-beam over page text, not {cursor:?}");
-    assert_eq!(mode_tab_cursors(&mut h, text), HAND_ON_EVERY_TAB);
+    assert_hand_on_every_tab(mode_tab_cursors(&mut h, text), "page text under the tabs");
 }
 
 /// Edit text, then the All tools panel closed, as reported (#2755): a paragraph scrolled up
@@ -10168,14 +10180,14 @@ fn mode_tabs_keep_the_hand_over_a_paragraph_scrolled_under_them() {
     h.state_mut().set_option("left", "closed").unwrap();
     h.run_steps(4);
     let text = page_text(&h);
-    assert_eq!(mode_tab_cursors(&mut h, text), HAND_ON_EVERY_TAB, "a closed paragraph under the tabs");
+    assert_hand_on_every_tab(mode_tab_cursors(&mut h, text), "a closed paragraph under the tabs");
     // Open it, where it shows.
     h.state_mut().views[0].goto = Some((0, 0.3));
     h.run_steps(4);
     let top = h.state().views[0].page_screen_rect(0).expect("on screen").top();
     click_at(&mut h, text.center() + egui::vec2(0.0, top));
     assert!(h.state().views[0].line_editor.is_some());
-    assert_eq!(mode_tab_cursors(&mut h, text), HAND_ON_EVERY_TAB, "the open paragraph under the tabs");
+    assert_hand_on_every_tab(mode_tab_cursors(&mut h, text), "the open paragraph under the tabs");
     // Nor does the editor's frame, with the paragraph's top edge just under a tab (the frame
     // reaches 2 to 6 points outside it).
     let convert = mode_tab(&h, "Convert").center();

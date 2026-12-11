@@ -1712,7 +1712,8 @@ fn rail_page_and_zoom_fields_match_and_fit_the_rail() {
     let mut h = harness();
     h.run_steps(3);
     // The rail is 49 pt wide at the window's right edge (1400 pt wide), inside a 1 pt border.
-    let (rail_left, rail_right) = (1400.0 - 49.0 + 1.0, 1400.0 - 1.0);
+    // The rail is a 49 pt sheet floating 10 pt from the window edge.
+    let (rail_left, rail_right) = (1400.0 - 10.0 - 49.0 + 1.0, 1400.0 - 10.0 - 1.0);
     let rail = h.get_by_label("Bookmarks").rect();
     let (page, zoom) = (h.get_by_label("Current page").rect(), h.get_by_label("Zoom").rect());
     assert_eq!((page.width(), page.height()), (zoom.width(), zoom.height()), "{page:?} vs {zoom:?}");
