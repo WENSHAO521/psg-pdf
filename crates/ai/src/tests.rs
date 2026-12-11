@@ -277,6 +277,25 @@ fn chats_and_model_lists_go_through_the_transport_given() {
 }
 
 #[test]
+fn a_provider_error_never_repeats_the_key() {
+    // Some providers echo the rejected key in their error text, which the panel
+    // shows and an agent may log. The key must not come back out that way.
+    let p = profile("openai");
+    let key = "sk-secret-1234567890";
+    let echo = |_: &wire::HttpCall| Ok((401, format!(r#"{{"error":{{"message":"Incorrect API key provided: {key}"}}}}"#)));
+    let err = crate::net::chat(&p, Some(key), &request(), &echo).unwrap_err();
+    let text = err.to_string();
+    assert!(!text.contains(key), "{text}");
+    assert!(text.contains("<redacted>"), "{text}");
+    let net = |_: &wire::HttpCall| Err(Error::Network(format!("could not reach https://x/?key={key}")));
+    let text = crate::net::models(&p, Some(key), &net).unwrap_err().to_string();
+    assert!(!text.contains(key), "{text}");
+    // A key too short to be told from ordinary words is left alone rather than
+    // blanking parts of the message.
+    assert_eq!(crate::net::without_key(Error::Reply("abc".into()), Some("ab")), Error::Reply("abc".into()));
+}
+
+#[test]
 fn memory_store_keeps_and_forgets_keys() {
     use crate::secret::{Memory, Saved, Store};
     let m = Memory::default();
