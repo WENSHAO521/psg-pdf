@@ -80,3 +80,12 @@ Rechecked against beta on 2026-12-11:
   assets and trademarks.
 - craft-libs cutover refactors, unless a fix depends on one.
 - Upstream website links. PSG PDF links only PSG's own sites.
+
+### Phase 04: engine fidelity (2026-12-11)
+
+| Upstream | Author | What | Status |
+|---|---|---|---|
+| #3243 `885978a7b` | FredApps (merger) | Text extraction drops a glyph a later pass redraws at the same place (#3173) | ported: #76 |
+| #3722 `3e31bdede` | FredApps (merger) | Character spacing is not a word gap in Chinese (#3713) | ported: #76 |
+| #3242 `bd65e37b7` | FredApps (merger) | Blank glyphs in overprinted numbers; gaps beside taller glyphs (#3172) | ported: #76 |
+| #4538 `d492d8890` | FredApps (merger) | XFA form saved with its pages is laid out when it requires dynamic rendering, unless signed | ported: #76 (`crate::xml` alias replaced by `roxmltree`) |
