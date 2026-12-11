@@ -91,8 +91,18 @@ How each platform takes the rename:
   and Launch Services sees the same app; the Dock and menu bar read Pagewise from `Info.plist`.
 - **Linux.** Nothing moves: the package, desktop file id and binaries are the same.
 
-Renaming one of the kept values needs its own migration (a transition release that publishes both
-file stems, moving the install folder, renaming the bundle) and is not done.
+### Finishing the rename
+
+The kept names can move too, in two steps, because a copy only finds an update it knows the name
+of:
+
+1. **This release** (the first called Pagewise) teaches the updater the new names: it accepts
+   release files named `pagewise-<version>-…` as well as `psg-pdf-…`, and finds the macOS app as
+   `Pagewise.app` as well as `PSG PDF.app`, inside a downloaded disk image and in Applications.
+2. **A later release**, once installed copies have had time to reach step 1, publishes its files
+   under both stems (copies still on 0.20.x only know `psg-pdf-`) and ships the bundle as
+   `Pagewise.app`. Updating replaces the installed bundle where it is; moving it to the new file
+   name, and the Windows install folder, are part of that release's migration.
 
 ## Migrating from the suite
 

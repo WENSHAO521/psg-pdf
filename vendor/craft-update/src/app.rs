@@ -75,6 +75,14 @@ impl App {
         self.install_name.unwrap_or(self.name)
     }
 
+    /// PSG patch: the names its macOS bundle may have, `<name>.app`: the install name first, then
+    /// the display name when it differs. A renamed app finds a bundle under either name, so a
+    /// release can rename its bundle without stranding copies installed under the old one.
+    pub fn bundle_names(&self) -> impl Iterator<Item = String> + '_ {
+        let display = (self.name != self.install_name()).then_some(self.name);
+        std::iter::once(self.install_name()).chain(display).map(|n| format!("{n}.app"))
+    }
+
     /// macOS bundle id, Flatpak id and Linux desktop-file id: [`App::app_id`], else
     /// `ai.storyteller.<id>`.
     pub fn bundle_id(&self) -> String {
@@ -132,6 +140,9 @@ mod tests {
         let app = App { install_name: Some("PSG PDF"), former_names: &["PSG PDF Suite"], ..App::new("psg-pdf", "Pagewise", "PDFs", "o/psg-pdf") };
         assert_eq!(app.install_name(), "PSG PDF");
         assert_eq!(app.names().collect::<Vec<_>>(), ["Pagewise", "PSG PDF Suite", "PSG PDF"]);
+        assert_eq!(app.bundle_names().collect::<Vec<_>>(), ["PSG PDF.app", "Pagewise.app"]);
+        let plain = App::new("photocraft", "PhotoCraft", "", "o/photocraft");
+        assert_eq!(plain.bundle_names().collect::<Vec<_>>(), ["PhotoCraft.app"]);
         let listed = App { former_names: &["PSG PDF"], ..app };
         assert_eq!(listed.names().collect::<Vec<_>>(), ["Pagewise", "PSG PDF"]);
     }

@@ -28,6 +28,9 @@ pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
     // The install footprint kept the name it had before the rename: the Windows folder and
     // registry key, the macOS bundle `PSG PDF.app`, the portable `PSGPDFData` folder.
     install_name: Some(brand::INSTALL_NAME),
+    // Release files may also be named after Pagewise (`pagewise-<version>-…`), so a later release
+    // can rename its files and this copy still finds its update (docs/products.md).
+    former_ids: &["pagewise"],
     // packaging/products.toml `app_id`: what the macOS bundle and Linux packages are called.
     app_id: Some("com.panoramascholarly.psgpdf"),
     // Releases are signed with PSG's own key, so updates need no paid certificate

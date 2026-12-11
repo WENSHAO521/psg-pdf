@@ -252,6 +252,13 @@ mod tests {
         assert!(wxs.contains(&format!(r#"<?define ProductRegKey="Software\{}" ?>"#, app.install_name())));
         let plist = include_str!("../../../../packaging/macos/Info.plist.in");
         assert!(plist.contains(&format!("<key>CFBundleExecutable</key>\n  <string>{}</string>", app.install_name())));
+        // A later release may rename its files and bundle after Pagewise; this copy still finds
+        // and installs them.
+        let stems: Vec<&str> = app.stems().collect();
+        for file in ["psg-pdf-0.22.0-macos-universal.dmg", "pagewise-0.22.0-macos-universal.dmg"] {
+            assert!(craft_update::platform::parse_asset_name(file, &stems).is_some(), "{file}");
+        }
+        assert_eq!(app.bundle_names().collect::<Vec<_>>(), ["PSG PDF.app", "Pagewise.app"]);
     }
 
     /// An app with one open document holding a form, and with `dirty` an unsaved change to it.
