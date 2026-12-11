@@ -7,7 +7,7 @@ engine's own history stays in [ROADMAP.md](../ROADMAP.md), the per-feature evide
 [upstream-integration.md](upstream-integration.md) (plan) and
 [upstream-migration-log.md](upstream-migration-log.md) (per-commit record).
 
-Checked against beta `cbd48c66`, main `78844391` (v0.20.3) and upstream v0.23.2 `1955e563`
+Checked against beta `4449f5cc`, main `78844391` (v0.20.3) and upstream v0.23.2 `1955e563`
 (still the latest stable tag) on 2026-12-11.
 
 Status words on this page are strict:
@@ -21,19 +21,19 @@ Status words on this page are strict:
 
 | Phase | Priority | Scope | Status |
 |---|---|---|---|
-| 00 Integrate open pull requests | P0 | Security, rename, icon, Academic clean-up, migration record | Mostly done. Merged: #65 website, #66 advisories, #72 rename, #73 icon. Open drafts: #67–#71, #74–#77 (see [Open pull requests](#open-pull-requests)). #64 is superseded by this change. |
+| 00 Integrate open pull requests | P0 | Security, rename, icon, Academic clean-up, migration record | Done on beta: #65, #66, #67–#77, #79, #81, #83 merged. #64 is superseded by this change. |
 | 01 Core safety and reliability | P0 | Dependencies, parsing safety, saving, crash recovery, signature checks, start-up, installers | Advisories clean on beta (#66). Autosave and crash recovery shipped (parity `core.autosave`, `core.crash-recovery`). Windows OpenGL start-up in #68. Install/upgrade tests run in `build.yaml`. |
-| 02 Upstream core features | P0 | v0.23.2 rendering, fonts, editing, forms, pages | In progress: #67, #69, #76, #77 in PR; 7 v0.23.x changes judged not affecting Pagewise ([log](upstream-migration-log.md)). Larger upstream features (tab groups, split panes, rulers, dock) wait on the craft-libs upgrade. |
-| 03 Pagewise design system | P0 | Brand palette, workspace, themes, components, spacing | Partial. Tokens and components exist (`psg-brand`, `psg-desktop-ui`, [design-system.md](design-system.md)) but still use the old deep-blue accent. The C 紙面 framework is being implemented in its own thread. |
+| 02 Upstream core features | P0 | v0.23.2 rendering, fonts, editing, forms, pages | In progress: #67, #69, #76, #77 merged; 7 v0.23.x changes judged not affecting Pagewise ([log](upstream-migration-log.md)). Larger upstream features (tab groups, split panes, rulers, dock) wait on the craft-libs upgrade. |
+| 03 Pagewise design system | P0 | Brand palette, workspace, themes, components, spacing | In PR: #82 applies the C 紙面 framework (paper/ink palette, workspace pills, floating panels, status bar, new Home). Settings layout and a top quick-tools bar not yet done. |
 | 04 Professional editing and reading | P0 | Text editing, font fidelity, CJK, multi-object, rulers, split view, comments, bookmarks, search | Mostly shipped from the engine; rulers, guides and multiple windows planned. |
 | 05 OCR and scanning | P1 | Multilingual OCR, scan clean-up, tables, OCR resources, proofreading | Partial (see matrix). |
-| 06 Translation engine | P1 | Translation Provider, official APIs, custom APIs, selection and paragraph translation, credentials, local models | Started: #75 (page-by-page article translation over the AI provider). Provider foundation (PW-08) next. |
+| 06 Translation engine | P1 | Translation Provider, official APIs, custom APIs, selection and paragraph translation, credentials, local models | Started: #75 merged (page-by-page article translation over the AI provider); #79 keeps keys out of errors. Provider core (PW-08) in #80. |
 | 07 Full-document translation and bilingual workspace | P1 | Structure analysis, jobs, cache, term base, translation memory | Planned. |
 | 08 Layout-preserving and academic translation | P1 | Original-layout output, formula and citation protection, QA, bilingual PDF | Planned. |
 | 09 Conversion centre | P1 | Office in and out, Markdown, HTML, tables, batch | Partial: DOCX, PPTX, HTML, RTF export partial; Office import planned. |
 | 10 Research workspace | P1 | Library, full-text index, metadata, references, Zotero, POSI | Planned. |
 | 11 Compare and heritage texts | P1 | Version compare, scanned compare, vertical text, collation | Compare partial (text, visual, side-by-side, report shipped); heritage planned. |
-| 12 Print colour management | P1 | #74, print colour GUI, ICC, CMYK, separations, soft proof | In PR (#74, engine and automation; GUI not yet). |
+| 12 Print colour management | P1 | #74, print colour GUI, ICC, CMYK, separations, soft proof | Printer ICC conversion merged (#74, engine and automation); GUI not yet. |
 | 13 Publishing and preflight | P1 | Preflight, PDF/A, PDF/X, bleed, spot colours, finishing plates, imposition | Booklet printing shipped; PDF/A partial; preflight and PDF/X planned. |
 | 14 Security and certificates | P1 | Anonymisation, redaction, signatures, certificates, timestamps | Redaction and sanitise shipped; PAdES B-T/LTV partial; PKCS #11 planned. |
 | 15 Automation | P1 | Visual batch flows, queues, folder watch, reports | CLI and MCP shipped; Action Wizard and batch partial; visual flows planned. |
@@ -52,16 +52,16 @@ pull request numbers.
 
 | Area | Code | In beta now | Missing or partial | Next |
 |---|---|---|---|---|
-| Brand and design system | PW-01 | Name, icon, website; tokens and components | Pagewise palette (Ink `#1B1F27`, Paper `#F2EEE5`, Vermilion `#D9432B`) not applied; 12 workspace modes not built | UI framework thread |
+| Brand and design system | PW-01 | Name, icon, website; tokens and components | Pagewise palette and workspace modes in #82 (open) | UI framework thread |
 | Saving and recovery | PW-02 | Incremental save, autosave, crash recovery, encrypted autosave | File-lock and external-change conflict detection unverified | Audit against brief §23 |
-| Core engine and upstream | PW-03 | Core area 46 / 1 / 12 | v0.23.x fixes in #67, #69, #76, #77; craft-libs upgrade not planned yet | Merge drafts, then next upstream batch |
-| Text editing and fonts | PW-04 | Edit area 33 / 13 / 17: in-place editing, source fonts kept, CJK, reflow | Vertical and RTL editing partial; regex replace in content planned | #77 |
+| Core engine and upstream | PW-03 | Core area 46 / 1 / 12; v0.23.x fixes #67, #69, #76, #77 merged | Remaining upstream changes listed in the migration log; craft-libs upgrade not planned yet | Next upstream batch |
+| Text editing and fonts | PW-04 | Edit area 33 / 13 / 17: in-place editing, source fonts kept, CJK, reflow; visible font for glyphless OCR text (#77) | Vertical and RTL editing partial; regex replace in content planned | Phase 04 |
 | Reading and navigation | PW-05 | View area 56 / 16 / 24: tabs, split window, full screen, bookmarks, page labels | Rulers, guides, multiple windows, reading-mode reflow planned | Upstream rulers with craft-libs |
 | OCR | PW-06 | OCR area 6 / 11 / 9: ONNX OCR, page ranges, searchable image | More languages, editable-text output, ALTO/hOCR, proofreading view | Phase 05 |
 | Scan enhancement | PW-07 | Enhance scanned file (background, shadow, despeckle), deskew partial | Perspective, curve flattening, scanner input | Phase 05 |
-| Translation Provider | PW-08 | AI providers (`psg-ai`) can translate; #75 in PR | Provider interface independent of AI chat, offline mode, mock provider | This thread, next PR |
-| Selection translation | PW-09 | #75 adds Translate on the selection bar | Floating panel, side-panel mode | After PW-08 |
-| Full-document translation | PW-10 | #75: page-by-page into a card, Markdown export | Structured pipeline, stable segment ids | Phase 07 |
+| Translation Provider | PW-08 | AI providers (`psg-ai`) translate (#75) | Provider interface independent of AI chat, offline mode, mock provider: in #80 | Connect real providers |
+| Selection translation | PW-09 | Translate on the selection bar (#75) | Floating panel, side-panel mode | After PW-08 |
+| Full-document translation | PW-10 | Page by page into a card, Markdown export (#75) | Structured pipeline, stable segment ids | Phase 07 |
 | Bilingual workspace | PW-11 | — | Everything | Phase 07 |
 | Term base and translation memory | PW-12 | — | Everything | Phase 07 |
 | Original-layout translation | PW-13 | — | Everything | Phase 08 |
@@ -71,7 +71,7 @@ pull request numbers.
 | Research library | PW-17 | Metadata editing shipped | Library, BibTeX/RIS/CSL, Crossref | Phase 10 |
 | Compare | PW-18 | Text, visual, side-by-side, report | Page ranges, scanned documents, filters partial | Phase 11 |
 | Heritage texts | PW-19 | — | Everything | Phase 11 |
-| Print ICC GUI | PW-20 | Convert colours shipped | #74 printer profile (engine and tool); GUI | Phase 12 |
+| Print ICC GUI | PW-20 | Convert colours; printer ICC profile in engine and automation (#74) | GUI | Phase 12 |
 | CMYK and separations | PW-21 | — | Output preview, separations, overprint | Phase 12 |
 | Preflight | PW-22 | — | Preflight profiles and fixes | Phase 13 |
 | Finishing plates | PW-23 | — | Everything | Phase 13 |
@@ -85,28 +85,16 @@ pull request numbers.
 | PSG ecosystem | PW-31 | — | Everything | Phase 18 |
 | Release acceptance | PW-32 | Install tests on three platforms, signed updates | — | Every release |
 
-## Open pull requests
+## Pull request integration (2026-12-11)
 
-Checked 2026-12-11. All target beta and are drafts. "Merges cleanly" means a trial merge of every
-open pull request together onto beta, not each one alone.
+A trial merge of every then-open pull request (#67–#71, #74–#77) onto beta `cbd48c66` was clean
+except #70, whose only conflict was the generated `ATTRIBUTION.md`. Formatting and workspace
+clippy passed on the combined tree; the workspace tests failed only where plain beta fails in a
+container without craft-fonts or a GPU (45 screen-pixel UI tests) or when run as root (one
+automation test). All of them, plus #79, #81 and #83, were then merged into beta.
 
-| PR | What | CI | With the others |
-|---|---|---|---|
-| #64 | Upstream plan and README | Failed `deny` (fixed by #66) | Superseded: the plan moves into this change; the README part is covered by #70 and the rename. Close after this merges. |
-| #67 | Form and paragraph focus tests | Pass | Merges cleanly |
-| #68 | Windows OpenGL start-up | Pass | Merges cleanly |
-| #69 | Form artwork BBox | Pass | Merges cleanly |
-| #70 | Remove PSG Academic PDF sources | Pass | Conflicts with beta in `ATTRIBUTION.md` only (generated; `cargo xtask assets --write` resolves it) |
-| #71 | Upstream migration log | Pass | Merges cleanly. Its link to `upstream-integration.md` needs this change (or #64). |
-| #74 | Printer ICC profile | Pass | Merges cleanly |
-| #75 | Article translation | Pass | Merges cleanly |
-| #76 | Text extraction and XFA fixes | Pass | Merges cleanly |
-| #77 | Visible font for glyphless OCR text | Pass | Merges cleanly |
-
-Suggested merge order: this change and #71 (documents), then #67, #68, #69, #76, #77 (small
-fixes), then #74 and #75 (features with new tools and strings), then #70 last, because it deletes
-the most and touches the shared generated files. Re-run the full checks on beta after each group.
-Every merge needs the owner's go-ahead.
+Still open: #82 (UI framework), #80 (translation provider core), #64 (superseded by this change,
+close after it merges). Every merge needs the owner's go-ahead.
 
 ## Product identity
 
