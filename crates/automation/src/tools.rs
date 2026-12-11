@@ -294,6 +294,31 @@ pub fn tools() -> Vec<ToolDef> {
                 }),
                 &["doc", "task", "provider"],
             )),
+        t("ai_translate", "Translate a whole document with an AI provider", "Translate every page (or the pages given) into language with an AI provider the call names, as ai_ask does: same provider object, key from the PSG_AI_API_KEY environment variable, and the same host transport (pdfcraft-cli has none and refuses). Unlike ai_ask's translate task nothing is cut: the pages' text is sent a few pages at a time (chunk_chars characters per request, default 6000; a longer page is split between paragraphs), one request after another, and the replies are put back together page by page. Returns pages [{page, text}] (1-based), requests, pages_requested, pages_translated, and truncated_pages listing pages whose reply stopped at the provider's length limit (lower chunk_chars or raise provider.max_tokens). With path (.md or .markdown, overwritten) the translation is also written as Markdown, a section per page; bilingual quotes each page's original text above its translation. Copy permission is required. Scanned pages without text need ocr first. Nothing in the document changes.")
+            .destructive()
+            .with(schema(
+                json!({
+                    "doc": doc(),
+                    "language": { "type": "string", "maxLength": 64, "description": "The language to translate into, by its English name (default English)." },
+                    "pages": pages("to translate (default: all)"),
+                    "chunk_chars": { "type": "integer", "minimum": 500, "maximum": 40000, "description": "Characters of text per request (default 6000)." },
+                    "path": { "type": "string", "description": "Also write the translation to this Markdown file (.md or .markdown)." },
+                    "bilingual": { "type": "boolean", "description": "With path: put each page's original text above its translation (default false)." },
+                    "provider": {
+                        "type": "object",
+                        "properties": {
+                            "format": { "type": "string", "enum": ["openai", "anthropic", "gemini", "azure"] },
+                            "base_url": { "type": "string", "description": "https://…, or http:// for a server on this computer or network." },
+                            "model": { "type": "string" },
+                            "api_version": { "type": "string", "description": "Azure only (default 2024-10-21)." },
+                            "max_tokens": { "type": "integer", "minimum": 0, "maximum": 200000, "description": "The longest reply per request, in tokens (0: the provider's default; Anthropic gets 4096)." }
+                        },
+                        "required": ["format", "base_url", "model"],
+                        "additionalProperties": false
+                    }
+                }),
+                &["doc", "provider"],
+            )),
         t("text_find", "Find text", "Find a phrase (case-insensitive, whitespace-normalised) and return matches in page order with page and line rectangles in points (origin top-left). Reads growing batches, looking one match past the limit for a continuation. Failed pages do not discard readable matches: warnings contains up to 100 {page, error, error_truncated} entries (errors capped at 1024 UTF-8 bytes), warning_count counts failed pages, and warnings_truncated reports a capped list. complete is false after a page failure or when more matches exist; next is present only for a match-limit continuation. With stop_at_limit the search ends at the limit-th match instead of looking for one more, so a lone early match doesn't read the rest of the document.")
             .ro()
             .cmd("edit.find")

@@ -194,10 +194,22 @@ enum SelectionAction {
     Markup(comments::CommentTool),
     Replace,
     Copy,
+    Translate,
 }
 
 /// The selection bar's width before it has been laid out once (English labels).
 const SELECTION_BAR_GUESS: f32 = 520.0;
+
+/// Which of the selection bar's actions may run.
+#[derive(Clone, Copy)]
+pub(super) struct SelectionAllows {
+    /// Comments may be added (and are shown).
+    pub comment: bool,
+    /// The document allows copying its text.
+    pub copy: bool,
+    /// An AI provider is set up, so Translate is offered (when copying is allowed).
+    pub translate: bool,
+}
 
 /// Actions on an existing text selection, next to the selected words.
 pub(super) fn selection_actions(
@@ -206,9 +218,9 @@ pub(super) fn selection_actions(
     view: &mut DocView,
     info: &DocInfo,
     prefs: &comments::CommentPrefs,
-    can_comment: bool,
-    can_copy: bool,
+    allow: SelectionAllows,
 ) -> bool {
+    let SelectionAllows { comment: can_comment, copy: can_copy, translate: can_translate } = allow;
     if ui.input(|input| input.pointer.is_decidedly_dragging()) {
         return false;
     }
@@ -254,10 +266,20 @@ pub(super) fn selection_actions(
                 if ui.add_enabled(can_copy, egui::Button::new(tl!("Copy"))).clicked() {
                     chosen = Some(SelectionAction::Copy);
                 }
+                // With an AI provider added: translate the words in the AI assistant panel.
+                if can_translate && ui.add_enabled(can_copy, egui::Button::new(tl!("Translate"))).clicked() {
+                    chosen = Some(SelectionAction::Translate);
+                }
             });
         });
     });
     let Some(action) = chosen else { return false };
+    if let SelectionAction::Translate = action {
+        // Like Copy, the words stay selected; the app sends them once the view borrow ends.
+        view.actions_dismissed = Some(selection);
+        view.translate_selection = Some(selected);
+        return false;
+    }
     if let SelectionAction::Copy = action {
         // Copying closes the bar but keeps the words selected, for ⌘C or a second action.
         view.actions_dismissed = Some(selection);
@@ -288,8 +310,8 @@ pub(super) fn selection_actions(
                 author: prefs.author.clone(),
             }));
         }
-        // Copy is dispatched through the app after the view borrow ends.
-        SelectionAction::Copy => {}
+        // Copy and Translate are dispatched through the app after the view borrow ends.
+        SelectionAction::Copy | SelectionAction::Translate => {}
     }
     false
 }
