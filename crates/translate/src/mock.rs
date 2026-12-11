@@ -51,6 +51,18 @@ impl MockProvider {
         }
     }
 
+    /// Use up one of the planned failures, if any is left.
+    fn take_failure(&self) -> bool {
+        let mut left = self.fail_next.load(Ordering::Relaxed);
+        while let Some(next) = left.checked_sub(1) {
+            match self.fail_next.compare_exchange(left, next, Ordering::Relaxed, Ordering::Relaxed) {
+                Ok(_) => return true,
+                Err(now) => left = now,
+            }
+        }
+        false
+    }
+
     pub fn calls(&self) -> usize {
         self.calls.load(Ordering::Relaxed)
     }
@@ -70,7 +82,7 @@ impl Provider for MockProvider {
         if cancel.is_cancelled() {
             return Err(Error::Cancelled);
         }
-        if self.fail_next.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1)).is_ok() {
+        if self.take_failure() {
             return Err(Error::Transient("mock: busy".into()));
         }
         let mut out: Vec<String> = batch
