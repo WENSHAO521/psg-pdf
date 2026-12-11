@@ -46,10 +46,13 @@
     <string>ko</string>
     <string>nb</string>
   </array>
+  <!-- Pagewise was PSG PDF: the names people read changed, while the bundle's file name
+       (PSG PDF.app), executable and identifier stay, so the in-app updater and Launch Services
+       keep finding installed copies (docs/products.md, "Renamed products"). -->
   <key>CFBundleDisplayName</key>
-  <string>PSG PDF</string>
+  <string>Pagewise</string>
   <key>CFBundleName</key>
-  <string>PSG PDF</string>
+  <string>Pagewise</string>
   <key>CFBundleExecutable</key>
   <string>PSG PDF</string>
   <key>CFBundleIdentifier</key>

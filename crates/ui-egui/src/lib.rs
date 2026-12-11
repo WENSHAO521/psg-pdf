@@ -9,8 +9,8 @@
 // The settings object in `persist` is one `json!` literal past the default limit of 128.
 #![recursion_limit = "256"]
 
-/// PSG PDF as craft-update knows it: releases come only from PSG PDF's own repository, never
-/// from PdfCraft's, so an update can't replace PSG PDF with PdfCraft. Nothing is checked at
+/// Pagewise as craft-update knows it: releases come only from Pagewise's own repository, never
+/// from PdfCraft's, so an update can't replace Pagewise with PdfCraft. Nothing is checked at
 /// startup (the app works offline); Help ▸ Check for updates asks when the user chooses to.
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
@@ -21,9 +21,16 @@ pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
     // The MSI's Manufacturer (packaging/windows/*.wxs): the updater finds its own uninstall
     // record by it, so an MSI copy can update itself.
     publisher: brand::PUBLISHER,
-    // PSG PDF continues the 0.18.x "PSG PDF Suite" MSI (same UpgradeCode), so its updater
-    // recognises that install as its own (docs/products.md, "Migrating from the suite").
-    former_names: &["PSG PDF Suite"],
+    // Pagewise continues the 0.18.x "PSG PDF Suite" MSI and the PSG PDF MSIs after it (same
+    // UpgradeCode), so its updater recognises those installs as its own (docs/products.md,
+    // "Migrating from the suite" and "Renamed products").
+    former_names: &["PSG PDF", "PSG PDF Suite"],
+    // The install footprint kept the name it had before the rename: the Windows folder and
+    // registry key, the macOS bundle `PSG PDF.app`, the portable `PSGPDFData` folder.
+    install_name: Some(brand::INSTALL_NAME),
+    // Release files may also be named after Pagewise (`pagewise-<version>-…`), so a later release
+    // can rename its files and this copy still finds its update (docs/products.md).
+    former_ids: &["pagewise"],
     // packaging/products.toml `app_id`: what the macOS bundle and Linux packages are called.
     app_id: Some("com.panoramascholarly.psgpdf"),
     // Releases are signed with PSG's own key, so updates need no paid certificate

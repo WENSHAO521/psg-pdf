@@ -80,7 +80,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         egui::Frame::NONE.inner_margin(egui::Margin { left: 36, right: 36, top: 28, bottom: 28 }).show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
-                    ui.label(egui::RichText::new(tl!("Welcome to PSG PDF")).font(theme::semibold(24.0)));
+                    ui.label(egui::RichText::new(tl!("Welcome to Pagewise")).font(theme::semibold(24.0)));
                     ui.label(
                         egui::RichText::new(tl!("An open-source PDF workbench — local, private, and scriptable."))
                             .color(t.text_muted)
@@ -112,7 +112,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 });
                 ui.add_space(8.0);
                 if app.recent.is_empty() {
-                    ui.label(egui::RichText::new(tl!("Files you open in PSG PDF appear here. Drop a PDF anywhere to open it.")).color(t.text_muted));
+                    ui.label(egui::RichText::new(tl!("Files you open in Pagewise appear here. Drop a PDF anywhere to open it.")).color(t.text_muted));
                 }
             }
             let mut open = None;
@@ -247,12 +247,10 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             widgets::psg_mark(ui, 28.0);
                             ui.vertical(|ui| {
                                 ui.horizontal(|ui| {
-                                    ui.label(
-                                        egui::RichText::new(format!("{} · {}", crate::brand::APP_NAME, crate::brand::PUBLISHER))
-                                            .font(theme::semibold(15.0)),
-                                    );
+                                    ui.label(egui::RichText::new(crate::brand::lockup()).font(theme::semibold(15.0)));
                                     crate::brand::badge(ui);
                                 });
+                                ui.label(egui::RichText::new(crate::brand::byline()).color(t.text_muted));
                                 ui.label(egui::RichText::new(crate::brand::BASED_ON).color(t.text_muted));
                             });
                             // Closed for this run only: the card is back on the next launch.
@@ -273,7 +271,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             ui.add_space(20.0);
             widgets::section_title(ui, tl!("Privacy"));
             ui.label(
-                egui::RichText::new(tl!("PSG PDF works offline. No telemetry, no account, and no cloud processing unless you add a provider."))
+                egui::RichText::new(tl!("Pagewise works offline. No telemetry, no account, and no cloud processing unless you add a provider."))
                     .color(t.text_muted),
             );
         });

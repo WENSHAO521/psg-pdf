@@ -41,7 +41,9 @@ esac
 # packaging/products.toml; `cargo xtask products check` compares them).
 case "$PRODUCT" in
   psg-pdf)
-    NAME="PSG PDF"; BIN=psg-pdf; PACKAGES=(psg-pdf pdfcraft-cli)
+    # NAME is the bundle's file name and executable, kept from before the rename so updates
+    # replace the installed PSG PDF.app; DISPLAY is the name people read (docs/products.md).
+    NAME="PSG PDF"; DISPLAY="Pagewise"; BIN=psg-pdf; PACKAGES=(psg-pdf pdfcraft-cli)
     # The DMG's volume name, which generate.py's Finder layout points at (keep in step).
     VOLUME="Pagewise"
     ICNS="$ROOT/assets/app-icon/psg-pdf.icns"; PLIST="$HERE/Info.plist.in"
@@ -67,7 +69,7 @@ else
   warn "macOS: APPLE_ID / APPLE_PASSWORD / APPLE_TEAM_ID incomplete; signed but not notarized"
 fi
 
-echo "==> $NAME $VERSION for macOS ($ARCH), identity: $IDENTITY, notarize: $NOTARIZE"
+echo "==> $DISPLAY $VERSION for macOS ($ARCH), identity: $IDENTITY, notarize: $NOTARIZE"
 
 # ---- build -------------------------------------------------------------------------------------
 if [[ "$SKIP_BUILD" = 0 ]]; then
@@ -129,10 +131,11 @@ notarize() {
 }
 
 # ---- app bundles -------------------------------------------------------------------------------
-# Usage: assemble <bundle> <binary> <display name> <icns> <Info.plist template>
-# Executable and icon carry the display name (CFBundleExecutable / CFBundleIconFile).
+# Usage: assemble <bundle> <binary> <bundle name> <icns> <Info.plist template> <display name>
+# Executable and icon carry the bundle name (CFBundleExecutable / CFBundleIconFile); the About
+# panel's credits name the product as people read it.
 assemble() {
-  local app="$1" bin="$2" name="$3" icns="$4" plist="$5"
+  local app="$1" bin="$2" name="$3" icns="$4" plist="$5" display="$6"
   echo "==> assembling $app"
   mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
   cp "$WORK/bin/$bin" "$app/Contents/MacOS/$name"
@@ -141,7 +144,7 @@ assemble() {
   cp "$ROOT/NOTICE" "$app/Contents/Resources/NOTICE"
   # The standard About panel (app menu > About) shows Credits.rtf under the version, naming
   # the product it is in (one template for both products).
-  sed -e "s/@NAME@/$name/g" "$HERE/Credits.rtf" >"$app/Contents/Resources/Credits.rtf"
+  sed -e "s/@NAME@/$display/g" "$HERE/Credits.rtf" >"$app/Contents/Resources/Credits.rtf"
   if grep -q '@NAME@' "$app/Contents/Resources/Credits.rtf"; then echo "error: Credits.rtf still has @NAME@" >&2; exit 1; fi
   copy_font_licences "$app/Contents/Resources"
   sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHORT_VERSION@/$SHORT_VERSION/g" \
@@ -168,7 +171,7 @@ seal() {
   fi
 }
 
-assemble "$APP" "$BIN" "$NAME" "$ICNS" "$PLIST"
+assemble "$APP" "$BIN" "$NAME" "$ICNS" "$PLIST" "$DISPLAY"
 # OCR models: the app finds them at Contents/MacOS/../Resources/models. Before signing, so the
 # bundle's seal covers them.
 stage_models "$APP/Contents/Resources/models"
