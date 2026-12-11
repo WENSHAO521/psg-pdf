@@ -33,8 +33,8 @@ Status values:
 
 | Upstream | Change | Status |
 |---|---|---|
-| #9602 `deb20c39` | p521 0.14.1, ecdsa 0.17.1, elliptic-curve 0.14.3, serde 1.0.230 (RUSTSEC-2026-0662, yanked serde) | ported: #66 |
-| upstream main lockfile | serde_json 1.0.157, url 2.5.9, curve25519-dalek 5.1.0, crypto-bigint 0.7.11, ctutils 0.4.8 and three yanked crates (RUSTSEC-2026-0592, -0620, -0649, -0650, -0659) | ported: #66. Every version and checksum matches upstream main |
+| #9602 `deb20c39` | p521 0.14.1, ecdsa 0.17.1, elliptic-curve 0.14.3, serde 1.0.230 (RUSTSEC-2026-0662, yanked serde) | in beta (#66, merged 2026-12-11) |
+| upstream main lockfile | serde_json 1.0.157, url 2.5.9, curve25519-dalek 5.1.0, crypto-bigint 0.7.11, ctutils 0.4.8 and three yanked crates (RUSTSEC-2026-0592, -0620, -0649, -0650, -0659) | in beta (#66, merged 2026-12-11). Every version and checksum matches upstream main |
 
 ## v0.23.0 → v0.23.2 (P0 review)
 
@@ -44,7 +44,7 @@ Status values:
 | `82abf52b1` | FredApps | Field draft kept when the background is clicked | not affected. Test adapted in #67 |
 | `ffad2d845` | (Codex) | Edited paragraph committed on a blank-page press | not affected. Test ported in #67 |
 | `dbfb847f0` `548d0c005` `3cc8358c3` `afc03de2e` | austin62jake | Windows: GPUs that wgpu reaches only through OpenGL start with eframe's OpenGL renderer (upstream #4134) | ported: #68 |
-| `a9653efb7` | (Codex) | GL recovery when `WGPU_POWER_PREF` is set | pending: only matters when that variable is set by hand. Needs upstream's renderer-override rework |
+| `a9653efb7` | (Codex) | GL recovery when `WGPU_POWER_PREF` is set | ported: #68 (Windows backend part; the first-UI-pass timing is left out, PSG has no start-up timer) |
 | `3c5cde9c5` | (Codex) | Native window framing for OpenGL on Windows 10 (input offset under a borderless window) | not affected: PSG PDF keeps the native Windows frame (`native_options`, `integrated` is macOS only) |
 | `68ae16d39` | Martin Ball | Installer: drop the PowerShell association-notify action that Defender flags | not affected: PSG's MSI has no custom actions |
 | `bd4121219` | quincy-jc | Form artwork whose BBox names other corners (upstream #8903) | ported: #69 |
@@ -63,7 +63,7 @@ with the UI and CI phases.
 | Upstream | Author | Change | Status |
 |---|---|---|---|
 | #7031 `72c607fc4` | Ken Mantle | An RGB colour in an isolated DeviceCMYK group blends in CMYK, as its ink | in beta (#24) |
-| #6853 `d749fd806` | Ken Mantle | App-managed print colour: printed pictures converted into a printer's RGB or grey ICC profile; `print_color_profiles` | ported: #74 (adds `craft-cms`, two CC0 profiles recorded as bundled assets) |
+| #6853 `d749fd806` | Ken Mantle | App-managed print colour: printed pictures converted into a printer's RGB or grey ICC profile; `print_color_profiles` | ported: #74 (adds `craft-cms`, two CC0 profiles recorded as bundled assets and mapped to `licenses/CC0-1.0.txt`) |
 
 ## Fixes listed on 2026-11-20 (after upstream `efd26556`)
 
