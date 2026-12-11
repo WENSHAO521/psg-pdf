@@ -78,7 +78,9 @@ chrome recedes so the pages are what you see:
   shows the others as icons; narrower still, the workspaces fold into one menu.
 - **Desk**: below the bars everything lies on the canvas colour. The Tools and Inspector panels
   and the navigation rail are sheets floating on it (`side_panels::floating_sheet`: radius
-  `radius::SHEET`, a soft shadow, a 10 px margin), and the quick tools bar floats over the page.
+  `radius::SHEET`, a soft shadow, a 10 px margin). The quick tools bar runs across a strip of its
+  own above the pages, centred (`Hotbar::strip_height`), so it covers no page; a bar the user
+  moves, docks or turns vertical leaves the strip (`hotbar-layout` sets the layout headlessly).
 - **Status bar** at the foot (`chrome::status_bar`): view history, the page field with the page
   count, whether the document is saved, and zoom, fit, rotation and page display, each group a card
   centred on the desk. The rail keeps only the panel buttons and where it docks.
