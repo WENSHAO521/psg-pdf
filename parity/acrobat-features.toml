@@ -7458,11 +7458,11 @@ title = "Translate documents"
 area = "J"
 tier = "P3"
 milestone = "M13"
-status = "planned"
+status = "partial"
 commands = []
-tools = []
-evidence = []
-notes = "through an optional AiProvider; never Adobe's cloud"
+tools = ["ai_translate", "translate_pages"]
+evidence = ["crates/automation/tests/it/automation.rs::ai_translate_translates_every_page_and_writes_a_bilingual_markdown_file", "crates/automation/tests/it/automation.rs::translate_pages_translates_paragraphs_with_stable_ids_and_needs_consent_for_remote_providers", "crates/translate/src/tests.rs::protected_spans_are_masked_and_restored_exactly", "crates/translate/src/tests.rs::consent_is_needed_before_anything_leaves_the_computer"]
+notes = "Through an AI provider the person sets up (bring your own; never Adobe's cloud). ai_translate and the Pagewise AI panel translate page by page into text or Markdown; translate_pages (psg-translate) translates paragraph by paragraph with stable segment ids, protected DOIs/URLs/citations/formulas, a consent check before sending to a provider off this computer, and quality flags. Partial: paragraphs come from a reading-order heuristic, not layout analysis; no translated or bilingual PDF output, term base, translation memory, offline model or dedicated translation APIs yet; provider language support is unverified; output is machine translation, never marked reviewed."
 
 [[feature]]
 id = "create.cloud-office-conversion"

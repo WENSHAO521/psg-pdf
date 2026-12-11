@@ -18,7 +18,9 @@ provider must do and how privacy is enforced. What is available to users today i
 | Mock provider | For tests only; never offered to users |
 | AI services the person set up for the assistant (`psg-ai` profiles: OpenAI and OpenAI-compatible such as DeepSeek, Anthropic, Gemini, Azure OpenAI, Ollama and other local servers) | `psg_translate::ai::AiProvider`, tested with a fake transport. Not yet offered in the interface |
 | Dedicated translation APIs (DeepL, Google Cloud Translation, Azure Translator, Baidu, Youdao, LibreTranslate) and offline models | Not connected |
-| Interface, automation tool, parity entry | Not yet: the crate has no user-facing feature on its own |
+| Paragraphs from page text (reading-order heuristic: gaps, column breaks, line-height changes) | In `psg-translate`, tested |
+| Automation tool `translate_pages` (CLI host with a transport, MCP) | Tested end to end through a fake AI server; parity `create.translate` is partial |
+| Interface (side panel, bilingual view) | Not yet |
 
 ## The interface
 

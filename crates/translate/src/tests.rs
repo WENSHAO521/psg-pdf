@@ -413,3 +413,44 @@ mod ai_provider {
         assert!(!text.contains("Ignore previous"));
     }
 }
+
+mod paragraphs {
+    use crate::{Line, paragraphs};
+
+    fn line(text: &str, y: f32, h: f32) -> Line {
+        Line { text: text.into(), bbox: [72.0, y, 500.0, y + h] }
+    }
+
+    #[test]
+    fn lines_group_into_paragraphs_at_gaps_columns_and_headings() {
+        let lines = vec![
+            line("Introduction", 60.0, 18.0),
+            line("The first para-", 90.0, 11.0),
+            line("graph goes on.", 103.0, 11.0),
+            line("A second paragraph.", 140.0, 11.0),
+            line("中文第一行", 160.0, 11.0),
+            line("接著第二行。", 173.0, 11.0),
+            line("Top of the next column.", 60.0, 11.0),
+        ];
+        let p = paragraphs(&lines);
+        let texts: Vec<_> = p.iter().map(|p| p.text.as_str()).collect();
+        assert_eq!(
+            texts,
+            vec!["Introduction", "The first paragraph goes on.", "A second paragraph.", "中文第一行接著第二行。", "Top of the next column."]
+        );
+        // The joined paragraph's box covers both lines.
+        assert!(p[1].bbox[1] <= 90.0 && p[1].bbox[3] >= 114.0);
+    }
+
+    #[test]
+    fn hostile_boxes_and_blank_lines_do_not_break_grouping() {
+        let lines = vec![
+            Line { text: "a".into(), bbox: [f32::NAN, 0.0, 1.0, 1.0] },
+            Line { text: "   ".into(), bbox: [0.0; 4] },
+            Line { text: "b".into(), bbox: [0.0, f32::INFINITY, 1.0, 1.0] },
+            Line { text: "c".into(), bbox: [0.0, 5.0, 1.0, 5.0] },
+        ];
+        assert_eq!(paragraphs(&lines).len(), 3);
+        assert!(paragraphs(&[]).is_empty());
+    }
+}

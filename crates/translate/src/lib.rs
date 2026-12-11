@@ -48,7 +48,7 @@ pub use privacy::{Consent, DataScope, Location};
 pub use protect::{Masked, Protector};
 pub use provider::{Batch, Capabilities, Languages, Price, Provider, ProviderInfo, Style};
 pub use qa::Issue;
-pub use segment::{Segment, SegmentId, SegmentKind};
+pub use segment::{Line, Paragraph, Segment, SegmentId, SegmentKind, fingerprint, paragraphs};
 
 /// What went wrong, in words an interface can show.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
