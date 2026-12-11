@@ -195,6 +195,21 @@ impl AiState {
         self.translating = None;
     }
 
+    /// `doc` was closed: stop its requests and drop what the panel kept for it. A translation left
+    /// running would go on sending every remaining part (paid requests) for a result no one can
+    /// open, and with no document left the panel shows no Cancel button.
+    pub fn forget(&mut self, doc: DocId) {
+        if self.job.as_ref().is_some_and(|j| j.doc == doc) {
+            self.job = None;
+        }
+        if self.translating.as_ref().is_some_and(|j| j.doc == doc) {
+            self.translating = None;
+        }
+        self.chats.remove(&doc);
+        self.errors.remove(&doc);
+        self.translations.remove(&doc);
+    }
+
     /// Requests answered and needed by the whole-document translation on its way.
     pub fn translate_progress(&self) -> Option<(usize, usize)> {
         self.translating.as_ref().map(|j| j.progress)
@@ -1361,6 +1376,18 @@ mod tests {
         assert!(md.contains("## Page 1\n\n> Revenue rose five percent\n\nUmsatz stieg um fünf Prozent"), "{md}");
         assert!(md.contains("into German by mock-model"), "{md}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn closing_a_document_cancels_its_translation() {
+        let mut app = app_with_document();
+        let id = app.active_ids().unwrap().1;
+        let cancel = Arc::new(AtomicBool::new(false));
+        let (_tx, receiver) = mpsc::channel();
+        app.ai.translating = Some(TranslateJob { doc: id, receiver, cancel: cancel.clone(), progress: (1, 500) });
+        app.close_tab(0);
+        assert!(cancel.load(Ordering::Relaxed), "the worker is told to stop");
+        assert!(!app.ai.busy());
     }
 
     #[test]

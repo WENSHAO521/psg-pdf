@@ -128,6 +128,11 @@ fn to_text(bytes: &[u8]) -> String {
 /// An element of that name anywhere else (a data node, inside the template) is not it. XML that
 /// doesn't parse, or has a DTD, asks for nothing.
 pub(crate) fn requires_dynamic_render(xdp: &str) -> bool {
+    // roxmltree descends recursively, and `nodes_limit` doesn't bound nesting: too deep a
+    // document could overflow the stack, so it asks for nothing (see `MAX_XML_DEPTH`).
+    if crate::xml_nesting_depth(xdp) > crate::MAX_XML_DEPTH {
+        return false;
+    }
     let opts = roxmltree::ParsingOptions { allow_dtd: false, nodes_limit: MAX_XDP_NODES, ..Default::default() };
     let Ok(doc) = roxmltree::Document::parse_with_options(xdp, opts) else { return false };
     let root = doc.root_element();
@@ -172,7 +177,8 @@ pub(crate) fn has_signature(doc: &Document) -> bool {
         budget -= 1;
         let f = doc.resolve(&f);
         let Some(d) = f.as_dict() else { continue };
-        let sig = d.name(b"FT").map_or(sig_above, |t| t == b"Sig");
+        // `/FT` may be an indirect reference to the name.
+        let sig = d.get(b"FT").map(|t| doc.resolve(t)).as_deref().and_then(Object::as_name).map_or(sig_above, |t| t == b"Sig");
         if sig && d.get(b"V").is_some_and(|v| !matches!(&*doc.resolve(v), Object::Null)) {
             return true;
         }

@@ -538,6 +538,12 @@ fn keep_taken_back_blanks(glyphs: &[&TextGlyph], placed: &mut [usize]) {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The ink glyphs `drop_covered_blanks` has looked at on this thread, for the test that bounds them.
+    pub(super) static BLANK_SCAN_STEPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Removes blank glyphs from `sc.placed` that are mostly covered by the ink of other glyphs on the line. A run of blanks
 /// drawn over the digits of an earlier run (a cover headline that overprints a number with spaces) would otherwise sort
 /// between the digits and show as spaces inside the number (#3172). Only other runs' ink counts: a blank its own run's
@@ -586,23 +592,32 @@ fn drop_covered_blanks(glyphs: &[&TextGlyph], sc: &mut Scratch) {
     by_x.sort_by(|a, b| a.0.total_cmp(&b.0));
     let widest = by_x.iter().map(|g| g.1 - g.0).fold(0.0f32, f32::max);
     let by_x = &sc.ink_runs;
-    // How much of [l, r] the ink of runs other than `run` covers. The intervals come in order of their left edges.
-    let covered_by_others = |l: f32, r: f32, run: usize| {
+    // The scans below share one budget, as the sweep in `collide` does: one wide glyph puts every ink glyph before a
+    // blank in its window, so without it a line of many blanks costs blanks x glyphs. Once it runs out, the remaining
+    // blanks are kept, as they were before covered blanks were dropped.
+    let mut budget = COLLIDE_PAIRS_PER_GLYPH.saturating_mul(sc.owner.len());
+    // How much of [l, r] the ink of runs other than `run` covers, or `None` when the budget runs out. The intervals come
+    // in order of their left edges.
+    let mut covered_by_others = |l: f32, r: f32, run: usize| -> Option<f32> {
         let (from, to) = (by_x.partition_point(|g| g.0 < l - widest), by_x.partition_point(|g| g.0 < r));
+        let window = by_x.get(from..to).unwrap_or_default();
+        budget = budget.checked_sub(window.len())?;
+        #[cfg(test)]
+        BLANK_SCAN_STEPS.with(|c| c.set(c.get() + window.len()));
         let (mut sum, mut reach) = (0.0, l);
-        for &(a, b, _) in by_x.get(from..to).unwrap_or_default().iter().filter(|g| g.2 != run) {
+        for &(a, b, _) in window.iter().filter(|g| g.2 != run) {
             let (a, b) = (a.max(reach), b.min(r));
             if b > a {
                 sum += b - a;
                 reach = b;
             }
         }
-        sum
+        Some(sum)
     };
     sc.merged.clear();
     for &(i, run) in &sc.owner {
         let (l, r) = (glyphs[i].rect[0], glyphs[i].rect[2]);
-        if blank(i) && r - l > 0.0 && covered(l, r) > 0.5 * (r - l) && covered_by_others(l, r, run) > 0.5 * (r - l) {
+        if blank(i) && r - l > 0.0 && covered(l, r) > 0.5 * (r - l) && covered_by_others(l, r, run).is_some_and(|c| c > 0.5 * (r - l)) {
             sc.merged.push(i);
         }
     }
