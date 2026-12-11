@@ -1,233 +1,228 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PSG PDF</title>
-<meta name="description" content="PSG PDF is an open-source desktop app from Panorama Scholarly Group for reading, commenting on, signing, organizing and protecting PDFs on Windows, macOS and Linux.">
-<meta name="theme-color" content="#181713">
+<title>Pagewise 頁衡 · Read, mark up and sign PDFs</title>
+<meta name="description" content="Pagewise (頁衡) is an open-source desktop app from Panorama Scholarly Group for reading, commenting on, signing, organizing and protecting PDFs on Windows, macOS and Linux.">
+<meta name="theme-color" content="#F2EEE5">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://pdf.panorama-sg.com/">
 <link rel="canonical" href="https://pdf.panorama-sg.com/">
-<meta property="og:title" content="PSG PDF">
-<meta property="og:description" content="An open-source desktop app for professional PDF work.">
-<meta property="og:image" content="https://pdf.panorama-sg.com/images/psg/social-preview.png">
+<meta property="og:title" content="Pagewise 頁衡">
+<meta property="og:description" content="An open-source desktop app for reading, marking up and signing PDFs. A Panorama Scholarly Group product.">
+<meta property="og:image" content="https://pdf.panorama-sg.com/images/pagewise/social-preview.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="images/psg/psg-pdf.svg" type="image/svg+xml">
+<link rel="icon" href="images/pagewise/pagewise.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Source+Serif+4:opsz,wght@8..60,600&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+TC:wght@400;500;700&amp;display=swap" rel="stylesheet">
 <style>
+/* Swiss grid: one 12-column grid, flush-left type, hairline rules, ink + paper + one vermilion. */
 :root {
-  --paper: #181713;
-  --panel: #22201b;
-  --ink: #f4eee4;
-  --muted: #beb5a6;
-  --rule: #3f3b32;
-  --edge: #70675a;
-  --accent: #e4be80;
-  --action: #efd19d;
-  --action-ink: #21180d;
-  --serif: "Source Serif 4", "Noto Serif CJK TC", Georgia, serif;
-  --sans: Inter, system-ui, -apple-system, sans-serif;
+  --paper: #F2EEE5;
+  --panel: #E9E4D9;
+  --ink: #1B1F27;
+  --muted: #4A4F59;
+  --rule: #1B1F27;
+  --hair: #CFC8BA;
+  --red: #C9381F;
+  --on-red: #FFFFFF;
+  --block: #1B1F27;
+  --on-block: #F2EEE5;
+  --sans: Inter, "Noto Sans TC", system-ui, -apple-system, sans-serif;
+  --zh: "Noto Sans TC", Inter, system-ui, sans-serif;
   --mono: ui-monospace, Menlo, Consolas, monospace;
-  color-scheme: dark;
-}
-:root[data-theme="light"] {
-  --paper: #f9f7f1;
-  --panel: #fffdf8;
-  --ink: #27231d;
-  --muted: #5f574b;
-  --rule: #ddd5c7;
-  --edge: #8b7b68;
-  --accent: #795023;
-  --action: #382819;
-  --action-ink: #fff8ed;
   color-scheme: light;
 }
+:root[data-theme="dark"] {
+  --paper: #15181E;
+  --panel: #1F232B;
+  --ink: #F2EEE5;
+  --muted: #B4B8C0;
+  --rule: #F2EEE5;
+  --hair: #3A3F4A;
+  --red: #D9432B;
+  --block: #F2EEE5;
+  --on-block: #1B1F27;
+  color-scheme: dark;
+}
 * { box-sizing: border-box; }
-html { scroll-padding-top: 84px; -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.6 var(--sans); }
+html { scroll-padding-top: 88px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.65 var(--sans); -webkit-font-smoothing: antialiased; }
+:lang(zh-Hant) body { font-family: var(--zh); }
 img { max-width: 100%; height: auto; display: block; }
 a { color: inherit; text-underline-offset: .22em; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-.wrap { width: min(100%, 1280px); margin-inline: auto; padding-inline: clamp(16px, 4vw, 56px); }
-.skip { position: fixed; z-index: 10; top: 8px; left: 8px; transform: translateY(-150%); background: var(--panel); padding: 8px 12px; }
-.skip:focus { transform: none; }
-h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.025em; margin: 0; }
-h2 { font-size: clamp(32px, 4vw, 48px); line-height: 1.12; }
-h3 { font-size: 23px; line-height: 1.25; }
-p { margin: 0; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
+h1, h2, h3, h4, p { margin: 0; }
 code { font-family: var(--mono); font-size: .9em; }
-section { border-top: 1px solid var(--rule); padding-block: clamp(56px, 8vw, 112px); }
-.lede { font-size: 17px; color: var(--muted); max-width: 64ch; }
-.sec-head { margin-bottom: clamp(24px, 4vw, 48px); }
-.sec-head h2 + p { margin-top: 12px; }
+.wrap { width: min(100%, 1320px); margin-inline: auto; padding-inline: clamp(20px, 4vw, 48px); }
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; }
+.skip { position: fixed; z-index: 20; top: 8px; left: 8px; transform: translateY(-150%); background: var(--block); color: var(--on-block); padding: 10px 14px; }
+.skip:focus { transform: none; }
+svg.i { width: 18px; height: 18px; flex: none; }
 
-.btn, .chip {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 14px;
-  border: 1px solid var(--edge); border-radius: 4px; background: transparent; color: var(--ink);
-  font: 600 14px/1.25 var(--sans); text-align: center; text-decoration: none; cursor: pointer;
+/* Buttons: one solid shape, one underlined text link. */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 12px 22px;
+  border: 0; background: var(--block); color: var(--on-block); font: 600 15px/1.2 var(--sans); text-decoration: none; cursor: pointer;
+  transition: transform .15s ease, background-color .15s ease;
 }
-.btn:hover, .chip:hover { background: var(--panel); border-color: var(--muted); }
-.btn.primary { background: var(--action); color: var(--action-ink); border-color: var(--action); }
-.btn.primary:hover { text-decoration: underline; }
-.btn svg, .chip svg, .text-link svg { width: 16px; height: 16px; flex: none; }
-.chip { min-width: 44px; }
-.text-link { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); font-weight: 600; }
-.text-link:hover { color: var(--ink); }
-.cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.btn:hover { transform: translateY(-2px); }
+.btn:active { transform: translateY(0); }
+.btn.red { background: var(--red); color: var(--on-red); }
+.link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 calc(100% - 8px) / 100% 2px no-repeat; transition: background-size .2s ease; }
+.link:hover { background-size: 0 2px; }
+.chip { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; padding: 0 10px; border: 1.5px solid var(--rule); background: transparent; color: var(--ink); font: 600 13px/1 var(--sans); cursor: pointer; }
+.chip:hover { background: var(--panel); }
 
-.top { position: sticky; top: 0; z-index: 5; background: var(--paper); border-bottom: 1px solid var(--rule); }
-.top .wrap { display: flex; align-items: center; gap: clamp(12px, 2.6vw, 32px); min-height: 72px; }
-.mark { display: flex; align-items: center; gap: 12px; text-decoration: none; white-space: nowrap; font: 600 17px/1.2 var(--serif); }
-.mark img { width: 32px; height: 32px; }
-.nav { display: flex; gap: clamp(12px, 2vw, 24px); font-size: 14px; }
-.nav a { text-decoration: none; color: var(--muted); }
-.nav a:hover { color: var(--ink); text-decoration: underline; }
-.tools { display: flex; gap: 8px; margin-left: auto; align-items: center; }
-.mobile-nav { display: none; }
-.mobile-nav summary { list-style: none; padding-inline: 0; }
+/* Header */
+.top { position: sticky; top: 0; z-index: 10; background: var(--paper); }
+.top .wrap { display: flex; align-items: center; gap: clamp(12px, 2.5vw, 36px); min-height: 76px; border-bottom: 2px solid var(--rule); }
+.mark { display: flex; align-items: center; gap: 12px; text-decoration: none; font: 600 18px/1 var(--sans); letter-spacing: -.01em; white-space: nowrap; }
+.mark img { width: 34px; height: 34px; }
+.mark b { font-family: var(--zh); font-weight: 700; }
+.nav { display: flex; gap: clamp(16px, 2vw, 28px); margin-left: auto; font-size: 15px; }
+.nav a { text-decoration: none; padding-block: 10px; }
+.nav a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+.tools { display: flex; gap: 8px; align-items: center; }
+.mobile-nav { display: none; position: relative; }
+.mobile-nav summary { list-style: none; }
 .mobile-nav summary::-webkit-details-marker { display: none; }
+.mobile-nav nav { position: absolute; right: 0; top: 52px; display: flex; flex-direction: column; min-width: 200px; background: var(--paper); border: 2px solid var(--rule); }
+.mobile-nav nav a { padding: 12px 16px; text-decoration: none; border-bottom: 1px solid var(--hair); }
 
-.hero { border: 0; padding-block: clamp(44px, 7vw, 96px); }
-.hero .wrap { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.3fr); align-items: center; gap: clamp(28px, 5vw, 76px); }
-.hero h1 { font-size: clamp(42px, 5vw, 76px); line-height: 1.02; letter-spacing: -.045em; }
-:lang(zh) .hero h1 { font-size: clamp(36px, 4.1vw, 60px); line-height: 1.18; letter-spacing: -.025em; }
-.hero .lede { margin-top: 20px; max-width: 42ch; }
-.hero .cta { margin-top: 24px; }
-.platline { color: var(--muted); font-size: 13px; margin-top: 16px; }
-.shot-card { min-width: 0; margin: 0; }
-.shot-card img { width: 100%; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); }
-.shot-card figcaption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--muted); }
-.shot-card figcaption strong { color: var(--ink); }
-.shot-card figcaption a { color: var(--accent); }
+/* Hero */
+.hero { padding-block: clamp(40px, 6vw, 72px) clamp(56px, 7vw, 96px); }
+.kicker { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 28px; font: 600 13px/1.4 var(--sans); letter-spacing: .08em; text-transform: uppercase; border-bottom: 1px solid var(--rule); padding-bottom: 14px; }
+.kicker span:last-child { margin-left: auto; }
+.hero h1 { grid-column: 1 / -1; margin-top: clamp(32px, 4vw, 48px); font: 700 clamp(48px, 8.4vw, 128px)/.98 var(--sans); letter-spacing: -.04em; }
+:lang(zh-Hant) .hero h1 { font-family: var(--zh); letter-spacing: -.02em; line-height: 1.04; }
+.hero h1 em { font-style: normal; color: var(--red); }
+.hero .left { grid-column: 1 / 6; margin-top: clamp(28px, 4vw, 48px); }
+.hero .lede { font-size: 19px; line-height: 1.65; max-width: 34em; }
+.hero .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 28px; }
+.hero .note { margin-top: 20px; font-size: 14px; color: var(--muted); }
+.hero .shot { grid-column: 6 / -1; margin: clamp(28px, 4vw, 48px) 0 0; }
+.hero .shot img { width: 100%; border: 1.5px solid var(--rule); background: #fff; }
 
-.prod-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: clamp(20px, 4vw, 52px); border-top: 1px solid var(--rule); padding-block: 32px; }
-.prod-row:last-child { padding-bottom: 0; }
-.prod-row.solo { border-top: 0; padding-top: 0; }
-.prod-id h2 { font-size: clamp(28px, 3.2vw, 40px); line-height: 1.12; }
-.prod-id img { width: 44px; height: 44px; margin-bottom: 12px; }
-.prod-id p { color: var(--muted); font-size: 14px; margin-top: 8px; }
-.prod-id .note { border-left: 1px solid var(--edge); margin-top: 16px; padding-left: 12px; }
-.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-.card h4 { margin: 0 0 6px; font: 600 16px/1.3 var(--sans); }
-.card p { font-size: 14px; color: var(--muted); }
+/* Numbered sections */
+.sec { border-top: 2px solid var(--rule); padding-block: clamp(64px, 8vw, 112px); }
+.num { grid-column: 1 / 3; font: 600 14px/1.3 var(--sans); }
+.num b { display: block; font: 700 clamp(48px, 5vw, 72px)/1 var(--sans); letter-spacing: -.04em; color: var(--red); margin-bottom: 6px; }
+.body { grid-column: 3 / -1; }
+.sec h2 { font: 700 clamp(34px, 4.2vw, 60px)/1.08 var(--sans); letter-spacing: -.03em; }
+:lang(zh-Hant) .sec h2 { font-family: var(--zh); letter-spacing: -.01em; line-height: 1.15; }
+.sec .sub { margin-top: 16px; font-size: 18px; color: var(--muted); max-width: 40em; }
+.cells { margin-top: clamp(36px, 5vw, 56px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; border-top: 1px solid var(--rule); }
+.cells > * { padding: 24px 0 32px; border-bottom: 1px solid var(--rule); }
+.cells small { display: block; font: 600 13px/1 var(--sans); color: var(--red); margin-bottom: 18px; }
+.cells h3 { font: 700 21px/1.3 var(--sans); margin-bottom: 8px; }
+:lang(zh-Hant) .cells h3 { font-family: var(--zh); }
+.cells p { color: var(--muted); }
+.steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.steps small { display: inline-block; background: var(--block); color: var(--on-block); padding: 5px 9px; }
+.maturing { margin-top: 28px; font-size: 14px; color: var(--muted); max-width: 52em; }
+.maturing b { color: var(--ink); }
 
-#workflow { background: var(--panel); }
-.steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(20px, 3vw, 40px); }
-.steps li { counter-increment: step; border-top: 2px solid var(--edge); padding-top: 16px; }
-.steps li::before { content: counter(step); display: block; font: 600 40px/1 var(--serif); color: var(--accent); margin-bottom: 12px; }
-.steps h3 { font-size: 21px; }
-.steps p { margin-top: 8px; font-size: 14px; color: var(--muted); }
+/* Download */
+.dl-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 24px; margin-top: 12px; }
+.dl-head code { font-size: 15px; font-weight: 600; }
+.plats { margin-top: clamp(32px, 4vw, 48px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.plat { background: var(--block); color: var(--on-block); padding: 28px; display: flex; flex-direction: column; min-height: 260px; }
+.plat.mine { background: var(--red); color: var(--on-red); }
+.plat .os { display: flex; align-items: center; gap: 12px; }
+.plat h3 { font: 700 32px/1.1 var(--sans); letter-spacing: -.02em; }
+.plat .here { display: none; margin-left: auto; font: 600 12px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; border: 1.5px solid currentColor; padding: 6px 8px; }
+.plat.mine .here { display: inline-block; }
+.plat .req { margin-top: 8px; opacity: .85; font-size: 15px; }
+.plat .get { margin-top: auto; padding-top: 28px; display: flex; flex-direction: column; gap: 10px; }
+.plat .get > a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 12px 0; border-top: 1.5px solid currentColor; font-weight: 600; text-decoration: none; }
+.plat .get > a:hover svg { transform: translateY(2px); }
+.plat .get svg { transition: transform .15s ease; }
+.plat details { font-size: 14px; }
+.plat summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; opacity: .9; }
+.plat details ul { list-style: none; padding: 0; margin: 4px 0 0; }
+.plat details li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid color-mix(in srgb, currentColor 35%, transparent); }
+.plat details li a { font-weight: 600; min-height: 28px; }
+.after { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 4px 28px; font-size: 15px; }
+.after span { color: var(--muted); }
+.build { margin-top: 28px; border-top: 1px solid var(--rule); }
+.build summary { cursor: pointer; min-height: 52px; display: flex; align-items: center; font-weight: 600; }
+.build pre { margin: 0 0 8px; padding: 20px; overflow-x: auto; background: var(--panel); font: 14px/1.7 var(--mono); }
+.build .c { color: var(--muted); }
+.build .p { color: var(--red); user-select: none; }
+.withdrawn { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--hair); font-size: 14px; color: var(--muted); max-width: 60em; }
+.withdrawn b { color: var(--ink); }
 
-.channel-line { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 16px; }
-.channel-line h3 { font-size: 24px; }
-.channel-line a { color: var(--accent); }
-#dl-version { margin-left: 6px; font: 400 14px var(--mono); color: var(--muted); }
-.platforms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.plat { background: var(--panel); border: 1px solid var(--rule); padding: clamp(16px, 2.5vw, 24px); min-width: 0; }
-.plat.mine { border-color: var(--edge); }
-.plat .os { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
-.plat .os svg { width: 20px; height: 20px; flex: none; }
-.plat .os h4 { font: 600 23px/1.2 var(--serif); margin: 0; }
-.plat .here { margin-left: auto; font-size: 12px; color: var(--accent); display: none; }
-.plat.mine .here { display: inline; }
-.plat .req { color: var(--muted); font-size: 13px; margin: 8px 0 16px; }
-.plat .btn { width: 100%; }
-.plat .btn + .btn { margin-top: 8px; }
-.alts { margin-top: 16px; }
-.alts summary { cursor: pointer; font-size: 14px; color: var(--muted); padding: 8px 0; }
-.alts ul { list-style: none; padding: 0; margin: 0; }
-.alts li { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; border-top: 1px solid var(--rule); padding: 8px 0; font-size: 13px; color: var(--muted); }
-.alts a { color: var(--ink); }
-.dl-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-top: 24px; font-size: 14px; color: var(--muted); }
-.dl-foot a { color: var(--accent); }
-.notice .body { max-width: 68ch; }
-.notice .body p { color: var(--muted); margin-top: 12px; }
-.build { margin-top: 48px; border-top: 1px solid var(--rule); }
-.build summary { cursor: pointer; padding: 16px 0; font-weight: 600; }
-.tabs { display: flex; flex-wrap: wrap; gap: 4px 8px; border-bottom: 1px solid var(--edge); }
-.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font: 500 14px/1.3 var(--sans); min-height: 44px; padding: 8px; cursor: pointer; }
-.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
-pre { margin: 0; background: var(--panel); color: var(--ink); padding: 16px; overflow-x: auto; font: 13px/1.7 var(--mono); }
-pre .c { color: var(--muted); }
-pre .p { color: var(--accent); user-select: none; }
+/* Footer */
+footer { border-top: 2px solid var(--rule); padding-block: 48px 56px; font-size: 14px; }
+footer .cols { row-gap: 32px; }
+footer .about { grid-column: 1 / 6; }
+footer .about .mark { margin-bottom: 14px; }
+footer .about p { color: var(--muted); max-width: 30em; }
+footer .col { grid-column: span 2; }
+footer .col:first-of-type { grid-column: 7 / 9; }
+footer h4 { font: 600 13px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 14px; }
+footer ul { list-style: none; padding: 0; margin: 0; }
+footer li a { display: inline-block; padding: 5px 0; text-decoration: none; }
+footer li a:hover { text-decoration: underline; }
+footer .fine { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding-top: 24px; border-top: 1px solid var(--hair); color: var(--muted); }
 
-.band { background: var(--panel); }
-.band .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; }
-.band .lede { margin-top: 8px; }
-
-footer { border-top: 1px solid var(--rule); padding-block: 48px 24px; font-size: 14px; color: var(--muted); }
-footer .cols { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 28px; }
-footer .brandline { display: flex; align-items: center; gap: 8px; color: var(--ink); font: 600 18px/1.2 var(--serif); }
-footer .brandline img { width: 30px; height: 30px; }
-footer p { margin-top: 12px; max-width: 44ch; }
-footer h4 { margin: 0 0 8px; color: var(--ink); }
-footer ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-footer a:hover { color: var(--ink); }
-footer .fine { display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--rule); font-size: 13px; }
-
-@media (max-width: 1020px) {
-  .top .nav { display: none; }
-  .mobile-nav { display: block; }
-  .mobile-nav nav { position: absolute; top: 100%; inset-inline-end: 0; width: min(100%, 320px); background: var(--paper); border: 1px solid var(--rule); padding: 8px 16px; }
-  .mobile-nav a { display: flex; align-items: center; min-height: 44px; padding: 8px; }
-  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 750px) {
-  .hero .wrap, .prod-row { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1024px) {
+  .hero .left, .hero .shot { grid-column: 1 / -1; }
+  .num { grid-column: 1 / -1; margin-bottom: 24px; }
+  .body { grid-column: 1 / -1; }
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hero h1 { max-width: 16ch; }
-  .platforms { grid-template-columns: minmax(0, 1fr); }
-  footer .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  footer .about { grid-column: 1 / -1; }
+  footer .col, footer .col:first-of-type { grid-column: span 4; }
 }
-@media (max-width: 520px) {
-  .top .wrap, .tools { gap: 4px; }
-  .tools .btn, .tools .chip { padding-inline: 8px; }
-  .mark { gap: 4px; }
-  .steps { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 760px) {
+  .nav, .tools .btn { display: none; }
+  .tools { margin-left: auto; }
+  .mobile-nav { display: block; }
+  .cells, .steps, .plats { grid-template-columns: minmax(0, 1fr); }
+  .kicker span:nth-child(2) { display: none; }
+  .hero .cta .btn { width: 100%; }
+  :lang(zh-Hant) .hero h1 { font-size: 40px; }
+  footer .col, footer .col:first-of-type { grid-column: 1 / -1; }
 }
-@media (max-width: 350px) {
-  .top .mark span { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
 }
 </style>
 </head>
 <body>
 <a class="skip" href="#main" data-zh="跳到內容">Skip to content</a>
-
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <!-- Lucide icons (ISC) -->
   <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
-  <symbol id="i-win" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M3 5.1 10.4 4v7.2H3zm8.4-1.2L21 2.5v8.7h-9.6zM3 12.8h7.4V20L3 18.9zm8.4 0H21v8.7l-9.6-1.4z"/></symbol>
-  <symbol id="i-mac" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
-  <symbol id="i-linux" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></symbol>
 </svg>
 
 <header class="top">
   <div class="wrap">
-    <a class="mark" href="#top" aria-label="PSG PDF, home" data-zh-label="PSG PDF 首頁">
-      <img src="images/psg/psg-pdf.svg" alt="" width="32" height="32">
-      <span>PSG PDF</span>
+    <a class="mark" href="#top" aria-label="Pagewise, home" data-zh-label="頁衡首頁">
+      <img src="images/pagewise/pagewise.svg" alt="" width="34" height="34">
+      <span>Pagewise <b lang="zh-Hant">頁衡</b></span>
     </a>
     <nav class="nav" aria-label="Page sections" data-zh-label="頁面導覽">
-      <a href="#highlights" data-zh="功能">Features</a>
-      <a href="#workflow" data-zh="工作流程">Workflow</a>
+      <a href="#features" data-zh="功能">Features</a>
+      <a href="#workflow" data-zh="流程">Workflow</a>
+      <a href="#download" data-zh="下載">Download</a>
       <a href="https://github.com/WENSHAO521/psg-pdf/blob/main/docs/README.md" data-zh="文件">Docs</a>
     </nav>
     <div class="tools">
       <button class="chip" id="lang" type="button" aria-label="切換為繁體中文" lang="zh-Hant">中文</button>
-      <button class="chip" id="theme" type="button" aria-label="Switch to the light theme"><svg aria-hidden="true"><use href="#i-sun"/></svg></button>
+      <button class="chip" id="theme" type="button" aria-label="Switch to the dark theme"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg></button>
       <a class="btn" href="#download" data-zh="下載">Download</a>
       <details class="mobile-nav">
-        <summary class="chip" aria-label="Menu" data-zh-label="選單"><svg aria-hidden="true"><use href="#i-menu"/></svg></summary>
+        <summary class="chip" aria-label="Menu" data-zh-label="選單"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></summary>
         <nav aria-label="Page sections" data-zh-label="頁面導覽">
-          <a href="#highlights" data-zh="功能">Features</a>
-          <a href="#workflow" data-zh="工作流程">Workflow</a>
+          <a href="#features" data-zh="功能">Features</a>
+          <a href="#workflow" data-zh="流程">Workflow</a>
           <a href="#download" data-zh="下載">Download</a>
           <a href="https://github.com/WENSHAO521/psg-pdf/blob/main/docs/README.md" data-zh="文件">Docs</a>
         </nav>
@@ -238,161 +233,125 @@ footer .fine { display: flex; justify-content: space-between; gap: 8px 16px; fle
 
 <main id="main">
 <section class="hero" id="top" aria-labelledby="hero-title">
-  <div class="wrap">
-    <div>
-      <h1 id="hero-title" data-zh="閱讀、批註、<br>簽署 PDF">Read, mark up<br>and sign PDFs.</h1>
-      <p class="lede" data-zh="PSG PDF 是在你電腦上運作的開源 PDF 應用程式：審閱、填寫、簽署、整理與保護文件，檔案不必上傳。">PSG PDF is an open-source desktop app for reviewing, filling in, signing, organizing and protecting documents. Your files stay on your computer.</p>
+  <div class="wrap grid">
+    <p class="kicker"><span data-zh="開源桌面 PDF 工具">Open-source desktop PDF app</span><span>Windows · macOS · Linux</span><span data-zh="PSG 出品">A PSG product</span></p>
+    <h1 id="hero-title" data-zh="閱讀、批註、簽署<br>PDF，<em>分毫</em>不差。">Read, mark up and<br>sign PDFs, <em>exactly</em>.</h1>
+    <div class="left">
+      <p class="lede" data-zh="頁衡是一款開源桌面應用程式，用來審閱、填寫、簽署、整理和保護文件。檔案始終留在你的電腦上。">Pagewise is an open-source desktop app for reviewing, filling in, signing, organizing and protecting documents. Your files stay on your computer.</p>
       <div class="cta">
-        <a class="btn primary" href="#download"><svg aria-hidden="true"><use href="#i-download"/></svg><span data-zh="下載 PSG PDF">Download PSG PDF</span></a>
-        <a class="text-link" href="#highlights"><span data-zh="看看功能">See what it does</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <a class="btn red" href="#download"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span data-zh="下載頁衡">Download Pagewise</span></a>
+        <a class="link" href="#features"><span data-zh="看看功能">See what it does</span><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
       </div>
-      <p class="platline">Windows · macOS · Linux</p>
+      <p class="note" data-zh="頁衡原名 PSG PDF；改名完成前，app 與安裝檔仍顯示舊名稱。">Pagewise was called PSG PDF. Until the rename is finished, the app and its installers still carry the old name.</p>
     </div>
-    <figure class="shot-card">
-      <img src="images/psg/psg-pdf.png" alt="A journal article open in PSG PDF, with document tools on the left and bookmarks on the right" data-zh-alt="PSG PDF 開啟期刊文章，左側顯示文件工具，右側顯示書籤" width="1440" height="920" fetchpriority="high">
-      <figcaption><span><strong>PSG PDF</strong> · <span data-zh="文件工具、文章頁面與書籤">Document tools, article and bookmarks</span></span><a href="images/psg/psg-pdf.png" data-zh="查看原尺寸">View full size</a></figcaption>
+    <figure class="shot">
+      <img src="images/psg/psg-pdf.png" alt="A journal article open in Pagewise, with document tools on the left and bookmarks on the right" data-zh-alt="頁衡開啟一篇期刊文章，左側是文件工具，右側是書籤" width="1440" height="920" fetchpriority="high">
     </figure>
   </div>
 </section>
 
-<section id="highlights">
-  <div class="wrap">
-    <div class="prod-row solo" id="psg-pdf">
-      <div class="prod-id">
-        <img src="images/psg/psg-pdf.svg" alt="">
-        <h2 data-zh="一個 PDF 工作台">One desk for every PDF</h2>
-        <p data-zh="給閱讀、審閱、填寫、簽署或準備 PDF 的每個人。">For anyone who reads, reviews, fills in, signs or prepares PDFs.</p>
-        <p class="note" data-zh="仍在成熟中：編輯既有文字以拉丁文字效果最好；OCR 讀拉丁文字；Word 匯出尚未保留版面。">Still maturing: editing existing text works best on Latin script, OCR reads Latin script, and Word export does not keep the layout yet.</p>
+<section class="sec" id="features" aria-labelledby="features-title">
+  <div class="wrap grid">
+    <p class="num"><b>01</b><span data-zh="功能">Features</span></p>
+    <div class="body">
+      <h2 id="features-title" data-zh="一張桌面，處理每一份 PDF。">One desk for every PDF.</h2>
+      <p class="sub" data-zh="給每個要閱讀、審閱、填寫、簽署或準備 PDF 的人。">For anyone who reads, reviews, fills in, signs or prepares PDFs.</p>
+      <div class="cells">
+        <div><small>01</small><h3 data-zh="閱讀與導覽">Reading and navigation</h3><p data-zh="任何縮放都清晰；連續、單頁與雙頁版面，搜尋、書籤、縮圖與圖層。">Crisp at any zoom; continuous, single and two-up layouts, search, bookmarks, thumbnails and layers.</p></div>
+        <div><small>02</small><h3 data-zh="批註與討論">Comments in threads</h3><p data-zh="螢光筆、便利貼、圖形、手繪與圖章，每則批註都能回覆。">Highlights, sticky notes, shapes, drawings and stamps, each with its own replies.</p></div>
+        <div><small>03</small><h3 data-zh="填寫與簽署">Fill in and sign</h3><p data-zh="填寫表單；以拉丁、中文、日文、韓文、阿拉伯文或希伯來文簽名，或使用憑證簽章。">Fill in forms, then sign with a typed signature in Latin, Chinese, Japanese, Korean, Arabic or Hebrew script, or with a certificate.</p></div>
+        <div><small>04</small><h3 data-zh="頁面整理">Page organization</h3><p data-zh="重排、旋轉、插入、刪除與裁切；合併與分割文件。">Reorder, rotate, insert, delete and crop; combine and split documents.</p></div>
+        <div><small>05</small><h3 data-zh="保護與塗銷">Protect and redact</h3><p data-zh="密碼與權限、塗銷，以及移除隱藏資訊。">Passwords and permissions, redaction, and removal of hidden information.</p></div>
+        <div><small>06</small><h3 data-zh="轉換與自動化">Convert and automate</h3><p data-zh="匯出圖片、Word、HTML、Markdown；OCR；隨附 <code>pdfcraft-cli</code> 批次處理。">Export to images, Word, HTML and Markdown; OCR; batch work with the bundled <code>pdfcraft-cli</code>.</p></div>
       </div>
-      <div class="cards">
-        <div class="card"><h4 data-zh="閱讀與導覽">Reading and navigation</h4><p data-zh="任何縮放都清晰；連續、單頁與雙頁版面，搜尋、書籤、縮圖與圖層。">Crisp at any zoom; continuous, single and two-up layouts, search, bookmarks, thumbnails and layers.</p></div>
-        <div class="card"><h4 data-zh="批註與討論">Comments in threads</h4><p data-zh="螢光筆、便利貼、圖形、手繪與圖章，每則批註都能回覆。">Highlights, sticky notes, shapes, drawings and stamps, each with its own replies.</p></div>
-        <div class="card"><h4 data-zh="填寫與簽署">Fill in and sign</h4><p data-zh="填寫表單；拉丁、中文、日文、韓文、阿拉伯文與希伯來文的手寫風格簽名，或憑證簽章。">Fill in forms, then sign with a typed signature in Latin, Chinese, Japanese, Korean, Arabic or Hebrew script, or with a certificate.</p></div>
-        <div class="card"><h4 data-zh="頁面整理">Page organization</h4><p data-zh="重排、旋轉、插入、刪除與裁切；合併與分割文件。">Reorder, rotate, insert, delete and crop; combine and split documents.</p></div>
-        <div class="card"><h4 data-zh="保護與塗銷">Protect and redact</h4><p data-zh="密碼與權限、塗銷，以及移除隱藏資訊。">Passwords and permissions, redaction, and removal of hidden information.</p></div>
-        <div class="card"><h4 data-zh="轉換與自動化">Convert and automate</h4><p data-zh="匯出圖片、Word、HTML、Markdown；OCR；隨附 <code>pdfcraft-cli</code> 批次處理。">Export to images, Word, HTML and Markdown; OCR; batch work with the bundled <code>pdfcraft-cli</code>.</p></div>
-      </div>
+      <p class="maturing" data-zh="<b>仍在成熟中：</b>編輯既有文字以拉丁文字效果最好；OCR 讀拉丁文字；Word 匯出尚未保留版面。"><b>Still maturing:</b> editing existing text works best on Latin script, OCR reads Latin script, and Word export does not keep the layout yet.</p>
     </div>
   </div>
 </section>
 
-<section id="workflow">
-  <div class="wrap">
-    <div class="sec-head">
-      <h2 data-zh="一份文件從收到到送出">A document, from inbox to sent</h2>
-      <p class="lede" data-zh="同一個視窗完成整個流程，不需要切換其他工具。">The whole round trip happens in one window.</p>
+<section class="sec" id="workflow" aria-labelledby="workflow-title">
+  <div class="wrap grid">
+    <p class="num"><b>02</b><span data-zh="流程">Workflow</span></p>
+    <div class="body">
+      <h2 id="workflow-title" data-zh="一份文件，從收到到送出。">A document, from inbox to sent.</h2>
+      <p class="sub" data-zh="同一個視窗完成整個流程，不需要切換其他工具。">The whole round trip happens in one window.</p>
+      <ol class="cells steps" style="list-style:none;padding:0">
+        <li><small>1</small><h3 data-zh="開啟">Open</h3><p data-zh="開啟 PDF，或把圖片與其他文件合併成一份；掃描檔可以先做 OCR。">Open a PDF, or combine images and other files into one. Run OCR on a scan first.</p></li>
+        <li><small>2</small><h3 data-zh="審閱">Review</h3><p data-zh="標註、留言並回覆討論串。">Highlight, comment and reply in threads.</p></li>
+        <li><small>3</small><h3 data-zh="定稿">Finalize</h3><p data-zh="整理頁面、填寫表單並簽署；需要時塗銷敏感內容並設定密碼。">Arrange the pages, fill in the form and sign it. Redact what must not leave and add a password.</p></li>
+        <li><small>4</small><h3 data-zh="送出">Send</h3><p data-zh="另存為 PDF，或匯出成圖片、Word、HTML 與 Markdown。">Save the PDF, or export it as images, Word, HTML or Markdown.</p></li>
+      </ol>
     </div>
-    <ol class="steps">
-      <li><h3 data-zh="開啟">Open</h3><p data-zh="開啟 PDF，或把圖片與其他文件合併成一份；掃描檔可以先做 OCR。">Open a PDF, or combine images and other files into one. Run OCR on a scan first.</p></li>
-      <li><h3 data-zh="審閱">Review</h3><p data-zh="標註、留言並回覆討論串。">Highlight, comment and reply in threads.</p></li>
-      <li><h3 data-zh="定稿">Finalize</h3><p data-zh="整理頁面、填寫表單並簽署；需要時塗銷敏感內容並設定密碼。">Arrange the pages, fill in the form and sign it. Redact what must not leave and add a password.</p></li>
-      <li><h3 data-zh="送出">Send</h3><p data-zh="另存為 PDF，或匯出成圖片、Word、HTML 與 Markdown。">Save the PDF, or export it as images, Word, HTML or Markdown.</p></li>
-    </ol>
   </div>
 </section>
 
-<section id="download">
-  <div class="wrap">
-    <div class="sec-head">
-      <h2 data-zh="下載 PSG PDF">Download PSG PDF</h2>
-      <p class="lede" data-zh="依作業系統選擇安裝檔。GitHub 發布頁提供 SHA-256 校驗碼。">Choose an installer for your operating system. SHA-256 checksums are on the GitHub release page.</p>
-    </div>
-    <div class="channel-line">
-      <h3><span data-zh="正式版">Stable release</span> <code id="dl-version" hidden></code></h3>
-      <a href="https://github.com/WENSHAO521/psg-pdf/releases" data-zh="查看所有版本（含 Beta）">View all releases, including betas</a>
-    </div>
-
-    <div class="platforms">
-      <div class="plat" data-os="windows">
-        <div class="os"><svg aria-hidden="true"><use href="#i-win"/></svg><h4>Windows</h4><span class="here" data-zh="你的系統">Your system</span></div>
-        <p class="req" data-zh="Windows 10 與 11，x64">Windows 10 and 11, x64</p>
-        <a class="btn primary" href="https://github.com/WENSHAO521/psg-pdf/releases/latest" data-asset="psg-pdf|-windows-x64.msi"><svg aria-hidden="true"><use href="#i-download"/></svg>PSG PDF · MSI</a>
-        <details class="alts">
-          <summary data-zh="其他安裝格式">Other package formats</summary>
-          <ul>
-            <li><span data-zh="免安裝">Portable</span><span class="fmt"><code>.zip</code> <a href="https://github.com/WENSHAO521/psg-pdf/releases/latest" data-asset="psg-pdf|-windows-x64-portable.zip" aria-label="PSG PDF · Windows portable ZIP" data-zh-label="PSG PDF · Windows 免安裝 ZIP">PSG PDF</a></span></li>
-          </ul>
-        </details>
+<section class="sec" id="download" aria-labelledby="download-title">
+  <div class="wrap grid">
+    <p class="num"><b>03</b><span data-zh="下載">Download</span></p>
+    <div class="body">
+      <h2 id="download-title" data-zh="下載頁衡。">Download Pagewise.</h2>
+      <div class="dl-head">
+        <p class="sub" style="margin:0" data-zh="免費、開源。依作業系統選擇安裝檔，GitHub 發布頁提供 SHA-256 校驗碼。">Free and open source. Choose an installer for your system; SHA-256 checksums are on the GitHub release page.</p>
+        <code id="dl-version" hidden></code>
       </div>
-      <div class="plat" data-os="mac">
-        <div class="os"><svg aria-hidden="true"><use href="#i-mac"/></svg><h4>macOS</h4><span class="here" data-zh="你的系統">Your system</span></div>
-        <p class="req" data-zh="macOS 11 或更新，Apple 晶片與 Intel">macOS 11 or later, Apple silicon and Intel</p>
-        <a class="btn primary" href="https://github.com/WENSHAO521/psg-pdf/releases/latest" data-asset="psg-pdf|-macos-universal.dmg"><svg aria-hidden="true"><use href="#i-download"/></svg>PSG PDF · DMG</a>
+      <div class="plats">
+        <div class="plat" data-os="windows">
+          <div class="os"><h3>Windows</h3><span class="here" data-zh="你的系統">Your system</span></div>
+          <p class="req" data-zh="Windows 10 與 11，x64">Windows 10 and 11, x64</p>
+          <div class="get">
+            <a href="https://github.com/WENSHAO521/psg-pdf/releases/latest" data-asset="psg-pdf|-windows-x64.msi"><span data-zh="MSI 安裝檔">MSI installer</span><svg class="i" aria-hidden="true"><use href="#i-download"/></svg></a>
+            <details><summary data-zh="其他格式">Other formats</summary><ul>
+              <li><span data-zh="免安裝 .zip">Portable .zip</span><a href="https://github.com/WENSHAO521/psg-pdf/releases/latest" data-asset="psg-pdf|-windows-x64-portable.zip" data-zh="下載">Download</a></li>
+            </ul></details>
+          </div>
+        </div>
+        <div class="plat" data-os="mac">
+          <div class="os"><h3>macOS</h3><span class="here" data-zh="你的系統">Your system</span></div>
+          <p class="req" data-zh="macOS 11 或更新，Apple 晶片與 Intel">macOS 11 or later, Apple silicon and Intel</p>
+          <div class="get">
+            <a href="https://github.com/WENSHAO521/psg-pdf/releases/latest" data-asset="psg-pdf|-macos-universal.dmg"><span data-zh="DMG 映像檔">DMG disk image</span><svg class="i" aria-hidden="true"><use href="#i-download"/></svg></a>
+          </div>
+        </div>
+        <div class="plat" data-os="linux">
+          <div class="os"><h3>Linux</h3><span class="here" data-zh="你的系統">Your system</span></div>
+          <p class="req">x86_64</p>
+          <div class="get">
+            <a href="https://github.com/WENSHAO521/psg-pdf/releases/latest" data-asset="psg-pdf|-linux-x86_64.AppImage"><span>AppImage</span><svg class="i" aria-hidden="true"><use href="#i-download"/></svg></a>
+            <details><summary data-zh="其他格式">Other formats</summary><ul>
+              <li><span>Debian, Ubuntu .deb</span><a href="https://github.com/WENSHAO521/psg-pdf/releases/latest" data-asset="psg-pdf|-linux-x86_64.deb" data-zh="下載">Download</a></li>
+              <li><span>Fedora, openSUSE .rpm</span><a href="https://github.com/WENSHAO521/psg-pdf/releases/latest" data-asset="psg-pdf|-linux-x86_64.rpm" data-zh="下載">Download</a></li>
+              <li><span data-zh="任何發行版 .tar.gz">Any distribution .tar.gz</span><a href="https://github.com/WENSHAO521/psg-pdf/releases/latest" data-asset="psg-pdf|-linux-x86_64.tar.gz" data-zh="下載">Download</a></li>
+            </ul></details>
+          </div>
+        </div>
       </div>
-      <div class="plat" data-os="linux">
-        <div class="os"><svg aria-hidden="true"><use href="#i-linux"/></svg><h4>Linux</h4><span class="here" data-zh="你的系統">Your system</span></div>
-        <p class="req">x86_64</p>
-        <a class="btn primary" href="https://github.com/WENSHAO521/psg-pdf/releases/latest" data-asset="psg-pdf|-linux-x86_64.AppImage"><svg aria-hidden="true"><use href="#i-download"/></svg>PSG PDF · AppImage</a>
-        <details class="alts">
-          <summary data-zh="其他安裝格式">Other package formats</summary>
-          <ul>
-            <li><span>Debian, Ubuntu</span><span class="fmt"><code>.deb</code> <a href="https://github.com/WENSHAO521/psg-pdf/releases/latest" data-asset="psg-pdf|-linux-x86_64.deb" aria-label="PSG PDF · Debian and Ubuntu DEB" data-zh-label="PSG PDF · Debian 與 Ubuntu DEB">PSG PDF</a></span></li>
-            <li><span>Fedora, openSUSE</span><span class="fmt"><code>.rpm</code> <a href="https://github.com/WENSHAO521/psg-pdf/releases/latest" data-asset="psg-pdf|-linux-x86_64.rpm" aria-label="PSG PDF · Fedora and openSUSE RPM" data-zh-label="PSG PDF · Fedora 與 openSUSE RPM">PSG PDF</a></span></li>
-            <li><span data-zh="任何發行版">Any distribution</span><span class="fmt"><code>.tar.gz</code> <a href="https://github.com/WENSHAO521/psg-pdf/releases/latest" data-asset="psg-pdf|-linux-x86_64.tar.gz" aria-label="PSG PDF · Linux compressed archive" data-zh-label="PSG PDF · Linux 壓縮檔">PSG PDF</a></span></li>
-          </ul>
-        </details>
-      </div>
-    </div>
-
-    <div class="dl-foot">
-      <span data-zh="從舊版 PSG PDF Suite 升級？">Upgrading from PSG PDF Suite?</span>
-      <a href="https://github.com/WENSHAO521/psg-pdf/blob/main/docs/products.md" data-zh="安裝與遷移">Installing and migrating</a>
-      <a href="https://github.com/WENSHAO521/psg-pdf/releases/latest" data-zh="正式版說明與校驗碼">Stable release notes and checksums</a>
-    </div>
-
-    <details class="build">
-      <summary data-zh="從原始碼建置">Build from source</summary>
-      <div class="tabs" role="tablist" aria-label="Build instructions" data-zh-label="建置說明">
-        <button role="tab" aria-selected="true" aria-controls="b-pdf" id="t-pdf">PSG PDF</button>
-        <button role="tab" aria-selected="false" tabindex="-1" aria-controls="b-test" id="t-test" data-zh="測試">Tests</button>
-      </div>
-      <pre role="tabpanel" tabindex="0" id="b-pdf" aria-labelledby="t-pdf"><span class="c"># Rust 1.95 or newer</span>
+      <p class="after">
+        <a class="link" href="https://github.com/WENSHAO521/psg-pdf/releases" data-zh="所有版本（含 Beta）">All releases, including betas</a>
+        <a class="link" href="https://github.com/WENSHAO521/psg-pdf/blob/main/docs/products.md" data-zh="安裝與從舊版遷移">Installing and migrating</a>
+      </p>
+      <details class="build">
+        <summary data-zh="從原始碼建置">Build from source</summary>
+<pre><span class="c"># Rust 1.95 or newer</span>
 <span class="p">$ </span>git clone https://github.com/WENSHAO521/psg-pdf.git
 <span class="p">$ </span>cd psg-pdf
 <span class="p">$ </span>cargo build --release -p psg-pdf
 <span class="p">$ </span>./target/release/psg-pdf sample.pdf</pre>
-      <pre role="tabpanel" tabindex="0" id="b-test" aria-labelledby="t-test" hidden><span class="p">$ </span>cargo test -p psg-pdf</pre>
-    </details>
-  </div>
-</section>
-
-<section class="notice" id="academic" aria-labelledby="academic-title">
-  <div class="wrap">
-    <div class="sec-head">
-      <h2 id="academic-title" data-zh="PSG Academic PDF 停止提供">PSG Academic PDF has been withdrawn</h2>
-    </div>
-    <div class="body">
-      <p data-zh="PSG Academic PDF 是我們的期刊論文自動排版工具，現已停止提供。要依任何一家期刊的模板，把稿件排成可直接出版的版面，並讓每一張表格、圖片與每一條參考文獻都完全符合該刊的格式，所需的打磨程度超出了我們目前能夠穩定達到的水準。與其推出一款達不到我們標準的工具，我們選擇集中力量做好 PSG PDF。">PSG Academic PDF, our automated typesetting tool for journal articles, has been withdrawn. Turning a manuscript into publication-ready pages from any journal’s template, with every table, figure and reference matching that journal’s house style, takes a level of refinement we could not yet deliver reliably. Rather than offer a tool that falls short of our standards, we are concentrating on PSG PDF.</p>
-      <p data-zh="已安裝的 PSG Academic PDF 仍可繼續使用，但不再提供更新，你的專案檔案也會照常保留在電腦上。學術出版方面，我們計畫日後以另一款產品重新推出。">Copies already installed keep working but no longer receive updates, and your projects stay on your computer. We plan to return to scholarly publishing with a separate product in the future.</p>
-    </div>
-  </div>
-</section>
-
-<section class="band">
-  <div class="wrap">
-    <div>
-      <h2 data-zh="參與 PSG PDF">Contribute to PSG PDF</h2>
-      <p class="lede" data-zh="歡迎在 GitHub 回報問題、提出改進建議或參與開發。">Report an issue, suggest an improvement or contribute on GitHub.</p>
-    </div>
-    <div class="cta">
-      <a class="btn" href="https://github.com/WENSHAO521/psg-pdf/issues/new/choose" data-zh="回報問題">Report an issue</a>
-      <a class="text-link" href="https://github.com/WENSHAO521/psg-pdf" data-zh="查看原始碼">Browse the source</a>
+      </details>
+      <p class="withdrawn" id="academic" data-zh="<b>PSG Academic PDF 已停止提供。</b>已安裝的版本仍可使用，但不再更新；你的專案都留在自己的電腦上。我們計畫日後以獨立產品回到學術出版。"><b>PSG Academic PDF has been withdrawn.</b> Installed copies keep working but no longer receive updates, and your projects stay on your computer. We plan to return to scholarly publishing with a separate product.</p>
     </div>
   </div>
 </section>
 </main>
 
 <footer>
-  <div class="wrap">
-    <div class="cols">
-      <div>
-        <div class="brandline"><img src="images/psg/psg-pdf.svg" alt="">Panorama Scholarly Group</div>
-        <p data-zh="專業 PDF 工作的開源桌面軟體。建立在 ArtCraft 團隊的 PdfCraft PDF 引擎上（MIT OR Apache-2.0）。">Open-source desktop software for professional PDF work. Built on the PdfCraft PDF engine by the ArtCraft team (MIT OR Apache-2.0).</p>
-      </div>
-      <div><h4>PSG PDF</h4><ul><li><a href="#psg-pdf" data-zh="功能">Features</a></li><li><a href="#download" data-zh="下載">Download</a></li><li><a href="https://github.com/WENSHAO521/psg-pdf/releases" data-zh="所有版本">Releases</a></li><li><a href="https://github.com/WENSHAO521/psg-pdf/blob/main/CHANGELOG.md" data-zh="更新紀錄">Changelog</a></li></ul></div>
-      <div><h4 data-zh="資源">Resources</h4><ul><li><a href="https://github.com/WENSHAO521/psg-pdf/blob/main/docs/README.md" data-zh="文件中心">Documentation</a></li><li><a href="https://github.com/WENSHAO521/psg-pdf/blob/main/docs/building.md" data-zh="從原始碼建置">Building</a></li><li><a href="https://github.com/WENSHAO521/psg-pdf/blob/main/docs/brand.md" data-zh="品牌規範">Brand guide</a></li></ul></div>
-      <div><h4 data-zh="社群">Community</h4><ul><li><a href="https://github.com/WENSHAO521/psg-pdf">GitHub</a></li><li><a href="https://github.com/WENSHAO521/psg-pdf/issues" data-zh="問題回報">Issues</a></li><li><a href="https://github.com/WENSHAO521/psg-pdf/blob/main/ATTRIBUTION.md" data-zh="資產授權">Asset licences</a></li><li><a href="https://panorama-sg.com/" data-zh="PSG 官網">Panorama Scholarly Group</a></li></ul></div>
+  <div class="wrap grid cols">
+    <div class="about">
+      <a class="mark" href="#top"><img src="images/pagewise/pagewise.svg" alt="" width="34" height="34"><span>Pagewise <b lang="zh-Hant">頁衡</b></span></a>
+      <p data-zh="Panorama Scholarly Group 出品的開源桌面 PDF 軟體。建立在 ArtCraft 團隊的 PdfCraft PDF 引擎上（MIT OR Apache-2.0）。">Open-source desktop PDF software from Panorama Scholarly Group. Built on the PdfCraft PDF engine by the ArtCraft team (MIT OR Apache-2.0).</p>
     </div>
+    <div class="col"><h4 data-zh="產品">Product</h4><ul><li><a href="#features" data-zh="功能">Features</a></li><li><a href="#download" data-zh="下載">Download</a></li><li><a href="https://github.com/WENSHAO521/psg-pdf/releases" data-zh="所有版本">Releases</a></li><li><a href="https://github.com/WENSHAO521/psg-pdf/blob/main/CHANGELOG.md" data-zh="更新紀錄">Changelog</a></li></ul></div>
+    <div class="col"><h4 data-zh="資源">Resources</h4><ul><li><a href="https://github.com/WENSHAO521/psg-pdf/blob/main/docs/README.md" data-zh="文件中心">Documentation</a></li><li><a href="https://github.com/WENSHAO521/psg-pdf/blob/main/docs/building.md" data-zh="從原始碼建置">Building</a></li><li><a href="https://github.com/WENSHAO521/psg-pdf/blob/main/docs/brand.md" data-zh="品牌規範">Brand guide</a></li></ul></div>
+    <div class="col"><h4 data-zh="社群">Community</h4><ul><li><a href="https://github.com/WENSHAO521/psg-pdf">GitHub</a></li><li><a href="https://github.com/WENSHAO521/psg-pdf/issues" data-zh="問題回報">Issues</a></li><li><a href="https://github.com/WENSHAO521/psg-pdf/blob/main/ATTRIBUTION.md" data-zh="素材授權">Asset licences</a></li><li><a href="https://panorama-sg.com/">Panorama Scholarly Group</a></li></ul></div>
     <div class="fine"><span>© Panorama Scholarly Group · MIT OR Apache-2.0</span><span data-zh="本網站不使用 Cookie、不追蹤訪客；字體由 Google Fonts 提供。">This site sets no cookies and does no tracking. Fonts are served by Google Fonts.</span></div>
   </div>
 </footer>
@@ -411,7 +370,7 @@ footer .fine { display: flex; justify-content: space-between; gap: 8px 16px; fle
   const themeColor = document.querySelector('meta[name="theme-color"]');
   const themeIcon = themeButton.querySelector('use');
   function paintTheme() {
-    const dark = root.dataset.theme !== 'light';
+    const dark = root.dataset.theme === 'dark';
     const chinese = root.lang === 'zh-Hant';
     themeIcon.setAttribute('href', dark ? '#i-sun' : '#i-moon');
     themeButton.setAttribute('aria-label', chinese
@@ -422,7 +381,7 @@ footer .fine { display: flex; justify-content: space-between; gap: 8px 16px; fle
   const savedTheme = load('psg-theme');
   if (savedTheme === 'light' || savedTheme === 'dark') root.dataset.theme = savedTheme;
   themeButton.addEventListener('click', () => {
-    root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
     save('psg-theme', root.dataset.theme);
     paintTheme();
   });
@@ -442,6 +401,7 @@ footer .fine { display: flex; justify-content: space-between; gap: 8px 16px; fle
     languageButton.textContent = chinese ? 'EN' : '中文';
     languageButton.lang = chinese ? 'en' : 'zh-Hant';
     languageButton.setAttribute('aria-label', chinese ? 'Switch to English' : '切換為繁體中文');
+    document.title = chinese ? '頁衡 Pagewise · 閱讀、批註、簽署 PDF' : 'Pagewise 頁衡 · Read, mark up and sign PDFs';
     paintTheme();
   }
   const savedLanguage = load('psg-lang');
@@ -467,32 +427,7 @@ footer .fine { display: flex; justify-content: space-between; gap: 8px 16px; fle
     }
   });
 
-  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
-  function selectTab(tab) {
-    for (const other of tabs) {
-      const selected = other === tab;
-      other.setAttribute('aria-selected', String(selected));
-      other.tabIndex = selected ? 0 : -1;
-      document.getElementById(other.getAttribute('aria-controls')).hidden = !selected;
-    }
-  }
-  tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => selectTab(tab));
-    tab.addEventListener('keydown', event => {
-      let next;
-      switch (event.key) {
-        case 'ArrowLeft': next = (index + tabs.length - 1) % tabs.length; break;
-        case 'ArrowRight': next = (index + 1) % tabs.length; break;
-        case 'Home': next = 0; break;
-        case 'End': next = tabs.length - 1; break;
-        default: return;
-      }
-      event.preventDefault();
-      selectTab(tabs[next]);
-      tabs[next].focus();
-    });
-  });
-
+  // Installers are still published under the old product id (psg-pdf) until the app is renamed.
   // Keep the release page as a fallback when GitHub's API or an asset is unavailable.
   if (window.fetch) {
     fetch('https://api.github.com/repos/WENSHAO521/psg-pdf/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
