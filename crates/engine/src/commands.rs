@@ -431,11 +431,11 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("page.properties", "Page properties…", PAGES, None, Modification, "info"),
     c("page.transitions", "Page transitions", PAGES, None, Assembly, "presentation"),
     c("help.shortcuts", "Keyboard shortcuts", HELP, None, Nothing, "circle-help"),
-    c("help.app_page", "PSG PDF website", HELP, None, Nothing, "globe"),
+    c("help.app_page", "Pagewise website", HELP, None, Nothing, "globe"),
     c("help.publisher_page", "Panorama Scholarly Group website", HELP, None, Nothing, "house"),
-    c("help.github", "PSG PDF on GitHub", HELP, None, Nothing, "code-xml"),
+    c("help.github", "Pagewise on GitHub", HELP, None, Nothing, "code-xml"),
     c("help.check_updates", "Check for updates…", HELP, None, Nothing, "cloud"),
-    c("help.about", "About PSG PDF", HELP, None, Nothing, "info"),
+    c("help.about", "About Pagewise", HELP, None, Nothing, "info"),
 ];
 
 pub fn command(id: &str) -> Option<&'static CommandSpec> {

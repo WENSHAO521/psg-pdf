@@ -15,7 +15,7 @@
 //!   that is an error instead. Recipe: craft-i18n's `docs/integration.md`.
 //!   The catalogs are written for PdfCraft, so each is embedded from a copy in `OUT_DIR` with the
 //!   app name replaced ([`rebrand`]): the English keys then match this app's own strings, and the
-//!   translations name PSG PDF.
+//!   translations name Pagewise (頁衡 in Traditional and 页衡 in Simplified Chinese).
 
 use std::fmt::Write as _;
 
@@ -67,7 +67,7 @@ fn craft_i18n() -> String {
     let out_dir = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default()).join("craft-i18n");
     let mut embedded = Vec::new();
     for (code, shared, app) in entries {
-        let copy = |path: &std::path::Path| rebrand(path, &out_dir.join(&code));
+        let copy = |path: &std::path::Path| rebrand(path, &out_dir.join(&code), &code);
         let shared = match shared.as_deref().map(copy) {
             Some(Ok(p)) => Some(p),
             Some(Err(e)) => {
@@ -81,7 +81,7 @@ fn craft_i18n() -> String {
             Err(e) => println!("cargo::warning={e}; {code} is left out"),
         }
     }
-    let mut o = String::from("/// (locale, shared catalog, PSG PDF's catalog), one entry per locale; `\"\"` for a missing file.\n");
+    let mut o = String::from("/// (locale, shared catalog, Pagewise's catalog), one entry per locale; `\"\"` for a missing file.\n");
     o.push_str("pub static CRAFT_I18N: &craft_i18n::Embedded = &[\n");
     for (code, shared, app) in embedded {
         // `{:?}` escapes the path (Windows backslashes) as a Rust string literal.
@@ -92,18 +92,81 @@ fn craft_i18n() -> String {
     o
 }
 
-/// The name the craft-i18n catalogs use for this app, and the name it carries here.
+/// The name the craft-i18n catalogs use for this app, and the name it carries here
+/// (`psg_brand::Product::Pdf.name()`; build scripts can't use the crate, so it is repeated).
 const UPSTREAM_NAME: &str = "PdfCraft";
-const APP_NAME: &str = "PSG PDF";
+const APP_NAME: &str = "Pagewise";
 
-/// Copy the catalog at `path` into `dir` with every [`UPSTREAM_NAME`] replaced by [`APP_NAME`], in
-/// the English keys and the translations alike, and return the copy's path.
-fn rebrand(path: &std::path::Path, dir: &std::path::Path) -> Result<std::path::PathBuf, String> {
+/// The app's name in the translations of `locale`: its Chinese name in Chinese
+/// (`psg_brand::Product::name_hant` / `name_hans`), the Latin one everywhere else.
+fn local_name(locale: &str) -> &'static str {
+    match locale {
+        "zh-hant" | "zh-Hant" | "zh-TW" | "zh-HK" => "頁衡",
+        "zh-hans" | "zh-Hans" | "zh-CN" | "zh" => "页衡",
+        _ => APP_NAME,
+    }
+}
+
+/// `text`, a catalog (`context <TAB> English source <TAB> translation` rows and `#` comments),
+/// with every [`UPSTREAM_NAME`] replaced: by [`APP_NAME`] in the contexts and English keys, so they
+/// match this app's own strings, and by [`local_name`] in the translations.
+fn rebrand_text(text: &str, locale: &str) -> String {
+    let local = local_name(locale);
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        let fields: Vec<&str> = line.splitn(3, '\t').collect();
+        match fields.as_slice() {
+            [context, source, translation] if !line.starts_with('#') => {
+                out.push_str(&context.replace(UPSTREAM_NAME, APP_NAME));
+                out.push('\t');
+                out.push_str(&source.replace(UPSTREAM_NAME, APP_NAME));
+                out.push('\t');
+                out.push_str(&replace_name(translation, local));
+            }
+            _ => out.push_str(&line.replace(UPSTREAM_NAME, APP_NAME)),
+        }
+    }
+    out
+}
+
+/// `translation` with every [`UPSTREAM_NAME`] replaced by `local`. A Chinese name takes no spaces
+/// from its Chinese neighbours ("關於 PdfCraft" becomes "關於頁衡", not "關於 頁衡"), while a space
+/// beside Latin text, digits or a placeholder stays.
+fn replace_name(translation: &str, local: &str) -> String {
+    let cjk_name = !local.is_ascii();
+    let mut out = String::with_capacity(translation.len());
+    let mut rest = translation;
+    while let Some(at) = rest.find(UPSTREAM_NAME) {
+        let mut before = &rest[..at];
+        let mut after = &rest[at + UPSTREAM_NAME.len()..];
+        if cjk_name {
+            if let Some(b) = before.strip_suffix(' ')
+                && b.chars().next_back().is_some_and(|c| !c.is_ascii())
+            {
+                before = b;
+            }
+            if let Some(a) = after.strip_prefix(' ')
+                && a.chars().next().is_some_and(|c| !c.is_ascii())
+            {
+                after = a;
+            }
+        }
+        out.push_str(before);
+        out.push_str(local);
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Copy the catalog at `path` (of `locale`) into `dir` rebranded ([`rebrand_text`]), and return
+/// the copy's path.
+fn rebrand(path: &std::path::Path, dir: &std::path::Path, locale: &str) -> Result<std::path::PathBuf, String> {
     let name = path.file_name().ok_or_else(|| format!("{} has no file name", path.display()))?;
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let out = dir.join(name);
-    std::fs::write(&out, text.replace(UPSTREAM_NAME, APP_NAME)).map_err(|e| format!("{}: {e}", out.display()))?;
+    std::fs::write(&out, rebrand_text(&text, locale)).map_err(|e| format!("{}: {e}", out.display()))?;
     Ok(out)
 }
 

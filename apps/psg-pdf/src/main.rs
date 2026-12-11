@@ -1,4 +1,4 @@
-//! PSG PDF desktop app (Panorama Scholarly Group), built on PdfCraft.
+//! Pagewise desktop app (Panorama Scholarly Group), built on PdfCraft.
 //!
 //! Usage: `psg-pdf [options] [files…]` (`-h` / `--help` prints a short version of this, [`USAGE`]).
 //! `--two-paged` opens each command-line PDF in noncontinuous two-page view, without changing defaults.
@@ -65,13 +65,13 @@ const APP_ICON_PNG: &[u8] = include_bytes!("../../../assets/app-icon/hicolor/256
 const USAGE: &str = "\
 Usage: psg-pdf [options] [files…]
 
-Opens the files in the PSG PDF desktop app.
+Opens the files in the Pagewise desktop app.
 
 Options:
   --two-paged                 open command-line PDFs in noncontinuous two-page view
-  --new-window                open a window of its own instead of passing the files to a running PSG PDF
+  --new-window                open a window of its own instead of passing the files to a running Pagewise
   --create-images [images…]   put the images in one PDF and ask for the page DPI
-  --combine files…            add the files to the Combine files tab, of a running PSG PDF if there is one
+  --combine files…            add the files to the Combine files tab, of a running Pagewise if there is one
   --control <file>            enable the UI control channel (pdfcraft-cli ui --control <file> …)
   --page N, --zoom 150, --layout continuous, --theme dark, …
                               view settings applied once the files are open
@@ -173,7 +173,7 @@ fn rejoin_split_paths(args: Vec<String>, exists: impl Fn(&str) -> bool) -> Vec<S
 
 fn main() -> eframe::Result {
     // Before anything uses aws-lc: an `OPENSSL_ia32cap` naming a CPU feature this processor lacks
-    // would stop it, so PSG PDF runs again without it (#2916, `crypto_env`).
+    // would stop it, so Pagewise runs again without it (#2916, `crypto_env`).
     if let Some(code) = pdfcraft_platform::crypto_env::run_without_cpu_override() {
         std::process::exit(code);
     }
@@ -188,7 +188,7 @@ fn main() -> eframe::Result {
     let logger = logging::install();
     if let Some(value) = pdfcraft_platform::crypto_env::dropped() {
         let name = pdfcraft_platform::crypto_env::IA32CAP;
-        log::warn!("{name} was set to {value}; PSG PDF started again without it (aws-lc stops on a CPU feature the processor lacks)");
+        log::warn!("{name} was set to {value}; Pagewise started again without it (aws-lc stops on a CPU feature the processor lacks)");
     }
     // Last-resort guard (AGENTS.md §4): commands, edits, opens and saves catch panics and report
     // them; this hook logs every panic, caught or not, with a backtrace when RUST_BACKTRACE is set.
@@ -230,7 +230,7 @@ fn main() -> eframe::Result {
             .or_else(|| eframe::storage_dir(pdfcraft_ui_egui::brand::DATA_FOLDER)),
     ) {
         match logger.attach_dir(&dir.join("logs")) {
-            Ok(path) => log::info!("PSG PDF {}, log file {}", pdfcraft_engine::build_info::version(), path.display()),
+            Ok(path) => log::info!("Pagewise {}, log file {}", pdfcraft_engine::build_info::version(), path.display()),
             // Standard error only by now (`attach_dir` gave up on the file); unlike `eprintln!`, never panics.
             Err(e) => log::warn!("no log file: {e}"),
         }
@@ -458,7 +458,7 @@ fn app_creator<'a>(
             app.motion.source = Some(motion::source());
         }
         // Offline by default: no network request at startup. Help ▸ Check for updates still asks
-        // PSG PDF's own repository when the user chooses to (`pdfcraft_ui_egui::UPDATE_APP`).
+        // Pagewise's own repository when the user chooses to (`pdfcraft_ui_egui::UPDATE_APP`).
         app.set_startup_update_check(false);
         app.printer_source = Some(pdfcraft_ui_egui::system_printers());
         app.two_sided_source = Some(pdfcraft_ui_egui::system_two_sided());
@@ -536,7 +536,7 @@ fn app_creator<'a>(
 /// `unsafe` calls.
 fn notify_software_renderer(app: &mut PdfCraftApp, device_type: eframe::wgpu::DeviceType) {
     if device_type == eframe::wgpu::DeviceType::Cpu {
-        app.notify_tr("PSG PDF is drawing without a graphics processor, so it may be slow. Updating the graphics driver may help.");
+        app.notify_tr("Pagewise is drawing without a graphics processor, so it may be slow. Updating the graphics driver may help.");
     }
 }
 

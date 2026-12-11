@@ -1,5 +1,5 @@
 <!--
-Thanks for contributing to PSG PDF.
+Thanks for contributing to Pagewise.
 
 Base this on `beta`: pull requests go into `beta`, and `main` changes only when a release
 merges `beta` into it (docs/releasing.md). Use a Conventional Commit subject worded as the change

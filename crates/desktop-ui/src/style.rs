@@ -14,7 +14,7 @@ fn product_id() -> egui::Id {
     egui::Id::unique("psg-desktop-ui-product")
 }
 
-/// The product whose style is installed in `ctx` (PSG PDF before [`install`]).
+/// The product whose style is installed in `ctx` (Pagewise before [`install`]).
 pub fn product(ctx: &egui::Context) -> Product {
     ctx.data(|d| d.get_temp::<Product>(product_id())).unwrap_or(Product::Pdf)
 }
@@ -61,7 +61,7 @@ pub fn set_theme(ctx: &egui::Context, choice: ThemeChoice) {
 }
 
 /// Remember `product` for [`crate::Palette::of`] without touching the style, for an app that
-/// writes its own egui style from the same tokens (PSG PDF).
+/// writes its own egui style from the same tokens (Pagewise).
 pub fn remember_product(ctx: &egui::Context, product: Product) {
     ctx.data_mut(|d| d.insert_temp(product_id(), product));
 }
