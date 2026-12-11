@@ -44,6 +44,8 @@ case "$PRODUCT" in
     # NAME is the bundle's file name and executable, kept from before the rename so updates
     # replace the installed PSG PDF.app; DISPLAY is the name people read (docs/products.md).
     NAME="PSG PDF"; DISPLAY="Pagewise"; BIN=psg-pdf; PACKAGES=(psg-pdf pdfcraft-cli)
+    # The DMG's volume name, which generate.py's Finder layout points at (keep in step).
+    VOLUME="Pagewise"
     ICNS="$ROOT/assets/app-icon/psg-pdf.icns"; PLIST="$HERE/Info.plist.in"
     LAYOUT="$HERE/dmg/dmg-layout.DS_Store"; BACKGROUND="$HERE/dmg/background.tiff" ;;
   *) echo "unknown --product $PRODUCT (psg-pdf)" >&2; exit 2 ;;
@@ -208,7 +210,7 @@ ln -s /Applications "$STAGE/Applications"
 cp "$BACKGROUND" "$STAGE/.background/background.tiff"
 cp "$LAYOUT" "$STAGE/.DS_Store"
 rm -f "$DMG"
-hdiutil_retry create create -srcfolder "$STAGE" -volname "$NAME" -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$DMG"
+hdiutil_retry create create -srcfolder "$STAGE" -volname "$VOLUME" -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$DMG"
 sign "$DMG"
 codesign --verify --strict --verbose=2 "$DMG"
 # The apps inside the image must still pass --strict, so a makehybrid-style regression can't ship.

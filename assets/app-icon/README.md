@@ -1,29 +1,34 @@
-# PSG PDF and PSG Academic PDF app icons
+# Pagewise and PSG Academic PDF app icons
 
-<img src="psg-pdf.svg" alt="PSG PDF app icon: a gold line-drawn page with a folded corner inside a rounded hexagon, on deep blue" width="128">
+<img src="psg-pdf.svg" alt="Pagewise app icon: a paper page with a folded corner on an ink tile, crossed by a vermilion level line with a bubble at its centre" width="128">
 <img src="../app-icon-academic/psg-academic-pdf.svg" alt="PSG Academic PDF app icon: a cream P whose stem is a fountain pen and whose bowl is a curling page, in a gold keyline with corner ornaments, on academic purple" width="128">
 
 Both icons are rendered from one editable master, [`assets/brand/psg-logo-master.svg`](../brand/README.md).
-They share the tile shape, the cream and the gold, and differ in field colour and motif:
+The files keep the product id `psg-pdf` (and the app id `com.panoramascholarly.psgpdf`), which installs and
+updates still use; the product is called Pagewise (頁衡) since December 2026.
 
-- **PSG PDF** (deep blue: simple, professional, general purpose): a page with a folded corner and three
-  text lines, drawn in a single gold line inside a rounded hexagon.
-- **PSG Academic PDF** (academic purple: precise, elegant, publishing-minded): a P monogram whose stem is a
-  fountain pen (gold ring and nib) and whose bowl is a curling page, inside a fine gold keyline with corner
-  scrollwork and a faint open-book watermark.
+- **Pagewise** (衡線, the level line): a paper page with its corner folded, on an ink tile, crossed by one
+  vermilion level line with a bubble at its centre: the page held true.
+- **PSG Academic PDF** (retired; academic purple): a P monogram whose stem is a fountain pen (gold ring and
+  nib) and whose bowl is a curling page, inside a fine gold keyline with corner scrollwork and a faint
+  open-book watermark.
 
 At 48 px and below the generator uses each product's compact variant (`class="compact"` in the master): a
-filled page for PSG PDF, and the P without the ornament for PSG Academic PDF, so small icons stay legible.
+heavier line and larger bubble for Pagewise, and the P without the ornament for PSG Academic PDF, so small
+icons stay legible.
 
 | Colour | Hex | Used for |
 |---|---|---|
-| Cream | `#f5efe1` | the P monogram, the compact page |
-| Gold | `#d8ae5c` | line work, the pen's ring and nib, ornament |
-| Deep blue | `#1e4384` → `#0b1d45` | PSG PDF field |
+| Ink | `#1b1f27` | Pagewise tile |
+| Paper | `#f2eee5` (fold `#c9c1b1`) | Pagewise page and bubble |
+| Vermilion | `#d9432b` | Pagewise level line |
+| Cream | `#f5efe1` | the P monogram |
+| Gold | `#d8ae5c` | Academic line work, the pen's ring and nib, ornament |
 | Academic purple | `#5b2a78` → `#26103a` | PSG Academic PDF field |
 
-**Provenance:** contributor-original artwork drawn as SVG for this project, inspired only by the general
-style the owner chose (gold line art on a dark tile; a book-and-pen monogram); nothing was traced or copied,
+**Provenance:** contributor-original artwork drawn as SVG for this project (the Pagewise mark was chosen by
+the owner from four original studies in December 2026; the Academic monogram follows the general style the
+owner chose: gold line art on a dark tile, a book-and-pen monogram); nothing was traced or copied,
 and no fonts or third-party graphics are used. Licence: [LICENSE.txt](LICENSE.txt) (`MIT OR Apache-2.0`,
 like the repo).
 
@@ -49,7 +54,7 @@ adapted from Lucide `file-text` 1.49.0 (ISC); its badge and outlined lettering a
 ## Regenerate
 
 ```sh
-python3 packaging/psg-icons.py            # needs resvg on PATH and Pillow; edit the master, never the outputs
+python3 packaging/psg-icons.py psg-pdf    # needs resvg on PATH and Pillow; edit the master, never the outputs
 python3 packaging/macos/dmg/generate.py   # the DMG backgrounds use the icons
 cargo xtask assets                        # then update the sha256 values in ATTRIBUTION.toml and run with --write
 ```

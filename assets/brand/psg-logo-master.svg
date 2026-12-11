@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  PSG brand master: the PSG PDF and PSG Academic PDF app icons, side by side.
+  PSG brand master: the Pagewise (頁衡, formerly PSG PDF) and the retired PSG Academic PDF app
+  icons, side by side.
 
   This is the one editable source of every icon, DMG background and installer image of both
   products. Edit it in any SVG editor (Inkscape, Illustrator, Figma, a text editor), keep the ids
@@ -8,14 +9,15 @@
   (assets/brand/README.md).
 
   Ids the generator reads:
-    #psg-pdf, #psg-academic-pdf  one 1024 x 1024 icon each (their translate() is only for this
+    #psg-pdf, #psg-academic-pdf  one 1024 x 1024 icon each (#psg-pdf is Pagewise: the group keeps
+                                 the product id, which installs and updates still use) (their translate() is only for this
                                  side-by-side view and is dropped)
     class="detail"               drawn at 64 px and up, left out of the 16-48 px icons, where
                                  hairlines turn into noise
     class="compact"              drawn only in the 16-48 px icons: the same line art with heavier
                                  strokes (never a different mark); this side-by-side view hides it
-  Shared brand rules: the same rounded tile, the same gold keyline and gold accent, cream ink.
-  Each product keeps its own field colour and mark.
+  Pagewise has its own palette (ink, paper, vermilion); the retired Academic icon keeps the old
+  PSG one (rounded tile, gold keyline, cream ink on purple).
 
   Contributor-original artwork, no fonts, no third-party graphics. MIT OR Apache-2.0.
 -->
@@ -23,15 +25,6 @@
   <style>.compact { display: none; }</style>
   <defs>
     <!-- Shared brand colours: cream ink #f5efe1, gold #d8ae5c. -->
-    <!-- PSG PDF: deep blue, simple and general. -->
-    <linearGradient id="pdf-field" x1="0" y1="0" x2="0.35" y2="1">
-      <stop offset="0" stop-color="#1e4384"/>
-      <stop offset="1" stop-color="#0b1d45"/>
-    </linearGradient>
-    <radialGradient id="pdf-glow" cx="0.3" cy="0.18" r="0.75">
-      <stop offset="0" stop-color="#5d8fd6" stop-opacity="0.35"/>
-      <stop offset="1" stop-color="#5d8fd6" stop-opacity="0"/>
-    </radialGradient>
     <!-- PSG Academic PDF: academic purple, precise and publishing-minded. -->
     <linearGradient id="aca-field" x1="0" y1="0" x2="0.35" y2="1">
       <stop offset="0" stop-color="#5b2a78"/>
@@ -44,24 +37,23 @@
   </defs>
 
   <g id="psg-pdf" transform="translate(32,32)">
-    <!-- Tile -->
-    <rect x="40" y="40" width="944" height="944" rx="208" fill="url(#pdf-field)"/>
-    <rect x="40" y="40" width="944" height="944" rx="208" fill="url(#pdf-glow)"/>
-    <!-- Mark, 64 px and up: a gold line-drawn page with its corner folded, inside a gold hexagon
-         (the sheet, and the six faces of a well-made tool). Simple, professional, general. -->
-    <g class="detail" fill="none" stroke="#d8ae5c" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M472.2,175.0 Q512.0,152.0 551.8,175.0 L783.9,309.0 Q823.8,332.0 823.8,378.0 L823.8,646.0 Q823.8,692.0 783.9,715.0 L551.8,849.0 Q512.0,872.0 472.2,849.0 L240.1,715.0 Q200.2,692.0 200.2,646.0 L200.2,378.0 Q200.2,332.0 240.1,309.0 Z" stroke-width="16"/>
-      <path d="M392,330 a24,24 0 0 1 24,-24 H566 L650,390 V694 a24,24 0 0 1 -24,24 H416 a24,24 0 0 1 -24,-24 Z" stroke-width="20"/>
-      <path d="M566,306 V366 a24,24 0 0 0 24,24 H650" stroke-width="20"/>
-      <path d="M446,476 H596 M446,548 H596 M446,620 H540" stroke-width="16" stroke-opacity="0.7"/>
-    </g>
-    <!-- Mark, 16-48 px: the same design (hexagon, outlined page, folded corner), redrawn with
-         heavier strokes so the lines survive at icon sizes. Not a different, filled mark. -->
-    <g class="compact" fill="none" stroke="#d8ae5c" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M472.2,175.0 Q512.0,152.0 551.8,175.0 L783.9,309.0 Q823.8,332.0 823.8,378.0 L823.8,646.0 Q823.8,692.0 783.9,715.0 L551.8,849.0 Q512.0,872.0 472.2,849.0 L240.1,715.0 Q200.2,692.0 200.2,646.0 L200.2,378.0 Q200.2,332.0 240.1,309.0 Z" stroke-width="40"/>
-      <path d="M380,330 a36,36 0 0 1 36,-36 H572 L662,384 V694 a36,36 0 0 1 -36,36 H416 a36,36 0 0 1 -36,-36 Z" stroke-width="44"/>
-      <path d="M572,294 V352 a32,32 0 0 0 32,32 H662" stroke-width="40"/>
-      <path d="M452,500 H590 M452,600 H550" stroke-width="36" stroke-opacity="0.7"/>
+    <!-- Pagewise (頁衡), formerly PSG PDF: the level line (衡線). A paper page with its corner
+         folded on an ink tile, crossed by one vermilion level line with its bubble at the centre:
+         the page held true. Ink #1b1f27, paper #f2eee5, fold #c9c1b1, vermilion #d9432b. -->
+    <rect x="40" y="40" width="944" height="944" rx="208" fill="#1b1f27"/>
+    <g transform="translate(40,40) scale(0.921875)">
+      <path d="M320,168H576L704,296V792H320Z" fill="#f2eee5"/>
+      <path d="M576,168V296H704Z" fill="#c9c1b1"/>
+      <!-- 64 px and up: the line and bubble as drawn in the logo. -->
+      <g class="detail">
+        <rect x="176" y="520" width="672" height="56" fill="#d9432b"/>
+        <circle cx="512" cy="548" r="16" fill="#f2eee5"/>
+      </g>
+      <!-- 16-48 px: the same line and bubble, heavier, so the bubble survives at 16 px. -->
+      <g class="compact">
+        <rect x="160" y="500" width="704" height="96" fill="#d9432b"/>
+        <circle cx="512" cy="548" r="28" fill="#f2eee5"/>
+      </g>
     </g>
   </g>
 

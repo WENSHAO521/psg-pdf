@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regenerate the macOS DMG window files, one set per product (see README.md here):
 
-    background.svg / background.tiff / dmg-layout.DS_Store  PSG PDF
+    background.svg / background.tiff / dmg-layout.DS_Store  Pagewise (product id psg-pdf)
 
 Needs resvg and usvg on PATH and:
     pip install 'pillow>=12' ds_store==1.3.3 mac_alias==2.2.3
@@ -32,12 +32,14 @@ FONTS = [os.path.join(ROOT, "assets", "fonts", f) for f in ("Inter-SemiBold.ttf"
 # Keep in sync with package.sh (volume and app names) and README.md (layout).
 VARIANTS = {
     "psg-pdf": {
-        "volume": "PSG PDF",
+        # The volume says Pagewise; the bundle keeps its file name from before the rename, so
+        # dragging it onto Applications replaces an installed PSG PDF.app (docs/products.md).
+        "volume": "Pagewise",
         "app": "PSG PDF.app",
-        "title": "PSG PDF",
+        "title": "Pagewise",
         "icon": "../../../assets/app-icon/psg-pdf.svg",
-        "field": "#14306a",
-        "accent": "#d8ae5c",
+        "field": "#1b1f27",
+        "accent": "#d9432b",
         "prefix": "",
         "layout": "dmg-layout.DS_Store",
     },
@@ -47,7 +49,7 @@ TITLE_BAR = 32
 ICON_SIZE = 128
 PALETTE = 16  # colours in background.tiff
 APP_POS, APPLICATIONS_POS = (326, 205), (574, 205)
-INK, PAPER, MUTED = "#0b0b0c", "#efe9dc", "#4a4a48"
+INK, PAPER, MUTED = "#1b1f27", "#f2eee5", "#4a4a48"
 # A fixed date for the alias and the colour profile. Finder never matches it against the image
 # (each build is a new volume): it finds the background by volume name and path.
 FIXED_DATE = datetime.datetime(2026, 10, 8, tzinfo=datetime.timezone.utc)
@@ -57,7 +59,7 @@ def text_layer(v):
     """The variant's words, as live text; outline() turns them into paths."""
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}">
 <text x="267" y="72" font-family="Inter" font-weight="600" font-size="32" fill="{INK}">{v["title"]}</text>
-<text x="267" y="114" font-family="JetBrains Mono" font-size="10.5" fill="{MUTED}">Panorama Scholarly Group · based on PdfCraft</text>
+<text x="267" y="114" font-family="JetBrains Mono" font-size="10.5" fill="{MUTED}">A Panorama Scholarly Group product · based on PdfCraft</text>
 <text x="267" y="360" font-family="Inter" font-weight="500" font-size="11.5" letter-spacing="1.6" fill="{MUTED}">DRAG ONTO APPLICATIONS TO INSTALL</text>
 </svg>
 """
