@@ -70,7 +70,8 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 field.request_focus();
             }
         });
-        ui.separator();
+        // No rule under the search (the "paper" frame has no hairlines): the same room, blank.
+        ui.add_space(6.0);
         let query = app.all_tools_query.trim().to_lowercase();
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             egui::Frame::NONE.inner_margin(egui::Margin { left: 36, right: 28, top: 8, bottom: 28 }).show(ui, |ui| {

@@ -370,8 +370,8 @@ pub(crate) fn quick_bar_offset(margin: f32, width: f32) -> f32 {
 }
 
 /// The unified quick-action bar and hotbar in the margin or docked to an edge.
-pub(super) fn quick_bar(app: &mut PdfCraftApp, area: Rect, page_left: Option<f32>, ui: &mut egui::Ui) {
-    crate::hotbar::show(app, area, page_left, ui);
+pub(super) fn quick_bar(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_left: Option<f32>, ui: &mut egui::Ui) {
+    crate::hotbar::show(app, area, strip, page_left, ui);
 }
 
 #[cfg(test)]

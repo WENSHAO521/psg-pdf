@@ -32,6 +32,14 @@ pub const RELEASES: &str = "https://github.com/WENSHAO521/psg-pdf/releases";
 /// Where problems are reported.
 pub const ISSUES: &str = "https://github.com/WENSHAO521/psg-pdf/issues";
 
+/// Pagewise's ink: the logo tile, text, and the filled marker of a selected mode (light theme).
+pub const INK: Rgb = [0x1b, 0x1f, 0x27];
+/// Pagewise's paper: the logo's page, and the warm ground of the light theme's chrome.
+pub const PAPER: Rgb = [0xf2, 0xee, 0xe5];
+/// Pagewise's vermilion as an interface colour: the logo's level line (#D9432B) deepened so white
+/// text on it keeps 4.5:1. Primary buttons, the active tool, focus, progress.
+pub const VERMILION: Rgb = [0xc8, 0x38, 0x1f];
+
 /// The logo's shared gold line work (both products).
 pub const GOLD: Rgb = [0xd8, 0xae, 0x5c];
 /// The logo's shared cream (paper) colour (both products).
@@ -104,11 +112,12 @@ impl Product {
         }
     }
 
-    /// The brand colour (`accent` in `packaging/products.toml`): deep blue for PSG PDF, academic
-    /// purple for PSG Academic PDF. It fills the app icon tile and marks the product in documents.
+    /// The brand colour (`accent` in `packaging/products.toml`): Pagewise's vermilion (the logo's
+    /// seal red #D9432B, deepened so white text on it keeps 4.5:1), academic purple for PSG
+    /// Academic PDF. It marks the product in the interface and in documents.
     pub const fn brand(self) -> Rgb {
         match self {
-            Product::Pdf => [0x1e, 0x43, 0x84],
+            Product::Pdf => VERMILION,
             Product::Academic => [0x5b, 0x2a, 0x78],
         }
     }
@@ -116,7 +125,7 @@ impl Product {
     /// The deep end of the icon tile's gradient.
     pub const fn brand_deep(self) -> Rgb {
         match self {
-            Product::Pdf => [0x0b, 0x1d, 0x45],
+            Product::Pdf => INK,
             Product::Academic => [0x26, 0x10, 0x3a],
         }
     }
@@ -125,17 +134,17 @@ impl Product {
     pub const fn accent(self, dark: bool) -> Accent {
         match (self, dark) {
             (Product::Pdf, false) => Accent {
-                accent: [0x1e, 0x43, 0x84],
-                accent_text: [0x1e, 0x43, 0x84],
-                accent_soft: [0xe5, 0xeb, 0xf5],
-                selected: [0xdc, 0xe5, 0xf3],
+                accent: VERMILION,
+                accent_text: [0xa8, 0x32, 0x1c],
+                accent_soft: [0xf7, 0xe1, 0xdc],
+                selected: [0xf3, 0xdb, 0xd3],
                 on_accent: [0xff, 0xff, 0xff],
             },
             (Product::Pdf, true) => Accent {
-                accent: [0x44, 0x72, 0xc4],
-                accent_text: [0xa9, 0xc1, 0xec],
-                accent_soft: [0x1f, 0x2d, 0x47],
-                selected: [0x24, 0x36, 0x5a],
+                accent: VERMILION,
+                accent_text: [0xf2, 0x84, 0x6d],
+                accent_soft: [0x3a, 0x20, 0x1b],
+                selected: [0x45, 0x26, 0x20],
                 on_accent: [0xff, 0xff, 0xff],
             },
             (Product::Academic, false) => Accent {
@@ -185,14 +194,14 @@ pub struct Accent {
 pub mod neutral {
     use super::Rgb;
 
-    /// Light theme panels.
-    pub const LIGHT_PANEL: Rgb = [0xff, 0xff, 0xff];
-    /// Light theme window background behind panels.
-    pub const LIGHT_CANVAS: Rgb = [0xf1, 0xf1, 0xf3];
-    /// Dark theme panels.
-    pub const DARK_PANEL: Rgb = [0x26, 0x26, 0x2a];
+    /// Light theme panels: a lighter sheet of the brand's paper.
+    pub const LIGHT_PANEL: Rgb = [0xf7, 0xf4, 0xee];
+    /// Light theme window background behind panels (the desk the pages lie on).
+    pub const LIGHT_CANVAS: Rgb = [0xe7, 0xe2, 0xd7];
+    /// Dark theme panels: the brand's ink.
+    pub const DARK_PANEL: Rgb = [0x1b, 0x1f, 0x27];
     /// Dark theme window background behind panels.
-    pub const DARK_CANVAS: Rgb = [0x19, 0x19, 0x1c];
+    pub const DARK_CANVAS: Rgb = [0x12, 0x14, 0x19];
 }
 
 /// Every neutral colour of one theme. Both products draw their chrome from the same set, so the
@@ -231,38 +240,40 @@ pub struct Surfaces {
 
 /// The neutral surfaces of the light (`dark == false`) or dark theme.
 pub const fn surfaces(dark: bool) -> Surfaces {
+    // Warm paper and ink, from the Pagewise brand (ink #1B1F27, paper #F2EEE5): the chrome is
+    // paper-toned and quiet so the pages, and the vermilion accent, are what stands out.
     if dark {
         Surfaces {
-            titlebar: [0x1b, 0x1b, 0x1e],
-            chrome: neutral::DARK_PANEL,
+            titlebar: [0x16, 0x19, 0x20],
+            chrome: [0x16, 0x19, 0x20],
             panel: neutral::DARK_PANEL,
             canvas: neutral::DARK_CANVAS,
-            card: [0x2e, 0x2e, 0x33],
-            border: [0x3c, 0x3c, 0x43],
-            divider: [0x33, 0x33, 0x39],
-            text: [0xec, 0xec, 0xef],
-            text_muted: [0xae, 0xae, 0xb6],
-            text_faint: [0x97, 0x97, 0x9e],
-            icon: [0xd4, 0xd4, 0xda],
-            hover: [0x34, 0x34, 0x3a],
-            pressed: [0x3e, 0x3e, 0x45],
-            field: [0x1e, 0x1e, 0x22],
+            card: [0x23, 0x28, 0x33],
+            border: [0x34, 0x39, 0x44],
+            divider: [0x2a, 0x2e, 0x37],
+            text: [0xec, 0xe8, 0xdf],
+            text_muted: [0xa9, 0xa5, 0x9b],
+            text_faint: [0x9a, 0x96, 0x8d],
+            icon: [0xd2, 0xce, 0xc4],
+            hover: [0x26, 0x2b, 0x34],
+            pressed: [0x2f, 0x34, 0x3e],
+            field: [0x12, 0x15, 0x1b],
         }
     } else {
         Surfaces {
-            titlebar: [0xe9, 0xe9, 0xeb],
-            chrome: neutral::LIGHT_PANEL,
+            titlebar: PAPER,
+            chrome: PAPER,
             panel: neutral::LIGHT_PANEL,
             canvas: neutral::LIGHT_CANVAS,
             card: [0xff, 0xff, 0xff],
-            border: [0xda, 0xda, 0xde],
-            divider: [0xe8, 0xe8, 0xeb],
-            text: [0x22, 0x22, 0x26],
-            text_muted: [0x5e, 0x5e, 0x66],
-            text_faint: [0x6b, 0x6b, 0x73],
-            icon: [0x44, 0x44, 0x4b],
-            hover: [0xf0, 0xf0, 0xf3],
-            pressed: [0xe4, 0xe4, 0xe9],
+            border: [0xd6, 0xcf, 0xc0],
+            divider: [0xe3, 0xdd, 0xd0],
+            text: INK,
+            text_muted: [0x5c, 0x5a, 0x55],
+            text_faint: [0x66, 0x62, 0x5a],
+            icon: [0x3a, 0x3d, 0x45],
+            hover: [0xec, 0xe7, 0xdc],
+            pressed: [0xe0, 0xda, 0xcd],
             field: [0xff, 0xff, 0xff],
         }
     }
@@ -363,6 +374,8 @@ pub mod radius {
     pub const CARD: u8 = 8;
     /// Dialogs and windows drawn by the app.
     pub const DIALOG: u8 = 10;
+    /// Side panels and the floating tool bar, which float on the page area as sheets.
+    pub const SHEET: u8 = 14;
 }
 
 /// The spacing scale, in logical pixels: every margin and gap is one of these.

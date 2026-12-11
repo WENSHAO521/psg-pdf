@@ -28,6 +28,14 @@ impl PdfCraftApp {
             }
             ("hotbar-tools", _) => self.hotbar.set_tools(value)?,
             ("hotbar-side", _) => self.hotbar.place(value)?,
+            // `horizontal`: the default bar, in its strip above the pages; `vertical`: in the margin.
+            ("hotbar-layout", _) => {
+                self.hotbar.vertical = match value {
+                    "horizontal" => false,
+                    "vertical" => true,
+                    _ => return Err("hotbar-layout must be horizontal or vertical".into()),
+                }
+            }
             ("language", _) => {
                 let language = i18n::normalize_pref(value).ok_or_else(|| {
                     let codes: Vec<&str> = std::iter::once(i18n::AUTO).chain(i18n::Lang::all().map(i18n::Lang::code)).collect();

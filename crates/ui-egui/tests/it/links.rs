@@ -7,7 +7,8 @@ use pdfcraft_engine::links;
 use pdfcraft_ui_egui::{Dialog, PdfCraftApp};
 
 fn harness(setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, PdfCraftApp> {
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
+    // Tall enough for the brand card at the foot of Home, under its drop zone and quick actions.
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1200.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
         setup(&mut app);

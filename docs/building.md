@@ -75,7 +75,7 @@ identities because they stay reserved. See [products.md](products.md).
 | Linux package | `psg-pdf` | `psg-academic-pdf` |
 | Opens | PDF (offered, never forced) | `.tex` and `.docx` manuscripts (each starts a new project) |
 | Update channel | release files named `psg-pdf-…` | release files named `psg-academic-pdf-…` |
-| Brand colour | deep blue `#1e4384` | academic purple `#5b2a78` ([brand.md](brand.md)) |
+| Brand colour | vermilion `#c8381f` | academic purple `#5b2a78` ([brand.md](brand.md)) |
 
 | Platform | Pagewise | PSG Academic PDF (last built in v0.20.2) |
 |---|---|---|

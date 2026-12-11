@@ -402,19 +402,28 @@ fn read_mode_rail_buttons_open_their_panels() {
     h.get_by_label("Alpha section");
 }
 
-/// The mode bar matches Acrobat's: All tools, Edit, Convert and E-Sign, with no Read tab. Read
-/// mode is still a View command.
+/// The mode bar names Pagewise's workspaces: the modes, and the tool panels the "paper" frame
+/// shows as workspaces of their own (Organize, Protect, Publish), each one click away.
 #[test]
-fn the_mode_bar_has_no_read_tab() {
-    use pdfcraft_ui_egui::Mode;
+fn the_mode_bar_names_the_pagewise_workspaces() {
+    use pdfcraft_ui_egui::{LeftPanel, Mode};
     let mut h = harness(|app| app.open_bytes("fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
-    for label in ["All tools", "Edit", "Convert", "E-Sign"] {
-        assert!(h.query_all_by_label(label).next().is_some(), "the {label} tab is there");
+    for label in ["Read", "All tools", "Edit", "Organize", "Convert", "E-Sign", "Protect", "Publish"] {
+        assert!(h.query_all_by_label(label).next().is_some(), "the {label} pill is there");
     }
-    assert!(h.query_all_by_label("Read").next().is_none(), "no Read tab");
-    h.state_mut().run_command("view.read_mode");
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Read").click();
     h.run_steps(2);
     assert_eq!(h.state().mode, Mode::Read);
+    for (label, tool) in [("Protect", "protect"), ("Publish", "standards"), ("Organize", "organize")] {
+        h.get_by_role_and_label(egui::accesskit::Role::Button, label).click();
+        h.run_steps(2);
+        assert_eq!((h.state().mode, h.state().left), (Mode::AllTools, LeftPanel::Tool(tool)), "{label}");
+    }
+    assert!(h.state().views[0].organize, "Organize opens the page grid");
+    // (The Edit menu has the same name: the pill is the button.)
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Edit").click();
+    h.run_steps(2);
+    assert_eq!(h.state().mode, Mode::Edit);
 }
 
 /// A document that asks to open in Full Screen mode (`/PageMode /FullScreen`) is asked about
@@ -686,11 +695,12 @@ fn enabled(h: &Harness<'static, PdfCraftApp>, label: &str) -> Option<bool> {
 
 #[test]
 fn tabs_shrink_to_fit_then_arrows_step_through_them_and_open_stays_in_sight() {
-    // Five long names are wider than the strip: the tabs shrink instead of running under the
-    // buttons on the right, Open sits after them, and no arrows show.
+    // Four long names are wider than the strip (which holds the command search too): the tabs
+    // shrink instead of running under the search and buttons on the right, Open sits after them,
+    // and no arrows show.
     let name = |i: usize| format!("Statement {i} for the office records, scanned.pdf");
     let mut h = harness(move |app| {
-        for i in 0..5 {
+        for i in 0..4 {
             app.open_bytes(&name(i), None, FIXTURE.to_vec()).unwrap();
         }
     });
@@ -698,7 +708,7 @@ fn tabs_shrink_to_fit_then_arrows_step_through_them_and_open_stays_in_sight() {
     let shortcuts = h.get_by_label("Keyboard shortcuts").rect();
     assert!(open.right() <= shortcuts.left(), "Open {open:?} must not run under the title bar buttons {shortcuts:?}");
     let mut previous_right = f32::MIN;
-    for i in 0..5 {
+    for i in 0..4 {
         let tab = h.get_by_label(&name(i)).rect();
         assert!(tab.left() >= previous_right - 0.5, "tabs must not overlap: {i} at {tab:?}");
         assert!(tab.right() <= open.left() + 0.5, "every tab fits before Open: {i} at {tab:?}, Open at {open:?}");
@@ -708,7 +718,7 @@ fn tabs_shrink_to_fit_then_arrows_step_through_them_and_open_stays_in_sight() {
     assert_eq!(enabled(&h, "Scroll tabs left"), None, "no arrows while every tab fits");
     // Seven don't fit even at their narrowest: arrows show. The newest tab is active and in
     // sight at the end, so only the left arrow can go further.
-    for i in 5..7 {
+    for i in 4..7 {
         h.state_mut().open_bytes(&name(i), None, FIXTURE.to_vec()).unwrap();
     }
     h.run_steps(6);
@@ -2053,14 +2063,14 @@ fn the_edit_panel_keeps_the_add_update_remove_menu() {
     assert_eq!(h.state().dialog, Some(pdfcraft_ui_egui::Dialog::Marks(pdfcraft_engine::MarkKind::Watermark)));
 }
 
-/// #3282: in a short window the rail's panel buttons scroll above the page navigation instead of
-/// being drawn under the page number field.
+/// #3282: in a short window the rail's panel buttons scroll above the dock button at its foot
+/// instead of being drawn under it. The page navigation is on the status bar, outside the rail.
 #[test]
 fn short_window_rail_buttons_scroll_clear_of_page_navigation() {
     use pdfcraft_ui_egui::side_panels::ToolsSide;
 
     for side in [ToolsSide::Right, ToolsSide::Left] {
-        let (width, height) = (1000.0, 560.0);
+        let (width, height) = (1000.0, 400.0);
         let mut h = Harness::builder().with_size(egui::vec2(width, height)).build_eframe(move |_cc| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
@@ -2077,15 +2087,15 @@ fn short_window_rail_buttons_scroll_clear_of_page_navigation() {
             h.query_all_by_label(label).map(|n| n.rect()).find(|r| in_rail(*r)).unwrap_or_else(|| panic!("{label} in the rail"))
         };
         let page = h.get(By::new().role(egui::accesskit::Role::TextInput).value("1")).rect();
-        assert!(in_rail(page) && page.bottom() <= height, "page field {page:?} in the rail");
+        assert!(!in_rail(page) && page.bottom() <= height, "page field {page:?} on the status bar, not in the rail");
         let dock_label = match side {
             ToolsSide::Right => "Dock navigation rail on Left",
             ToolsSide::Left => "Dock navigation rail on Right",
         };
         let dock = rail(&h, dock_label);
-        assert!(dock.top() >= page.bottom() && dock.bottom() <= height, "dock button {dock:?} stays below navigation and inside the window");
-        assert!(rail(&h, "Comments").bottom() <= page.top(), "the first button sits above the page field");
-        assert!(rail(&h, "Tags").top() >= page.top(), "the window is short enough that the buttons must scroll");
+        assert!(dock.bottom() <= height, "dock button {dock:?} inside the window");
+        assert!(rail(&h, "Comments").bottom() <= dock.top(), "the first button sits above the dock button");
+        assert!(rail(&h, "Tags").top() >= dock.top(), "the window is short enough that the buttons must scroll");
         let first = rail(&h, "Comments");
         let over = first.center();
         h.event(egui::Event::PointerMoved(over));
@@ -2101,8 +2111,8 @@ fn short_window_rail_buttons_scroll_clear_of_page_navigation() {
         }
         let tags = rail(&h, "Tags");
         assert!(tags.top() >= first.top(), "Tags {tags:?} is fully visible in the scrolling area");
-        assert!(tags.bottom() <= page.top(), "Tags {tags:?} scrolls into view above the page field {page:?}");
-        assert_eq!(h.get(By::new().role(egui::accesskit::Role::TextInput).value("1")).rect(), page, "navigation stays put");
+        assert!(tags.bottom() <= dock.top(), "Tags {tags:?} scrolls into view above the dock button {dock:?}");
+        assert_eq!(rail(&h, dock_label), dock, "the dock button stays put");
     }
 }
 
@@ -2242,4 +2252,23 @@ fn full_screen_neither_is_remembered_nor_hides_the_last_view() {
     let view = &mut h.state_mut().views[0];
     view.leave_presentation();
     assert_eq!((view.fit, view.zoom, view.layout, view.continuous), (Fit::None, 0.5, PageLayout::TwoUp, false), "the remembered view");
+}
+
+/// The default quick tools bar runs across a strip of its own above the pages (the Pagewise
+/// "paper" frame), centred on them, so it covers no page; `hotbar-layout vertical` puts it back
+/// in the margin, over the page area.
+#[test]
+fn the_default_quick_tools_bar_stands_above_the_pages() {
+    let mut h = harness(|app| app.open_bytes("fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
+    crate::support::settle(&mut h);
+    let grip = h.get_by_label("Drag hotbar").rect();
+    let viewport = h.state().views[0].viewport_rect();
+    assert!(grip.bottom() <= viewport.top(), "the bar {grip:?} is above the pages {viewport:?}");
+    assert!((grip.center().y - viewport.top()).abs() < 60.0, "in the strip just above them");
+    h.state_mut().set_option("hotbar-layout", "vertical").unwrap();
+    h.run_steps(4);
+    let grip = h.get_by_label("Drag hotbar").rect();
+    let viewport = h.state().views[0].viewport_rect();
+    assert!(grip.top() >= viewport.top(), "in the margin, over the page area: {grip:?} {viewport:?}");
+    assert!(h.state_mut().set_option("hotbar-layout", "diagonal").is_err());
 }

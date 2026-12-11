@@ -17,9 +17,11 @@ pub fn left_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     if app.left == LeftPanel::Tool("organize") && app.active.and_then(|i| app.views.get(i)).is_some_and(|v| !v.organize) {
         app.left = crate::organize_panel::workspace_panel(app.mode);
     }
-    egui::Frame::NONE.fill(t.panel).inner_margin(egui::Margin { left: 14, right: 14, top: 12, bottom: 10 }).stroke(Stroke::new(1.0, t.divider)).show(
-        ui,
-        |ui| match app.left {
+    egui::Frame::NONE
+        .fill(t.panel)
+        .inner_margin(egui::Margin { left: 14, right: 14, top: 12, bottom: 10 })
+        .stroke(Stroke::new(1.0, egui::Color32::TRANSPARENT))
+        .show(ui, |ui| match app.left {
             // Organize pages has its own panel whenever the grid shows (with a document open).
             _ if app.active.is_some() && crate::organize_panel::showing(app) => crate::organize_panel::panel(app, ui, &t),
             LeftPanel::AllTools => all_tools(app, ui, &t),
@@ -28,8 +30,7 @@ pub fn left_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 None => app.left = LeftPanel::AllTools,
             },
             LeftPanel::CalculationOrder => crate::calc_order_ui::panel(app, ui, &t),
-        },
-    );
+        });
 }
 
 /// A panel's title row: a leading button (`lead`: its icon and tooltip) when given, the title
@@ -52,9 +53,8 @@ pub(crate) fn panel_header(ui: &mut egui::Ui, t: &Tokens, title: &str, lead: Opt
             close = true;
         }
     });
-    ui.add_space(4.0);
-    ui.separator();
-    ui.add_space(6.0);
+    // No rule under the header (the "paper" frame has no hairlines): the same room, blank.
+    ui.add_space(4.0 + 6.0 + 6.0);
     (go_back, close)
 }
 
