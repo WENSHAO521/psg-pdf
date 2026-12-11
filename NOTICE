@@ -1,5 +1,5 @@
-PSG PDF and PSG Academic PDF
-Copyright (c) 2026 Panorama Scholarly Group and the PSG PDF contributors.
+Pagewise (頁衡, formerly PSG PDF) and PSG Academic PDF
+Copyright (c) 2026 Panorama Scholarly Group and the Pagewise (formerly PSG PDF) contributors.
 
 Based on PdfCraft
 Copyright (c) 2026 ArtCraft Team and the PdfCraft contributors.
@@ -7,9 +7,9 @@ Copyright (c) 2026 ArtCraft Team and the PdfCraft contributors.
 Both are licensed under the MIT License or the Apache License, Version 2.0, at your option
 (LICENSE-MIT, LICENSE-APACHE).
 
-PSG PDF is a modified version of PdfCraft. As PdfCraft's brand terms require of modified versions,
-the ArtCraft name, wordmark and logos have been removed from it; PSG PDF is not made, sponsored or
-endorsed by the ArtCraft Team. The PSG PDF and PSG Academic PDF icons (assets/app-icon/,
+Pagewise is a modified version of PdfCraft. As PdfCraft's brand terms require of modified versions,
+the ArtCraft name, wordmark and logos have been removed from it; Pagewise is not made, sponsored or
+endorsed by the ArtCraft Team. The Pagewise and PSG Academic PDF icons (assets/app-icon/,
 assets/app-icon-academic/) and journal templates (templates/academic/) are original to this
 repository and licensed like the code.
 

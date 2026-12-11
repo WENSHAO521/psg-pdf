@@ -69,7 +69,7 @@ if (-not $env:PDFCRAFT_BUILD_SHA) { $env:PDFCRAFT_BUILD_SHA = (git -C $Root rev-
 if (-not $env:PDFCRAFT_BUILD_DATE) { $env:PDFCRAFT_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd') }
 
 # The product builds and ships only its own programs (packaging/products.toml).
-$ProductName = 'PSG PDF'
+$ProductName = 'Pagewise'
 # Program, PE subsystem (2 = Windows GUI, 3 = console).
 $Programs = @(@('psg-pdf.exe', 2), @('pdfcraft-cli.exe', 3))
 $CargoPackages = @('-p', 'psg-pdf', '-p', 'pdfcraft-cli')

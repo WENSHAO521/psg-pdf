@@ -204,13 +204,13 @@ pub(crate) mod windows {
     fn is_legacy(app: &App, exe: &Path) -> bool {
         let Some(dir) = exe.parent() else { return false };
         let recorded = recorded_dir(app).map(|d| canonical(&d));
-        let default = crate::folders::data_local_dir().map(|d| canonical(&d.join("Programs").join(app.name)));
+        let default = crate::folders::data_local_dir().map(|d| canonical(&d.join("Programs").join(app.install_name())));
         [recorded, default].into_iter().flatten().any(|d| d == dir)
     }
 
     /// The install folder the launcher's per-user wizard records in HKCU, when it recorded one.
     fn recorded_dir(app: &App) -> Option<PathBuf> {
-        let key = RegKey::predef(HKEY_CURRENT_USER).open_subkey(format!(r"Software\Learning Machines LLC\{}", app.name)).ok()?;
+        let key = RegKey::predef(HKEY_CURRENT_USER).open_subkey(format!(r"Software\Learning Machines LLC\{}", app.install_name())).ok()?;
         let dir: String = key.get_value("InstallDir").ok()?;
         let dir = dir.trim();
         (!dir.is_empty()).then(|| PathBuf::from(dir))

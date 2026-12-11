@@ -1,4 +1,4 @@
-# PSG PDF and PSG Academic PDF documentation
+# Pagewise and PSG Academic PDF documentation
 
 Documentation for the two products of Panorama Scholarly Group. For an overview and downloads,
 start at the [project page](../README.md). The product website is [`index.html`](index.html) in this
@@ -12,9 +12,9 @@ step, and `.nojekyll` keeps Pages from processing these notes.
 |---|---|
 | [PSG Academic PDF (withdrawn)](academic.md) | What stays after its withdrawal, and where its projects and TeX are kept |
 | [Products](products.md) | Installers, install folders, updates, and migrating from the old PSG PDF Suite |
-| [Interface language](localization.md) | Choosing PSG PDF's interface language |
+| [Interface language](localization.md) | Choosing Pagewise's interface language |
 | [Batch conversion, OCR and compression](cli-batch.md) | Running `pdfcraft-cli batch` over many files |
-| [Windows printing](windows-printing.md) | How PSG PDF prints on Windows |
+| [Windows printing](windows-printing.md) | How Pagewise prints on Windows |
 
 ## Brand
 

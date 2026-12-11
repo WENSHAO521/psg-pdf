@@ -1,6 +1,6 @@
 # PSG Desktop Design System
 
-PSG PDF and PSG Academic PDF are built from one design system, so they look like one family and
+Pagewise and PSG Academic PDF are built from one design system, so they look like one family and
 behave the same way, while each keeps a workspace made for its job. The brand rules (names, logo,
 colours) are in [brand.md](brand.md); this page is about the interface.
 
@@ -10,7 +10,7 @@ colours) are in [brand.md](brand.md); this page is about the interface.
 |---|---|---|
 | Tokens | [`crates/brand`](../crates/brand/src/lib.rs) (`psg-brand`) | Colours of both themes (`surfaces`, `Product::accent`, `Tone`), radii, spacing, type sizes, control and layout sizes, motion. Plain data: no UI dependency, so packaging, the website and tests read it too. |
 | egui implementation | [`crates/desktop-ui`](../crates/desktop-ui/src/lib.rs) (`psg-desktop-ui`) | The egui style of both themes, the shared fonts, and the components. |
-| PSG PDF | `crates/ui-egui` | Its own detailed egui style (`theme.rs`) written from the same tokens and fonts, and its PDF workspace. |
+| Pagewise | `crates/ui-egui` | Its own detailed egui style (`theme.rs`) written from the same tokens and fonts, and its PDF workspace. |
 | PSG Academic PDF (withdrawn) | `apps/psg-academic-pdf` until v0.20.3 | Used `psg_desktop_ui::style::install` with the academic accent; removed from the workspace ([academic.md](academic.md)). |
 
 Nothing visual is maintained twice: both products take every neutral colour, tone, radius,
@@ -18,7 +18,7 @@ spacing step, font file and size from these two crates. Only the accent differs.
 
 ## Colour
 
-- **Accent**: PSG PDF deep blue `#1E4384`, PSG Academic PDF academic purple `#5B2A78` (dark
+- **Accent**: Pagewise deep blue `#1E4384`, PSG Academic PDF academic purple `#5B2A78` (dark
   theme `#4472C4` / `#9A55C0`). Primary buttons, focus rings, the selected navigation entry,
   links, progress.
 - **Neutrals** (`psg_brand::surfaces`): titlebar, chrome, panel, canvas, card, border, divider,

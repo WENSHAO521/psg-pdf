@@ -1,14 +1,12 @@
 <p align="center">
-  <img src="assets/app-icon/hicolor/128x128/apps/com.panoramascholarly.psgpdf.png" width="112" height="112" alt="PSG PDF logo">
-  &nbsp;&nbsp;&nbsp;
-  <img src="assets/app-icon-academic/hicolor/128x128/apps/com.panoramascholarly.psgacademicpdf.png" width="112" height="112" alt="PSG Academic PDF logo">
+  <img src="assets/app-icon/hicolor/128x128/apps/com.panoramascholarly.psgpdf.png" width="112" height="112" alt="Pagewise logo">
 </p>
 
-<h1 align="center">PSG PDF &amp; PSG Academic PDF</h1>
+<h1 align="center">Pagewise 頁衡</h1>
 
 <p align="center">
-  <b>Professional PDF workflows and scholarly typesetting, on your own computer.</b><br>
-  Two open-source desktop applications from Panorama Scholarly Group.
+  <b>Professional PDF workflows, on your own computer.</b><br>
+  An open-source desktop application. A Panorama Scholarly Group product.
 </p>
 
 <p align="center">
@@ -20,27 +18,23 @@
 
 <p align="center">
   <a href="https://pdf.panorama-sg.com/"><b>pdf.panorama-sg.com</b></a> ·
-  <a href="#psg-pdf">PSG PDF</a> ·
-  <a href="#psg-academic-pdf">PSG Academic PDF</a> ·
-  <a href="#which-one-do-i-need">Compare</a> ·
+  <a href="#pagewise">Pagewise</a> ·
   <a href="#downloads">Downloads</a> ·
   <a href="#documentation-and-support">Documentation</a> ·
   <a href="#about-and-license">About</a>
 </p>
 
-## Two products, one family
+Pagewise (頁衡) is a native Rust desktop application for reading, reviewing, editing, organizing and
+protecting PDF documents. Core document tools run locally without an account or mandatory cloud
+service. Optional network services, such as update checks and configured AI providers, are separate
+from local PDF processing.
 
-Panorama Scholarly Group makes two PDF applications for people who work with documents
-seriously. **PSG PDF** is the everyday PDF workbench: read, comment on, fill in, sign, organize
-and protect PDFs. **PSG Academic PDF** is for the last step of scholarly publishing: it turns an
-accepted manuscript and its publication metadata into a journal-ready PDF.
+Pagewise was called **PSG PDF** until December 2026. Installed copies of PSG PDF update to Pagewise
+like any other release and keep their settings; the installers, the macOS app's file name and the
+install folders still carry the old `psg-pdf` / `PSG PDF` name so that those upgrades keep working
+([renamed products](docs/products.md#renamed-products)).
 
-They are separate products. Each has its own installer, updates, settings and uninstaller, and
-either works without the other. Both are native apps built in Rust on one shared PDF engine. Both
-work offline: neither needs an account, neither sends your documents anywhere, and neither
-checks for updates unless you ask it to.
-
-## PSG PDF
+## Pagewise
 
 <img src="assets/app-icon/hicolor/64x64/apps/com.panoramascholarly.psgpdf.png" width="40" height="40" align="left" alt="">
 
@@ -49,7 +43,7 @@ checks for updates unless you ask it to.
 <br clear="left">
 
 <p align="center">
-  <img src="docs/images/psg/psg-pdf.png" alt="PSG PDF with a sample article open, the All tools panel on the left and the article's bookmarks on the right" width="100%">
+  <img src="docs/images/psg/psg-pdf.png" alt="Pagewise with a sample article open, the All tools panel on the left and the article's bookmarks on the right" width="100%">
 </p>
 
 - **Read** with sharp rendering at any zoom, continuous, single-page and two-up layouts, full
@@ -65,7 +59,7 @@ checks for updates unless you ask it to.
 - **Convert and export** pages to images and documents to Word, RTF, HTML and Markdown, and
   print.
 - **Scan and OCR**: recognise the text of scanned pages and review it before it is applied.
-- **Automate** with the `pdfcraft-cli` command-line tool, which ships with PSG PDF.
+- **Automate** with the `pdfcraft-cli` command-line tool, which ships with Pagewise.
 
 Some areas are still maturing, and we say so: editing existing text works best on Latin-script
 documents, the built-in OCR reads Latin script, Word export does not yet keep the original layout, and there
@@ -107,7 +101,7 @@ workflow. PSG Academic PDF has been withdrawn; see [docs/academic.md](docs/acade
 
 ## Which one do I need?
 
-| | PSG PDF | PSG Academic PDF |
+| | Pagewise | PSG Academic PDF |
 |---|---|---|
 | **For** | Anyone who reads, reviews, fills in, signs or prepares PDFs | Journal editors, production editors and authors preparing accepted articles |
 | **Starts from** | An existing PDF | A manuscript (`.tex`, experimental `.docx`) and a journal template |
@@ -117,28 +111,33 @@ workflow. PSG Academic PDF has been withdrawn; see [docs/academic.md](docs/acade
 | **Opens** | `.pdf` | `.tex` and `.docx` manuscripts, PSG Academic PDF projects |
 | **Colour** | Deep blue | Academic purple |
 
-They work well together: PSG Academic PDF's **Open in PSG PDF** hands the finished article to
-PSG PDF for review, when both are installed.
+They work well together: PSG Academic PDF's **Open in Pagewise** hands the finished article to
+Pagewise for review, when both are installed.
 
 ## Downloads
 
-Every release on the [releases page](https://github.com/WENSHAO521/psg-pdf/releases) has both
-products, each in its own section, with SHA-256 checksums. Stable releases are marked
-**Latest**; betas are marked **Pre-release**, and the apps show **Beta** beside their name.
+From version 0.20.3, the [releases page](https://github.com/WENSHAO521/psg-pdf/releases) publishes
+this one product only, with SHA-256 checksums (Pagewise's files keep the `psg-pdf-` prefix). Stable releases are marked **Latest**; betas are marked
+**Pre-release**. Older releases may contain the retired Academic application.
 
-| Platform | PSG PDF | PSG Academic PDF |
-|---|---|---|
-| **Windows** 10 and 11, x64 | `psg-pdf-<version>-windows-x64.msi`, portable `.zip` | `psg-academic-pdf-<version>-windows-x64.msi`, portable `.zip` |
-| **macOS** 11 or later, Apple silicon and Intel | `psg-pdf-<version>-macos-universal.dmg` | `psg-academic-pdf-<version>-macos-universal.dmg` |
-| **Linux** x86_64 | `.deb`, `.rpm`, `.AppImage`, `.tar.gz` | `.deb`, `.rpm`, `.AppImage`, `.tar.gz` |
+| Platform | Pagewise |
+|---|---|
+| **Windows** 10 and 11, x64 | `psg-pdf-<version>-windows-x64.msi`, portable `.zip` |
+| **macOS** 11 or later, Apple silicon and Intel | `psg-pdf-<version>-macos-universal.dmg` |
+| **Linux** x86_64 | `.deb`, `.rpm`, `.AppImage`, `.tar.gz` |
 
 <p align="center">
   <a href="https://github.com/WENSHAO521/psg-pdf/releases/latest"><b>Download the latest release</b></a> ·
   <a href="https://github.com/WENSHAO521/psg-pdf/releases">All releases and betas</a>
 </p>
 
-Upgrading from the old combined **PSG PDF Suite** (0.18)? The new PSG PDF replaces it and keeps
-your settings; see [migrating from the suite](docs/products.md#migrating-from-the-suite).
+Upgrading from the old combined **PSG PDF Suite** (0.18)? Pagewise replaces it and keeps your
+settings; see [migrating from the suite](docs/products.md#migrating-from-the-suite).
+
+**PSG Academic PDF was retired in November 2026.** Existing standalone installations may continue
+to work, but no new installers or updates are published. Keep backups of Academic projects before
+migrating an older combined suite installation. Scholarly typesetting is planned as a separate
+product, not a feature promised by Pagewise.
 
 ## Documentation and support
 
@@ -148,18 +147,18 @@ your settings; see [migrating from the suite](docs/products.md#migrating-from-th
   building from source, and the engine's technical notes.
 - **[PSG Academic PDF (withdrawn)](docs/academic.md)**: what stays, and where your projects are.
 - **[Report a problem or suggest an improvement](https://github.com/WENSHAO521/psg-pdf/issues/new/choose)**:
-  please say which product and version you use.
+  please include your Pagewise version and operating system.
 - **[Release history](https://github.com/WENSHAO521/psg-pdf/releases)** and the
   **[changelog](CHANGELOG.md)**.
 
 ## About and license
 
-PSG PDF and PSG Academic PDF are made by **Panorama Scholarly Group** and contributors. The
-[PSG brand guide](docs/brand.md) describes the names, logos and colours.
+Pagewise is a **Panorama Scholarly Group** product, made with its contributors. The
+[brand guide](docs/brand.md) describes the names, logos and colours.
 
 The code is licensed under the [MIT License](LICENSE-MIT) or the
-[Apache License 2.0](LICENSE-APACHE), at your option. Both products are built on the
+[Apache License 2.0](LICENSE-APACHE), at your option. Pagewise is built on the
 PdfCraft PDF engine by the ArtCraft team (MIT OR
-Apache-2.0); as PdfCraft's terms require of modified versions, they carry none of its brand.
+Apache-2.0); as PdfCraft's terms require of modified versions, it uses its own product identity.
 Third-party notices are in [NOTICE](NOTICE), and every bundled asset and its licence is listed in
 [ATTRIBUTION.md](ATTRIBUTION.md).

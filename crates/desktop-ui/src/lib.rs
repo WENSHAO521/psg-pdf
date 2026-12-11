@@ -4,7 +4,7 @@
 //! installers, the website and the tests can read them too. This crate turns those tokens into
 //! egui: the style of both light and dark themes ([`style::install`]), the shared interface fonts
 //! ([`fonts`]), and the components both workspaces are built from ([`widgets`], [`layout`],
-//! [`notice`]). PSG PDF (`crates/ui-egui`) and PSG Academic PDF (`apps/psg-academic-pdf`) use it,
+//! [`notice`]). Pagewise (`crates/ui-egui`) and PSG Academic PDF (`apps/psg-academic-pdf`) use it,
 //! so a button, a badge, a notification or a split pane looks and behaves the same in both, and
 //! only the accent colour tells the products apart. The written guide is `docs/design-system.md`.
 

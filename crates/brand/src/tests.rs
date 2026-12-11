@@ -103,8 +103,8 @@ fn versions_and_titles_read_as_people_expect() {
     assert_eq!(display_version("0.19.0"), "0.19.0");
     assert_eq!(display_version("0.19.0-beta.12"), "0.19.0 Beta 12");
     assert_eq!(display_version("0.19.0-rc.1"), "0.19.0-rc.1");
-    assert_eq!(Product::Pdf.window_title("0.19.0"), "PSG PDF");
-    assert_eq!(Product::Pdf.window_title("0.19.0-beta.4"), "PSG PDF Beta");
+    assert_eq!(Product::Pdf.window_title("0.19.0"), "Pagewise");
+    assert_eq!(Product::Pdf.window_title("0.19.0-beta.4"), "Pagewise Beta");
     assert_eq!(Product::Academic.window_title("0.19.0-beta.4"), "PSG Academic PDF Beta");
     assert_eq!(Product::Academic.window_title("1.0.0"), "PSG Academic PDF");
 }

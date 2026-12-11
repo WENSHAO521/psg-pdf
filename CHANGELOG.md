@@ -1,7 +1,7 @@
 # Changelog
 
-Changes to PSG PDF, and until 0.20.2 also to PSG Academic PDF, which is now retired (until 0.18
-the two shipped together as the PSG PDF Suite). Each section is written by
+Changes to Pagewise (頁衡), called PSG PDF until 0.20.3, and until 0.20.2 also to PSG Academic
+PDF, which is now retired (until 0.18 the two shipped together as the PSG PDF Suite). Each section is written by
 `cargo xtask changelog release` from the Conventional Commits since the previous release, and may
 be reworded by hand before the release commit. See docs/releasing.md.
 

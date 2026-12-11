@@ -1,4 +1,4 @@
-//! Design tokens and egui style (neutral chrome, white panels, one accent: PSG PDF's deep blue).
+//! Design tokens and egui style (neutral chrome, white panels, one accent: Pagewise's deep blue).
 //! The colours come from the PSG Desktop Design System (`psg-brand`, `psg-desktop-ui`), shared
 //! with PSG Academic PDF; Dark Gray keeps pages white. Every custom widget reads `Tokens::get`.
 
@@ -75,7 +75,7 @@ pub struct Tokens {
 
 impl Tokens {
     /// The tokens of `kind`: the PSG Desktop Design System's shared neutrals (`psg_brand::surfaces`,
-    /// the same ones PSG Academic PDF draws with) and PSG PDF's deep-blue accent.
+    /// the same ones PSG Academic PDF draws with) and Pagewise's deep-blue accent.
     pub fn for_kind(kind: ThemeKind) -> Self {
         let dark = kind == ThemeKind::Dark;
         let p = psg_desktop_ui::Palette::new(crate::brand::PRODUCT, dark);
@@ -425,7 +425,7 @@ pub fn apply(ctx: &egui::Context, kind: ThemeKind) {
     let rtl = crate::i18n::current().rtl();
     let t = Tokens::for_kind(kind);
     ctx.data_mut(|d| d.insert_temp(egui::Id::unique("pdfcraft-theme"), t));
-    // Shared design-system components (psg-desktop-ui) drawn in this window use PSG PDF's palette.
+    // Shared design-system components (psg-desktop-ui) drawn in this window use Pagewise's palette.
     psg_desktop_ui::style::remember_product(ctx, crate::brand::PRODUCT);
     let mut v = if t.dark() { Visuals::dark() } else { Visuals::light() };
     v.panel_fill = t.panel;
