@@ -14,6 +14,8 @@
 //! - [`net`] sends the call through a transport the app provides: this crate opens no sockets,
 //!   so a host without one (the headless batch tools) can't reach the network through it.
 //! - [`task`] words the assistant's requests: summarize, ask about, translate a document.
+//! - [`translate`] translates a whole document a few pages at a time, and puts the pages back
+//!   together.
 //!
 //! The document text a request carries leaves this computer for the provider the person chose;
 //! the apps say so beside every action that sends it.
@@ -24,6 +26,7 @@ pub mod net;
 pub mod provider;
 pub mod secret;
 pub mod task;
+pub mod translate;
 pub mod wire;
 
 #[cfg(test)]

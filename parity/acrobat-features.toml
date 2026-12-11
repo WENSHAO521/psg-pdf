@@ -9868,6 +9868,18 @@ evidence = ["crates/ui-egui/src/panels/ai.rs::summarize_and_a_follow_up_question
 notes = "Questions typed in the AI assistant panel keep the conversation (follow-ups carry the earlier turns); the model is told to cite pages as (p. N) and to say when the document doesn't answer. Citations are text, not links yet."
 
 [[feature]]
+id = "misc.ai-translate-document"
+title = "Translate a whole document or a selection"
+area = "N"
+tier = "P2"
+milestone = "M13"
+status = "shipped"
+commands = []
+tools = ["ai_translate"]
+evidence = ["crates/ai/src/tests.rs::chunks_stay_within_the_budget_and_keep_every_character", "crates/ai/src/tests.rs::assemble_follows_page_markers_and_joins_split_pages", "crates/ui-egui/src/panels/ai.rs::translate_goes_page_by_page_into_a_card_that_saves_markdown", "crates/ui-egui/src/panels/ai.rs::a_translated_selection_joins_the_conversation", "crates/automation/tests/it/automation.rs::ai_translate_translates_every_page_and_writes_a_bilingual_markdown_file"]
+notes = "PSG PDF: All tools > AI assistant > Translate now translates every page (or the current page) with the provider in use, a few pages per request (6000 characters each; a longer page is split between paragraphs) so a long article is never cut, with progress and Cancel. The result shows page by page in the panel; Copy, or Save as Markdown with or without each page's original text above its translation. Selecting text on a page adds Translate to the selection bar; the answer joins the panel's conversation. Headless: ai_translate (same provider object and PSG_AI_API_KEY as ai_ask; host transport only). The translation is text, not a re-typeset PDF: layout-preserving translation is not built."
+
+[[feature]]
 id = "misc.ai-conversational-edit"
 title = "Natural-language editing through registry commands"
 area = "N"

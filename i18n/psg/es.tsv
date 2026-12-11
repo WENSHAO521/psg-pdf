@@ -265,5 +265,16 @@
 	Turn off so that only Ctrl+L (⌘L on macOS) leaves full screen, as for a kiosk display.	Desactívelo para que solo Ctrl+L (⌘L en macOS) salga de la pantalla completa, como en una pantalla de quiosco.
 	Turn off to keep the page display, such as continuous scrolling, in full screen.	Desactívelo para mantener la visualización de páginas, como el desplazamiento continuo, en pantalla completa.
 	locked field	campo bloqueado
+	Close the translation	Cerrar la traducción
+	Include the original text	Incluir el texto original
+	Reading the pages…	Leyendo las páginas…
+	Save as Markdown…	Guardar como Markdown…
+	Save translation	Guardar traducción
+	The AI assistant is still working on the last request.	El asistente de IA sigue procesando la solicitud anterior.
+	The answer stopped at the length limit on pages {pages}.	La respuesta se detuvo en el límite de longitud en las páginas {pages}.
+	This document is too long to translate at once. Choose Current page, or translate it in parts.	Este documento es demasiado largo para traducirlo de una vez. Elija Página actual o tradúzcalo por partes.
+	Translate the selection into {language}	Traducir la selección al {language}
+	Translating: part {done} of {total}	Traduciendo: parte {done} de {total}
+	Translation into {language} · {n} pages	Traducción al {language} · {n} páginas
 	A Panorama Scholarly Group product	Un producto de Panorama Scholarly Group
 brand lockup	Pagewise	Pagewise

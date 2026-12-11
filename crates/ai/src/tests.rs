@@ -287,3 +287,106 @@ fn memory_store_keeps_and_forgets_keys() {
     m.delete("a").unwrap();
     assert_eq!(m.load("a").unwrap(), None);
 }
+
+mod translate {
+    use crate::translate::{self, Chunk, ChunkError, Layout, PageTranslation, assemble, chunks, markdown};
+
+    fn page(n: usize, text: &str) -> (usize, String) {
+        (n, text.to_string())
+    }
+
+    #[test]
+    fn short_pages_share_one_chunk_with_page_headers() {
+        let c = chunks([page(0, "One."), page(1, "  "), page(2, "Three.")], 6000).unwrap();
+        assert_eq!(c.len(), 1);
+        assert_eq!(c[0].pages, vec![0, 2]);
+        assert_eq!(c[0].text, "[Page 1]\nOne.\n\n[Page 3]\nThree.\n\n");
+    }
+
+    #[test]
+    fn chunks_stay_within_the_budget_and_keep_every_character() {
+        let para = "word ".repeat(60); // 300 chars
+        let text = [para.trim(); 12].join("\n\n");
+        let c = chunks([page(0, &text), page(1, &text)], 1000).unwrap();
+        assert!(c.len() > 2);
+        for chunk in &c {
+            assert!(chunk.text.chars().count() <= 1000, "{}", chunk.text.chars().count());
+        }
+        let words: usize = c.iter().map(|k| k.text.matches("word").count()).sum();
+        assert_eq!(words, 60 * 12 * 2);
+        assert_eq!(c.first().unwrap().pages, vec![0]);
+        assert_eq!(c.last().unwrap().pages, vec![1]);
+    }
+
+    #[test]
+    fn a_paragraph_without_breaks_is_split_between_characters_at_char_boundaries() {
+        let text = "頁".repeat(1300);
+        let c = chunks([page(4, &text)], 500).unwrap();
+        assert!(c.len() >= 3);
+        let total: usize = c.iter().map(|k| k.text.matches('頁').count()).sum();
+        assert_eq!(total, 1300);
+        assert!(c.iter().all(|k| k.text.starts_with("[Page 5]\n") && k.text.chars().count() <= 500));
+    }
+
+    #[test]
+    fn tiny_budgets_are_raised_to_the_minimum() {
+        let c = chunks([page(0, &"a".repeat(400))], 1).unwrap();
+        assert_eq!(c.len(), 1);
+    }
+
+    #[test]
+    fn blank_documents_and_huge_ones_are_refused() {
+        assert_eq!(chunks([page(0, " "), page(1, "")], 6000), Err(ChunkError::NoText));
+        let pages = (0..translate::MAX_CHUNKS + 1).map(|n| page(n, &"x".repeat(600)));
+        assert_eq!(chunks(pages, 500), Err(ChunkError::TooLong));
+    }
+
+    #[test]
+    fn the_request_carries_the_chunk_and_names_the_language() {
+        let chunk = Chunk { pages: vec![0], text: "[Page 1]\nHello\n\n".into() };
+        let r = translate::request(&chunk, "Traditional Chinese", "paper.pdf", 4096);
+        assert!(r.system.contains("Traditional Chinese") && r.system.contains("[Page N]") && r.system.contains("paper.pdf"));
+        assert_eq!(r.messages.len(), 1);
+        assert_eq!(r.messages[0].content, chunk.text);
+        assert_eq!(r.max_tokens, 4096);
+    }
+
+    #[test]
+    fn assemble_follows_page_markers_and_joins_split_pages() {
+        let c = vec![
+            Chunk { pages: vec![0, 1], text: String::new() },
+            Chunk { pages: vec![1], text: String::new() },
+            Chunk { pages: vec![2], text: String::new() },
+        ];
+        let replies = vec!["[Page 1]\n一\n\n[Page 2]\n二上".to_string(), "[Page 2]\n二下".to_string(), "沒有標記\n[Page 9]\n外來的".to_string()];
+        let t = assemble(&c, &replies);
+        assert_eq!(
+            t,
+            vec![
+                PageTranslation { page: 0, text: "一".into() },
+                PageTranslation { page: 1, text: "二上\n二下".into() },
+                PageTranslation { page: 2, text: "沒有標記\n[Page 9]\n外來的".into() },
+            ]
+        );
+    }
+
+    #[test]
+    fn markdown_bilingual_quotes_the_original_above_each_translation() {
+        let t = vec![PageTranslation { page: 1, text: "你好".into() }];
+        let md = markdown("paper", "Traditional Chinese", "m1", Layout::Bilingual, &t, &[(1, "Hello\nworld".into())]);
+        assert!(md.starts_with("# paper\n"));
+        assert!(md.contains("## Page 2\n\n> Hello\n> world\n\n你好\n"));
+        let plain = markdown("paper", "Traditional Chinese", "m1", Layout::Translation, &t, &[(1, "Hello".into())]);
+        assert!(!plain.contains("> Hello"));
+    }
+
+    #[test]
+    fn a_selection_is_sent_alone_and_cut_at_the_limit() {
+        let (r, cut) = translate::selection_request("  Hello  ", "Japanese", "paper", 0);
+        assert!(!cut && r.system.contains("Japanese") && r.messages[0].content == "Hello");
+        let long = "字".repeat(translate::MAX_SELECTION_CHARS + 5);
+        let (r, cut) = translate::selection_request(&long, "English", "paper", 0);
+        assert!(cut);
+        assert_eq!(r.messages[0].content.chars().count(), translate::MAX_SELECTION_CHARS);
+    }
+}

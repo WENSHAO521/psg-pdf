@@ -15,9 +15,12 @@ use std::sync::{
 
 use egui::{Color32, CornerRadius, RichText};
 use psg_ai::secret::{self, Saved, Store};
+use psg_ai::translate::{self, PageTranslation};
 use psg_ai::{DocText, Message, Profile, Settings, Task, Wire};
 
 use crate::dialogs::preferences::PrefSearchContext;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::file_filter::AddFilterAnyCase as _;
 use crate::theme::{self, Tokens};
 use crate::{PdfCraftApp, widgets};
 use pdfcraft_engine::DocId;
@@ -48,6 +51,60 @@ struct Job {
 impl Drop for Job {
     fn drop(&mut self) {
         self.cancel.store(true, Ordering::Relaxed);
+    }
+}
+
+/// A whole-document translation on its way: one request per chunk, one after another.
+struct TranslateJob {
+    doc: DocId,
+    receiver: mpsc::Receiver<TranslateMsg>,
+    cancel: Arc<AtomicBool>,
+    /// Requests answered, and requests needed (0 until the pages are read).
+    progress: (usize, usize),
+}
+
+impl Drop for TranslateJob {
+    fn drop(&mut self) {
+        self.cancel.store(true, Ordering::Relaxed);
+    }
+}
+
+enum TranslateMsg {
+    Progress(usize, usize),
+    Done(Result<Translation, String>),
+}
+
+/// A finished whole-document translation, kept per document until it is closed.
+pub(crate) struct Translation {
+    /// The language, as its speakers write it (shown) and in English (in the saved file).
+    pub language: String,
+    pub english: String,
+    pub model: String,
+    pub title: String,
+    /// The document's file, whose folder Save starts in (the browser build downloads instead).
+    #[cfg_attr(target_arch = "wasm32", expect(dead_code))]
+    pub path: Option<String>,
+    pub pages: Vec<PageTranslation>,
+    /// Each page's original text, for a bilingual copy.
+    pub originals: Vec<(usize, String)>,
+    /// 1-based pages whose reply stopped at the length limit.
+    pub truncated_pages: Vec<usize>,
+}
+
+impl Translation {
+    /// The translation as one text, a heading line per page.
+    pub fn text(&self) -> String {
+        self.pages
+            .iter()
+            .map(|p| format!("— {} —\n{}", crate::i18n::fmt(tl!("Page {n}"), &[("n", &p.page.saturating_add(1).to_string())]), p.text))
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    }
+
+    /// The Markdown file Save writes.
+    pub fn markdown(&self, bilingual: bool) -> String {
+        let layout = if bilingual { translate::Layout::Bilingual } else { translate::Layout::Translation };
+        translate::markdown(&self.title, &self.english, &self.model, layout, &self.pages, &self.originals)
     }
 }
 
@@ -90,6 +147,11 @@ pub(crate) struct AiState {
     pub key_note: Option<String>,
     /// An action chosen from the command palette or a menu, run once the panel draws.
     pub pending: Option<Task>,
+    translating: Option<TranslateJob>,
+    /// Each document's last whole-document translation.
+    pub translations: HashMap<DocId, Translation>,
+    /// Save the translation with each page's original text above it.
+    pub bilingual: bool,
 }
 
 impl Default for AiState {
@@ -109,6 +171,9 @@ impl Default for AiState {
             current_page_only: false,
             key_note: None,
             pending: None,
+            translating: None,
+            translations: HashMap::new(),
+            bilingual: true,
         }
     }
 }
@@ -121,7 +186,47 @@ impl AiState {
     }
 
     pub fn busy(&self) -> bool {
-        self.job.is_some()
+        self.job.is_some() || self.translating.is_some()
+    }
+
+    /// Stop whatever request is on its way.
+    pub fn cancel(&mut self) {
+        self.job = None;
+        self.translating = None;
+    }
+
+    /// Requests answered and needed by the whole-document translation on its way.
+    pub fn translate_progress(&self) -> Option<(usize, usize)> {
+        self.translating.as_ref().map(|j| j.progress)
+    }
+
+    /// Take the translation's progress and, once it is done, its result.
+    fn poll_translation(&mut self) {
+        loop {
+            let Some(job) = &mut self.translating else { return };
+            let outcome = match job.receiver.try_recv() {
+                Ok(TranslateMsg::Progress(done, total)) => {
+                    job.progress = (done, total);
+                    continue;
+                }
+                Ok(TranslateMsg::Done(r)) => r,
+                Err(mpsc::TryRecvError::Empty) => return,
+                Err(mpsc::TryRecvError::Disconnected) => Err(tl!("The request stopped unexpectedly.").to_string()),
+            };
+            let doc = job.doc;
+            self.translating = None;
+            match outcome {
+                Ok(t) => {
+                    self.translations.insert(doc, t);
+                    self.errors.remove(&doc);
+                }
+                Err(e) if e.is_empty() => {}
+                Err(e) => {
+                    self.errors.insert(doc, e);
+                }
+            }
+            return;
+        }
     }
 
     /// The panel's conversation for `doc`.
@@ -131,6 +236,7 @@ impl AiState {
 
     /// Take a finished answer, if one arrived.
     fn poll(&mut self) {
+        self.poll_translation();
         let Some(job) = &self.job else { return };
         let outcome = match job.receiver.try_recv() {
             Ok(r) => r,
@@ -338,6 +444,177 @@ impl PdfCraftApp {
         self.ai.poll();
     }
 
+    /// Translate the active document (or its current page) into `language` (an English name),
+    /// a few pages per request, so nothing is cut however long it is.
+    pub(crate) fn ai_translate_document(&mut self, language: String) {
+        self.ai.poll();
+        let Some((view, id)) = self.active_ids() else {
+            self.notify(tl!("Open a document first."));
+            return;
+        };
+        let Some(profile) = self.ai.settings.active_profile().cloned() else {
+            self.ai.errors.insert(id, tl!("Add an AI provider in Preferences > AI assistant first.").to_string());
+            return;
+        };
+        let Some(doc) = self.session.get(id) else { return };
+        if let Err(e) = doc.check_copying() {
+            self.ai.errors.insert(id, e.to_string());
+            return;
+        }
+        let source = doc.export_source();
+        let title = doc.display_name();
+        let path = doc.path.clone();
+        let pages: Vec<usize> = if self.ai.current_page_only { vec![self.views[view].current] } else { (0..source.pages).collect() };
+        let native = psg_i18n::LANGUAGES.iter().find(|l| l.english_name == language).map_or(language.as_str(), |l| l.native_name).to_string();
+        let secrets = self.ai.secrets.clone();
+        let (tx, rx) = mpsc::channel();
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.ai.errors.remove(&id);
+        self.ai.job = None;
+        self.ai.translating = Some(TranslateJob { doc: id, receiver: rx, cancel: cancel.clone(), progress: (0, 0) });
+        let max_tokens = if profile.max_tokens > 0 { profile.max_tokens } else { PANEL_MAX_TOKENS };
+        let work = move || {
+            let stopped = || cancel.load(Ordering::Relaxed);
+            let outcome = (|| {
+                let key = key_for(secrets.as_ref(), &profile, None).map_err(|e| error_text(&e))?;
+                let mut exporter = pdfcraft_engine::export::Exporter::from_source(source);
+                let mut originals = Vec::with_capacity(pages.len());
+                for p in pages {
+                    if stopped() {
+                        return Err(String::new());
+                    }
+                    // A page that can't be read counts as blank rather than failing the translation.
+                    let text = pdfcraft_engine::guard(|| exporter.text(p)).ok().and_then(Result::ok).unwrap_or_default();
+                    originals.push((p, text));
+                }
+                let chunks = translate::chunks(originals.iter().cloned(), translate::DEFAULT_CHUNK_CHARS).map_err(|e| match e {
+                    translate::ChunkError::NoText => tl!("This document has no text to send. Scanned pages need Scan & OCR first.").to_string(),
+                    translate::ChunkError::TooLong => {
+                        tl!("This document is too long to translate at once. Choose Current page, or translate it in parts.").to_string()
+                    }
+                })?;
+                let total = chunks.len();
+                let _ = tx.send(TranslateMsg::Progress(0, total));
+                let mut replies = Vec::with_capacity(total);
+                let mut truncated_pages = Vec::new();
+                for (n, chunk) in chunks.iter().enumerate() {
+                    if stopped() {
+                        return Err(String::new());
+                    }
+                    let request = translate::request(chunk, &language, &title, max_tokens);
+                    let reply = psg_ai::net::chat(&profile, key.as_deref(), &request, &super::ai_net::send).map_err(|e| error_text(&e))?;
+                    if reply.truncated {
+                        truncated_pages.extend(chunk.pages.iter().map(|p| p.saturating_add(1)));
+                    }
+                    replies.push(reply.text);
+                    let _ = tx.send(TranslateMsg::Progress(n.saturating_add(1), total));
+                }
+                let pages = translate::assemble(&chunks, &replies);
+                Ok(Translation { language: native, english: language, model: profile.model.clone(), title, path, pages, originals, truncated_pages })
+            })();
+            if !stopped() {
+                let _ = tx.send(TranslateMsg::Done(outcome));
+            }
+        };
+        spawn(self.ctx.clone(), self.run_inline, "ai-translate", work);
+        self.ai.poll();
+    }
+
+    /// Translate text selected on a page into the panel's language; the answer joins the
+    /// conversation in the AI assistant panel.
+    pub(crate) fn ai_translate_text(&mut self, text: String) {
+        self.ai.poll();
+        if self.ai.busy() {
+            self.notify(tl!("The AI assistant is still working on the last request."));
+            return;
+        }
+        let Some((_, id)) = self.active_ids() else { return };
+        self.select_tool("ai");
+        let Some(profile) = self.ai.settings.active_profile().cloned() else {
+            self.dialog = Some(crate::Dialog::Preferences);
+            return;
+        };
+        let Some(doc) = self.session.get(id) else { return };
+        if let Err(e) = doc.check_copying() {
+            self.ai.errors.insert(id, e.to_string());
+            return;
+        }
+        let text = text.trim().to_string();
+        if text.is_empty() {
+            return;
+        }
+        let title = doc.display_name();
+        let code = self.ai_translate_code();
+        let language = language_name(code).to_string();
+        let native = psg_i18n::LANGUAGES.iter().find(|l| l.code == code).map_or(language.as_str(), |l| l.native_name);
+        let preview: String = text.chars().take(200).collect();
+        let more = if text.chars().count() > 200 { "…" } else { "" };
+        let shown = format!("{}\n{preview}{more}", crate::i18n::fmt(tl!("Translate the selection into {language}"), &[("language", native)]));
+        let max_tokens = if profile.max_tokens > 0 { profile.max_tokens } else { PANEL_MAX_TOKENS };
+        let (request, cut) = translate::selection_request(&text, &language, &title, max_tokens);
+        let turn = Turn {
+            message: Message::user(format!(
+                "Translate this passage into {language}:\n\n{}",
+                request.messages.first().map_or("", |m| m.content.as_str())
+            )),
+            shown,
+            truncated: false,
+        };
+        let secrets = self.ai.secrets.clone();
+        let (tx, rx) = mpsc::channel();
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.ai.errors.remove(&id);
+        self.ai.job = Some(Job { doc: id, receiver: rx, cancel: cancel.clone(), turn });
+        let work = move || {
+            let outcome = key_for(secrets.as_ref(), &profile, None)
+                .and_then(|key| psg_ai::net::chat(&profile, key.as_deref(), &request, &super::ai_net::send))
+                .map_err(|e| error_text(&e))
+                // A selection cut at the limit shows as an answer that stopped short.
+                .map(|reply| (psg_ai::Reply { truncated: reply.truncated || cut, ..reply }, DocText::default()));
+            if !cancel.load(Ordering::Relaxed) {
+                let _ = tx.send(outcome);
+            }
+        };
+        spawn(self.ctx.clone(), self.run_inline, "ai-translate-selection", work);
+        self.ai.poll();
+    }
+
+    /// Save the active document's translation as Markdown, beside the document.
+    pub(crate) fn ai_save_translation(&mut self) {
+        let Some((_, id)) = self.active_ids() else { return };
+        let Some(t) = self.ai.translations.get(&id) else { return };
+        let bytes = t.markdown(self.ai.bilingual).into_bytes();
+        let code = psg_i18n::LANGUAGES.iter().find(|l| l.english_name == t.english).map_or("translated", |l| l.code);
+        let stem = std::path::Path::new(&t.title).file_stem().map_or_else(|| t.title.clone(), |s| s.to_string_lossy().into_owned());
+        let filename = format!("{stem}.{code}.md");
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let doc_path = t.path.clone();
+            let write = move |app: &mut PdfCraftApp, path: std::path::PathBuf| match crate::editing::write_atomically(&path.to_string_lossy(), &bytes)
+            {
+                Ok(()) => {
+                    app.notify_fmt("Saved {name}", &[("name", &path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()))])
+                }
+                Err(e) => app.notify_fmt("Couldn't save the translation: {e}", &[("e", &e.to_string())]),
+            };
+            match self.save_override.clone() {
+                Some(path) => write(self, path.into()),
+                None => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title(tl!("Save translation").to_string())
+                        .add_filter_any_case("Markdown", &["md"])
+                        .set_file_name(filename);
+                    let dialog = crate::editing::in_document_folder(dialog, doc_path.as_deref());
+                    self.ask_one(crate::pickers::Ask::Save(dialog), None, write);
+                }
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Err(e) = crate::editing::download(&filename, &bytes) {
+            self.notify_fmt("Couldn't save the translation: {e}", &[("e", &e)]);
+        }
+    }
+
     /// The palette's and menus' AI commands: open the panel and run the action there (Ask opens
     /// the panel for the question).
     pub(crate) fn ai_command(&mut self, command: &str) -> bool {
@@ -542,6 +819,28 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
         });
     });
     ui.add_space(6.0);
+    if let Some((done, total)) = app.ai.translate_progress() {
+        ui.horizontal(|ui| {
+            ui.spinner();
+            let text = if total == 0 {
+                tl!("Reading the pages…").to_string()
+            } else {
+                crate::i18n::fmt(
+                    tl!("Translating: part {done} of {total}"),
+                    &[("done", &done.min(total).saturating_add(1).min(total).to_string()), ("total", &total.to_string())],
+                )
+            };
+            ui.label(RichText::new(text).color(t.text_muted).font(theme::regular(12.0)));
+        });
+        if total > 0 {
+            ui.add(egui::ProgressBar::new(done as f32 / total as f32).desired_height(6.0));
+        }
+        ui.add_space(4.0);
+    }
+    if app.ai.translations.contains_key(&id) {
+        translation_card(app, ui, t, id);
+        ui.add_space(6.0);
+    }
     // The conversation.
     let input_h = 150.0;
     let chat_h = (ui.available_height() - input_h).max(80.0);
@@ -590,7 +889,7 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     ui.horizontal(|ui| {
         if busy {
             if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
-                app.ai.job = None;
+                app.ai.cancel();
             }
         } else {
             let can_ask = !app.ai.question.trim().is_empty();
@@ -604,8 +903,64 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
         }
     });
     ui.label(RichText::new(privacy_line(&profile)).color(t.text_faint).font(theme::regular(11.0)));
-    if let Some(task) = run.filter(|_| !busy) {
-        app.ai_run(task);
+    match run.filter(|_| !busy) {
+        // Translate goes page by page, so a long document is translated whole.
+        Some(Task::Translate(language)) => app.ai_translate_document(language),
+        Some(task) => app.ai_run(task),
+        None => {}
+    }
+}
+
+/// The active document's last whole-document translation: a preview, Copy, and Save as Markdown.
+fn translation_card(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, id: DocId) {
+    let Some(tr) = app.ai.translations.get(&id) else { return };
+    let heading = crate::i18n::fmt(tl!("Translation into {language} · {n} pages"), &[("language", &tr.language), ("n", &tr.pages.len().to_string())]);
+    let text = tr.text();
+    let truncated = tr.truncated_pages.clone();
+    let mut close = false;
+    let mut save = false;
+    egui::Frame::NONE
+        .fill(t.card)
+        .stroke(egui::Stroke::new(1.0, t.border))
+        .corner_radius(CornerRadius::same(6))
+        .inner_margin(egui::Margin::same(8))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(heading).color(t.accent).font(theme::semibold(12.0)));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if widgets::ghost_button(ui, "x", "").on_hover_text(tl!("Close the translation")).clicked() {
+                        close = true;
+                    }
+                });
+            });
+            if !truncated.is_empty() {
+                let pages = truncated.iter().map(usize::to_string).collect::<Vec<_>>().join(", ");
+                ui.label(
+                    RichText::new(crate::i18n::fmt(tl!("The answer stopped at the length limit on pages {pages}."), &[("pages", &pages)]))
+                        .color(t.warning)
+                        .font(theme::regular(11.0)),
+                );
+            }
+            egui::ScrollArea::vertical().id_salt("ai-translation").max_height(220.0).auto_shrink([false, true]).show(ui, |ui| {
+                ui.add(egui::Label::new(RichText::new(&text).color(t.text).font(theme::regular(12.5))).selectable(true).wrap());
+            });
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                if widgets::ghost_button(ui, "copy", tl!("Copy")).clicked() {
+                    ui.ctx().copy_text(text.clone());
+                }
+                if widgets::ghost_button(ui, "download", tl!("Save as Markdown…")).clicked() {
+                    save = true;
+                }
+                ui.add(widgets::checkbox(&mut app.ai.bilingual, tl!("Include the original text")));
+            });
+        });
+    if close {
+        app.ai.translations.remove(&id);
+    }
+    if save {
+        app.ai_save_translation();
     }
 }
 
@@ -972,6 +1327,57 @@ mod tests {
         assert!(seen[0].contains("Revenue rose five percent") && seen[0].contains("[Page 2]") && seen[0].contains("report.pdf"), "{}", seen[0]);
         assert!(seen[0].contains("\"model\":\"mock-model\""));
         assert!(seen[1].contains("What about costs?") && seen[1].contains("Revenue rose (p. 1)."), "{}", seen[1]);
+    }
+
+    #[test]
+    fn translate_goes_page_by_page_into_a_card_that_saves_markdown() {
+        let reply =
+            r#"{"choices":[{"message":{"content":"[Page 1]\nUmsatz stieg um fünf Prozent\n\n[Page 2]\nKosten sanken"},"finish_reason":"stop"}]}"#;
+        let (url, server) = serve(vec![(200, reply)]);
+        let mut h = Harness::builder().with_size(egui::vec2(1200.0, 900.0)).build_eframe(|_| {
+            let mut app = app_with_document();
+            add_provider(&mut app, &url, "sk-mock");
+            app.ai.translate_to = "de".into();
+            app.run_command("ai.translate");
+            app
+        });
+        h.run_steps(3);
+        let id = h.state().active_ids().unwrap().1;
+        let pages: Vec<(usize, String)> =
+            h.state().ai.translations.get(&id).map(|t| t.pages.iter().map(|p| (p.page, p.text.clone())).collect()).unwrap_or_default();
+        assert_eq!(pages, [(0, "Umsatz stieg um fünf Prozent".to_string()), (1, "Kosten sanken".to_string())], "{:?}", h.state().ai.errors);
+        assert!(h.state().ai.chat(id).is_empty(), "a whole translation stays out of the conversation");
+        h.get_by_label("Save as Markdown…");
+        let seen = server.join().unwrap();
+        assert!(seen[0].contains("into German") && seen[0].contains("[Page 1]") && seen[0].contains("[Page 2]"), "{}", seen[0]);
+        // Saved with each page's original text above its translation.
+        // (German, as the test machine may have no Japanese face to draw with.)
+        let dir = std::env::temp_dir().join(format!("psg-ai-translate-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("report.de.md");
+        h.state_mut().save_override = Some(path.to_string_lossy().into_owned());
+        h.state_mut().ai_save_translation();
+        let md = std::fs::read_to_string(&path).unwrap();
+        assert!(md.contains("## Page 1\n\n> Revenue rose five percent\n\nUmsatz stieg um fünf Prozent"), "{md}");
+        assert!(md.contains("into German by mock-model"), "{md}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_translated_selection_joins_the_conversation() {
+        let (url, server) = serve(vec![(200, r#"{"choices":[{"message":{"content":"売上は5%増加"},"finish_reason":"stop"}]}"#)]);
+        let mut app = app_with_document();
+        add_provider(&mut app, &url, "sk-mock");
+        app.ai.translate_to = "ja".into();
+        app.ai_translate_text("  Revenue rose five percent ".into());
+        let id = app.active_ids().unwrap().1;
+        let chat: Vec<String> = app.ai.chat(id).iter().map(|t| t.shown.clone()).collect();
+        assert_eq!(chat.len(), 2, "{:?}", app.ai.errors);
+        assert!(chat[0].contains("Revenue rose five percent"), "{}", chat[0]);
+        assert_eq!(chat[1], "売上は5%増加");
+        assert_eq!(app.left, crate::LeftPanel::Tool("ai"));
+        let seen = server.join().unwrap();
+        assert!(seen[0].contains("into Japanese") && seen[0].contains("Revenue rose five percent") && !seen[0].contains("Costs fell"), "{}", seen[0]);
     }
 
     #[test]
