@@ -51,7 +51,7 @@ windows_progid = "PSGPDF.Document"
 # macOS
 bundle_name = "PSG PDF"
 info_plist = "packaging/macos/Info.plist.in"
-dmg_volume = "PSG PDF"
+dmg_volume = "Pagewise"
 dmg_layout = "packaging/macos/dmg/dmg-layout.DS_Store"
 dmg_background = "packaging/macos/dmg/background.tiff"
 # Linux

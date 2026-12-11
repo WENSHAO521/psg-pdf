@@ -30,15 +30,21 @@ page is the guide. The values live in code in [`crates/brand`](../crates/brand/s
 ## Logo
 
 One editable SVG master, [`assets/brand/psg-logo-master.svg`](../assets/brand/psg-logo-master.svg),
-draws both product logos; [`assets/brand/README.md`](../assets/brand/README.md) explains its
+draws the app icons; [`assets/brand/README.md`](../assets/brand/README.md) explains its
 groups and how to regenerate every icon. Do not redraw the marks.
+
+Pagewise's mark is **衡線, the level line**: a paper page with its corner folded on an ink tile,
+crossed by one vermilion level line with a bubble at its centre. Its colours are ink `#1B1F27`,
+paper `#F2EEE5` and vermilion `#D9432B`. The lockup sets the mark beside "Pagewise 頁衡" with the
+line "A Panorama Scholarly Group product" (PSG 出品); the website uses it
+(`docs/images/pagewise/`).
 
 - Every platform icon is generated from the master by `packaging/psg-icons.py`: Windows `.ico`
   (16 to 256 px), macOS `.icns`, Linux hicolor PNGs (16 to 512 px) and SVG, the window icon, and
   the DMG backgrounds.
-- Icons of 48 px and smaller use the master's compact variant: the same design with heavier
-  strokes, never a filled or different mark.
-- The tile is opaque (deep brand gradient) on a transparent canvas with rounded corners, so the
+- Icons of 48 px and smaller use the master's compact variant: the same design with a heavier
+  line and a larger bubble, never a different mark.
+- The tile is opaque (ink for Pagewise) on a transparent canvas with rounded corners, so the
   icon reads on light and dark docks, taskbars and Start menus alike.
 - Keep clear space of at least a quarter of the icon's width around it. Don't recolour, rotate,
   outline or put it on a busy picture.
