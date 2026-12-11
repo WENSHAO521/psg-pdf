@@ -5286,43 +5286,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "psg-academic"
-version = "0.20.3"
-dependencies = [
- "flate2",
- "jiff",
- "log",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "toml",
- "zip",
-]
-
-[[package]]
-name = "psg-academic-pdf"
-version = "0.20.3"
-dependencies = [
- "craft-update",
- "eframe",
- "egui",
- "fmv-macos-events",
- "jiff",
- "log",
- "pdfcraft-fonts",
- "pdfcraft-render",
- "psg-academic",
- "psg-brand",
- "psg-desktop-ui",
- "psg-i18n",
- "rfd",
- "serde_json",
- "tempfile",
- "winresource",
-]
-
-[[package]]
 name = "psg-ai"
 version = "0.20.3"
 dependencies = [

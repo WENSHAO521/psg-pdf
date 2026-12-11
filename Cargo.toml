@@ -2,7 +2,7 @@
 resolver = "3"
 members = ["crates/*", "apps/*", "xtask"]
 exclude = ["vendor"]
-default-members = ["crates/*", "apps/psg-pdf", "apps/psg-academic-pdf", "apps/pdfcraft-cli", "xtask"]
+default-members = ["crates/*", "apps/psg-pdf", "apps/pdfcraft-cli", "xtask"]
 
 [workspace.package]
 version = "0.20.3"

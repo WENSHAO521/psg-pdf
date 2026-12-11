@@ -11,7 +11,7 @@ colours) are in [brand.md](brand.md); this page is about the interface.
 | Tokens | [`crates/brand`](../crates/brand/src/lib.rs) (`psg-brand`) | Colours of both themes (`surfaces`, `Product::accent`, `Tone`), radii, spacing, type sizes, control and layout sizes, motion. Plain data: no UI dependency, so packaging, the website and tests read it too. |
 | egui implementation | [`crates/desktop-ui`](../crates/desktop-ui/src/lib.rs) (`psg-desktop-ui`) | The egui style of both themes, the shared fonts, and the components. |
 | Pagewise | `crates/ui-egui` | Its own detailed egui style (`theme.rs`) written from the same tokens and fonts, and its PDF workspace. |
-| PSG Academic PDF | `apps/psg-academic-pdf` | `psg_desktop_ui::style::install` with the academic accent, and its typesetting workspace built from the components. |
+| PSG Academic PDF (withdrawn) | `apps/psg-academic-pdf` until v0.20.3 | Used `psg_desktop_ui::style::install` with the academic accent; removed from the workspace ([academic.md](academic.md)). |
 
 Nothing visual is maintained twice: both products take every neutral colour, tone, radius,
 spacing step, font file and size from these two crates. Only the accent differs.

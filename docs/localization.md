@@ -108,8 +108,8 @@ The egui 0.37 migration pins craft-fonts `b076417b5880bd4154bd22f00695b1d28c6bea
 craft-i18n carries PdfCraft's catalogs. Strings that only Pagewise has, and every row the craft-i18n
 revision in `craft-i18n.rev` lacks for one of the ten languages, live in `i18n/psg/<code>.tsv`
 (same columns as craft-i18n) and are appended to the app catalog by `crates/ui-egui/build.rs`, so
-they need `CRAFT_I18N_DIR` like every other translation. PSG Academic PDF has its own catalogs in
-`i18n/psg-academic/` (see `docs/academic.md`). Each file has an `ATTRIBUTION.toml` entry; run
+they need `CRAFT_I18N_DIR` like every other translation. PSG Academic PDF's catalogs were removed
+with it (`docs/academic.md`). Each file has an `ATTRIBUTION.toml` entry; run
 `cargo xtask assets --write` after editing one.
 
 ## PSG's ten languages
@@ -136,9 +136,6 @@ they need `CRAFT_I18N_DIR` like every other translation. PSG Academic PDF has it
 - **Checks.** These tests fail on a gap, so no language ships incomplete:
   - `psg-i18n`: locale matching, plurals, catalog parsing (columns, placeholders, duplicates) and
     the source scanner.
-  - PSG Academic PDF (`cargo test -p psg-academic-pdf i18n`): every string its source, the shared
-    widgets and the updater show has a row in all nine catalogs, no row is stale, every glossary
-    term and protected name is used, and no sentence is left in English.
   - Pagewise (`psg_languages_are_complete` in `crates/ui-egui`, with `CRAFT_I18N_DIR` at the pinned
     revision): every source string has a row in all nine languages. Set `PSG_I18N_GAPS_DIR=<dir>`
     to write each language's missing rows to `<dir>/<code>.tsv`.
