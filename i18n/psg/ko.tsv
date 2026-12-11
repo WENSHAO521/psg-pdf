@@ -365,8 +365,20 @@
 	Turn off so that only Ctrl+L (⌘L on macOS) leaves full screen, as for a kiosk display.	끄면 Ctrl+L(macOS에서는 ⌘L)로만 전체 화면을 종료합니다. 키오스크 화면에 알맞습니다.
 	Turn off to keep the page display, such as continuous scrolling, in full screen.	끄면 전체 화면에서도 연속 스크롤 같은 페이지 표시 방식을 유지합니다.
 	locked field	잠긴 필드
+	Close the translation	번역 닫기
+	Include the original text	원문 포함
+	Reading the pages…	페이지를 읽는 중…
+	Save as Markdown…	Markdown으로 저장…
+	Save translation	번역 저장
+	The AI assistant is still working on the last request.	AI 도우미가 아직 이전 요청을 처리하고 있습니다.
+	The answer stopped at the length limit on pages {pages}.	{pages}페이지의 답변이 길이 제한으로 중단되었습니다.
+	This document is too long to translate at once. Choose Current page, or translate it in parts.	이 문서는 너무 길어 한 번에 번역할 수 없습니다. '현재 페이지'를 선택하거나 나누어 번역하세요.
+	Translate the selection into {language}	선택한 텍스트를 {language}(으)로 번역
+	Translating: part {done} of {total}	번역 중: {total}개 중 {done}번째 부분
+	Translation into {language} · {n} pages	{language} 번역 · {n}페이지
 	A Panorama Scholarly Group product	Panorama Scholarly Group 제품
 brand lockup	Pagewise	Pagewise
+	Sends the selected text to the AI provider set up in Preferences	선택한 텍스트를 환경설정에서 설정한 AI 제공업체로 보냅니다
 	Publish	게시
 	Open, organize and publish your PDFs.	PDF를 열고, 정리하고, 게시하세요.
 	Drop a PDF here, or	여기에 PDF를 놓거나

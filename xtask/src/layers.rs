@@ -92,13 +92,10 @@ pub const TABLE: &[(&str, Class)] = &[
     ("psg-i18n", Class::Standalone(0)),
     // The PSG Desktop Design System: egui theme, fonts and components both apps share
     ("psg-desktop-ui", Class::Layer(7)),
-    // PSG Academic PDF's typesetting core (no UI; depends on no other workspace crate)
-    ("psg-academic", Class::Layer(4)),
     // The bring-your-own AI provider: presets, profiles, requests, keys (no workspace deps)
     ("psg-ai", Class::Layer(4)),
     // L8 apps + tooling
     ("psg-pdf", Class::Exempt),
-    ("psg-academic-pdf", Class::Exempt),
     ("cli", Class::Exempt),
     ("web", Class::Exempt),
     ("ocr-worker", Class::Exempt),
@@ -369,7 +366,7 @@ mod tests {
 
     #[test]
     fn apps_exempt() {
-        for app in ["psg-pdf", "psg-academic-pdf", "pdfcraft-cli", "pdfcraft-web", "pdfcraft-ocr-worker", "xtask"] {
+        for app in ["psg-pdf", "pdfcraft-cli", "pdfcraft-web", "pdfcraft-ocr-worker", "xtask"] {
             assert!(check(&[c(app, &[("egui", Normal, false), ("pdfcraft-ui-egui", Normal, true)])]).is_empty());
         }
     }

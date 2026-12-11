@@ -119,7 +119,7 @@ Both beta and stable releases include Windows, macOS and Linux installers for bo
 The interface itself (components, layout, notifications) is the PSG Desktop Design System:
 [design-system.md](design-system.md).
 
-| Surface | Pagewise | PSG Academic PDF |
+| Surface | Pagewise | PSG Academic PDF (withdrawn; paths as of v0.20.3) |
 |---|---|---|
 | Interface accent and selection | `crates/ui-egui/src/theme.rs` (from `crates/desktop-ui`) | `crates/desktop-ui` via `apps/psg-academic-pdf/src/theme.rs` |
 | Name, version, badge | `crates/ui-egui/src/brand.rs` | `apps/psg-academic-pdf/src/theme.rs` |

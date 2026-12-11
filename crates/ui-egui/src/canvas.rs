@@ -69,7 +69,7 @@ use organize::organize_grid;
 use organize::sharp_enough;
 pub(crate) use page_input::PageToolContext;
 use page_input::{PageInput, cancel_on_escape, page_overlays, page_tool_input, text_layer};
-use selection::{Selection, Span, click_unit, selection_actions};
+use selection::{Selection, SelectionAllows, Span, click_unit, selection_actions};
 pub use xform::PageXform;
 use xform::snap_to_pixels;
 use zoom::anchored_scroll;
@@ -613,6 +613,8 @@ pub struct DocView {
     /// The selection whose action bar was closed by its Copy button: the bar stays hidden
     /// until the selection changes, as it does once a markup button consumes the selection.
     actions_dismissed: Option<Selection>,
+    /// Text the selection bar's Translate chose, for the AI assistant to translate.
+    pub(crate) translate_selection: Option<String>,
     /// The drag in progress started a text selection: the wheel scrolls the page during it
     /// (#721), which egui's scroll area refuses while anything is dragged.
     selection_drag: bool,
@@ -1096,6 +1098,7 @@ impl DocView {
             selection: None,
             all_text: false,
             actions_dismissed: None,
+            translate_selection: None,
             selection_drag: false,
             clicks: 0,
             last_press_time: 0.0,
@@ -3240,6 +3243,7 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
         (app.left_open && app.left == crate::LeftPanel::Tool("edit")) || matches!(app.quick_tool, QuickTool::AddText | QuickTool::EditText);
     let text_style = app.text_style.clone();
     let show_secured_notice = app.show_secured_notice;
+    let can_translate = app.ai.settings.active_profile().is_some();
     // Offer to lock a just-placed signature (#2149) on the same terms the save-time question
     // asks: one is still there, saving doesn't lock it anyway, and the document isn't signed.
     let lock_offer = !app.flatten_fill_sign_on_save
@@ -3510,7 +3514,14 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
     view.viewport_screen = out.inner_rect;
     view.auto_scroll.paint(ui, avail);
     if unobstructed && matches!(tool, QuickTool::Select | QuickTool::ColumnSelect) {
-        copy_selected |= selection_actions(ui, avail, view, info, prefs, allowed && !comments_hidden, can_copy);
+        copy_selected |= selection_actions(
+            ui,
+            avail,
+            view,
+            info,
+            prefs,
+            SelectionAllows { comment: allowed && !comments_hidden, copy: can_copy, translate: can_translate },
+        );
     }
 
     // Collect all main-page demand, including cached surfaces, for byte admission later.
@@ -3852,6 +3863,9 @@ fn apply_frame_requests(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui, 
     }
     if copy_selected {
         app.execute("edit.copy");
+    }
+    if let Some(text) = app.views[index].translate_selection.take() {
+        app.ai_translate_text(text);
     }
     if copy_comments {
         app.execute("comment.copy");

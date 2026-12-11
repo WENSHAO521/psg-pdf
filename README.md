@@ -66,6 +66,54 @@ documents, the built-in OCR reads Latin script, Word export does not yet keep th
 is no import of Office documents to PDF yet. The [engine's status](docs/gaps.md) lists what is
 missing.
 
+## PSG Academic PDF
+
+<img src="assets/app-icon-academic/hicolor/64x64/apps/com.panoramascholarly.psgacademicpdf.png" width="40" height="40" align="left" alt="">
+
+**Typesetting accepted articles with pdfLaTeX.** From manuscript to the journal's final PDF.
+
+<br clear="left">
+
+<p align="center">
+  <img src="docs/images/psg/psg-academic-pdf.png" alt="PSG Academic PDF with a sample article: publication metadata on the left, the LaTeX source in the middle and the typeset PDF on the right" width="100%">
+</p>
+
+- **Journal templates**: start from the PSG Research Article (numbered citations) or the PSG
+  Humanities and Social Sciences Article (author-year citations and footnotes) template.
+- **Manuscripts**: import a LaTeX manuscript, or a Word manuscript (experimental, through
+  Pandoc), with its bibliography and figures.
+- **Publication metadata**: journal, volume, issue, pages, DOI, authors, affiliations, ORCID
+  iDs, abstract, keywords, dates, licence and copyright, checked as you type (DOI, ISSN and ORCID
+  check digits, dates).
+- **References**: BibLaTeX with Biber, with checks for duplicate keys, missing fields, malformed
+  DOIs, citations without an entry and entries nothing cites.
+- **Typesetting**: pdfLaTeX through latexmk, using the TeX installation on your computer, in a
+  sandbox with shell escape off and a time limit you can cancel.
+- **Source and PDF side by side**, with problems marked on their lines and plain-language hints
+  for common TeX errors.
+- **Interface languages**: English, Simplified Chinese, Traditional Chinese, Japanese, Korean
+  and German.
+
+PSG Academic PDF needs a TeX installation (TeX Live or MacTeX with latexmk and Biber). It
+typesets Latin-script articles with pdfLaTeX; XeLaTeX and LuaLaTeX, and with them Chinese,
+Japanese and Korean manuscripts, are not supported yet. It has no submission or peer-review
+workflow. PSG Academic PDF has been withdrawn; see [docs/academic.md](docs/academic.md).
+
+## Which one do I need?
+
+| | Pagewise | PSG Academic PDF |
+|---|---|---|
+| **For** | Anyone who reads, reviews, fills in, signs or prepares PDFs | Journal editors, production editors and authors preparing accepted articles |
+| **Starts from** | An existing PDF | A manuscript (`.tex`, experimental `.docx`) and a journal template |
+| **Produces** | The same PDF, commented, filled, signed, reorganized or protected | A new, typeset article PDF with its publication metadata |
+| **Main tools** | Viewer, comments, forms, signatures, page organizer, redaction, OCR, export | Templates, metadata form, bibliography checks, source editor, pdfLaTeX preview |
+| **Needs** | Nothing else | A local TeX installation (pdfLaTeX, latexmk, Biber) |
+| **Opens** | `.pdf` | `.tex` and `.docx` manuscripts, PSG Academic PDF projects |
+| **Colour** | Deep blue | Academic purple |
+
+They work well together: PSG Academic PDF's **Open in Pagewise** hands the finished article to
+Pagewise for review, when both are installed.
+
 ## Downloads
 
 From version 0.20.3, the [releases page](https://github.com/WENSHAO521/psg-pdf/releases) publishes
@@ -97,6 +145,7 @@ product, not a feature promised by Pagewise.
 - **[Panorama Scholarly Group](https://panorama-sg.com/)**: the publisher's website.
 - **[Documentation](docs/README.md)**: user guides, the products and their installers,
   building from source, and the engine's technical notes.
+- **[PSG Academic PDF (withdrawn)](docs/academic.md)**: what stays, and where your projects are.
 - **[Report a problem or suggest an improvement](https://github.com/WENSHAO521/psg-pdf/issues/new/choose)**:
   please include your Pagewise version and operating system.
 - **[Release history](https://github.com/WENSHAO521/psg-pdf/releases)** and the
