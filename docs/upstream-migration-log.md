@@ -1,0 +1,74 @@
+# Upstream migration log
+
+A record of every upstream pdfcraft change reviewed for PSG PDF, and what happened to it. The
+plan and its gates are in [upstream-integration.md](upstream-integration.md) (#64). This log
+records results. Add a row when a change is reviewed, and update it when its pull request merges.
+
+Upstream is [storytold/pdfcraft](https://github.com/storytold/pdfcraft). To review a change,
+fetch it with `git fetch upstream <tag>` or `git fetch upstream pull/<n>/head`.
+
+## Baseline (checked 2026-12-11)
+
+| | Commit |
+|---|---|
+| PSG main | `78844391` (v0.20.3) |
+| PSG beta | `cbfd3431` |
+| Merge base with upstream | `d2916dec` (2026-11-10) |
+| Upstream v0.21.0 / v0.22.0 / v0.23.0 / v0.23.1 / v0.23.2 | `0ca2c549` / `ac140f80` / `1a9af03b` / `b4ac3696` / `1955e563` |
+| Upstream main | `d1a2e37b` |
+
+Upstream v0.23.2 is 5,654 commits past the merge base. A wholesale merge is not practical, so
+changes are reviewed and ported subsystem by subsystem.
+
+Status values:
+
+- **in beta**: already present on beta, from an earlier sync (#24, #38, #46) or under another SHA.
+- **ported**: taken in the named pull request, with the upstream author kept.
+- **not affected**: the bug comes from upstream code that PSG PDF does not have. Where useful,
+  the upstream regression test is ported to confirm this.
+- **not needed**: the upstream test passes on PSG PDF without the change.
+- **pending**: reviewed, not taken yet. The reason is noted.
+
+## Dependencies and advisories
+
+| Upstream | Change | Status |
+|---|---|---|
+| #9602 `deb20c39` | p521 0.14.1, ecdsa 0.17.1, elliptic-curve 0.14.3, serde 1.0.230 (RUSTSEC-2026-0662, yanked serde) | ported: #66 |
+| upstream main lockfile | serde_json 1.0.157, url 2.5.9, curve25519-dalek 5.1.0, crypto-bigint 0.7.11, ctutils 0.4.8 and three yanked crates (RUSTSEC-2026-0592, -0620, -0649, -0650, -0659) | ported: #66. Every version and checksum matches upstream main |
+
+## v0.23.0 → v0.23.2 (P0 review)
+
+| Upstream | Author | Change | Status |
+|---|---|---|---|
+| `561823dbc` | Terra854 | Form text kept across consecutive fields (upstream #8953) | not affected. Tests ported in #67 |
+| `82abf52b1` | FredApps | Field draft kept when the background is clicked | not affected. Test adapted in #67 |
+| `ffad2d845` | (Codex) | Edited paragraph committed on a blank-page press | not affected. Test ported in #67 |
+| `dbfb847f0` `548d0c005` `3cc8358c3` `afc03de2e` | austin62jake | Windows: GPUs that wgpu reaches only through OpenGL start with eframe's OpenGL renderer (upstream #4134) | ported: #68 |
+| `a9653efb7` | (Codex) | GL recovery when `WGPU_POWER_PREF` is set | pending: needs upstream's renderer-override rework |
+| `3c5cde9c5` | (Codex) | Native window framing for OpenGL on Windows 10 | pending: conflicts with PSG's window code; review with the UI phase |
+| `68ae16d39` | Martin Ball | Installer: drop the PowerShell association-notify action that Defender flags | not affected: PSG's MSI has no custom actions |
+| `bd4121219` | quincy-jc | Form artwork whose BBox names other corners (upstream #8903) | ported: #69 |
+| `13bea010c` | Dylan M. Taylor | Tolerant Extended XMP scanner for JPEG import (upstream #7953) | not needed: its tests pass on beta unchanged |
+| `00890079c` `d247df59c` | (Codex) | Font resources scoped to their page; bidi and subset-font fixes | pending: conflicts in the edit UI |
+| `79e74cf87` | (Codex) | Drawn signature keeps its orientation and proportions in PDF ink | pending: conflicts in `fill_sign.rs` |
+| `bde98cec5` `071165878` | (Codex) | Zoom anchoring and scrollbars; thumbnails refresh after a change | pending: UI phase |
+| `dfda6973e` | FredApps | Add Text draft kept when the selected font refuses it | not affected: depends on custom fonts for added text (`e2c480a16`), which PSG PDF does not have |
+
+The other commits in `v0.23.0..v0.23.2` are mostly UI layout, tests and CI. They will be reviewed
+with the UI and CI phases.
+
+## Fixes listed on 2026-11-20 (after upstream `efd26556`)
+
+Rechecked against beta on 2026-12-11:
+
+- **in beta:** `febd6dc2b` `d5bcb4109` (as `4d1ba421d`) `6da8fa27e` `5aae9dbae` `b50a17f71`
+  `f8197e29c` `0bb5fcca9` `9892160ed` `cc0edc29d` `351650858` `2251a75cc` `79b76e609` `7895411b0`
+  `f435c182d` `df3f58d8b` `c4e174675` `006e79b5a` `8ad5f0d02`.
+- **not needed:** `13bea010c` (see above).
+
+## Not taken without a separate decision
+
+- Upstream release, nightly and Flatpak OCI publishing (for example #9626), upstream CI, brand
+  assets and trademarks.
+- craft-libs cutover refactors, unless a fix depends on one.
+- Upstream website links. PSG PDF links only PSG's own sites.
