@@ -206,7 +206,7 @@ pub fn occupied(
     let target = match kind {
         PackageKind::Msi => folder,
         PackageKind::PortableZip => Some(folder.unwrap_or_else(|| paths.apps()).join(app.id)),
-        PackageKind::Dmg => folder.map(|f| f.join(format!("{}.app", app.name))),
+        PackageKind::Dmg => folder.and_then(|f| app.bundle_names().map(|b| f.join(b)).find(|t| std::fs::symlink_metadata(t).is_ok())),
         #[cfg(target_os = "linux")]
         PackageKind::AppImage => folder.or_else(crate::detect::linux::appimage_dir).map(|f| f.join(&asset.name)),
         _ => None,
@@ -239,7 +239,7 @@ fn destination(
         return Err("custom install folders aren't supported on this system".into());
     }
     let parent = selected_folder(folder, kind != PackageKind::Msi)?;
-    Ok(Some(if kind == PackageKind::Msi { parent.join(app.name) } else { parent }))
+    Ok(Some(if kind == PackageKind::Msi { parent.join(app.install_name()) } else { parent }))
 }
 
 fn selected_folder(folder: &str, writable: bool) -> Result<PathBuf, String> {
@@ -1493,9 +1493,16 @@ pub mod macos {
         replace: bool,
         expect: &Expect<'_>,
     ) -> Result<PathBuf, String> {
-        let bundle = format!("{}.app", app.name);
-        let src = mount.join(&bundle);
-        crate::detect::macos::read_bundle(app, &src).ok_or("the disk image doesn't contain the app")?;
+        // PSG patch: the image may hold the bundle under the app's install name or its display
+        // name (App::bundle_names); an installed copy keeps its own path either way.
+        let (bundle, src) = app
+            .bundle_names()
+            .map(|b| {
+                let src = mount.join(&b);
+                (b, src)
+            })
+            .find(|(_, src)| crate::detect::macos::read_bundle(app, src).is_some())
+            .ok_or("the disk image doesn't contain the app")?;
         let dir = applications_dir(existing, destination)?;
         let dest = existing.filter(|i| i.source == InstallSource::MacApp).map_or_else(|| dir.join(&bundle), |i| PathBuf::from(&i.location));
         if !replace

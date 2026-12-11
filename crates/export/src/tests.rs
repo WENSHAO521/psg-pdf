@@ -1418,7 +1418,7 @@ fn a_long_bulleted_list_keeps_every_bullet_with_its_item() {
 #[test]
 fn word_names_psg_pdf_and_its_fonts() {
     let zip = docx(&[page()], "Report");
-    assert!(part(&zip, "docProps/app.xml").contains("<Application>PSG PDF</Application>"));
+    assert!(part(&zip, "docProps/app.xml").contains("<Application>Pagewise</Application>"));
     let fonts = part(&zip, "word/fontTable.xml");
     assert!(fonts.contains(r#"<w:font w:name="Arial"><w:family w:val="swiss"/>"#), "{fonts}");
     assert_eq!(craft_docx::read(&zip).unwrap().styles.default_chr.font.as_deref(), Some("Arial"));

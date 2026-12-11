@@ -1,6 +1,6 @@
 # PSG brand and design system
 
-PSG PDF and PSG Academic PDF are two products of one family. They share a publisher, a logo
+Pagewise and PSG Academic PDF are two products of one family. They share a publisher, a logo
 language, type, shapes and spacing, and they differ in one thing people see first: colour. This
 page is the guide. The values live in code in [`crates/brand`](../crates/brand/src/lib.rs)
 (`psg-brand`), which both apps use, and the installer identity lives in
@@ -8,7 +8,7 @@ page is the guide. The values live in code in [`crates/brand`](../crates/brand/s
 
 ## The products
 
-| | PSG PDF | PSG Academic PDF |
+| | Pagewise | PSG Academic PDF |
 |---|---|---|
 | Role | Professional PDF reading, editing and management | Scholarly typesetting and publication-grade PDF production |
 | One line (installers, shortcuts) | Reading, organizing and protecting PDFs | Typesetting accepted articles with pdfLaTeX |
@@ -18,8 +18,14 @@ page is the guide. The values live in code in [`crates/brand`](../crates/brand/s
 
 ### Names
 
-- Write the names in full and exactly: **PSG PDF**, **PSG Academic PDF**. Never "PSG-PDF",
-  "PSGPDF" or "Academic PDF" on its own in anything a user reads.
+- Write the names exactly: **Pagewise**, with its Chinese name **頁衡** (Simplified **页衡**), and
+  **PSG Academic PDF**. Together they read "Pagewise 頁衡" (the logo lockup, the About window). In
+  Chinese text the Chinese name stands alone ("頁衡網站"); everywhere else, Pagewise. Never
+  "PageWise", "Page wise" or "Academic PDF" on its own in anything a user reads.
+- Pagewise was called **PSG PDF** until December 2026. The old name stays only where installed
+  copies are found and upgraded ([products.md](products.md#renamed-products)); a user never reads
+  it in the app, the installers or the release notes, except where a note explains the rename.
+- The publisher line is "A Panorama Scholarly Group product" ("Panorama Scholarly Group 出品").
 - The publisher is **Panorama Scholarly Group**; **PSG** is its short form.
 - The old combined installer was called **PSG PDF Suite**. It is gone; the name appears only where
   installs of it are recognised and migrated (`packaging/products.toml`, `[legacy_suite]`).
@@ -30,22 +36,28 @@ page is the guide. The values live in code in [`crates/brand`](../crates/brand/s
 ## Logo
 
 One editable SVG master, [`assets/brand/psg-logo-master.svg`](../assets/brand/psg-logo-master.svg),
-draws both product logos; [`assets/brand/README.md`](../assets/brand/README.md) explains its
+draws the app icons; [`assets/brand/README.md`](../assets/brand/README.md) explains its
 groups and how to regenerate every icon. Do not redraw the marks.
+
+Pagewise's mark is **衡線, the level line**: a paper page with its corner folded on an ink tile,
+crossed by one vermilion level line with a bubble at its centre. Its colours are ink `#1B1F27`,
+paper `#F2EEE5` and vermilion `#D9432B`. The lockup sets the mark beside "Pagewise 頁衡" with the
+line "A Panorama Scholarly Group product" (PSG 出品); the website uses it
+(`docs/images/pagewise/`).
 
 - Every platform icon is generated from the master by `packaging/psg-icons.py`: Windows `.ico`
   (16 to 256 px), macOS `.icns`, Linux hicolor PNGs (16 to 512 px) and SVG, the window icon, and
   the DMG backgrounds.
-- Icons of 48 px and smaller use the master's compact variant: the same design with heavier
-  strokes, never a filled or different mark.
-- The tile is opaque (deep brand gradient) on a transparent canvas with rounded corners, so the
+- Icons of 48 px and smaller use the master's compact variant: the same design with a heavier
+  line and a larger bubble, never a different mark.
+- The tile is opaque (ink for Pagewise) on a transparent canvas with rounded corners, so the
   icon reads on light and dark docks, taskbars and Start menus alike.
 - Keep clear space of at least a quarter of the icon's width around it. Don't recolour, rotate,
   outline or put it on a busy picture.
 
 ## Colour
 
-| Token | PSG PDF | PSG Academic PDF | Use |
+| Token | Pagewise | PSG Academic PDF | Use |
 |---|---|---|---|
 | Brand | `#1E4384` | `#5B2A78` | Icon tile, product name, accent in the light theme |
 | Brand deep | `#0B1D45` | `#26103A` | Dark end of the icon tile |
@@ -87,10 +99,10 @@ A build that is not a stable release says so, the same way everywhere:
 
 | Where | Stable | Beta |
 |---|---|---|
-| Window title | PSG PDF | PSG PDF Beta |
+| Window title | Pagewise | Pagewise Beta |
 | About window, home page, Academic top bar | name, version `0.19.0` | name, gold **Beta** badge, version `0.19.0 Beta 3` |
 | Installer and file names | `psg-pdf-0.19.0-…` | `psg-pdf-0.19.0-beta.3-…` |
-| GitHub release | PSG PDF & PSG Academic PDF 0.19.0 | PSG PDF & PSG Academic PDF 0.19.0 Beta 3, marked pre-release |
+| GitHub release | Pagewise 0.21.0 | Pagewise 0.21.0 Beta 3, marked pre-release |
 
 The badge is drawn in the shared gold in both products. A build with another pre-release or a
 local build label says **Development build**. The kind of build comes from the version CI gives
@@ -105,7 +117,7 @@ Both beta and stable releases include Windows, macOS and Linux installers for bo
 The interface itself (components, layout, notifications) is the PSG Desktop Design System:
 [design-system.md](design-system.md).
 
-| Surface | PSG PDF | PSG Academic PDF |
+| Surface | Pagewise | PSG Academic PDF |
 |---|---|---|
 | Interface accent and selection | `crates/ui-egui/src/theme.rs` (from `crates/desktop-ui`) | `crates/desktop-ui` via `apps/psg-academic-pdf/src/theme.rs` |
 | Name, version, badge | `crates/ui-egui/src/brand.rs` | `apps/psg-academic-pdf/src/theme.rs` |

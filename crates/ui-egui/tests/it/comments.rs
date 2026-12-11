@@ -4648,7 +4648,7 @@ fn hotbar_picker_searches_translated_tool_labels() {
     let mut h = harness(|app| {
         app.set_option("language", "fr").unwrap();
     });
-    // PSG PDF translates the hotbar's own labels too (i18n/psg/fr.tsv).
+    // Pagewise translates the hotbar's own labels too (i18n/psg/fr.tsv).
     h.get_by_label("Réglages de la barre rapide").click();
     h.run_steps(3);
     field(&h, "Rechercher dans tous les outils…").click();

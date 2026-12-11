@@ -20,7 +20,7 @@ impl Paths {
         if let Ok(exe) = std::env::current_exe() {
             return Self::for_exe(app, &exe);
         }
-        let dir = if cfg!(any(target_os = "macos", target_os = "windows")) { app.name } else { app.id };
+        let dir = if cfg!(any(target_os = "macos", target_os = "windows")) { app.install_name() } else { app.id };
         Self::per_user(dir)
     }
 
@@ -29,10 +29,10 @@ impl Paths {
         if let Some(parent) = exe.parent()
             && parent.join("portable.txt").is_file()
         {
-            let data_dir_name = format!("{}Data", app.name.replace(' ', ""));
+            let data_dir_name = format!("{}Data", app.install_name().replace(' ', ""));
             return Ok(Self::under(&parent.join(data_dir_name)));
         }
-        let dir = if cfg!(any(target_os = "macos", target_os = "windows")) { app.name } else { app.id };
+        let dir = if cfg!(any(target_os = "macos", target_os = "windows")) { app.install_name() } else { app.id };
         Self::per_user(dir)
     }
 

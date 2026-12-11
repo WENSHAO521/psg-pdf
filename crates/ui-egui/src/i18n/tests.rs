@@ -241,11 +241,11 @@ fn the_languages_offered_are_the_embedded_ones_of_the_list() {
         return;
     }
     let listed: Vec<&str> = LANGUAGES.iter().map(|l| l.code).collect();
-    assert_eq!(all, listed, "every language PSG PDF lists has its catalog in craft-i18n");
+    assert_eq!(all, listed, "every language Pagewise lists has its catalog in craft-i18n");
     assert!(Lang::from_code("pseudo").is_none(), "the pseudo locale is never a setting");
     // craft-i18n has catalogs PdfCraft doesn't offer (yet); they are never offered here.
     for code in CRAFT_I18N.iter().map(|(c, ..)| *c).filter(|c| !listed.contains(c)) {
-        assert_eq!(Lang::from_code(code), None, "{code} is not one of PSG PDF's languages");
+        assert_eq!(Lang::from_code(code), None, "{code} is not one of Pagewise's languages");
     }
 }
 
@@ -632,7 +632,7 @@ fn plural_forms_follow_the_rules_pdfcraft_had() {
             (1..=6).map(|f| (f, fixture(f))).find(|(_, l)| trn(*l, 5, "{n} x", "{n} xs").starts_with('F')).expect("a form count loads");
         if forms != pdfcraft_forms {
             split.push((info.code, pdfcraft_forms, forms));
-            assert_eq!(pdfcraft_forms, 1, "{}: PSG PDF listed {pdfcraft_forms} forms, CLDR {forms}", info.code);
+            assert_eq!(pdfcraft_forms, 1, "{}: Pagewise listed {pdfcraft_forms} forms, CLDR {forms}", info.code);
             continue;
         }
         for n in plural_counts() {
@@ -640,7 +640,7 @@ fn plural_forms_follow_the_rules_pdfcraft_had() {
         }
     }
     let codes: Vec<&str> = split.iter().map(|(c, ..)| *c).collect();
-    assert_eq!(codes, ["tr", "hi"], "the languages CLDR gives more forms than PSG PDF had");
+    assert_eq!(codes, ["tr", "hi"], "the languages CLDR gives more forms than Pagewise had");
     if !needs_catalogs() {
         return;
     }
@@ -649,7 +649,7 @@ fn plural_forms_follow_the_rules_pdfcraft_had() {
         for (_, source, forms) in lang.catalog_texts().flat_map(rows).filter(|(c, ..)| c == "@plural") {
             let distinct: std::collections::BTreeSet<&str> = forms.split('|').collect();
             if distinct.len() > 1 {
-                println!("{code}: {source:?} has forms that differ, so PSG PDF's single form is no longer the only text: {forms:?}");
+                println!("{code}: {source:?} has forms that differ, so Pagewise's single form is no longer the only text: {forms:?}");
             }
         }
     }
@@ -1296,7 +1296,7 @@ fn arabic_catalog_stays_logical() {
     needs_catalogs!();
     let ar = arabic();
     assert_eq!(tr(ar, "Save as…"), "حفظ باسم…");
-    assert_eq!(tr(ar, "About PSG PDF"), "حول PSG PDF");
+    assert_eq!(tr(ar, "About Pagewise"), "حول Pagewise");
     assert_eq!(tr(ar, "Name:"), "الاسم:");
     assert_eq!(tr(ar, "Issued by: "), "صادرة عن: ");
     // Placeholders survive in their logical positions.
@@ -1426,7 +1426,7 @@ fn unused_id_rows() -> String {
                 continue;
             }
             let Some(command) = pdfcraft_engine::commands::command(&id) else {
-                out.push(format!("{}: @id {id:?} names a command PSG PDF doesn't have", lang.code()));
+                out.push(format!("{}: @id {id:?} names a command Pagewise doesn't have", lang.code()));
                 continue;
             };
             if !same_shape(&translation, command.label) {
@@ -1584,7 +1584,7 @@ fn image_paste_and_home_notifications_are_translated() {
     }
 }
 
-/// The English strings PSG PDF's own source shows ([`source_strings`]), without the keys that
+/// The English strings Pagewise's own source shows ([`source_strings`]), without the keys that
 /// come only from other languages' catalogs (rows for strings this version no longer has), plus
 /// the words of the shared PSG widgets and of the updater. A contextual or plural row of a
 /// catalog counts when its English is one of these.
@@ -1612,7 +1612,7 @@ fn psg_source_keys() -> std::collections::BTreeSet<(String, String)> {
 }
 
 /// PSG offers ten languages (`psg_i18n::LANGUAGES`), and none may ship with gaps: every string
-/// PSG PDF's source shows has a translation in each of them. Set `PSG_I18N_GAPS_DIR` to write
+/// Pagewise's source shows has a translation in each of them. Set `PSG_I18N_GAPS_DIR` to write
 /// each language's missing strings to `<dir>/<code>.tsv` for translating.
 #[test]
 fn psg_languages_are_complete() {
@@ -1643,4 +1643,24 @@ fn psg_languages_are_complete() {
         }
     }
     assert!(failures.is_empty(), "{} source strings; {}", keys.len(), failures.join(", "));
+}
+
+/// Pagewise is 頁衡 in Traditional and 页衡 in Simplified Chinese text, without the space the
+/// catalogs put beside the Latin name they were written for, and Pagewise elsewhere
+/// (crates/ui-egui/build.rs, `rebrand_text`).
+#[test]
+fn the_catalogs_name_pagewise_in_each_language() {
+    if !catalogs_embedded() {
+        println!("the_catalogs_name_pagewise_in_each_language: skipped, built without craft-i18n (set CRAFT_I18N_DIR)");
+        return;
+    }
+    let lang = |code| Lang::from_code(code).expect("a PSG language");
+    assert_eq!(tr(lang("zh-hant"), "About Pagewise"), "關於頁衡");
+    assert_eq!(tr(lang("zh-hans"), "About Pagewise"), "关于页衡");
+    assert!(tr(lang("ja"), "About Pagewise").contains("Pagewise"));
+    assert_eq!(tr_ctx(lang("zh-hant"), "brand lockup", "Pagewise"), "Pagewise 頁衡");
+    assert_eq!(tr_ctx(lang("de"), "brand lockup", "Pagewise"), "Pagewise");
+    for code in ["zh-hant", "zh-hans", "ja", "de"] {
+        assert!(!tr(lang(code), "About Pagewise").contains("PdfCraft"), "{code}");
+    }
 }

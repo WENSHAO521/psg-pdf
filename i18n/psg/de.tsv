@@ -1,4 +1,4 @@
-# PSG PDF's own interface strings in de, appended to the craft-i18n catalog at build time
+# Pagewise's own interface strings in de, appended to the craft-i18n catalog at build time
 # (crates/ui-egui/build.rs). Same format: context <TAB> English source <TAB> translation.
 # Written from the plain meaning of the English; no other product's translations were consulted.
 	No signature font can draw “{char}”. Use other letters, or draw or import your signature.	Keine Signaturschrift kann „{char}“ darstellen. Verwenden Sie andere Zeichen oder zeichnen oder importieren Sie Ihre Unterschrift.
@@ -29,7 +29,7 @@
 	Built-in	Eingebaut
 	Cancel re-read	Erneutes Lesen abbrechen
 	Cannot auto-update this installation type. Please download manually.	Diese Installationsart kann nicht automatisch aktualisiert werden. Bitte manuell herunterladen.
-	Check for updates when PSG PDF starts	Beim Start von PSG PDF nach Updates suchen
+	Check for updates when Pagewise starts	Beim Start von Pagewise nach Updates suchen
 	Checking for updates…	Nach Updates wird gesucht…
 	Close menu	Menü schließen
 	Close {app}	{app} schließen
@@ -72,10 +72,10 @@
 	Installing update…	Update wird installiert…
 	Invert middle-button drag	Ziehen mit der mittleren Taste umkehren
 	Join beta	Beta beitreten
-	Join the beta channel? Betas can have unfinished features and bugs. PSG PDF then updates to every new beta, and to each stable release as soon as it is newer.	Dem Beta-Kanal beitreten? Betas können unfertige Funktionen und Fehler haben. PSG PDF aktualisiert dann auf jede neue Beta und auf jede neuere stabile Version.
+	Join the beta channel? Betas can have unfinished features and bugs. Pagewise then updates to every new beta, and to each stable release as soon as it is newer.	Dem Beta-Kanal beitreten? Betas können unfertige Funktionen und Fehler haben. Pagewise aktualisiert dann auf jede neue Beta und auf jede neuere stabile Version.
 	Layout & Sizing	Layout & Größe
 	Leave beta	Beta verlassen
-	Leave the beta channel? PSG PDF keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version.	Den Beta-Kanal verlassen? PSG PDF behält seine Version und aktualisiert erst wieder auf die erste neuere stabile Version. Es kehrt nie zu einer älteren Version zurück.
+	Leave the beta channel? Pagewise keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version.	Den Beta-Kanal verlassen? Pagewise behält seine Version und aktualisiert erst wieder auf die erste neuere stabile Version. Es kehrt nie zu einer älteren Version zurück.
 	Level {n}	Ebene {n}
 	Metadata stream {object} writes the namespace {namespace} with the prefix {written}, not {prefix}	Der Metadatenstrom {object} schreibt den Namensraum {namespace} mit dem Präfix {written} statt {prefix}
 	Metadata stream {object} writes the namespace {namespace} without a prefix, not with {prefix}	Der Metadatenstrom {object} schreibt den Namensraum {namespace} ohne Präfix statt mit {prefix}
@@ -83,12 +83,12 @@
 	Navigation rail side	Seite der Navigationsleiste
 	New bookmarks from text styles	Neue Lesezeichen aus Textstilen
 	New bookmarks from text styles…	Neue Lesezeichen aus Textstilen…
-	Only web (http, https) and email addresses open, and PSG PDF asks first, as for other links.	Nur Web- (http, https) und E-Mail-Adressen werden geöffnet, und PSG PDF fragt vorher, wie bei anderen Links.
+	Only web (http, https) and email addresses open, and Pagewise asks first, as for other links.	Nur Web- (http, https) und E-Mail-Adressen werden geöffnet, und Pagewise fragt vorher, wie bei anderen Links.
 	Open web and email addresses written in the page text	Im Seitentext geschriebene Web- und E-Mail-Adressen öffnen
 	Optimizing… reading page {d} of {t}	Optimierung… Seite {d} von {t} wird gelesen
 	Optimizing… reading the pages	Optimierung… Seiten werden gelesen
-	PSG PDF's checks found no problems for {level}. This is not a validator result.	Die Prüfungen von PSG PDF fanden keine Probleme für {level}. Das ist kein Ergebnis eines Validators.
-	PSG PDF's checks now find no problems for {level}. This is not a validator result. Save to keep the changes.	Die Prüfungen von PSG PDF finden jetzt keine Probleme für {level}. Das ist kein Ergebnis eines Validators. Speichern Sie, um die Änderungen zu behalten.
+	Pagewise's checks found no problems for {level}. This is not a validator result.	Die Prüfungen von Pagewise fanden keine Probleme für {level}. Das ist kein Ergebnis eines Validators.
+	Pagewise's checks now find no problems for {level}. This is not a validator result. Save to keep the changes.	Die Prüfungen von Pagewise finden jetzt keine Probleme für {level}. Das ist kein Ergebnis eines Validators. Speichern Sie, um die Änderungen zu behalten.
 	Page Properties	Seiteneigenschaften
 	Page Setup…	Seite einrichten…
 	Page properties…	Seiteneigenschaften…
@@ -97,7 +97,7 @@
 	Page {} has transparency but no device-independent blending colour space or PDF/A output intent	Seite {} hat Transparenz, aber keinen geräteunabhängigen Mischfarbraum und keine PDF/A-Ausgabebedingung
 	Panning or auto-scrolling with the middle (wheel) button moves the page the other way.	Beim Verschieben oder automatischen Scrollen mit der mittleren Taste (Mausrad) bewegt sich die Seite in die andere Richtung.
 	Paste bookmarks	Lesezeichen einfügen
-	PSG PDF website	PSG PDF-Website
+	Pagewise website	Pagewise-Website
 	Panorama Scholarly Group website	Website der Panorama Scholarly Group
 	Prepare grouped text	Gruppierten Text vorbereiten
 	Re-reading the page…	Seite wird erneut gelesen…
@@ -142,7 +142,7 @@
 	The update is installed. Close {app} to finish; it restarts by itself.	Das Update ist installiert. Schließen Sie {app}, um es abzuschließen; es startet von selbst neu.
 	The update stopped unexpectedly.	Das Update wurde unerwartet angehalten.
 	This document has no text to make bookmarks from.	Dieses Dokument enthält keinen Text, aus dem sich Lesezeichen erstellen lassen.
-	This form has too many fields, or a field name too long, for PSG PDF to read them all. Any signature among the rest is not listed, so the document is treated as signed.	Dieses Formular hat zu viele Felder oder einen zu langen Feldnamen, als dass PSG PDF alle lesen könnte. Eine Signatur unter den übrigen wird nicht aufgeführt, daher gilt das Dokument als signiert.
+	This form has too many fields, or a field name too long, for Pagewise to read them all. Any signature among the rest is not listed, so the document is treated as signed.	Dieses Formular hat zu viele Felder oder einen zu langen Feldnamen, als dass Pagewise alle lesen könnte. Eine Signatur unter den übrigen wird nicht aufgeführt, daher gilt das Dokument als signiert.
 	This script is too long to edit here ({kib} KiB); its start is shown. It is kept as it is.	Dieses Skript ist zu lang, um es hier zu bearbeiten ({kib} KiB); sein Anfang wird angezeigt. Es bleibt unverändert.
 	This signature carries certification permissions, but the document does not name it as its certification, so it is checked as an approval signature.	Diese Signatur trägt Zertifizierungsberechtigungen, aber das Dokument nennt sie nicht als seine Zertifizierung; daher wird sie als Genehmigungssignatur geprüft.
 	Toolbar size	Größe der Werkzeugleiste
@@ -200,7 +200,7 @@
 	The provider's answer couldn't be read: {detail}	Die Antwort des Anbieters ist nicht lesbar: {detail}
 	The provider's rate limit or quota was reached: {detail}	Ratenlimit oder Kontingent des Anbieters erreicht: {detail}
 	The request stopped unexpectedly.	Die Anfrage wurde unerwartet abgebrochen.
-	The system keychain isn't available, so the key is kept only until PSG PDF quits.	Der Schlüsselbund des Systems ist nicht verfügbar; der Schlüssel bleibt nur, bis PSG PDF beendet wird.
+	The system keychain isn't available, so the key is kept only until Pagewise quits.	Der Schlüsselbund des Systems ist nicht verfügbar; der Schlüssel bleibt nur, bis Pagewise beendet wird.
 	The system keychain refused: {detail}	Der Schlüsselbund des Systems hat abgelehnt: {detail}
 	The text of this document is sent to {provider}.	Der Text dieses Dokuments wird an {provider} gesendet.
 	This address isn't encrypted (http://): the key and the document cross the network as plain text.	Diese Adresse ist nicht verschlüsselt (http://): Schlüssel und Dokument gehen im Klartext über das Netzwerk.
@@ -217,7 +217,7 @@
 	no key	kein Schlüssel
 	tokens (0: the provider's default)	Tokens (0: Standard des Anbieters)
 	Use the AI service you choose, with your own API key: OpenAI, Anthropic Claude, Google Gemini, Azure OpenAI, DeepSeek, Qwen, a model on your own computer through Ollama, or any OpenAI-compatible service.	Nutzen Sie den KI-Dienst Ihrer Wahl mit Ihrem eigenen API-Schlüssel: OpenAI, Anthropic Claude, Google Gemini, Azure OpenAI, DeepSeek, Qwen, ein Modell auf Ihrem eigenen Computer über Ollama oder einen OpenAI-kompatiblen Dienst.
-	Off until you add a provider. Use your own API key with any AI service; the key is kept in your system's keychain, never in PSG PDF's settings. Only the document you ask about is sent, and only when you ask.	Aus, bis Sie einen Anbieter hinzufügen. Verwenden Sie Ihren eigenen API-Schlüssel mit einem beliebigen KI-Dienst; der Schlüssel liegt im Schlüsselbund Ihres Systems, nie in den Einstellungen von PSG PDF. Gesendet wird nur das Dokument, nach dem Sie fragen, und nur dann.
+	Off until you add a provider. Use your own API key with any AI service; the key is kept in your system's keychain, never in Pagewise's settings. Only the document you ask about is sent, and only when you ask.	Aus, bis Sie einen Anbieter hinzufügen. Verwenden Sie Ihren eigenen API-Schlüssel mit einem beliebigen KI-Dienst; der Schlüssel liegt im Schlüsselbund Ihres Systems, nie in den Einstellungen von Pagewise. Gesendet wird nur das Dokument, nach dem Sie fragen, und nur dann.
 	OpenAI-compatible	OpenAI-kompatibel
 
 # Outlined PDF export
@@ -251,3 +251,5 @@
 	Turn off so that only Ctrl+L (⌘L on macOS) leaves full screen, as for a kiosk display.	Ausschalten, damit nur Strg+L (⌘L unter macOS) den Vollbildmodus beendet, etwa für einen Kiosk-Bildschirm.
 	Turn off to keep the page display, such as continuous scrolling, in full screen.	Ausschalten, um die Seitenanzeige, etwa fortlaufendes Scrollen, im Vollbild beizubehalten.
 	locked field	gesperrtes Feld
+	A Panorama Scholarly Group product	Ein Produkt der Panorama Scholarly Group
+brand lockup	Pagewise	Pagewise

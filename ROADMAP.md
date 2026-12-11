@@ -1,7 +1,7 @@
 # PdfCraft roadmap
 
 > [!NOTE]
-> This is the roadmap of the PdfCraft engine that PSG PDF and PSG Academic PDF share, kept from
+> This is the roadmap of the PdfCraft engine that Pagewise and PSG Academic PDF share, kept from
 > the upstream project. What the two PSG products ship is described in the [README](README.md)
 > and the [documentation](docs/README.md); PSG Academic PDF's status is in
 > [docs/academic.md](docs/academic.md#status).

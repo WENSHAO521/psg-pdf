@@ -5,7 +5,7 @@
 #   packaging/ci/release-notes.sh <tag> <folder with the release files>
 #   packaging/ci/release-notes.sh --title <tag> <folder>   the release's title, one line
 #
-# Titles read "PSG PDF 0.19.0" for a stable release and "PSG PDF 0.19.0 Beta 3" for a beta.
+# Titles read "Pagewise 0.21.0" for a stable release and "Pagewise 0.21.0 Beta 3" for a beta.
 # release-files.sh has already validated the downloads for all three platforms in both channels.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -33,7 +33,7 @@ for product in "${products[@]}"; do
   tagline[$product]="$(cargo xtask products get "$product" tagline 2>/dev/null)"
 done
 
-title="PSG PDF $shown"
+title="Pagewise $shown"
 if $title_only; then
   echo "$title"
   exit 0
@@ -56,8 +56,9 @@ if $beta; then
   echo "> work that matters."
   echo
 fi
-echo "A desktop application from Panorama Scholarly Group for reading, marking up, signing and"
-echo "organizing PDFs."
+echo "Pagewise (頁衡) is a desktop application from Panorama Scholarly Group for reading, marking"
+echo "up, signing and organizing PDFs. It was called PSG PDF until 0.20: installed copies update to"
+echo "it like any release and keep their settings, and its downloads still start with \`psg-pdf-\`."
 echo
 for product in "${products[@]}"; do
   s="${stem[$product]}"
@@ -94,5 +95,5 @@ echo "list. Whether this build was code-signed is shown in the release workflow'
 echo
 echo "## Coming from the PSG PDF Suite (0.18)"
 echo
-echo "The new PSG PDF replaces the suite and keeps your settings. The suite's copy of PSG Academic"
+echo "Pagewise replaces the suite and keeps your settings. The suite's copy of PSG Academic"
 echo "PDF is removed with it; your Academic projects stay where they were."
