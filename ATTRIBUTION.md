@@ -4,7 +4,7 @@
 
 Every asset Pagewise includes, bundles or uses to build its published material, with its author, source and licence. The policy is in [AGENTS.md](AGENTS.md) §1. The machine-readable list, with the SHA-256 of every asset, is [ATTRIBUTION.toml](ATTRIBUTION.toml). Licence texts are kept beside the assets and summarised in [NOTICE](NOTICE).
 
-## In this repository (301)
+## In this repository (303)
 
 | Asset | Title | Author | Licence | Source | Used for |
 |---|---|---|---|---|---|
@@ -309,6 +309,8 @@ Every asset Pagewise includes, bundles or uses to build its published material, 
 | `docs/images/psg/psg-pdf.svg` | Pagewise app icon (website copy) | PSG PDF contributors | MIT OR Apache-2.0 | Contributor-original, a copy of assets/app-icon/psg-pdf.svg, rendered from assets/brand/psg-logo-master.svg | Logo and favicon on the product website (docs/index.html, GitHub Pages) |
 | `docs/images/psg/psg-academic-pdf.svg` | PSG Academic PDF app icon (website copy) | PSG PDF contributors | MIT OR Apache-2.0 | Contributor-original, a copy of assets/app-icon-academic/psg-academic-pdf.svg, rendered from assets/brand/psg-logo-master.svg | Logo on the product website (docs/index.html, GitHub Pages) |
 | `docs/images/psg/social-preview.png` | PSG social preview card (1280x640) | PSG PDF contributors | MIT OR Apache-2.0 | Contributor-original, rendered with Chromium from the PSG PDF app icon and text set in Inter (OFL-1.1) | Open Graph image of the product website and the repository's social preview |
+| `docs/images/pagewise/pagewise.svg` | Pagewise (頁衡) logo: a page crossed by a level line | PSG PDF contributors | MIT OR Apache-2.0 | Contributor-original, drawn for the Pagewise rebrand (2026-12) | Logo and favicon on the product website (docs/index.html, GitHub Pages) |
+| `docs/images/pagewise/social-preview.png` | Pagewise social preview card (1280x640) | PSG PDF contributors | MIT OR Apache-2.0 | Contributor-original, rendered with Chromium from the Pagewise logo and text set in Inter (OFL-1.1) and Noto Sans TC (OFL-1.1) | Open Graph image of the product website |
 
 ## Compiled in through dependencies (7)
 
