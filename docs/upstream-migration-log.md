@@ -58,6 +58,13 @@ Status values:
 The other commits in `v0.23.0..v0.23.2` are mostly UI layout, tests and CI. They will be reviewed
 with the UI and CI phases.
 
+## Print and colour
+
+| Upstream | Author | Change | Status |
+|---|---|---|---|
+| #7031 `72c607fc4` | Ken Mantle | An RGB colour in an isolated DeviceCMYK group blends in CMYK, as its ink | in beta (#24) |
+| #6853 `d749fd806` | Ken Mantle | App-managed print colour: printed pictures converted into a printer's RGB or grey ICC profile; `print_color_profiles` | ported: #74 (adds `craft-cms`, two CC0 profiles recorded as bundled assets) |
+
 ## Fixes listed on 2026-11-20 (after upstream `efd26556`)
 
 Rechecked against beta on 2026-12-11:
