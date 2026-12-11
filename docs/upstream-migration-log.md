@@ -51,7 +51,7 @@ Status values:
 | `13bea010c` | Dylan M. Taylor | Tolerant Extended XMP scanner for JPEG import (upstream #7953) | not needed: its tests pass on beta unchanged |
 | `00890079c` `d247df59c` | (Codex) | Font resources scoped to their page; bidi and subset-font fixes for added text in a chosen PDF font | not affected: both fix upstream's "selected PDF font" for added text (`draw_selected_shaped`), which PSG PDF does not have |
 | `79e74cf87` | (Codex) | Drawn signature keeps its orientation and proportions in PDF ink | not affected: upstream's signature pad changed to screen coordinates first. PSG PDF's pad still stores y-up points scaled by the pad width, which is what `signature_at` reads |
-| `bde98cec5` | (Codex) | Zoom anchoring and floating scrollbars | pending: arrives as an egui/craft-libs revision bump. Review with the UI phase |
+| `bde98cec5` | (Codex) | Zoom anchoring and floating scrollbars | not taken: the fix is a craft-libs framework revision bump (3837e0b6, 30 crates); PSG pins its own craft-libs revisions and egui fork, so it would come only with a planned craft-libs upgrade |
 | `071165878` | (Codex) | Organize thumbnails refresh after a change | not affected: fixes `canvas/pictures.rs`, which PSG PDF does not have |
 | `dfda6973e` | FredApps | Add Text draft kept when the selected font refuses it | not affected: depends on custom fonts for added text (`e2c480a16`), which PSG PDF does not have |
 
