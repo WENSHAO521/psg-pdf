@@ -88,6 +88,9 @@ chrome recedes so the pages are what you see:
   egui's panel separators are hidden (`side_panels::hide_dividers`, which keeps their width so the
   layout doesn't move), and panels, cards and bars draw no outline. Lines stay where they mean
   something inside content (a list's rules, a field's box).
+- **Settings** (Preferences): the sections listed down the left (`preferences::preferences_nav`,
+  the one in view an ink pill; a click scrolls its card to the top), their cards on the right in
+  the panel colour without outlines; the search stays at the top right.
 - **Home**: the welcome and a headline centred over a drop zone holding Open file, a row of quick
   actions (Create, Combine, Export, Fill & Sign, Scan & OCR), then Recent, the recommended tools
   and the rest.
