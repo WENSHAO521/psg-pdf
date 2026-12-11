@@ -44,14 +44,15 @@ Status values:
 | `82abf52b1` | FredApps | Field draft kept when the background is clicked | not affected. Test adapted in #67 |
 | `ffad2d845` | (Codex) | Edited paragraph committed on a blank-page press | not affected. Test ported in #67 |
 | `dbfb847f0` `548d0c005` `3cc8358c3` `afc03de2e` | austin62jake | Windows: GPUs that wgpu reaches only through OpenGL start with eframe's OpenGL renderer (upstream #4134) | ported: #68 |
-| `a9653efb7` | (Codex) | GL recovery when `WGPU_POWER_PREF` is set | pending: needs upstream's renderer-override rework |
-| `3c5cde9c5` | (Codex) | Native window framing for OpenGL on Windows 10 | pending: conflicts with PSG's window code; review with the UI phase |
+| `a9653efb7` | (Codex) | GL recovery when `WGPU_POWER_PREF` is set | pending: only matters when that variable is set by hand. Needs upstream's renderer-override rework |
+| `3c5cde9c5` | (Codex) | Native window framing for OpenGL on Windows 10 (input offset under a borderless window) | not affected: PSG PDF keeps the native Windows frame (`native_options`, `integrated` is macOS only) |
 | `68ae16d39` | Martin Ball | Installer: drop the PowerShell association-notify action that Defender flags | not affected: PSG's MSI has no custom actions |
 | `bd4121219` | quincy-jc | Form artwork whose BBox names other corners (upstream #8903) | ported: #69 |
 | `13bea010c` | Dylan M. Taylor | Tolerant Extended XMP scanner for JPEG import (upstream #7953) | not needed: its tests pass on beta unchanged |
-| `00890079c` `d247df59c` | (Codex) | Font resources scoped to their page; bidi and subset-font fixes | pending: conflicts in the edit UI |
-| `79e74cf87` | (Codex) | Drawn signature keeps its orientation and proportions in PDF ink | pending: conflicts in `fill_sign.rs` |
-| `bde98cec5` `071165878` | (Codex) | Zoom anchoring and scrollbars; thumbnails refresh after a change | pending: UI phase |
+| `00890079c` `d247df59c` | (Codex) | Font resources scoped to their page; bidi and subset-font fixes for added text in a chosen PDF font | not affected: both fix upstream's "selected PDF font" for added text (`draw_selected_shaped`), which PSG PDF does not have |
+| `79e74cf87` | (Codex) | Drawn signature keeps its orientation and proportions in PDF ink | not affected: upstream's signature pad changed to screen coordinates first. PSG PDF's pad still stores y-up points scaled by the pad width, which is what `signature_at` reads |
+| `bde98cec5` | (Codex) | Zoom anchoring and floating scrollbars | pending: arrives as an egui/craft-libs revision bump. Review with the UI phase |
+| `071165878` | (Codex) | Organize thumbnails refresh after a change | not affected: fixes `canvas/pictures.rs`, which PSG PDF does not have |
 | `dfda6973e` | FredApps | Add Text draft kept when the selected font refuses it | not affected: depends on custom fonts for added text (`e2c480a16`), which PSG PDF does not have |
 
 The other commits in `v0.23.0..v0.23.2` are mostly UI layout, tests and CI. They will be reviewed
