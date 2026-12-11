@@ -103,7 +103,7 @@ missing.
 PSG Academic PDF needs a TeX installation (TeX Live or MacTeX with latexmk and Biber). It
 typesets Latin-script articles with pdfLaTeX; XeLaTeX and LuaLaTeX, and with them Chinese,
 Japanese and Korean manuscripts, are not supported yet. It has no submission or peer-review
-workflow. See the [PSG Academic PDF guide](docs/academic-guide.md).
+workflow. PSG Academic PDF has been withdrawn; see [docs/academic.md](docs/academic.md).
 
 ## Which one do I need?
 
@@ -146,8 +146,7 @@ your settings; see [migrating from the suite](docs/products.md#migrating-from-th
 - **[Panorama Scholarly Group](https://panorama-sg.com/)**: the publisher's website.
 - **[Documentation](docs/README.md)**: user guides, the products and their installers,
   building from source, and the engine's technical notes.
-- **[PSG Academic PDF guide](docs/academic-guide.md)**: what it needs and how to make an
-  article.
+- **[PSG Academic PDF (withdrawn)](docs/academic.md)**: what stays, and where your projects are.
 - **[Report a problem or suggest an improvement](https://github.com/WENSHAO521/psg-pdf/issues/new/choose)**:
   please say which product and version you use.
 - **[Release history](https://github.com/WENSHAO521/psg-pdf/releases)** and the

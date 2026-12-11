@@ -10,7 +10,7 @@ step, and `.nojekyll` keeps Pages from processing these notes.
 
 | Page | What it covers |
 |---|---|
-| [PSG Academic PDF guide](academic-guide.md) | What it needs (TeX), making an article step by step, the command-line form, languages |
+| [PSG Academic PDF (withdrawn)](academic.md) | What stays after its withdrawal, and where its projects and TeX are kept |
 | [Products](products.md) | Installers, install folders, updates, and migrating from the old PSG PDF Suite |
 | [Interface language](localization.md) | Choosing PSG PDF's interface language |
 | [Batch conversion, OCR and compression](cli-batch.md) | Running `pdfcraft-cli batch` over many files |

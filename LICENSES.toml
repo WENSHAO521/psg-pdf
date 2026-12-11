@@ -58,11 +58,6 @@ destination = "assets/app-icon-academic/LICENSE.txt"
 sha256 = "08815b4684f7fa8966758497ca301d63faf1a79262fcbb7f9deb77592b89e6af"
 
 [[document]]
-source = "templates/academic/LICENSE.txt"
-destination = "templates/academic/LICENSE.txt"
-sha256 = "7df98ade4f6f26547320b7102683d8809c61f921567b50986c3c1675486e14b0"
-
-[[document]]
 source = "assets/fonts/OFL-DancingScript.txt"
 destination = "assets/fonts/OFL-DancingScript.txt"
 sha256 = "6f090277c00af96651ce6dbcc38ff1591047a3bffef486e80b6a32e8276a8201"

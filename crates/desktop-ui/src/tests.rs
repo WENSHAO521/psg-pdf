@@ -135,7 +135,6 @@ fn inter_draws_every_latin_translation() {
     let mut files: Vec<std::path::PathBuf> = Vec::new();
     for code in ["de", "fr", "es", "pt-br", "vi"] {
         files.push(root.join(format!("i18n/psg/{code}.tsv")));
-        files.push(root.join(format!("i18n/psg-academic/{code}.tsv")));
         if let Some(dir) = std::env::var_os("CRAFT_I18N_DIR") {
             for name in ["common.tsv", "pdfcraft.tsv"] {
                 files.push(std::path::Path::new(&dir).join("locales").join(code).join(name));
