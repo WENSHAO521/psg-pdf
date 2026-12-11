@@ -267,7 +267,13 @@ pub(super) fn selection_actions(
                     chosen = Some(SelectionAction::Copy);
                 }
                 // With an AI provider added: translate the words in the AI assistant panel.
-                if can_translate && ui.add_enabled(can_copy, egui::Button::new(tl!("Translate"))).clicked() {
+                // The hover says where the words go before anything is sent.
+                if can_translate
+                    && ui
+                        .add_enabled(can_copy, egui::Button::new(tl!("Translate")))
+                        .on_hover_text(tl!("Sends the selected text to the AI provider set up in Preferences"))
+                        .clicked()
+                {
                     chosen = Some(SelectionAction::Translate);
                 }
             });
