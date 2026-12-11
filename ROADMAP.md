@@ -1,9 +1,23 @@
-# PdfCraft roadmap
+# Pagewise roadmap
+
+Pagewise (頁衡) is Panorama Scholarly Group's PDF workspace. Its product roadmap, from integrating
+the open pull requests (Phase 00) to release acceptance (Phase 19), with the status of every phase
+and a feature matrix of what exists today, is in
+[docs/pagewise-roadmap.md](docs/pagewise-roadmap.md).
+
+| Priority | Phases |
+|---|---|
+| P0 | 00 integrate open pull requests · 01 safety and reliability · 02 upstream core features · 03 design system · 04 editing and reading · 19 release acceptance |
+| P1 | 05 OCR and scanning · 06–08 translation · 09 conversion · 10 research · 11 compare and heritage texts · 12 print colour · 13 publishing and preflight · 14 security and certificates · 15 automation |
+| P2 | 16 AI and local models · 17 accessibility and preservation · 18 PSG ecosystem |
+
+Upstream work follows [docs/upstream-integration.md](docs/upstream-integration.md).
+
+# PdfCraft engine roadmap
 
 > [!NOTE]
-> This is the roadmap of the PdfCraft engine that Pagewise and PSG Academic PDF share, kept from
-> the upstream project. What the two PSG products ship is described in the [README](README.md)
-> and the [documentation](docs/README.md); PSG Academic PDF's status is in
+> The rest of this page is the roadmap of the PdfCraft engine that Pagewise is built on, kept
+> from the upstream project. PSG Academic PDF was withdrawn; its status is in
 > [docs/academic.md](docs/academic.md#status).
 
 > **Last reviewed:** 2026-10-31 | **Last updated:** 2026-10-31 | **Change:** patch (M6, PR #4166/#4088: integrate main f137a289 at 0.16.1; retain automatic-field Print suppression, explicit button/console printing and document-error provenance; 761 scoped tests and verification gates passed; 13-step CLI exercise and render inspection passed; existing warnings retained; estimates unchanged)
