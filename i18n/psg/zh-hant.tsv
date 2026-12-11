@@ -408,5 +408,18 @@
 	Turn off so that only Ctrl+L (⌘L on macOS) leaves full screen, as for a kiosk display.	關閉後只有 Ctrl+L（macOS 上為 ⌘L）能離開全螢幕，適合展示用的螢幕。
 	Turn off to keep the page display, such as continuous scrolling, in full screen.	關閉後全螢幕時保留原本的頁面顯示方式，例如連續捲動。
 	locked field	鎖定的欄位
+	Close the translation	關閉翻譯
+	Include the original text	附上原文
+	Page {n}	第 {n} 頁
+	Reading the pages…	正在讀取頁面…
+	Save as Markdown…	另存為 Markdown…
+	Save translation	儲存翻譯
+	The AI assistant is still working on the last request.	AI 助手仍在處理上一個請求。
+	The answer stopped at the length limit on pages {pages}.	第 {pages} 頁的回答因長度上限而中斷。
+	This document is too long to translate at once. Choose Current page, or translate it in parts.	這份文件太長，無法一次翻譯。請選擇「目前頁面」，或分段翻譯。
+	Translate the selection into {language}	將選取的文字翻譯成{language}
+	Translating: part {done} of {total}	正在翻譯：第 {done} 部分，共 {total} 部分
+	Translation into {language} · {n} pages	{language}譯文 · {n} 頁
 	A Panorama Scholarly Group product	Panorama Scholarly Group 出品
 brand lockup	Pagewise	Pagewise 頁衡
+	Sends the selected text to the AI provider set up in Preferences	將所選文字傳送到在偏好設定中設定的 AI 服務商

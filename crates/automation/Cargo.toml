@@ -33,6 +33,8 @@ mcp = ["dep:base64"]
 craft-docx.workspace = true
 craft-wordmodel.workspace = true
 psg-ai = { workspace = true }
+# Synthetic printer profiles for the app-managed print colour tests.
+craft-cms = { workspace = true }
 pdfcraft-fonts = { workspace = true }
 png = "0.18"
 flate2.workspace = true
