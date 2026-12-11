@@ -430,18 +430,26 @@ pub(crate) fn panels_float(ctx: &egui::Context) -> bool {
     ctx.content_rect().width() >= psg_brand::size::COMPACT_WIDTH
 }
 
-/// What a floating sheet adds to a panel's width, its margin and hairline on both sides: the
-/// saved and reported widths are the sheet's content, so floating leaves every panel's content
-/// as wide as before.
+/// What a floating sheet adds to a panel's width, its margin and hairline on both sides.
+const FLOATING_SPAN: f32 = 2.0 * (SHEET_MARGIN as f32 + 1.0);
+
+/// What a sheet adds to a panel's width in this window ([`FLOATING_SPAN`] when panels float): the
+/// saved and reported widths are the sheet's content, so floating leaves every panel's content as
+/// wide as before.
 pub(crate) fn sheet_span(ctx: &egui::Context) -> f32 {
-    if panels_float(ctx) { 2.0 * (f32::from(SHEET_MARGIN) + 1.0) } else { 0.0 }
+    if panels_float(ctx) { FLOATING_SPAN } else { 0.0 }
 }
 
-/// The width the floating margins of the rail and the open panes take in the window now: what
-/// docking them flush gives back to the document area. 0 when they don't float.
-pub(crate) fn floating_margins(app: &PdfCraftApp, ctx: &egui::Context) -> f32 {
+/// The width the margins of the rail and the open panes take beside the document area while they
+/// float, whatever the window's width now: what floating adds to the chrome in a wide window and
+/// what docking them flush gives back in a narrow one. 0 when the document hides them
+/// (`HideWindowUI`), since nothing beside it is drawn then.
+pub(crate) fn floating_margins(app: &PdfCraftApp) -> f32 {
+    if app.hidden_interface().window_ui {
+        return 0.0;
+    }
     let sheets = open_panes(app).len() + usize::from(app.active.is_some());
-    sheet_span(ctx) * sheets as f32
+    FLOATING_SPAN * sheets as f32
 }
 
 /// The frame of a side panel. In a window wide enough ([`panels_float`]), the Pagewise "paper"
