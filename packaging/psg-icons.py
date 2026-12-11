@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate every PSG PDF and PSG Academic PDF icon from the brand master.
+"""Generate every Pagewise (product id psg-pdf) and PSG Academic PDF icon from the brand master.
 
 The one editable source is assets/brand/psg-logo-master.svg (see assets/brand/README.md): both
 app icons side by side, one group per product. This script cuts each product's group out of it
@@ -17,7 +17,7 @@ the same line art with heavier strokes, so a 16 px icon is still the approved de
 
 Contributor-original artwork, MIT OR Apache-2.0, like the repository.
 
-Usage: python3 packaging/psg-icons.py   (needs resvg on PATH: `cargo install resvg --locked`,
+Usage: python3 packaging/psg-icons.py [product id...]   (default: every product; needs resvg on PATH: `cargo install resvg --locked`,
 and Pillow). Then `cargo xtask assets --write` to record the new hashes, and
 `python3 packaging/macos/dmg/generate.py` for the DMG backgrounds, which show the icons.
 """
@@ -106,7 +106,13 @@ def macos(icon, n):
 
 
 def main():
+    wanted = sys.argv[1:] or list(PRODUCTS)
+    unknown = [w for w in wanted if w not in PRODUCTS]
+    if unknown:
+        sys.exit(f"error: unknown product {', '.join(unknown)} ({', '.join(PRODUCTS)})")
     for name, p in PRODUCTS.items():
+        if name not in wanted:
+            continue
         out = os.path.join(ROOT, p["dir"])
         os.makedirs(out, exist_ok=True)
         full, small = product_svg(name), product_svg(name, detail=False)
