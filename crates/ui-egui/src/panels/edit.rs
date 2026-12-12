@@ -105,13 +105,8 @@ pub(super) fn edit_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g
         if content.len() > EDIT_CONTENT_SHOWN {
             ui.add_space(4.0);
             let label = if more { tl!("Less") } else { tl!("More") };
-            let resp = ui
-                .add(
-                    egui::Label::new(egui::RichText::new(label).color(t.accent_text).font(theme::medium(13.0)))
-                        .selectable(false)
-                        .sense(Sense::click()),
-                )
-                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            // The same chevron row as the tools list's "View more".
+            let resp = super::tools::expander_row(ui, t, if more { "chevron-up" } else { "chevron-down" }, label, more);
             if resp.clicked() {
                 ui.data_mut(|d| d.insert_temp(more_id, !more));
             }
