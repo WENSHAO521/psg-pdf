@@ -14,9 +14,9 @@ use serde_json::{Value, json};
 use crate::{Mode, PdfCraftApp};
 
 /// Default width of the Tools pane.
-pub const TOOLS_WIDTH: f32 = 272.0;
+pub const TOOLS_WIDTH: f32 = 252.0;
 /// Default width of the side panel.
-pub const SIDE_WIDTH: f32 = 330.0;
+pub const SIDE_WIDTH: f32 = 300.0;
 /// The Tools pane's own margins, left and right (14 pt each, and a pt of border), around what a panel lays out.
 const TOOLS_GUTTERS: f32 = 30.0;
 /// No narrower than Format text's widest row, so nothing in it is cut off.
@@ -468,6 +468,12 @@ pub(crate) fn floating_sheet(ctx: &egui::Context, t: &crate::theme::Tokens) -> e
         .corner_radius(egui::CornerRadius::same(psg_brand::radius::SHEET))
         .outer_margin(egui::Margin::same(SHEET_MARGIN))
         .shadow(egui::Shadow { offset: [0, 6], blur: 22, spread: 0, color: t.page_shadow.gamma_multiply(0.6) })
+}
+
+/// The corners of what a side panel paints over its sheet: the sheet's own radius while panels
+/// float, so the panel's fill never squares off the sheet's rounded corners; none when they dock.
+pub(crate) fn sheet_radius(ctx: &egui::Context) -> egui::CornerRadius {
+    if panels_float(ctx) { egui::CornerRadius::same(psg_brand::radius::SHEET) } else { egui::CornerRadius::ZERO }
 }
 
 /// Where [`show`] keeps the divider stroke it hides, for [`restore_dividers`].

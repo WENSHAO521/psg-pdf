@@ -34,8 +34,7 @@ fn tool_card(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static c
     // Fill alone: no hairlines in the "paper" frame.
     ui.painter().rect_filled(rect, CornerRadius::same(10), fill);
     let body = rect.translate(press.offset());
-    let color = egui::Color32::from_rgb(g.hue[0], g.hue[1], g.hue[2]);
-    icons::paint(ui, Rect::from_min_size(body.min + vec2(14.0, 14.0), vec2(22.0, 22.0)), g.icon, 21.0, color);
+    icons::paint(ui, Rect::from_min_size(body.min + vec2(14.0, 14.0), vec2(22.0, 22.0)), g.icon, 21.0, theme::tool_tint(t, false));
 
     let mut unpin_clicked = false;
     if allow_unpin {

@@ -4,6 +4,9 @@ use super::{
     Align, Align2, Color32, DocInfo, FieldKind, Layout, Nav, PdfCraftApp, Rect, RightPanel, Sense, Stroke, Tokens, human_size, icons, theme, vec2,
 };
 
+/// The inner margins of every side panel (Tools at the left, the panels at the right alike).
+pub(crate) const PANEL_MARGIN: egui::Margin = egui::Margin { left: 14, right: 14, top: 12, bottom: 10 };
+
 /// Draw the selected right-hand panel and apply its navigation, layer, bookmark or edit actions.
 pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
@@ -43,7 +46,8 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         let modal = app.dialog.is_some() || app.palette_open;
         egui::Frame::NONE
             .fill(t.panel)
-            .inner_margin(egui::Margin { left: 14, right: 12, top: 12, bottom: 8 })
+            .inner_margin(PANEL_MARGIN)
+            .corner_radius(crate::side_panels::sheet_radius(ui.ctx()))
             .stroke(Stroke::new(1.0, egui::Color32::TRANSPARENT))
             .show(ui, |ui| {
                 let (title, count) = match panel {
@@ -67,14 +71,15 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 0.0;
                         ui.horizontal(|ui| {
-                            ui.label(egui::RichText::new(tl!(title)).font(theme::semibold(15.5)));
+                            ui.label(egui::RichText::new(tl!(title)).font(theme::semibold(crate::panels::PANEL_TITLE)));
+                            // The count is secondary: the muted text colour, the body size, regular.
                             if let Some(c) = count {
-                                ui.label(egui::RichText::new(c.to_string()).font(theme::medium(13.0)).color(t.text_faint));
+                                ui.label(egui::RichText::new(c.to_string()).font(theme::regular(psg_brand::text::BODY)).color(t.text_muted));
                             }
                         });
                         if replies > 0 {
                             let text = crate::i18n::trn(crate::i18n::current(), replies as u64, "{n} reply", "{n} replies");
-                            ui.label(egui::RichText::new(text).font(theme::regular(11.0)).color(t.text_faint));
+                            ui.label(egui::RichText::new(text).font(theme::regular(psg_brand::text::SMALL)).color(t.text_muted));
                         }
                     });
                     if panel == RightPanel::Pages && view.selected.len() > 1 {
@@ -83,7 +88,7 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                         ui.label(egui::RichText::new(picked).font(theme::medium(12.0)).color(t.accent_text));
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if icons::button(ui, "x", 26.0, false, tl!("Close")).clicked() {
+                        if icons::button(ui, "x", crate::panels::PANEL_ACTION, false, tl!("Close")).clicked() {
                             close = true;
                         }
                         if panel == RightPanel::Pages
@@ -96,7 +101,8 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             panel_command = crate::comments_panel::header_controls(ui, info, view, doc.comments_hidden());
                         }
                         if panel == RightPanel::Comments
-                            && icons::button(ui, "search", 26.0, view.comments.search.is_some(), tl!("Search comments")).clicked()
+                            && icons::button(ui, "search", crate::panels::PANEL_ACTION, view.comments.search.is_some(), tl!("Search comments"))
+                                .clicked()
                         {
                             view.comments.search = match view.comments.search {
                                 Some(_) => None,
@@ -105,7 +111,7 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             view.comments.search_focus = true;
                         }
                         if panel == RightPanel::Bookmarks && (bm_editable || !info.outline.is_empty()) {
-                            let more = icons::button(ui, "ellipsis", 26.0, false, tl!("Bookmark options"));
+                            let more = icons::button(ui, "ellipsis", crate::panels::PANEL_ACTION, false, tl!("Bookmark options"));
                             egui::Popup::menu(&more).show(|ui| {
                                 ui.set_min_width(200.0);
                                 if bm_editable && ui.button(tl!("New bookmarks from structure")).clicked() {
@@ -135,7 +141,7 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             });
                         }
                         if panel == RightPanel::Layers && !info.layers.is_empty() {
-                            let more = icons::button(ui, "ellipsis", 26.0, false, tl!("Layer options"));
+                            let more = icons::button(ui, "ellipsis", crate::panels::PANEL_ACTION, false, tl!("Layer options"));
                             egui::Popup::menu(&more).show(|ui| {
                                 ui.set_min_width(200.0);
                                 if ui.button(tl!("Reset to Initial Visibility")).clicked() {
@@ -145,7 +151,10 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             });
                         }
                         let new_tip = crate::commands::command_tip(ui.ctx(), tl!("New bookmark ({key})"), "bookmark.add");
-                        if panel == RightPanel::Bookmarks && bm_editable && icons::button(ui, "bookmark-plus", 26.0, false, &new_tip).clicked() {
+                        if panel == RightPanel::Bookmarks
+                            && bm_editable
+                            && icons::button(ui, "bookmark-plus", crate::panels::PANEL_ACTION, false, &new_tip).clicked()
+                        {
                             bm_action = Some(BmAction::New);
                         }
                     });

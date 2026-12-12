@@ -86,6 +86,16 @@ chrome recedes so the pages are what you see:
   `radius::SHEET`, a soft shadow, a 10 px margin). The quick tools bar runs across a strip of its
   own above the pages, centred (`Hotbar::strip_height`), so it covers no page; a bar the user
   moves, docks or turns vertical leaves the strip (`hotbar-layout` sets the layout headlessly).
+- **Side panels** (Tools at the left, the panels at the right) share one header
+  (`panels::panel_header`): a Back button when there is one, the title left-aligned at
+  `text::HEADING`, then Expand and Close at the right end, every header button
+  `size::CONTROL` (28). Counts beside a title are muted body text. Both use the same margins
+  (`right::PANEL_MARGIN`) and paint with the sheet's radius (`side_panels::sheet_radius`), so no
+  square corner shows on a rounded sheet. Defaults: Tools 252, the right panel 300.
+- **Tool icons** are one neutral tint everywhere (`theme::tool_tint`; vermilion only for the tool
+  in use): the catalogue's per-family hues are not drawn. The All tools list groups tools under
+  the workspace they belong to (`tools::TOOL_FAMILIES`: Edit, Convert, Organize, Protect,
+  Publish) in 36 pt rows, and View more is a chevron row (`tools::expander_row`).
 - **Status bar** at the foot (`chrome::status_bar`): one control strip on a card, centred on the
   desk, its groups (view history; page steps, page field and count; saved state; zoom; fit,
   rotation and page display) set apart by short upright rules. Every control is

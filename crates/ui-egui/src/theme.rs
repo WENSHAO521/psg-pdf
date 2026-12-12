@@ -165,6 +165,14 @@ impl Press {
     }
 }
 
+/// The tint of a tool's icon in a list, a card or a picker: the neutral icon colour, and
+/// vermilion only for the tool in use. One tint for every tool, so the lists read as one calm
+/// column (the catalogue's per-family hues are not drawn); status (planned, needs a provider)
+/// is said in words and chips, not by colour.
+pub fn tool_tint(t: &Tokens, active: bool) -> Color32 {
+    if active { t.accent_text } else { t.icon }
+}
+
 /// Pointing hand, the cursor for a control that clicks.
 pub fn hand(resp: Response) -> Response {
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)

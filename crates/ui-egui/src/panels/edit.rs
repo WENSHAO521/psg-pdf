@@ -26,24 +26,27 @@ pub(super) fn edit_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g
     // Back to All tools only when Edit was opened from there; the Edit tab is its own way back.
     let from_all_tools = app.mode != crate::Mode::Edit;
     ui.horizontal(|ui| {
-        if from_all_tools && icons::button(ui, "chevron-left", 26.0, false, tl!("Back to all tools")).clicked() {
+        if from_all_tools && icons::button(ui, "chevron-left", crate::panels::PANEL_ACTION, false, tl!("Back to all tools")).clicked() {
             app.left = LeftPanel::AllTools;
             app.enter_mode(crate::Mode::AllTools);
         }
         // "Edit" under the Edit tab, as Acrobat titles it; the tool's own name from All tools.
         let title = if from_all_tools { tl!(g.label) } else { tl!("Edit") };
-        let title_width = (ui.available_width() - 2.0 * (26.0 + ui.spacing().item_spacing.x)).max(1.0);
-        ui.add_sized([title_width, 26.0], egui::Label::new(egui::RichText::new(title).font(theme::semibold(15.5)).color(t.text)).truncate())
-            .on_hover_text(title);
-        if icons::button(ui, "settings", 26.0, false, tl!("Preferences")).clicked() {
+        let action = crate::panels::PANEL_ACTION;
+        let title_width = (ui.available_width() - 2.0 * (action + ui.spacing().item_spacing.x)).max(1.0);
+        ui.allocate_ui_with_layout(egui::vec2(title_width, action), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.add(egui::Label::new(egui::RichText::new(title).font(theme::semibold(crate::panels::PANEL_TITLE)).color(t.text)).truncate())
+                .on_hover_text(title);
+        });
+        if icons::button(ui, "settings", crate::panels::PANEL_ACTION, false, tl!("Preferences")).clicked() {
             run = Some("app.preferences");
         }
-        if icons::button(ui, "x", 26.0, false, tl!("Close panel")).clicked() {
+        if icons::button(ui, "x", crate::panels::PANEL_ACTION, false, tl!("Close panel")).clicked() {
             app.left_open = false;
         }
     });
-    // No rule under the header (the "paper" frame has no hairlines): the same room, blank.
-    ui.add_space(4.0 + 6.0 + 6.0);
+    // No rule under the header (the "paper" frame has no hairlines): a gap instead.
+    ui.add_space(psg_brand::space::M);
     // Several objects selected: how many, and how to move them. Acrobat's panel has no idle hint.
     let count = app.active_ids().filter(|_| app.quick_tool == crate::QuickTool::EditText).map_or(0, |(i, _)| app.views[i].objects.count());
     if count > 0 {

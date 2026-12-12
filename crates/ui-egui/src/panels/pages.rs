@@ -16,7 +16,7 @@ pub(super) fn page_tools(ui: &mut egui::Ui, enabled: bool) -> Option<&'static st
     ];
     let mut picked = None;
     ui.add_enabled_ui(enabled, |ui| {
-        let more = icons::button(ui, "ellipsis", 26.0, false, tl!("Page tools"));
+        let more = icons::button(ui, "ellipsis", crate::panels::PANEL_ACTION, false, tl!("Page tools"));
         egui::Popup::menu(&more).show(|ui| {
             ui.set_min_width(260.0);
             for (id, label) in tools {
@@ -50,7 +50,7 @@ pub(super) fn thumbnail_size(ui: &mut egui::Ui, t: &Tokens, view: &mut crate::Do
         ui.horizontal(|ui| {
             if ui
                 .add_enabled_ui(zoom > *crate::canvas::THUMBNAIL_ZOOM_RANGE.start(), |ui| {
-                    icons::button(ui, "zoom-out", 26.0, false, tl!("Smaller thumbnails"))
+                    icons::button(ui, "zoom-out", crate::panels::PANEL_ACTION, false, tl!("Smaller thumbnails"))
                 })
                 .inner
                 .clicked()
@@ -68,7 +68,7 @@ pub(super) fn thumbnail_size(ui: &mut egui::Ui, t: &Tokens, view: &mut crate::Do
             zoom = percent / 100.0;
             if ui
                 .add_enabled_ui(zoom < *crate::canvas::THUMBNAIL_ZOOM_RANGE.end(), |ui| {
-                    icons::button(ui, "zoom-in", 26.0, false, tl!("Larger thumbnails"))
+                    icons::button(ui, "zoom-in", crate::panels::PANEL_ACTION, false, tl!("Larger thumbnails"))
                 })
                 .inner
                 .clicked()
