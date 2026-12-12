@@ -165,6 +165,12 @@ impl Press {
     }
 }
 
+/// The colour of what is selected or being placed on a page: selection frames and handles, the
+/// box being dragged out, the field or link being edited, the text cursor's frame. One blue in
+/// every theme, apart from the interface's vermilion, so it reads over any page content and is
+/// never mistaken for the document's own red marks.
+pub const PAGE_SELECTION: Color32 = Color32::from_rgb(0x14, 0x73, 0xE6);
+
 /// The "in use" treatment shared by the mode pills and every selected icon button: an ink
 /// well in the light theme and a paper one in the dark theme, with a vermilion glyph, so a
 /// selected control reads the same wherever it is and carries its state by shape and contrast,

@@ -60,8 +60,6 @@ pub(crate) fn undrawn_message(n: &pdfcraft_engine::TextNotice) -> String {
     crate::i18n::fmt(template, &[("c", &n.ch.to_string()), ("code", &format!("U+{:04X}", u32::from(n.ch)))])
 }
 
-const SELECT_BLUE: Color32 = Color32::from_rgb(0x14, 0x73, 0xE6);
-
 /// The text being typed or retyped in place.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextDraft {
@@ -585,12 +583,17 @@ pub(crate) fn paint_page(
             r = dragged(r, g, p - start, matches!(a.content, AddedContent::Image(_)));
         }
         if selected {
-            painter.rect_stroke(r.expand(1.0), CornerRadius::ZERO, Stroke::new(1.5, SELECT_BLUE), egui::StrokeKind::Outside);
+            painter.rect_stroke(r.expand(1.0), CornerRadius::ZERO, Stroke::new(1.5, crate::theme::PAGE_SELECTION), egui::StrokeKind::Outside);
             for (c, ..) in handles(r.expand(1.0)) {
-                painter.circle(c, 3.5, Color32::WHITE, Stroke::new(1.5, SELECT_BLUE));
+                painter.circle(c, 3.5, Color32::WHITE, Stroke::new(1.5, crate::theme::PAGE_SELECTION));
             }
         } else if pointer.is_some_and(|p| r.expand(2.0).contains(p)) {
-            painter.rect_stroke(r.expand(1.0), CornerRadius::ZERO, Stroke::new(1.0, SELECT_BLUE.gamma_multiply(0.7)), egui::StrokeKind::Outside);
+            painter.rect_stroke(
+                r.expand(1.0),
+                CornerRadius::ZERO,
+                Stroke::new(1.0, crate::theme::PAGE_SELECTION.gamma_multiply(0.7)),
+                egui::StrokeKind::Outside,
+            );
         }
     }
 }

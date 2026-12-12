@@ -2,7 +2,7 @@
 //! (go to a page, open a web page) in Link Properties; with the Link tool, existing links show
 //! their outlines, a click selects one, a double-click edits it and Delete removes it.
 
-use egui::{Color32, CornerRadius, Pos2, Rect, Stroke};
+use egui::{CornerRadius, Pos2, Rect, Stroke};
 use pdfcraft_engine::{Edit, LinkAction, LinkHighlight, LinkItem, LinkStyle, LinkZoom};
 use pdfcraft_render::{DocInfo, LinkTarget};
 
@@ -13,7 +13,6 @@ use crate::page_router::{Hit, Owner};
 use crate::theme::{self, Tokens};
 use crate::{PdfCraftApp, QuickTool, widgets};
 
-const LINK_BLUE: Color32 = Color32::from_rgb(0x14, 0x73, 0xE6);
 /// How far around a link (screen points) the Link tool finds it, so a thin one can be picked.
 const LINK_TOOL_MARGIN: f32 = 2.0;
 
@@ -203,7 +202,7 @@ pub(crate) fn paint(painter: &egui::Painter, xf: &PageXform, page: usize, info: 
         painter.rect_stroke(
             r,
             CornerRadius::ZERO,
-            Stroke::new(if selected { 2.0 } else { 1.0 }, LINK_BLUE.gamma_multiply(if selected { 1.0 } else { 0.6 })),
+            Stroke::new(if selected { 2.0 } else { 1.0 }, crate::theme::PAGE_SELECTION.gamma_multiply(if selected { 1.0 } else { 0.6 })),
             egui::StrokeKind::Outside,
         );
     }
@@ -211,8 +210,8 @@ pub(crate) fn paint(painter: &egui::Painter, xf: &PageXform, page: usize, info: 
         && dp == page
     {
         let r = Rect::from_two_pos(start, p);
-        painter.rect_filled(r, CornerRadius::ZERO, LINK_BLUE.gamma_multiply(0.08));
-        painter.rect_stroke(r, CornerRadius::ZERO, Stroke::new(1.0, LINK_BLUE), egui::StrokeKind::Inside);
+        painter.rect_filled(r, CornerRadius::ZERO, crate::theme::PAGE_SELECTION.gamma_multiply(0.08));
+        painter.rect_stroke(r, CornerRadius::ZERO, Stroke::new(1.0, crate::theme::PAGE_SELECTION), egui::StrokeKind::Inside);
     }
 }
 
