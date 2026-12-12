@@ -38,10 +38,11 @@ impl HiddenInterface {
         self.toolbar || self.menubar || self.window_ui
     }
 
-    /// The mode bar has nothing left to show: the tools are hidden, and so are the menus, by the
-    /// document or because the native macOS menu bar (`native_menu`) has them instead.
-    pub fn mode_bar(self, native_menu: bool) -> bool {
-        self.toolbar && (self.menubar || native_menu)
+    /// The mode bar has nothing left to show: the tools are hidden. The menus are not on it (the
+    /// tab strip's main menu has them, or the native macOS menu bar), so hiding them alone leaves
+    /// the workspaces.
+    pub fn mode_bar(self) -> bool {
+        self.toolbar
     }
 
     /// For the control channel's `ui.state`.
@@ -393,16 +394,13 @@ mod tests {
 
     #[test]
     fn the_mode_bar_goes_when_nothing_is_left_on_it() {
+        // The tools hidden: the bar holds only the workspaces and the document actions, so it goes.
         let toolbar = HiddenInterface { toolbar: true, ..HiddenInterface::NONE };
-        // The in-window menus are still there.
-        assert!(!toolbar.mode_bar(false));
-        // #4378 review: on macOS the native menu bar has the menus, so hiding the tools leaves an
-        // empty bar, which goes too.
-        assert!(toolbar.mode_bar(true));
+        assert!(toolbar.mode_bar());
         let both = HiddenInterface { menubar: true, ..toolbar };
-        assert!(both.mode_bar(false) && both.mode_bar(true));
-        // Menus hidden, tools shown: the bar has the tools.
+        assert!(both.mode_bar());
+        // Menus hidden, tools shown: the menus live in the tab strip's main menu, the bar stays.
         let menubar = HiddenInterface { menubar: true, ..HiddenInterface::NONE };
-        assert!(!menubar.mode_bar(false) && !menubar.mode_bar(true));
+        assert!(!menubar.mode_bar());
     }
 }

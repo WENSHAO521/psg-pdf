@@ -1726,7 +1726,7 @@ fn status_bar_page_and_zoom_fields_match_and_fit_the_bar() {
     let (page, zoom) = (h.get_by_label("Current page").rect(), h.get_by_label("Zoom").rect());
     assert_eq!((page.width(), page.height()), (zoom.width(), zoom.height()), "{page:?} vs {zoom:?}");
     // The size `RAIL_FIELD_SIZE` sets: wide enough for "6400%", the largest zoom.
-    assert_eq!((page.width(), page.height()), (42.0, 22.0), "{page:?}");
+    assert_eq!((page.width(), page.height()), (46.0, 24.0), "{page:?}");
     for r in [page, zoom] {
         assert!(r.top() >= height - 44.0 && r.bottom() <= height, "{r:?} is outside the status bar (window {height} pt tall)");
     }

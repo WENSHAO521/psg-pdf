@@ -104,6 +104,11 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     });
                     ui.add_space(window_controls::SIDE_GAP - 4.0);
                 }
+                // The main menu, unless the native macOS menu bar has the menus or the document
+                // hides them (`viewer_prefs`): the workspaces' row below is theirs alone.
+                if app.native_menu.is_none() && !app.hidden_interface().menubar {
+                    app.main_menu_ui(ui, button);
+                }
                 if icons::button(ui, "house", button, app.active.is_none() && !app.combine_showing(), tl!("Home")).clicked() {
                     app.active = None;
                     app.combine_tab.focused = false;
@@ -709,9 +714,16 @@ fn tab(ui: &mut egui::Ui, spec: TabSpec<'_>, close: &mut Option<usize>) -> egui:
     theme::hand(resp).on_hover_text(if dirty { crate::i18n::fmt(tl!("{name} — unsaved changes"), &[("name", &shown)]) } else { shown })
 }
 
-/// Width the print, save and info buttons and their gaps take in the mode bar: three buttons, the
-/// 4 pt `item_spacing` after each of them (three gaps, not two), and the 8 pt spacer.
-const MODE_BAR_RIGHT: f32 = 3.0 * 32.0 + 3.0 * 4.0 + 8.0;
+/// Height of the mode bar, the second row of the window's top.
+pub(crate) const MODE_BAR_HEIGHT: f32 = 48.0;
+/// The mode bar's document actions (properties, save, print): their square and the gap between.
+const DOC_ACTION: f32 = psg_brand::size::CONTROL_LARGE;
+const DOC_ACTION_GAP: f32 = psg_brand::space::XS;
+/// Width the document actions take at the mode bar's right end: three buttons and their gaps.
+/// The pills keep the same room at the left end, so they centre on the window.
+const MODE_BAR_RIGHT: f32 = 3.0 * DOC_ACTION + 2.0 * DOC_ACTION_GAP;
+/// Space kept between the pills and the room either side of them.
+const MODE_BAR_SIDE_GAP: f32 = psg_brand::space::S;
 /// Narrowest window whose tab strip shows the command search as a field; below it, a button.
 const SEARCH_IN_STRIP_MIN: f32 = 1000.0;
 /// Width of the tab strip's command search field.
@@ -764,118 +776,121 @@ impl Workspace {
 
 pub fn mode_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
-    // The document in the active tab may hide the menu or the tools (`crate::viewer_prefs`).
-    let hidden = app.hidden_interface();
+    // The document in the active tab may hide the tools (`crate::viewer_prefs`); the caller
+    // leaves the bar out then.
+    if app.hidden_interface().toolbar {
+        return;
+    }
     egui::Panel::top("mode_bar")
-        .exact_size(48.0)
+        .exact_size(MODE_BAR_HEIGHT)
         // Its stroke keeps the bar's 1 pt frame (the row's geometry) but draws no line.
         .frame(egui::Frame::NONE.fill(t.chrome).inner_margin(egui::Margin::symmetric(10, 0)).stroke(Stroke::new(1.0, Color32::TRANSPARENT)))
         .show(ui, |ui| {
-            ui.horizontal_centered(|ui| {
-                ui.spacing_mut().item_spacing.x = 2.0;
-                // The menus, unless the native macOS menu bar has them or the document hides them.
-                if app.native_menu.is_none() && !hidden.menubar {
-                    // The titles in the mode tabs' size, centred on the row like them. Left to
-                    // itself egui's menu bar lays out a row `interact_size.y` tall and lets the
-                    // taller titles grow downwards, below the tabs' line: give it a strip exactly
-                    // the titles' height, centred where the tabs centre their labels.
-                    let font = theme::regular(widgets::MODE_TAB_SIZE);
-                    let title = (ui.fonts_mut(|f| f.row_height(&font)) + 2.0 * ui.spacing().button_padding.y).ceil();
-                    let strip = Rect::from_min_size(
-                        egui::pos2(ui.cursor().left(), ui.max_rect().top() + (widgets::MODE_TAB_HEIGHT - title) / 2.0),
-                        vec2(ui.available_width(), title),
-                    );
-                    ui.scope_builder(egui::UiBuilder::new().max_rect(strip).layout(Layout::left_to_right(Align::Center)), |ui| {
-                        ui.style_mut().text_styles.insert(egui::TextStyle::Button, font);
-                        ui.spacing_mut().interact_size.y = title;
-                        app.menu_bar_ui(ui);
-                    });
-                    ui.add_space(16.0);
+            let row = ui.max_rect();
+            // The Pagewise workspaces, in the order of the "paper" frame: reading, then the tool
+            // catalogue, then the jobs people come for. Organize, Protect and Publish are tool
+            // panels of All tools (`Workspace::Tool`), named here so they are one click away.
+            let current = Workspace::current(app);
+            let widths: Vec<(f32, f32)> = WORKSPACES
+                .iter()
+                .map(|(_, _, l)| (widgets::mode_pill_width(ui, tl!(*l), true), widgets::mode_pill_width(ui, tl!(*l), false)))
+                .collect();
+            let fit = ModeFit::of(row.width(), &widths);
+            let mut pills = |ui: &mut egui::Ui, labels: bool| {
+                ui.spacing_mut().item_spacing.x = widgets::MODE_PILL_GAP;
+                for (workspace, icon, label) in WORKSPACES {
+                    if widgets::mode_pill(ui, icon, tl!(label), workspace == current, labels).clicked() {
+                        workspace.enter(app);
+                    }
                 }
-                if hidden.toolbar {
-                    return;
-                }
-                // The Pagewise workspaces, in the order of the "paper" frame: reading, then the
-                // tool catalogue, then the jobs people come for. Organize, Protect and Publish are
-                // tool panels of All tools (`Workspace::Tool`), named here so they are one click away.
-                let modes = WORKSPACES;
-                let current = Workspace::current(app);
-                // The Pagewise "paper" frame centres the modes in the window, as one row of pills;
-                // the menus keep the left end and search and the document actions the right.
-                let row = ui.max_rect();
-                let left_end = ui.cursor().left();
-                let right_need = MODE_BAR_RIGHT;
-                let room = row.right() - left_end - right_need - 8.0;
-                let width = |labels: bool| {
-                    modes.iter().map(|(w, _, l)| widgets::mode_pill_width(ui, tl!(*l), labels || *w == current)).sum::<f32>()
-                        + widgets::MODE_PILL_GAP * (modes.len() as f32 - 1.0)
-                };
-                // Every name when they fit; else the current one named and the others as icons.
-                let labels = width(true) <= room;
-                let pills_w = width(labels);
-                let inline_tabs = pills_w <= room;
-                let pills_end = if inline_tabs {
-                    // Centred when the menus and the right group leave room for that; otherwise
-                    // straight after the menus.
-                    let centred = row.center().x - pills_w / 2.0;
-                    let x0 = if centred >= left_end + 8.0 && centred + pills_w <= row.right() - right_need - 8.0 { centred } else { left_end };
-                    let strip = Rect::from_min_size(egui::pos2(x0, row.top()), vec2(pills_w, row.height()));
+            };
+            match fit {
+                ModeFit::Labels(w) | ModeFit::Icons(w) => {
+                    // Centred on the window, whatever the mode: the document actions keep the same
+                    // room on the other side, so neither end pushes the pills off centre and
+                    // switching mode moves nothing.
+                    let strip = Rect::from_center_size(row.center(), vec2(w, row.height()));
                     ui.scope_builder(egui::UiBuilder::new().max_rect(strip).layout(Layout::left_to_right(Align::Center)), |ui| {
-                        ui.spacing_mut().item_spacing.x = widgets::MODE_PILL_GAP;
-                        for (workspace, icon, label) in modes {
-                            let active = workspace == current;
-                            if widgets::mode_pill(ui, icon, tl!(label), active, labels || active).clicked() {
-                                workspace.enter(app);
+                        pills(ui, matches!(fit, ModeFit::Labels(_)));
+                    });
+                }
+                ModeFit::Menu => {
+                    // A window too narrow even for the icons: the workspaces fold into one menu
+                    // named after the current one, at the row's start.
+                    let strip = Rect::from_min_max(row.left_top(), egui::pos2(row.right() - MODE_BAR_RIGHT, row.bottom()));
+                    ui.scope_builder(egui::UiBuilder::new().max_rect(strip).layout(Layout::left_to_right(Align::Center)), |ui| {
+                        let name = tl!(WORKSPACES.iter().find(|(w, _, _)| *w == current).map_or("All tools", |(_, _, l)| *l));
+                        let resp = widgets::ghost_button(ui, "chevron-down", name);
+                        egui::Popup::menu(&resp).show(|ui| {
+                            ui.set_min_width(160.0);
+                            for (workspace, _, label) in WORKSPACES {
+                                if ui.add(egui::Button::selectable(workspace == current, tl!(label))).clicked() {
+                                    workspace.enter(app);
+                                }
                             }
-                        }
+                        });
                     });
-                    x0 + pills_w + 8.0
-                } else {
-                    // Narrow window: the modes fold into one menu named after the current one.
-                    let name = tl!(modes.iter().find(|(w, _, _)| *w == current).map_or("All tools", |(_, _, l)| *l));
-                    let resp = widgets::ghost_button(ui, "chevron-down", name);
-                    egui::Popup::menu(&resp).show(|ui| {
-                        ui.set_min_width(160.0);
-                        for (workspace, _, label) in modes {
-                            if ui.add(egui::Button::selectable(workspace == current, tl!(label))).clicked() {
-                                workspace.enter(app);
-                            }
-                        }
-                    });
-                    ui.cursor().left()
-                };
-                let right_rect = Rect::from_min_max(egui::pos2(pills_end.min(row.right()), row.top()), row.right_bottom());
-                ui.scope_builder(egui::UiBuilder::new().max_rect(right_rect).layout(Layout::right_to_left(Align::Center)), |ui| {
-                    ui.spacing_mut().item_spacing.x = 4.0;
-                    let has_doc = app.active.is_some();
-                    ui.add_enabled_ui(has_doc, |ui| {
-                        let tip = crate::commands::command_tip(ui.ctx(), tl!("Print ({key})"), "print.dialog");
-                        // A document that forbids printing says so here, before the dialog (#2669).
-                        let may_print = !has_doc || pdfcraft_engine::commands::command("print.dialog").is_some_and(|c| app.command_enabled(c));
-                        let mut print = ui.add_enabled_ui(may_print, |ui| icons::button(ui, "printer", 32.0, false, &tip)).inner;
-                        if !may_print {
-                            print = print.on_disabled_hover_text(crate::print_refused());
-                        }
-                        if print.clicked() {
-                            app.run_command("print.dialog");
-                        }
-                        let tip = crate::commands::command_tip(ui.ctx(), tl!("Save ({key})"), "file.save");
-                        if icons::button(ui, "save", 32.0, false, &tip).clicked() {
-                            app.run_command("file.save");
-                        }
-                        let tip = crate::commands::command_tip(ui.ctx(), tl!("Document properties ({key})"), "file.properties");
-                        if icons::button(ui, "info", 32.0, false, &tip).clicked() {
-                            app.dialog = Some(Dialog::Properties(PropsTab::Description));
-                        }
-                    });
+                }
+            }
+            let right_rect = Rect::from_min_max(egui::pos2(row.right() - MODE_BAR_RIGHT, row.top()), row.right_bottom());
+            ui.scope_builder(egui::UiBuilder::new().max_rect(right_rect).layout(Layout::right_to_left(Align::Center)), |ui| {
+                ui.spacing_mut().item_spacing.x = DOC_ACTION_GAP;
+                let has_doc = app.active.is_some();
+                ui.add_enabled_ui(has_doc, |ui| {
+                    let tip = crate::commands::command_tip(ui.ctx(), tl!("Print ({key})"), "print.dialog");
+                    // A document that forbids printing says so here, before the dialog (#2669).
+                    let may_print = !has_doc || pdfcraft_engine::commands::command("print.dialog").is_some_and(|c| app.command_enabled(c));
+                    let mut print = ui.add_enabled_ui(may_print, |ui| icons::button(ui, "printer", DOC_ACTION, false, &tip)).inner;
+                    if !may_print {
+                        print = print.on_disabled_hover_text(crate::print_refused());
+                    }
+                    if print.clicked() {
+                        app.run_command("print.dialog");
+                    }
+                    let tip = crate::commands::command_tip(ui.ctx(), tl!("Save ({key})"), "file.save");
+                    if icons::button(ui, "save", DOC_ACTION, false, &tip).clicked() {
+                        app.run_command("file.save");
+                    }
+                    let tip = crate::commands::command_tip(ui.ctx(), tl!("Document properties ({key})"), "file.properties");
+                    if icons::button(ui, "info", DOC_ACTION, false, &tip).clicked() {
+                        app.dialog = Some(Dialog::Properties(PropsTab::Description));
+                    }
                 });
             });
         });
 }
 
-/// The size of the rail's page and zoom fields: wide enough for "6400%", the largest zoom, in the
-/// 12 pt font, and inside the 45 pt the rail leaves.
-const RAIL_FIELD_SIZE: [f32; 2] = [42.0, 22.0];
+/// How the workspaces fit the mode bar's row: every pill named, every pill an icon (named by its
+/// tooltip), or one menu. Each carries the pills' width. Chosen from the row alone, never from
+/// the current workspace, so switching workspace never changes the fit or moves a pill.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum ModeFit {
+    Labels(f32),
+    Icons(f32),
+    Menu,
+}
+
+impl ModeFit {
+    /// The fit for a row `row` wide, from each pill's (named, icon) widths. The pills are centred,
+    /// so each side keeps the document actions' room ([`MODE_BAR_RIGHT`]) and a gap.
+    pub(crate) fn of(row: f32, widths: &[(f32, f32)]) -> ModeFit {
+        let gaps = widgets::MODE_PILL_GAP * (widths.len().saturating_sub(1)) as f32;
+        let room = row - 2.0 * (MODE_BAR_RIGHT + MODE_BAR_SIDE_GAP);
+        let named = widths.iter().map(|w| w.0).sum::<f32>() + gaps;
+        let icons = widths.iter().map(|w| w.1).sum::<f32>() + gaps;
+        if named <= room {
+            ModeFit::Labels(named)
+        } else if icons <= room {
+            ModeFit::Icons(icons)
+        } else {
+            ModeFit::Menu
+        }
+    }
+}
+
+/// The size of the status bar's page and zoom fields: wide enough for "6400%", the largest zoom,
+/// in the 12 pt font, and centred in the bar's 28 pt controls.
+const RAIL_FIELD_SIZE: [f32; 2] = [46.0, 24.0];
 /// Padding inside the rail's page and zoom fields.
 const RAIL_FIELD_MARGIN: egui::Vec2 = egui::vec2(1.0, 4.0);
 
@@ -961,32 +976,47 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
 /// Height of the status bar under the pages.
 pub(crate) const STATUS_BAR_HEIGHT: f32 = 44.0;
 
-/// One group of the status bar: controls on a rounded card, without an outline (the Pagewise
-/// "paper" frame draws no hairlines between areas).
-fn status_group<R>(ui: &mut egui::Ui, t: &Tokens, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
-    egui::Frame::NONE
-        .fill(t.card)
-        .corner_radius(CornerRadius::same(10))
-        .inner_margin(egui::Margin::symmetric(4, 2))
-        .show(ui, |ui| {
-            ui.horizontal_centered(|ui| {
-                ui.spacing_mut().item_spacing.x = 2.0;
-                add(ui)
-            })
-            .inner
-        })
-        .inner
+/// The status bar's controls: the shared control height and its icon buttons' square.
+const STATUS_CONTROL: f32 = psg_brand::size::CONTROL;
+/// Below this window width the status bar leaves out its secondary controls (the view history and
+/// the page display menu), which the View menu and the keys still reach.
+const STATUS_COMPACT: f32 = 760.0;
+
+/// A short upright rule between two groups of the status bar's one control strip: as tall as the
+/// icons, in the border colour, so the groups read apart without a card each.
+fn status_divider(ui: &mut egui::Ui, t: &Tokens) {
+    let (rect, _) = ui.allocate_exact_size(vec2(psg_brand::space::S + 1.0, STATUS_CONTROL), Sense::hover());
+    let x = rect.center().x.round() + 0.5;
+    ui.painter().vline(x, rect.center().y - 8.0..=rect.center().y + 8.0, Stroke::new(1.0, t.border));
 }
 
-/// The status bar along the window's foot (the Pagewise "paper" frame): the view history, the
+/// A text the status bar shows in a fixed width, the widest of `all` it can show, so a change
+/// between them (Saved, Unsaved changes) never moves the controls after it. `label` is its name
+/// for assistive tech.
+fn status_text(ui: &mut egui::Ui, text: &str, label: &str, all: &[&str], color: Color32) -> egui::Response {
+    let font = theme::regular(psg_brand::text::SMALL);
+    let width = all.iter().map(|s| ui.fonts_mut(|f| f.layout_no_wrap((*s).to_owned(), font.clone(), color).size().x)).fold(0.0, f32::max).ceil();
+    let (rect, resp) = ui.allocate_exact_size(vec2(width + psg_brand::space::S, STATUS_CONTROL), Sense::hover());
+    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, text, font, color);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, label));
+    resp
+}
+
+/// The status bar along the window's foot (the Pagewise "paper" frame): one control strip on a
+/// rounded card, centred on the desk, its groups set apart by short rules: the view history, the
 /// page field with the page count and the steps either side, whether the document is saved, and
-/// the zoom, fit, rotation and page display controls, each group a card centred on the desk.
+/// the zoom, fit, rotation and page display controls. Every control is one height, the page and
+/// zoom fields and the saved state keep fixed widths, so nothing moves as their values change.
+/// Below [`STATUS_COMPACT`] the history and the page display menu step aside.
 pub fn status_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
     let Some((index, id)) = app.active_ids() else { return };
     let Some(doc) = app.session.get(id) else { return };
     let page_count = doc.info.pages.len();
     let labels: Vec<String> = doc.info.pages.iter().map(|p| p.label.clone()).collect();
+    // Some page's label is not its number (front matter numbered i, ii…): the count can read
+    // "3/180" (`page_position`), and keeps that width on every page.
+    let numbered_apart = labels.iter().enumerate().any(|(i, l)| !l.is_empty() && *l != (i + 1).to_string());
     let unsaved = app.has_unsaved_work(index);
     let Some(view) = app.views.get_mut(index) else { return };
     let mut page_display = None;
@@ -996,78 +1026,95 @@ pub fn status_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         .show_separator_line(false)
         .frame(egui::Frame::NONE.fill(t.pasteboard).inner_margin(egui::Margin::symmetric(12, 5)))
         .show(ui, |ui| {
-            let groups = |ui: &mut egui::Ui| {
-                ui.spacing_mut().item_spacing.x = 10.0;
-                status_group(ui, &t, |ui| {
-                    // History is distinct from stepping to the adjacent page, and belongs to this tab.
-                    for (forward, icon, label, shortcut, enabled) in [
-                        (false, "chevron-left", tl!("Previous view"), crate::commands::PREV_VIEW, !view.back.is_empty()),
-                        (true, "chevron-right", tl!("Next view"), crate::commands::NEXT_VIEW, !view.forward.is_empty()),
-                    ] {
-                        let tip = format!("{label} ({})", crate::commands::shortcut_label(ui.ctx(), shortcut));
-                        if ui.add_enabled_ui(enabled, |ui| icons::button(ui, icon, 30.0, false, &tip)).inner.clicked() {
-                            view.view_history(forward);
-                        }
-                    }
-                });
-                status_group(ui, &t, |ui| {
-                    if icons::button(ui, "chevron-up", 30.0, false, tl!("Previous page")).clicked() {
-                        view.step_page(false);
-                    }
-                    page_field(ui, &t, view, &labels);
-                    let font = theme::regular(12.0);
-                    let position = page_position(view.current, page_count, labels.get(view.current).map_or("", String::as_str));
-                    // Out of range (an empty document), like `page_position`: "Page 0 of 0", never past the end.
-                    let shown = if view.current < page_count { view.current + 1 } else { page_count };
-                    let of = crate::i18n::fmt(tl!("Page {p} of {n}"), &[("p", &shown.to_string()), ("n", &page_count.to_string())]);
-                    ui.label(egui::RichText::new("/").font(font.clone()).color(t.text_faint));
-                    ui.label(egui::RichText::new(position).font(font).color(t.text_muted)).on_hover_text(of);
-                    if icons::button(ui, "chevron-down", 30.0, false, tl!("Next page")).clicked() {
-                        view.step_page(true);
-                    }
-                });
-                // Whether the document has changes to save.
-                let state = if unsaved { tl!("Unsaved changes") } else { tl!("Saved") };
-                ui.label(egui::RichText::new(state).font(theme::regular(12.0)).color(if unsaved { t.accent_text } else { t.text_muted }));
-                status_group(ui, &t, |ui| {
-                    let tip = crate::commands::key_tip(ui.ctx(), tl!("Zoom out ({key})"), crate::commands::ZOOM_OUT);
-                    if icons::button(ui, "zoom-out", 30.0, false, &tip).clicked() {
-                        view.zoom_step(false);
-                    }
-                    zoom_field(ui, &t, view);
-                    let tip = crate::commands::key_tip(ui.ctx(), tl!("Zoom in ({key})"), crate::commands::ZOOM_IN);
-                    if icons::button(ui, "zoom-in", 30.0, false, &tip).clicked() {
-                        view.zoom_step(true);
-                    }
-                    // Not `columns-2` while fitting the page: that is the two-page view's icon.
-                    let fit_icon = if view.fit == Fit::Width { "maximize" } else { "maximize-2" };
-                    if icons::button(ui, fit_icon, 30.0, false, tl!("Toggle fit page / fit width")).clicked() {
-                        view.fit = if view.fit == Fit::Width { Fit::Page } else { Fit::Width };
-                        view.goto = Some((view.current, 0.0));
-                    }
-                    let tip = crate::commands::key_tip(ui.ctx(), tl!("Rotate view clockwise ({key})"), crate::commands::ROTATE_CW);
-                    if icons::button(ui, "rotate-cw", 30.0, false, &tip).clicked() {
-                        view.rotate_view(true);
-                    }
-                    // Its command runs once `view` is free.
-                    let tip = crate::i18n::fmt(tl!("Page display: {layout}"), &[("layout", tl!(view.layout.label()))]);
-                    let resp = icons::button(ui, view.layout.icon(), 30.0, false, &tip);
-                    page_display = egui::Popup::menu(&resp)
-                        .show(|ui| {
-                            ui.set_min_width(220.0);
-                            rail_view_menu(ui, view)
-                        })
-                        .and_then(|r| r.inner);
-                });
+            let compact = ui.max_rect().width() < STATUS_COMPACT;
+            let strip = |ui: &mut egui::Ui| {
+                egui::Frame::NONE
+                    .fill(t.card)
+                    .corner_radius(CornerRadius::same(psg_brand::radius::DIALOG))
+                    .inner_margin(egui::Margin::symmetric(psg_brand::space::XS as i8, 2))
+                    .show(ui, |ui| {
+                        ui.horizontal_centered(|ui| {
+                            ui.spacing_mut().item_spacing.x = 2.0;
+                            if !compact {
+                                // History is distinct from stepping to the adjacent page, and belongs to this tab.
+                                for (forward, icon, label, shortcut, enabled) in [
+                                    (false, "chevron-left", tl!("Previous view"), crate::commands::PREV_VIEW, !view.back.is_empty()),
+                                    (true, "chevron-right", tl!("Next view"), crate::commands::NEXT_VIEW, !view.forward.is_empty()),
+                                ] {
+                                    let tip = format!("{label} ({})", crate::commands::shortcut_label(ui.ctx(), shortcut));
+                                    if ui.add_enabled_ui(enabled, |ui| icons::button(ui, icon, STATUS_CONTROL, false, &tip)).inner.clicked() {
+                                        view.view_history(forward);
+                                    }
+                                }
+                                status_divider(ui, &t);
+                            }
+                            if icons::button(ui, "chevron-up", STATUS_CONTROL, false, tl!("Previous page")).clicked() {
+                                view.step_page(false);
+                            }
+                            page_field(ui, &t, view, &labels);
+                            let position = page_position(view.current, page_count, labels.get(view.current).map_or("", String::as_str));
+                            // Out of range (an empty document), like `page_position`: "Page 0 of 0", never past the end.
+                            let shown = if view.current < page_count { view.current + 1 } else { page_count };
+                            let of = crate::i18n::fmt(tl!("Page {p} of {n}"), &[("p", &shown.to_string()), ("n", &page_count.to_string())]);
+                            // "/ n" in the widest form this document can show, so paging never moves the strip.
+                            let widest = format!("/ {page_count}/{page_count}");
+                            let narrow = format!("/ {page_count}");
+                            let all: &[&str] = if numbered_apart { &[&widest] } else { &[&narrow] };
+                            status_text(ui, &format!("/ {position}"), &position, all, t.text_muted).on_hover_text(of);
+                            if icons::button(ui, "chevron-down", STATUS_CONTROL, false, tl!("Next page")).clicked() {
+                                view.step_page(true);
+                            }
+                            status_divider(ui, &t);
+                            // Whether the document has changes to save, in the room of the longer of the two.
+                            let (saved, changed) = (tl!("Saved"), tl!("Unsaved changes"));
+                            let (state, color) = if unsaved { (changed, t.accent_text) } else { (saved, t.text_muted) };
+                            status_text(ui, state, state, &[saved, changed], color);
+                            status_divider(ui, &t);
+                            let tip = crate::commands::key_tip(ui.ctx(), tl!("Zoom out ({key})"), crate::commands::ZOOM_OUT);
+                            if icons::button(ui, "zoom-out", STATUS_CONTROL, false, &tip).clicked() {
+                                view.zoom_step(false);
+                            }
+                            zoom_field(ui, &t, view);
+                            let tip = crate::commands::key_tip(ui.ctx(), tl!("Zoom in ({key})"), crate::commands::ZOOM_IN);
+                            if icons::button(ui, "zoom-in", STATUS_CONTROL, false, &tip).clicked() {
+                                view.zoom_step(true);
+                            }
+                            status_divider(ui, &t);
+                            // Not `columns-2` while fitting the page: that is the two-page view's icon.
+                            let fit_icon = if view.fit == Fit::Width { "maximize" } else { "maximize-2" };
+                            if icons::button(ui, fit_icon, STATUS_CONTROL, false, tl!("Toggle fit page / fit width")).clicked() {
+                                view.fit = if view.fit == Fit::Width { Fit::Page } else { Fit::Width };
+                                view.goto = Some((view.current, 0.0));
+                            }
+                            let tip = crate::commands::key_tip(ui.ctx(), tl!("Rotate view clockwise ({key})"), crate::commands::ROTATE_CW);
+                            if icons::button(ui, "rotate-cw", STATUS_CONTROL, false, &tip).clicked() {
+                                view.rotate_view(true);
+                            }
+                            if !compact {
+                                // Its command runs once `view` is free.
+                                let tip = crate::i18n::fmt(tl!("Page display: {layout}"), &[("layout", tl!(view.layout.label()))]);
+                                let resp = icons::button(ui, view.layout.icon(), STATUS_CONTROL, false, &tip);
+                                page_display = egui::Popup::menu(&resp)
+                                    .show(|ui| {
+                                        ui.set_min_width(220.0);
+                                        rail_view_menu(ui, view)
+                                    })
+                                    .and_then(|r| r.inner);
+                            }
+                        });
+                    });
             };
             // Centred on the window when it fits, else from the left edge.
             let id = ui.scope_id().with("status-groups-width");
             let width = ui.data(|d| d.get_temp::<f32>(id)).unwrap_or(0.0);
             let full = ui.max_rect();
             let x0 = (full.center().x - width / 2.0).max(full.left());
-            let strip = Rect::from_min_max(egui::pos2(x0, full.top()), full.right_bottom());
-            let used =
-                ui.scope_builder(egui::UiBuilder::new().max_rect(strip).layout(Layout::left_to_right(Align::Center)), groups).response.rect.width();
+            let strip_rect = Rect::from_min_max(egui::pos2(x0, full.top()), full.right_bottom());
+            let used = ui
+                .scope_builder(egui::UiBuilder::new().max_rect(strip_rect).layout(Layout::left_to_right(Align::Center)), strip)
+                .response
+                .rect
+                .width();
             if (used - width).abs() > 0.5 {
                 ui.data_mut(|d| d.insert_temp(id, used));
                 ui.ctx().request_repaint();
@@ -1364,20 +1411,68 @@ mod mode_bar_tests {
 
     use crate::PdfCraftApp;
 
-    /// The menu titles and the mode tabs share the top bar's line: their text is one size and
-    /// centred on the same height, so "File" doesn't sit lower than "All tools" (it sat about
-    /// a point lower, in a smaller size).
-    #[test]
-    fn menu_titles_and_mode_tabs_sit_on_one_line() {
-        let mut h = Harness::builder().with_size(egui::vec2(1600.0, 800.0)).build_eframe(|_cc| {
+    fn app_at(width: f32) -> Harness<'static, PdfCraftApp> {
+        let mut h = Harness::builder().with_size(egui::vec2(width, 800.0)).build_eframe(|_cc| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
+            app.open_bytes("form.pdf", None, include_bytes!("../tests/data/form.pdf").to_vec()).unwrap();
             app
         });
         h.run_steps(4);
-        let file = h.get_by_label("File").rect();
-        // The tab, not the tools pane's heading of the same name below it.
-        let tab = h.query_all_by_label("All tools").map(|n| n.rect()).min_by(|a, b| a.top().total_cmp(&b.top())).expect("the All tools tab");
-        assert!((file.center().y - tab.center().y).abs() <= 0.5, "File centred at {}, All tools at {}", file.center().y, tab.center().y);
+        h
+    }
+
+    /// The pill for a workspace: the mode bar's, not a pane heading of the same name below it.
+    fn pill(h: &Harness<'_, PdfCraftApp>, label: &str) -> egui::Rect {
+        h.query_all_by_label(label).map(|n| n.rect()).min_by(|a, b| a.top().total_cmp(&b.top())).unwrap_or_else(|| panic!("the {label} pill"))
+    }
+
+    /// The menus are one main menu at the tab strip's start, before Home, not a row of titles
+    /// beside the workspaces (Windows and Linux; macOS keeps its native menu bar).
+    #[test]
+    fn the_menus_are_one_main_menu_before_home() {
+        let h = app_at(1440.0);
+        assert!(h.query_by_label("File").is_none(), "no File title in the window's top rows");
+        let menu = h.get_by_label("Menu").rect();
+        let home = h.get_by_label("Home").rect();
+        assert!(menu.right() <= home.left(), "Menu {menu:?} before Home {home:?}");
+        assert!((menu.center().y - home.center().y).abs() <= 0.5, "Menu and Home share the strip's line");
+    }
+
+    /// The workspaces are centred on the window, and switching workspace moves none of them.
+    #[test]
+    fn the_workspaces_centre_on_the_window_and_stay_put() {
+        for width in [1440.0, 1101.0, 1100.0, 1099.0, 900.0] {
+            let mut h = app_at(width);
+            let (read, publish) = (pill(&h, "Read"), pill(&h, "Publish"));
+            let centre = (read.left() + publish.right()) / 2.0;
+            assert!((centre - width / 2.0).abs() <= 1.0, "pills centred at {centre} in a {width} pt window");
+            h.query_all_by_label("Edit").min_by(|a, b| a.rect().top().total_cmp(&b.rect().top())).expect("the Edit pill").click();
+            h.run_steps(3);
+            assert_eq!((pill(&h, "Read"), pill(&h, "Publish")), (read, publish), "switching to Edit moved the pills at {width} pt");
+        }
+    }
+
+    /// The status bar's controls hold still when the document's state changes: "Unsaved
+    /// changes" takes the room "Saved" kept for it, so the zoom field doesn't move.
+    #[test]
+    fn the_status_bar_holds_still_when_the_document_changes() {
+        let mut h = app_at(1440.0);
+        let zoom = h.get_by_label("Zoom").rect();
+        assert!(h.query_by_label("Saved").is_some());
+        assert!(h.state_mut().execute("page.insert_blank"));
+        h.run_steps(4);
+        assert!(h.query_by_label("Unsaved changes").is_some(), "the document has changes now");
+        assert_eq!(h.get_by_label("Zoom").rect(), zoom, "the zoom field moved");
+    }
+
+    #[test]
+    fn the_workspaces_fold_from_names_to_icons_to_a_menu() {
+        let widths = [(80.0, 44.0); 8];
+        let gaps = 7.0 * crate::widgets::MODE_PILL_GAP;
+        let side = 2.0 * (super::MODE_BAR_RIGHT + super::MODE_BAR_SIDE_GAP);
+        assert_eq!(super::ModeFit::of(640.0 + gaps + side, &widths), super::ModeFit::Labels(640.0 + gaps));
+        assert_eq!(super::ModeFit::of(639.0 + gaps + side, &widths), super::ModeFit::Icons(352.0 + gaps));
+        assert_eq!(super::ModeFit::of(351.0 + gaps + side, &widths), super::ModeFit::Menu);
     }
 }
