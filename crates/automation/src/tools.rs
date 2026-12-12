@@ -319,6 +319,33 @@ pub fn tools() -> Vec<ToolDef> {
                 }),
                 &["doc", "provider"],
             )),
+        t("translate_pages", "Translate a document paragraph by paragraph", "Translate the pages (default all) paragraph by paragraph into to (a BCP 47 tag such as zh-Hant, ja, de) with an AI provider the call names, as ai_ask does: same provider object, key from the PSG_AI_API_KEY environment variable, and the same host transport (pdfcraft-cli has none and refuses). Each page's text lines are grouped into paragraphs by a reading-order heuristic (gaps, column breaks and changes of line height; not a full layout analysis). URLs, DOIs, ORCID iDs, ISBNs, ISSNs, e-mail addresses, citation markers such as [3], inline formulas and the keep terms are replaced by placeholders before sending and restored afterwards, so they are never sent or changed. A provider that is not on this computer (not localhost or 127.*) is refused unless consent is pages (when some pages are chosen) or full_text (when all are). Returns segments [{id, page, bbox, source, translation, state, issues}]: id is stable for the same text at the same place in the same file; bbox is in points, origin top-left; state is machine, cached or skipped; issues flag empty or untranslated replies, protected spans the provider dropped (appended at the end so nothing is lost) or repeated, and changed numbers. Also requests, chars_sent, segments_with_issues, provider {id, model, on_device, languages_verified: false}, and reviewed: false (machine translation is never marked reviewed). With path (.json, overwritten) the same result is written as JSON. Copy permission is required. Scanned pages without text need ocr first. Nothing in the document changes.")
+            .destructive()
+            .with(schema(
+                json!({
+                    "doc": doc(),
+                    "to": { "type": "string", "maxLength": 16, "description": "The target language as a BCP 47 tag (zh-Hant, zh-Hans, en, ja, ko, de, fr, es, ru, ar …)." },
+                    "from": { "type": "string", "maxLength": 16, "description": "The source language tag (default: detected by the provider)." },
+                    "pages": pages("to translate (default: all)"),
+                    "style": { "type": "string", "enum": ["literal", "academic", "technical", "natural", "plain"], "description": "Translation style (default academic)." },
+                    "keep": { "type": "array", "maxItems": 500, "items": { "type": "string", "maxLength": 200 }, "description": "Terms never translated: names, products, fixed terms." },
+                    "consent": { "type": "string", "enum": ["none", "pages", "full_text"], "description": "What may be sent to a provider that is not on this computer (default none)." },
+                    "path": { "type": "string", "description": "Also write the result to this JSON file (.json)." },
+                    "provider": {
+                        "type": "object",
+                        "properties": {
+                            "format": { "type": "string", "enum": ["openai", "anthropic", "gemini", "azure"] },
+                            "base_url": { "type": "string", "description": "https://…, or http:// for a server on this computer or network." },
+                            "model": { "type": "string" },
+                            "api_version": { "type": "string", "description": "Azure only (default 2024-10-21)." },
+                            "max_tokens": { "type": "integer", "minimum": 0, "maximum": 200000, "description": "The longest reply per request, in tokens (0: 8192)." }
+                        },
+                        "required": ["format", "base_url", "model"],
+                        "additionalProperties": false
+                    }
+                }),
+                &["doc", "to", "provider"],
+            )),
         t("text_find", "Find text", "Find a phrase (case-insensitive, whitespace-normalised) and return matches in page order with page and line rectangles in points (origin top-left). Reads growing batches, looking one match past the limit for a continuation. Failed pages do not discard readable matches: warnings contains up to 100 {page, error, error_truncated} entries (errors capped at 1024 UTF-8 bytes), warning_count counts failed pages, and warnings_truncated reports a capped list. complete is false after a page failure or when more matches exist; next is present only for a match-limit continuation. With stop_at_limit the search ends at the limit-th match instead of looking for one more, so a lone early match doesn't read the rest of the document.")
             .ro()
             .cmd("edit.find")
