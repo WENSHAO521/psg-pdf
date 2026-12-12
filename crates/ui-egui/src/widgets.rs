@@ -227,12 +227,11 @@ pub const MODE_PILL_GAP: f32 = 2.0;
 pub fn mode_pill(ui: &mut egui::Ui, icon: &str, label: &str, active: bool, show_label: bool) -> Response {
     let t = Tokens::get(ui.ctx());
     let font = if active { theme::semibold(MODE_TAB_SIZE) } else { theme::medium(MODE_TAB_SIZE) };
-    let rgb = |[r, g, b]: psg_brand::Rgb| Color32::from_rgb(r, g, b);
-    let (ink, paper) = (rgb(psg_brand::INK), rgb(psg_brand::PAPER));
-    let (fill, text, glyph) = match (active, t.dark()) {
-        (true, false) => (ink, paper, Color32::from_rgb(0xf0, 0x7a, 0x63)),
-        (true, true) => (paper, ink, t.accent),
-        (false, _) => (Color32::TRANSPARENT, t.text_muted, t.icon),
+    let (fill, text, glyph) = if active {
+        let (fill, glyph, text) = theme::active_colors(&t);
+        (fill, text, glyph)
+    } else {
+        (Color32::TRANSPARENT, t.text_muted, t.icon)
     };
     let galley = crate::bidi::layout_ui(ui, label.to_owned(), font, text);
     // Keep in step with `mode_pill_width`.
