@@ -9,6 +9,38 @@ History before the line below belongs to PdfCraft, the project both products are
 
 <!-- changelog-base: d2916decb3d948b7e404ee839d7542692bf18d92 -->
 
+## v0.21.0 (2026-12-12)
+
+**Features**
+
+- **pdf** PSG PDF is now Pagewise (頁衡), with a new app icon, the Pagewise level-line mark. Install folders and file names stay the same, so updates keep working. (2a126c81, e0f32099)
+- **pdf** Pagewise has a new look: vermilion on paper and ink, eight workspaces centred above the page, side panels that float beside it, a new Home and Settings that list their sections down the left. (8f1e89c0, c8d4ba6b, cfc5f162)
+- **pdf** One main menu at the start of the tab strip replaces the row of menu titles on Windows and Linux; the workspaces stay centred and fold to icons in narrow windows. (44f4993a)
+- **pdf** Page, zoom, fit and rotation live in one status strip whose controls never move as their values change. (44f4993a, 2d20d5fa)
+- **pdf** Side panels share one header, rounded corners and calm, neutral tool icons; the tools list is grouped into Edit, Convert, Organize, Protect and Publish. (311bd943)
+- **pdf** One selected style everywhere: selected tools, segmented choices and the current mode share the same ink well, and selected list rows carry a vermilion mark. (2a5ed9e4, 2693a0bc, 70fcbb33)
+- **pdf** The quick tools bar is a vertical floating bar beside the page again, grouped into tools, undo and redo, and settings. (a4f57e18)
+- **ai** The AI assistant translates a whole article page by page and saves it as Markdown (optionally bilingual), or translates selected text from the selection bar. (ff912d5c)
+- **translate** Translate a document paragraph by paragraph from automation (translate_pages). (cf884aaa)
+- **print** Printing can convert pages into the printer's colour profile (automation: doc_print color_management app). (81b49120)
+
+**Bug Fixes**
+
+- **pdf** Fix a white window and closing at start-up on older Intel graphics on Windows. (f2df39cb)
+- **app** On Windows, setting WGPU_POWER_PREF no longer bypasses the fallback to OpenGL on older GPUs. (dfc32c27)
+- **pdf** Updates find the app under both its PSG PDF and Pagewise names. (5900c01b)
+- **text** Copied and searched text no longer repeats letters a PDF draws twice in the same place. (d3bac867)
+- **text** Chinese text with wide character spacing is no longer copied with spaces between characters. (4c24c28a)
+- **text** Text extraction no longer loses digits inside overprinted numbers or adds spaces next to taller letters. (76491f95)
+- **text** Text extraction no longer stalls on lines with many spaces beside one very wide glyph. (6443e62c)
+- **edit** Editing text on an OCR'd scan now shows the edited words instead of leaving them invisible. (98a30cbc)
+- **edit** Artwork whose bounding box lists its corners in another order can be selected and edited. (f508bf65)
+- **forms** XFA forms that require dynamic rendering are laid out on open even when saved with their pages, unless signed. (bee7ce8a)
+- **forms** Opening an XFA form that is nested very deeply, or whose signature field type is stored indirectly, no longer risks a crash or a re-laid-out signed form. (4c379ffd)
+- **ai** AI errors no longer show your API key, and the Translate button says where the selected text is sent. (96ca8b71)
+- **ai** Closing a document now stops its translation, so no more requests are sent for it. (99d1b2ea)
+- **deps** Update cryptography and parsing libraries to versions without known security advisories. (996d4fd4)
+
 ## v0.20.3 (2026-11-21)
 
 **PSG Academic PDF is retired.** From this release on, releases contain PSG PDF only. Installed
