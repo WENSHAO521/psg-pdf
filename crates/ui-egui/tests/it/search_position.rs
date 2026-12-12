@@ -221,9 +221,10 @@ fn a_step_during_a_wheel_zoom_keeps_the_match_on_screen() {
     settle(&mut h);
     let n = needles();
     for (i, dy) in (0..n).zip([60.0, -60.0].into_iter().cycle()) {
-        // The pointer well away from the middle, where the zoom would otherwise be anchored.
+        // The pointer well away from the middle, where the zoom would otherwise be anchored, and
+        // clear of the quick tools bar at the pages' top left.
         let w = h.state().views[0].viewport_rect();
-        h.hover_at(w.min + egui::vec2(80.0, 80.0));
+        h.hover_at(w.right_top() + egui::vec2(-80.0, 80.0));
         h.run_steps(1);
         h.event(egui::Event::MouseWheel {
             unit: egui::MouseWheelUnit::Point,

@@ -69,13 +69,13 @@ impl Hotbar {
 }
 
 impl Default for Hotbar {
-    /// Create the default hotbar: horizontal, centred in a strip above the pages (the Pagewise
-    /// "paper" frame).
+    /// Create the default hotbar: a vertical floating pill beside the pages' left edge, which the
+    /// user can drag, dock or turn horizontal.
     fn default() -> Self {
         Self {
             tools: Vec::new(),
             position: [0.0, 0.0],
-            vertical: false,
+            vertical: true,
             button_size: 32.0,
             dock: None,
             full_side: false,
@@ -122,13 +122,10 @@ impl Hotbar {
         }
     }
 
-    /// Adopt preferences saved before the "paper" frame (no `paper` key): a bar still at the
-    /// default spot, never moved or docked, takes the new default, horizontal above the pages.
-    /// A bar the user placed or docked stays where it is.
+    /// Adopt preferences saved before the "paper" frame (no `paper` key). The bar keeps the
+    /// orientation and place it was saved with: the default is the vertical pill again, so
+    /// nothing needs to move.
     pub fn adopt_paper_frame(&mut self) {
-        if self.dock.is_none() && !self.placed {
-            self.vertical = false;
-        }
         self.paper = true;
     }
 
@@ -374,8 +371,9 @@ fn core_tool_buttons(ui: &mut egui::Ui, app: &mut PdfCraftApp, cell: f32, popup_
             ui.close();
         }
     });
-    // Undo and Redo, as the Edit menu has them: greyed out with the reason when there is nothing
-    // to take back or make again.
+    // Undo and Redo, as the Edit menu has them, in a group of their own: greyed out with the
+    // reason when there is nothing to take back or make again.
+    controls_divider(ui, t, !ui.layout().is_horizontal());
     for (id, icon, label, why) in
         [("edit.undo", "undo-2", tl!("Undo"), tl!("Nothing to undo")), ("edit.redo", "redo-2", tl!("Redo"), tl!("Nothing to redo"))]
     {
@@ -389,10 +387,11 @@ fn core_tool_buttons(ui: &mut egui::Ui, app: &mut PdfCraftApp, cell: f32, popup_
 }
 
 fn controls_divider(ui: &mut egui::Ui, t: &Tokens, vertical: bool) {
+    // Never wider than the bar it divides: a bar of small buttons keeps its width.
     let (r, _) = if vertical {
-        ui.allocate_exact_size(vec2(crate::canvas::bars::QUICK_BAR_WIDTH, 9.0), Sense::hover())
+        ui.allocate_exact_size(vec2(ui.available_width().min(crate::canvas::bars::QUICK_BAR_WIDTH), 9.0), Sense::hover())
     } else {
-        ui.allocate_exact_size(vec2(9.0, crate::canvas::bars::QUICK_BAR_WIDTH), Sense::hover())
+        ui.allocate_exact_size(vec2(9.0, ui.available_height().min(crate::canvas::bars::QUICK_BAR_WIDTH)), Sense::hover())
     };
     if vertical {
         ui.painter().hline(r.x_range().shrink(6.0), r.center().y, Stroke::new(1.0, t.divider));
@@ -700,8 +699,9 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
                 .fill(t.card)
                 // No outline (the "paper" frame draws no hairlines); the width keeps the bar's size.
                 .stroke(egui::Stroke::new(1.0, Color32::TRANSPARENT))
-                .corner_radius(CornerRadius::same(12))
-                .shadow(egui::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(if t.dark() { 100 } else { 28 }) })
+                .corner_radius(CornerRadius::same(psg_brand::radius::SHEET))
+                // A soft lift, lighter than the panels' sheets: the bar floats over the pages.
+                .shadow(egui::Shadow { offset: [0, 2], blur: 12, spread: 0, color: Color32::from_black_alpha(if t.dark() { 80 } else { 18 }) })
                 .inner_margin(6)
         };
         let frame_resp = frame.show(ui, |ui| {
@@ -789,6 +789,7 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
                                 }
                             });
                         });
+                        controls_divider(ui, &t, true);
                         settings_clicked |= settings_button(ui, cell, &mut picker_open);
                     } else {
                         core_tool_buttons(ui, app, cell, popup_align, &t);
@@ -802,6 +803,7 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
                                 });
                             });
                         }
+                        controls_divider(ui, &t, false);
                         settings_clicked |= settings_button(ui, cell, &mut picker_open);
                     }
                 });
@@ -1191,9 +1193,9 @@ mod tests {
     }
 
     #[test]
-    fn hotbar_restore_moves_default_bars_above_the_pages_and_keeps_chosen_spots() {
+    fn hotbar_restore_keeps_the_vertical_default_and_chosen_spots() {
         let mut app = PdfCraftApp::new();
-        assert!(!app.hotbar.vertical && app.hotbar.strip_height() > 0.0, "a new bar stands in the strip above the pages");
+        assert!(app.hotbar.vertical && app.hotbar.strip_height() == 0.0, "a new bar is the vertical pill, with no strip above the pages");
         // The default before the quick-action bar was absorbed (no `placed` key): the new default.
         app.restore(r#"{"hotbar":{"tools":["comment.ink"],"position":[0.5,0.0],"vertical":false,"button_size":40.0,"dock":null}}"#);
         assert_eq!(app.hotbar.position, [0.0, 0.0]);
@@ -1201,9 +1203,9 @@ mod tests {
         assert!(!app.hotbar.placed);
         assert_eq!(app.hotbar.tools, ["comment.ink"]);
         assert_eq!(app.hotbar.button_size, 40.0);
-        // The margin default before the "paper" frame (no `paper` key): above the pages now.
+        // The margin default before the "paper" frame (no `paper` key) stays the vertical pill.
         app.restore(r#"{"hotbar":{"position":[0.0,0.0],"vertical":true,"dock":null,"placed":false}}"#);
-        assert!(!app.hotbar.vertical && app.hotbar.paper);
+        assert!(app.hotbar.vertical && app.hotbar.paper);
         app.restore(r#"{"hotbar":{"position":[0.0,0.0],"vertical":false,"dock":null}}"#);
         assert_eq!(app.hotbar.position, [0.0, 0.0]);
         assert!(!app.hotbar.vertical);

@@ -83,9 +83,11 @@ chrome recedes so the pages are what you see:
   menu; switching workspace never changes it, so no pill moves.
 - **Desk**: below the bars everything lies on the canvas colour. The Tools and Inspector panels
   and the navigation rail are sheets floating on it (`side_panels::floating_sheet`: radius
-  `radius::SHEET`, a soft shadow, a 10 px margin). The quick tools bar runs across a strip of its
-  own above the pages, centred (`Hotbar::strip_height`), so it covers no page; a bar the user
-  moves, docks or turns vertical leaves the strip (`hotbar-layout` sets the layout headlessly).
+  `radius::SHEET`, a soft shadow, a 10 px margin). The quick tools bar is a vertical floating pill
+  beside the pages' left edge, in four groups set apart by short rules: the grip, the tools, Undo
+  and Redo, and its settings. It can be dragged (its place is remembered), docked, or turned
+  horizontal, when an unmoved bar runs across a strip of its own above the pages
+  (`Hotbar::strip_height`) so it covers no page (`hotbar-layout` sets the layout headlessly).
 - **Side panels** (Tools at the left, the panels at the right) share one header
   (`panels::panel_header`): a Back button when there is one, the title left-aligned at
   `text::HEADING`, then Expand and Close at the right end, every header button
