@@ -165,6 +165,22 @@ impl Press {
     }
 }
 
+/// The "in use" treatment shared by the mode pills and every selected icon button: an ink
+/// well in the light theme and a paper one in the dark theme, with a vermilion glyph, so a
+/// selected control reads the same wherever it is and carries its state by shape and contrast,
+/// not by a coloured wash and outline. Returns `(fill, glyph, text)`; `text` is for a label
+/// drawn on the well.
+pub fn active_colors(t: &Tokens) -> (Color32, Color32, Color32) {
+    let rgb = |[r, g, b]: psg_brand::Rgb| Color32::from_rgb(r, g, b);
+    let (ink, paper) = (rgb(psg_brand::INK), rgb(psg_brand::PAPER));
+    if t.dark() {
+        (paper, t.accent, ink)
+    } else {
+        // The light vermilion that keeps 4.5:1 on ink (the brand vermilion is too dark there).
+        (ink, Color32::from_rgb(0xf0, 0x7a, 0x63), paper)
+    }
+}
+
 /// The tint of a tool's icon in a list, a card or a picker: the neutral icon colour, and
 /// vermilion only for the tool in use. One tint for every tool, so the lists read as one calm
 /// column (the catalogue's per-family hues are not drawn); status (planned, needs a provider)

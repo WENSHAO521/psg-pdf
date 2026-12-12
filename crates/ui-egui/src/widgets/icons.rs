@@ -33,7 +33,8 @@ pub fn paint(ui: &egui::Ui, rect: Rect, name: &str, size: f32, tint: Color32) {
     image(name, size, tint).paint_at(ui, Rect::from_center_size(rect.center(), Vec2::splat(size)));
 }
 
-/// Square icon button: transparent until hovered; `selected` gets the accent treatment.
+/// Square icon button: transparent until hovered; `selected` gets the mode pills' ink well
+/// ([`theme::active_colors`]).
 /// `tooltip` is both its accessible name and its one tooltip.
 pub fn button(ui: &mut egui::Ui, name: &str, box_size: f32, selected: bool, tooltip: &str) -> Response {
     labeled_button(ui, name, box_size, selected, tooltip, tooltip)
@@ -49,7 +50,7 @@ pub fn labeled_button(ui: &mut egui::Ui, name: &str, box_size: f32, selected: bo
         normal: clear(t.icon),
         hovered: clear(t.icon),
         pressed: Some(clear(t.icon)),
-        selected: clear(t.accent_text),
+        selected: clear(theme::active_colors(&t).1),
         corner_radius: t.radius.into(),
         focus_stroke: Stroke::new(1.0, t.accent),
     };
@@ -61,17 +62,15 @@ pub fn labeled_button(ui: &mut egui::Ui, name: &str, box_size: f32, selected: bo
     if let Some((rect, tint)) = painted {
         let press = theme::Press::track(ui, &resp);
         let mut shapes = Vec::with_capacity(2);
-        let fill = press.wash_color(&t, selected);
+        // Selected: the mode pills' ink (or paper) well, a shade lighter under the pointer.
+        let fill = if selected {
+            let well = theme::active_colors(&t).0;
+            press.fill(well, well.lerp_to_gamma(t.icon, 0.18), well.lerp_to_gamma(t.icon, 0.3))
+        } else {
+            press.wash_color(&t, false)
+        };
         if fill.a() > 0 {
             shapes.push(egui::Shape::rect_filled(rect, t.radius, fill));
-        }
-        if selected {
-            shapes.push(egui::Shape::rect_stroke(
-                rect.shrink(0.5),
-                t.radius,
-                Stroke::new(1.0, t.accent.gamma_multiply(0.45)),
-                egui::StrokeKind::Inside,
-            ));
         }
         ui.painter().set(wash, egui::Shape::Vec(shapes));
         // The glyph shrinks a little and drops a pixel while the pointer is down.
@@ -125,7 +124,7 @@ mod tests {
     #[test]
     fn shared_button_preserves_pointer_responses() {
         // The shared button must respond like the original allocate-and-paint path in both
-        // themes. Its painting differs on purpose (the eased press wash, the selected outline
+        // themes. Its painting differs on purpose (the eased press wash, the selected ink well
         // and the sinking glyph); the keyboard-focus outline is covered in craft-ui.
         fn frame(
             ctx: &egui::Context,

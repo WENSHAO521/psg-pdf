@@ -96,6 +96,10 @@ chrome recedes so the pages are what you see:
   in use): the catalogue's per-family hues are not drawn. The All tools list groups tools under
   the workspace they belong to (`tools::TOOL_FAMILIES`: Edit, Convert, Organize, Protect,
   Publish) in 36 pt rows, and View more is a chevron row (`tools::expander_row`).
+- **Selected icon buttons** use the mode pills' treatment (`theme::active_colors`): an ink
+  well in the light theme and a paper well in the dark one, with a vermilion glyph. They have no
+  coloured wash and no outline, so a selected tool in the quick toolbar, a panel or a dialog
+  reads the same as the current mode.
 - **Status bar** at the foot (`chrome::status_bar`): one control strip on a card, centred on the
   desk, its groups (view history; page steps, page field and count; saved state; zoom; fit,
   rotation and page display) set apart by short upright rules. Every control is
