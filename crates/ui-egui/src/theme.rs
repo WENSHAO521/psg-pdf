@@ -504,6 +504,12 @@ pub fn apply(ctx: &egui::Context, kind: ThemeKind) {
         s.spacing.scroll.floating = true;
         s.spacing.scroll.floating_width = 3.0;
         s.spacing.scroll.foreground_color = true;
+        // A calm handle: half-strength ink at rest over the area (still 3:1 on paper), firmer
+        // under the pointer, and no track behind it.
+        s.spacing.scroll.active_handle_opacity = 0.5;
+        s.spacing.scroll.interact_handle_opacity = 0.7;
+        s.spacing.scroll.active_background_opacity = 0.0;
+        s.spacing.scroll.interact_background_opacity = 0.0;
         s.text_styles.insert(egui::TextStyle::Body, regular(13.0));
         s.text_styles.insert(egui::TextStyle::Button, regular(13.0));
         s.text_styles.insert(egui::TextStyle::Small, regular(11.0));

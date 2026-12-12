@@ -21,7 +21,7 @@ pub(crate) const PREFERENCES_MIN_SCROLL: f32 = 60.0;
 /// A segmented pill control for mutually exclusive choices.
 ///
 /// Draws a rounded container with options inside. The active option is highlighted
-/// with the accent colour. Emits AccessKit RadioButton widget info with the option's label.
+/// with the mode pills' ink well. Emits AccessKit RadioButton widget info with the option's label.
 pub fn segmented_pill_choice<T: PartialEq + Copy>(ui: &mut egui::Ui, t: &Tokens, current: &mut T, options: &[(T, &str)]) -> bool {
     let with_a11y: Vec<(T, &str, &str)> = options.iter().map(|&(v, l)| (v, l, l)).collect();
     segmented_pill_choice_a11y(ui, t, current, &with_a11y)
@@ -54,7 +54,9 @@ pub fn segmented_pill_choice_a11y_query<T: PartialEq + Copy>(
                 for &(value, label, a11y_label) in options {
                     let is_active = *current == value;
                     let font = theme::medium(12.0);
-                    let text_color = if is_active { Color32::WHITE } else { t.text };
+                    // The chosen segment wears the mode pills' well (`theme::active_colors`).
+                    let (well, _, on_well) = theme::active_colors(t);
+                    let text_color = if is_active { on_well } else { t.text };
                     let label_galley = layout_pill_label(ui, label, query, font, text_color);
                     let w = label_galley.size().x;
                     let (rect, resp) = ui.allocate_exact_size(vec2(w + 18.0, 24.0), Sense::click());
@@ -65,7 +67,7 @@ pub fn segmented_pill_choice_a11y_query<T: PartialEq + Copy>(
                     }
 
                     if is_active {
-                        ui.painter().rect(rect, CornerRadius::same(12), t.accent, Stroke::NONE, egui::StrokeKind::Inside);
+                        ui.painter().rect(rect, CornerRadius::same(12), well, Stroke::NONE, egui::StrokeKind::Inside);
                     } else {
                         let press = theme::Press::track(ui, &resp);
                         let fill = press.fill(Color32::TRANSPARENT, t.hover, t.pressed);

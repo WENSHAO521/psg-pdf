@@ -1526,7 +1526,9 @@ const PREFERENCES_NAV_WIDTH: f32 = 200.0;
 
 fn preferences_scroll(ui: &mut egui::Ui, max: f32, add_contents: impl FnOnce(&mut egui::Ui)) {
     ui.scope(|ui| {
+        // Always shown (the list is long), but as a slim rule rather than a heavy bar.
         ui.spacing_mut().scroll.floating = false;
+        ui.spacing_mut().scroll.bar_width = 4.0;
         ui.spacing_mut().scroll.bar_inner_margin = 14.0;
         ui.spacing_mut().scroll.bar_outer_margin = 2.0;
         if ui.style().scroll_animation != egui::style::ScrollAnimation::none() {
