@@ -18,7 +18,6 @@ use pdfcraft_render::PageInfo;
 use crate::canvas::PageXform;
 use crate::{Dialog, PdfCraftApp, i18n, theme, widgets};
 
-const SELECT_BLUE: Color32 = Color32::from_rgb(0x14, 0x73, 0xE6);
 const ERROR_RED: Color32 = Color32::from_rgb(0xD1, 0x3B, 0x3B);
 /// A divider can't be dragged to leave a column less than this share of the table, or less than a
 /// quarter of what the two columns it divides have between them when that is smaller.
@@ -359,7 +358,7 @@ fn column_bar(ui: &mut egui::Ui, d: &mut FieldTableDraft, t: &theme::Tokens) {
         // The last column ends at the bar's edge, whatever rounding says.
         let right = if c + 1 == n { bar.right() } else { right.min(bar.right()) };
         let column = Rect::from_min_max(pos2(left, bar.top()), pos2(right, bar.bottom()));
-        painter.rect_filled(column, CornerRadius::ZERO, SELECT_BLUE.gamma_multiply(if c % 2 == 0 { 0.11 } else { 0.055 }));
+        painter.rect_filled(column, CornerRadius::ZERO, crate::theme::PAGE_SELECTION.gamma_multiply(if c % 2 == 0 { 0.11 } else { 0.055 }));
         if column.width() > 32.0 {
             painter.text(column.center(), egui::Align2::CENTER_CENTER, format!("{:.0}%", share * 100.0), theme::medium(11.0), t.text);
         }
@@ -367,7 +366,7 @@ fn column_bar(ui: &mut egui::Ui, d: &mut FieldTableDraft, t: &theme::Tokens) {
     }
     painter.rect_stroke(bar, CornerRadius::same(3), Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
     for (i, &x) in edges(&shares).iter().enumerate().take(n.saturating_sub(1)) {
-        let stroke = if active == Some(i) { Stroke::new(3.0, SELECT_BLUE) } else { Stroke::new(1.5, t.border) };
+        let stroke = if active == Some(i) { Stroke::new(3.0, crate::theme::PAGE_SELECTION) } else { Stroke::new(1.5, t.border) };
         painter.line_segment([pos2(x, bar.top() + 1.0), pos2(x, bar.bottom() - 1.0)], stroke);
     }
 }
@@ -430,16 +429,21 @@ pub(crate) fn paint_preview(painter: &egui::Painter, xf: &PageXform, page: usize
     };
     match &preview.laid.cells {
         Ok(cells) => {
-            painter.rect_stroke(outline, CornerRadius::ZERO, Stroke::new(1.0, SELECT_BLUE.gamma_multiply(0.3)), egui::StrokeKind::Outside);
+            painter.rect_stroke(
+                outline,
+                CornerRadius::ZERO,
+                Stroke::new(1.0, crate::theme::PAGE_SELECTION.gamma_multiply(0.3)),
+                egui::StrokeKind::Outside,
+            );
             for cell in cells {
                 let r = on_screen(cell.rect);
                 if !visible.intersects(r) {
                     continue;
                 }
                 painter.rect_filled(r, CornerRadius::ZERO, crate::prepare::FIELD_FILL);
-                painter.rect_stroke(r, CornerRadius::ZERO, Stroke::new(1.5, SELECT_BLUE), egui::StrokeKind::Inside);
+                painter.rect_stroke(r, CornerRadius::ZERO, Stroke::new(1.5, crate::theme::PAGE_SELECTION), egui::StrokeKind::Inside);
                 if r.height() >= font.size + 2.0 && r.width() >= 24.0 {
-                    tag(r, cell.name.clone(), SELECT_BLUE);
+                    tag(r, cell.name.clone(), crate::theme::PAGE_SELECTION);
                 }
             }
         }
@@ -500,7 +504,12 @@ mod tests {
                 .shapes
                 .iter()
                 .filter_map(|shape| match &shape.shape {
-                    egui::Shape::Rect(r) if r.fill == SELECT_BLUE.gamma_multiply(0.11) || r.fill == SELECT_BLUE.gamma_multiply(0.055) => Some(r.rect),
+                    egui::Shape::Rect(r)
+                        if r.fill == crate::theme::PAGE_SELECTION.gamma_multiply(0.11)
+                            || r.fill == crate::theme::PAGE_SELECTION.gamma_multiply(0.055) =>
+                    {
+                        Some(r.rect)
+                    }
                     _ => None,
                 })
                 .collect();

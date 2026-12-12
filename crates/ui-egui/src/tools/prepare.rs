@@ -26,7 +26,6 @@ pub use draft::{ACTION_KINDS, ActionDraft, FieldDraft, FieldTab};
 pub(crate) use draft::{da_font, da_size};
 pub(crate) use properties::body;
 
-const SELECT_BLUE: Color32 = Color32::from_rgb(0x14, 0x73, 0xE6);
 /// Acrobat's field fill in Prepare Form (light blue).
 pub(crate) const FIELD_FILL: Color32 = Color32::from_rgba_premultiplied(0x1B, 0x34, 0x54, 0x59);
 
@@ -676,7 +675,7 @@ pub(crate) fn paint_page(cx: PageToolContext<'_>, form: &[FormField], tab_order:
             painter.rect_stroke(
                 r,
                 CornerRadius::ZERO,
-                Stroke::new(1.0, if selected { SELECT_BLUE } else { Color32::from_gray(90) }),
+                Stroke::new(1.0, if selected { crate::theme::PAGE_SELECTION } else { Color32::from_gray(90) }),
                 egui::StrokeKind::Inside,
             );
             // The name tag: white text on black, clipped to the field.
@@ -688,14 +687,14 @@ pub(crate) fn paint_page(cx: PageToolContext<'_>, form: &[FormField], tab_order:
             let tag = Rect::from_center_size(r.center(), size);
             let clip = painter.clip_rect().intersect(r);
             let p2 = painter.with_clip_rect(clip);
-            p2.rect_filled(tag, CornerRadius::same(1), if selected { SELECT_BLUE } else { Color32::BLACK });
+            p2.rect_filled(tag, CornerRadius::same(1), if selected { crate::theme::PAGE_SELECTION } else { Color32::BLACK });
             p2.galley(tag.min + vec2(3.0, 1.0), galley, Color32::WHITE);
             if selected {
-                painter.rect_stroke(r.expand(1.0), CornerRadius::ZERO, Stroke::new(2.0, SELECT_BLUE), egui::StrokeKind::Outside);
+                painter.rect_stroke(r.expand(1.0), CornerRadius::ZERO, Stroke::new(2.0, crate::theme::PAGE_SELECTION), egui::StrokeKind::Outside);
             }
             if primary {
                 for (c, ..) in handles(r) {
-                    painter.circle(c, 3.5, Color32::WHITE, Stroke::new(1.5, SELECT_BLUE));
+                    painter.circle(c, 3.5, Color32::WHITE, Stroke::new(1.5, crate::theme::PAGE_SELECTION));
                 }
             }
         }
@@ -719,14 +718,14 @@ pub(crate) fn paint_page(cx: PageToolContext<'_>, form: &[FormField], tab_order:
             let Some(badge) = place_tab_badge(r, xf.rect, galley.size() + vec2(8.0, 5.0), &placed) else { continue };
             placed.push(badge);
             let clipped = painter.with_clip_rect(painter.clip_rect().intersect(xf.rect));
-            clipped.rect_filled(badge, CornerRadius::same(3), SELECT_BLUE);
+            clipped.rect_filled(badge, CornerRadius::same(3), crate::theme::PAGE_SELECTION);
             clipped.galley(badge.min + vec2(4.0, 2.0), galley, Color32::WHITE);
         }
     }
     if let (Some((_, Grab::Draw(from) | Grab::Select(from), _)), Some(p)) = (grab, pointer) {
         let r = Rect::from_two_pos(from, p).intersect(xf.rect);
         painter.rect_filled(r, CornerRadius::ZERO, FIELD_FILL);
-        painter.rect_stroke(r, CornerRadius::ZERO, Stroke::new(1.0, SELECT_BLUE), egui::StrokeKind::Inside);
+        painter.rect_stroke(r, CornerRadius::ZERO, Stroke::new(1.0, crate::theme::PAGE_SELECTION), egui::StrokeKind::Inside);
     }
 }
 

@@ -2,8 +2,8 @@ use super::geometry::{HANDLES, handle_pos, held, is_callout, is_markup, reaches_
 use super::popups::paint_connectors;
 use super::state::{CommentView, Gesture, PageCx, SETTLE_SECS};
 use super::{
-    Annotation, Color32, CommentTool, CornerRadius, DocInfo, DocView, Edit, LineEnding, NewAnnotation, Pos2, QuickTool, Rect, SELECT_BLUE, Shape,
-    Stroke, color32, icons, pos2, vec2,
+    Annotation, Color32, CommentTool, CornerRadius, DocInfo, DocView, Edit, LineEnding, NewAnnotation, Pos2, QuickTool, Rect, Shape, Stroke, color32,
+    icons, pos2, vec2,
 };
 use crate::page_router::{CommentPart, Hit, Owner};
 
@@ -49,13 +49,18 @@ pub(crate) fn paint_page(ui: &egui::Ui, painter: &egui::Painter, cx: &PageCx<'_>
     }
     if let Some(a) = hover_outline(cx, cv, hover) {
         for r in cx.screen_rects(a) {
-            painter.rect_stroke(r.expand(2.0), CornerRadius::same(2), Stroke::new(1.0, SELECT_BLUE.gamma_multiply(0.7)), egui::StrokeKind::Outside);
+            painter.rect_stroke(
+                r.expand(2.0),
+                CornerRadius::same(2),
+                Stroke::new(1.0, crate::theme::PAGE_SELECTION.gamma_multiply(0.7)),
+                egui::StrokeKind::Outside,
+            );
         }
     }
     // The comments selected besides the one with the handles: outlined, not resizable.
     for a in cv.also.iter().filter(|(p, _)| *p == cx.page).filter_map(|(_, i)| cx.get(*i)) {
         for r in cx.screen_rects(a) {
-            painter.rect_stroke(r.expand(2.0), CornerRadius::ZERO, Stroke::new(1.0, SELECT_BLUE), egui::StrokeKind::Middle);
+            painter.rect_stroke(r.expand(2.0), CornerRadius::ZERO, Stroke::new(1.0, crate::theme::PAGE_SELECTION), egui::StrokeKind::Middle);
         }
     }
     if let Some((page, index)) = cv.selected
@@ -65,12 +70,12 @@ pub(crate) fn paint_page(ui: &egui::Ui, painter: &egui::Painter, cx: &PageCx<'_>
         // The rest of the group is selected with its primary.
         for (m, _) in cx.group_members().into_iter().filter(|(_, p)| p.index == index) {
             for r in cx.screen_rects(m) {
-                painter.rect_stroke(r.expand(2.0), CornerRadius::ZERO, Stroke::new(1.0, SELECT_BLUE), egui::StrokeKind::Middle);
+                painter.rect_stroke(r.expand(2.0), CornerRadius::ZERO, Stroke::new(1.0, crate::theme::PAGE_SELECTION), egui::StrokeKind::Middle);
             }
         }
         if is_markup(&a.subtype) && !a.quads.is_empty() {
             for r in cx.screen_rects(a) {
-                painter.rect_stroke(r.expand(2.0), CornerRadius::ZERO, Stroke::new(1.0, SELECT_BLUE), egui::StrokeKind::Middle);
+                painter.rect_stroke(r.expand(2.0), CornerRadius::ZERO, Stroke::new(1.0, crate::theme::PAGE_SELECTION), egui::StrokeKind::Middle);
             }
             // Selected text markup is linked to its open pop-up too.
             paint_connectors(painter, cx, view, pointer);
@@ -86,11 +91,11 @@ pub(crate) fn paint_page(ui: &egui::Ui, painter: &egui::Painter, cx: &PageCx<'_>
             return paint_points(painter, cx, view, a, pointer, shift);
         }
         let r = cx.adjusted_rect(a, cv.gesture.as_ref(), pointer, shift, view.pending_edit.as_ref()).expand(2.0);
-        painter.rect_stroke(r, CornerRadius::ZERO, Stroke::new(1.0, SELECT_BLUE), egui::StrokeKind::Middle);
+        painter.rect_stroke(r, CornerRadius::ZERO, Stroke::new(1.0, crate::theme::PAGE_SELECTION), egui::StrokeKind::Middle);
         if cx.allowed && resizable(a) {
             for h in HANDLES {
                 let c = handle_pos(r, h);
-                painter.circle(c, 4.5, Color32::WHITE, Stroke::new(1.0, SELECT_BLUE));
+                painter.circle(c, 4.5, Color32::WHITE, Stroke::new(1.0, crate::theme::PAGE_SELECTION));
             }
         }
         // A callout's arrow point and knee, over its text box's frame.
@@ -180,7 +185,7 @@ fn paint_points(painter: &egui::Painter, cx: &PageCx<'_>, view: &DocView, a: &An
     }
     let screen: Vec<Pos2> = points.iter().map(|q| cx.to_screen(*q)).collect();
     if changed {
-        let stroke = Stroke::new(1.5, SELECT_BLUE);
+        let stroke = Stroke::new(1.5, crate::theme::PAGE_SELECTION);
         // A callout's line ends where it meets the (possibly moving) text box.
         let mut line = screen.clone();
         if is_callout(a)
@@ -192,7 +197,7 @@ fn paint_points(painter: &egui::Painter, cx: &PageCx<'_>, view: &DocView, a: &An
         painter.add(if a.subtype == "Polygon" { egui::Shape::closed_line(line, stroke) } else { egui::Shape::line(line, stroke) });
     }
     for c in screen {
-        painter.circle(c, 4.5, Color32::WHITE, Stroke::new(1.0, SELECT_BLUE));
+        painter.circle(c, 4.5, Color32::WHITE, Stroke::new(1.0, crate::theme::PAGE_SELECTION));
     }
     paint_gesture(painter, cx, view);
 }
@@ -216,13 +221,18 @@ fn paint_gesture(painter: &egui::Painter, cx: &PageCx<'_>, view: &DocView) {
         let [x, y] = cx.to_user(p);
         let (dx, dy) = (x - (bounds[0] + bounds[2]) / 2.0, y - (bounds[1] + bounds[3]) / 2.0);
         let r = Rect::from_two_pos(cx.to_screen([bounds[0] + dx, bounds[1] + dy]), cx.to_screen([bounds[2] + dx, bounds[3] + dy]));
-        painter.rect_stroke(r.expand(2.0), CornerRadius::same(2), Stroke::new(1.0, SELECT_BLUE.gamma_multiply(0.6)), egui::StrokeKind::Middle);
+        painter.rect_stroke(
+            r.expand(2.0),
+            CornerRadius::same(2),
+            Stroke::new(1.0, crate::theme::PAGE_SELECTION.gamma_multiply(0.6)),
+            egui::StrokeKind::Middle,
+        );
         let at = |q: [f64; 2]| cx.to_screen([q[0] + dx, q[1] + dy]);
         for outline in outlines {
             paint_outline(painter, outline, &at);
         }
         let label = crate::i18n::fmt(tl!("Comments: {n}"), &[("n", &count.to_string())]);
-        painter.text(r.left_top() + vec2(0.0, -4.0), egui::Align2::LEFT_BOTTOM, label, crate::theme::regular(11.0), SELECT_BLUE);
+        painter.text(r.left_top() + vec2(0.0, -4.0), egui::Align2::LEFT_BOTTOM, label, crate::theme::regular(11.0), crate::theme::PAGE_SELECTION);
     }
 }
 
@@ -232,7 +242,7 @@ fn paint_outline(painter: &egui::Painter, outline: &pdfcraft_engine::CommentOutl
     use pdfcraft_engine::CommentOutline as O;
     let color = |c: &Option<[f64; 3]>| {
         c.map(|[r, g, b]| Color32::from_rgb((r.clamp(0.0, 1.0) * 255.0) as u8, (g.clamp(0.0, 1.0) * 255.0) as u8, (b.clamp(0.0, 1.0) * 255.0) as u8))
-            .unwrap_or(SELECT_BLUE)
+            .unwrap_or(crate::theme::PAGE_SELECTION)
     };
     match outline {
         O::Rect { rect, round, color: c } => {
@@ -329,11 +339,16 @@ fn paint_draw(painter: &egui::Painter, cx: &PageCx<'_>, tool: &CommentTool, poin
                 }
                 painter.add(egui::Shape::line(line, stroke));
                 if let Some(first) = pts.first().filter(|_| *tool != CommentTool::PolyLine && pts.len() >= 3) {
-                    painter.circle_stroke(*first, 5.0, Stroke::new(1.0, SELECT_BLUE));
+                    painter.circle_stroke(*first, 5.0, Stroke::new(1.0, crate::theme::PAGE_SELECTION));
                 }
             }
             CommentTool::TextBox if pts.len() == 2 => {
-                painter.rect_stroke(Rect::from_two_pos(pts[0], pts[1]), CornerRadius::ZERO, Stroke::new(1.0, SELECT_BLUE), egui::StrokeKind::Inside);
+                painter.rect_stroke(
+                    Rect::from_two_pos(pts[0], pts[1]),
+                    CornerRadius::ZERO,
+                    Stroke::new(1.0, crate::theme::PAGE_SELECTION),
+                    egui::StrokeKind::Inside,
+                );
             }
             CommentTool::Callout if pts.len() == 2 => {
                 painter.line_segment([pts[0], pts[1]], stroke);

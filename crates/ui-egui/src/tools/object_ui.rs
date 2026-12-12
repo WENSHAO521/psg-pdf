@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use egui::{Color32, Pos2, Rect, Stroke};
+use egui::{Pos2, Rect, Stroke};
 use pdfcraft_engine::{Document, Edit, EditableObject, MAX_MOVE_OBJECTS, ObjectKind, ObjectTarget};
 use pdfcraft_render::DocInfo;
 
@@ -11,8 +11,6 @@ use crate::canvas::{DocView, PageToolContext, PageXform};
 use crate::page_cursor::Layer;
 use crate::page_keys::PageKeys;
 use crate::page_router::{Hit, ObjectsPart, Owner, PagePress};
-
-const BLUE: Color32 = Color32::from_rgb(0x14, 0x73, 0xE6);
 
 #[derive(Default)]
 pub(crate) struct ObjectSelection {
@@ -563,17 +561,17 @@ pub(crate) fn paint(painter: &egui::Painter, xf: &PageXform, page: usize, info: 
     let mut union = Rect::NOTHING;
     for object in &selection.selected {
         let rect = screen(xf, info, page, object).translate(delta);
-        painter.rect_filled(rect, 0.0, BLUE.gamma_multiply(0.05));
-        painter.rect_stroke(rect, 0.0, Stroke::new(1.5, BLUE), egui::StrokeKind::Outside);
+        painter.rect_filled(rect, 0.0, crate::theme::PAGE_SELECTION.gamma_multiply(0.05));
+        painter.rect_stroke(rect, 0.0, Stroke::new(1.5, crate::theme::PAGE_SELECTION), egui::StrokeKind::Outside);
         union = union.union(rect);
     }
     if selection.selected.len() > 1 {
-        painter.rect_stroke(union.expand(4.0), 0.0, Stroke::new(1.0, BLUE.gamma_multiply(0.7)), egui::StrokeKind::Outside);
+        painter.rect_stroke(union.expand(4.0), 0.0, Stroke::new(1.0, crate::theme::PAGE_SELECTION.gamma_multiply(0.7)), egui::StrokeKind::Outside);
     }
     if let Some(g) = selection.gesture.filter(|g| g.marquee) {
         let area = Rect::from_two_pos(g.start, g.now).intersect(xf.rect);
-        painter.rect_filled(area, 0.0, BLUE.gamma_multiply(0.08));
-        painter.rect_stroke(area, 0.0, Stroke::new(1.0, BLUE), egui::StrokeKind::Outside);
+        painter.rect_filled(area, 0.0, crate::theme::PAGE_SELECTION.gamma_multiply(0.08));
+        painter.rect_stroke(area, 0.0, Stroke::new(1.0, crate::theme::PAGE_SELECTION), egui::StrokeKind::Outside);
     }
 }
 

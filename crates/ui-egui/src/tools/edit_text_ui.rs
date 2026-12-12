@@ -34,8 +34,6 @@ use layout::{DARK_EDITOR_FILL, contrast};
 pub(crate) use layout::{caret_color_on, editor_fill, editor_font, install_source_fonts};
 use layout::{color32, editor_galley, editor_job, look_of, luminance, source_look, unseen};
 
-const ACCENT: Color32 = Color32::from_rgb(0x14, 0x73, 0xE6);
-
 #[derive(Clone, Copy, PartialEq)]
 enum TextTarget {
     Block(usize),
@@ -836,7 +834,12 @@ pub(crate) fn page_input(cx: PageToolContext<'_>, lines: &[pdfcraft_engine::Text
     let active = view.line_editor.as_ref().filter(|e| e.page == page).map(|e| e.block);
     for (i, b) in boxes.iter().enumerate() {
         if active != Some(i) {
-            painter.rect_stroke(*b, CornerRadius::same(2), Stroke::new(0.75, ACCENT.gamma_multiply(0.35)), egui::StrokeKind::Outside);
+            painter.rect_stroke(
+                *b,
+                CornerRadius::same(2),
+                Stroke::new(0.75, crate::theme::PAGE_SELECTION.gamma_multiply(0.35)),
+                egui::StrokeKind::Outside,
+            );
         }
     }
     // A box a switching click asked for opens now, once the edit queued with that click has
@@ -869,7 +872,7 @@ pub(crate) fn page_input(cx: PageToolContext<'_>, lines: &[pdfcraft_engine::Text
     let upright = has_edges(info, page);
     let draw_handles = |b: Rect| {
         for h in width_handles(b) {
-            painter.rect(h, CornerRadius::same(2), Color32::WHITE, Stroke::new(1.0, ACCENT), egui::StrokeKind::Middle);
+            painter.rect(h, CornerRadius::same(2), Color32::WHITE, Stroke::new(1.0, crate::theme::PAGE_SELECTION), egui::StrokeKind::Middle);
         }
     };
     // A drag in progress: the box follows the pointer (or the grabbed edge does); releasing applies it.
@@ -883,7 +886,7 @@ pub(crate) fn page_input(cx: PageToolContext<'_>, lines: &[pdfcraft_engine::Text
             Grip::Left => Rect::from_min_max(Pos2::new((b.left() + dx).min(b.right() - 12.0), b.min.y), b.max),
             Grip::Right => Rect::from_min_max(b.min, Pos2::new((b.right() + dx).max(b.left() + 12.0), b.max.y)),
         };
-        painter.rect_stroke(preview, CornerRadius::same(2), Stroke::new(1.5, ACCENT), egui::StrokeKind::Outside);
+        painter.rect_stroke(preview, CornerRadius::same(2), Stroke::new(1.5, crate::theme::PAGE_SELECTION), egui::StrokeKind::Outside);
         let resizing = d.grip != Grip::Move;
         if resizing {
             draw_handles(preview);
@@ -951,7 +954,7 @@ pub(crate) fn page_input(cx: PageToolContext<'_>, lines: &[pdfcraft_engine::Text
     };
     if let Some(b) = hovered.filter(|_| !view.objects.holds(page) && !view.content.moving_on(page)).and_then(|h| boxes.get(h).map(|b| (h, *b))) {
         if active != Some(b.0) {
-            painter.rect_stroke(b.1, CornerRadius::same(2), Stroke::new(1.5, ACCENT), egui::StrokeKind::Outside);
+            painter.rect_stroke(b.1, CornerRadius::same(2), Stroke::new(1.5, crate::theme::PAGE_SELECTION), egui::StrokeKind::Outside);
         }
         if upright && active.is_none() {
             draw_handles(b.1);
@@ -1085,7 +1088,7 @@ pub(crate) fn overlay(ctx: &egui::Context, keys: PageKeys, view: &mut DocView, i
             // Unsupported source programs use an interface fallback whose glyph advances
             // can differ from the PDF's. Keep every visible row inside the growing frame.
             let live = draft_rect.map_or(visible, |bounds| bounds.union(visible));
-            ui.painter().rect_stroke(live.expand(2.0), CornerRadius::ZERO, Stroke::new(1.5, ACCENT), egui::StrokeKind::Outside);
+            ui.painter().rect_stroke(live.expand(2.0), CornerRadius::ZERO, Stroke::new(1.5, crate::theme::PAGE_SELECTION), egui::StrokeKind::Outside);
             // On the frame, a press takes hold of the box (a click selects it, a drag moves it):
             // the pointer says so there, and reads as text inside. Once the text is changed, a
             // press there applies the typing like any click off the text instead of taking the
