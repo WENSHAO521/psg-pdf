@@ -53,7 +53,8 @@ fn rail_is_outermost_then_tools_then_the_side_panel_then_the_page() {
     let (r, s, t) = (rail(&h), side(&h), tools(&h));
     assert!(r.right() > WIDTH - 12.0 - M / 2.0, "{r:?}");
     assert!(s.right() < r.left() && s.left() > WIDTH - 48.0 - 340.0 - 2.0 * M, "{s:?} {r:?}");
-    assert!(t.left() < 48.0 + M / 2.0, "{t:?}");
+    // Expand sits at the right end of the Tools header, within the pane's default width.
+    assert!(t.right() < 272.0 + M, "{t:?}");
     // Tools on the right: rail, Tools, side panel, page.
     let h = harness(|app| {
         app.set_option("tools-side", "right").unwrap();
