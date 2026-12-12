@@ -1,8 +1,8 @@
 //! The few Lucide icons the shared components draw (ISC, `assets/icons/LICENSE-lucide.txt`).
 //!
-//! They come from the same `assets/icons/` files PSG PDF embeds, recoloured to white and tinted per
+//! They come from the same `assets/icons/` files Pagewise embeds, recoloured to white and tinted per
 //! use, so an icon follows the theme like text does. They need egui's image loaders, which
-//! [`crate::style::install`] installs (PSG PDF installs them itself). Never use Unicode glyphs as
+//! [`crate::style::install`] installs (Pagewise installs them itself). Never use Unicode glyphs as
 //! icons: the interface fonts don't carry them all.
 
 use std::sync::OnceLock;

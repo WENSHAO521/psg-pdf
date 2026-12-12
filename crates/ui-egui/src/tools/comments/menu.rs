@@ -2,8 +2,8 @@ use super::input::delete_selected;
 use super::paint::edit_anchor;
 use super::state::{Composer, ComposerKind, Gesture};
 use super::{
-    Annotation, Color32, CommentPrefs, CommentTool, DocInfo, DocView, Edit, Rect, ReviewState, Rgb, SELECT_BLUE, SWATCHES, Sense, Stroke, color32,
-    defaultable, icons, theme, vec2,
+    Annotation, Color32, CommentPrefs, CommentTool, DocInfo, DocView, Edit, Rect, ReviewState, Rgb, SWATCHES, Sense, Stroke, color32, defaultable,
+    icons, theme, vec2,
 };
 
 /// Save attachment… and, for a PDF, Open in a new tab, first in a file attachment comment's
@@ -244,7 +244,7 @@ fn swatch(ui: &mut egui::Ui, c: Rgb, on: bool, tooltip: &str) -> egui::Response 
     ui.painter().circle_filled(r.center(), 9.0, color32(c));
     ui.painter().circle_stroke(r.center(), 9.0, Stroke::new(1.0, Color32::from_black_alpha(40)));
     if on || resp.hovered() {
-        ui.painter().circle_stroke(r.center(), 11.0, Stroke::new(1.5, SELECT_BLUE));
+        ui.painter().circle_stroke(r.center(), 11.0, Stroke::new(1.5, crate::theme::PAGE_SELECTION));
     }
     resp.on_hover_text(tooltip)
 }
@@ -259,7 +259,7 @@ fn other_colour_swatch(ui: &mut egui::Ui, open: bool) -> egui::Response {
         ui.painter().line_segment([c - d, c + d], Stroke::new(1.5, ink));
     }
     if open || resp.hovered() {
-        ui.painter().circle_stroke(c, 11.0, Stroke::new(1.5, SELECT_BLUE));
+        ui.painter().circle_stroke(c, 11.0, Stroke::new(1.5, crate::theme::PAGE_SELECTION));
     }
     let label = tl!("Other colour…");
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, open, label));

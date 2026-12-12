@@ -1,4 +1,4 @@
-use super::{ACCENT, Color32, CornerRadius, DocInfo, DocView, Edit, MAX_OUTLINES, PagePointer, PageXform, Pos2, Rect, Stroke, pos2, user_box};
+use super::{Color32, CornerRadius, DocInfo, DocView, Edit, MAX_OUTLINES, PagePointer, PageXform, Pos2, Rect, Stroke, pos2, user_box};
 use crate::canvas::{ImageObb, PainterExt, image_screen_rect};
 use crate::image_engine::{CROP_ACCENT, apply_crop, apply_resize, apply_resize_proportional, draw_handle, draw_rule_of_thirds};
 use crate::page_cursor::Layer;
@@ -405,11 +405,11 @@ fn crop_input(cx: &ImageCx<'_>, view: &mut DocView, i: usize, image: &pdfcraft_e
 
     // Done button (accent colored)
     let done_bg = if done_resp.is_pointer_button_down_on() {
-        ACCENT.gamma_multiply(0.8)
+        crate::theme::PAGE_SELECTION.gamma_multiply(0.8)
     } else if done_resp.hovered() {
         Color32::from_rgb(40, 145, 255)
     } else {
-        ACCENT
+        crate::theme::PAGE_SELECTION
     };
     painter.rect_filled(done, CornerRadius::same(11), done_bg);
     painter.text(done.center(), egui::Align2::CENTER_CENTER, tl!("Done"), font.clone(), Color32::WHITE);
@@ -422,8 +422,8 @@ fn crop_input(cx: &ImageCx<'_>, view: &mut DocView, i: usize, image: &pdfcraft_e
         } else {
             t.card
         };
-        let border = Stroke::new(1.0, if response.hovered() { ACCENT } else { t.border });
-        let text = if response.hovered() { ACCENT } else { t.text };
+        let border = Stroke::new(1.0, if response.hovered() { crate::theme::PAGE_SELECTION } else { t.border });
+        let text = if response.hovered() { crate::theme::PAGE_SELECTION } else { t.text };
         painter.rect(r, CornerRadius::same(11), background, border, egui::StrokeKind::Inside);
         painter.text(r.center(), egui::Align2::CENTER_CENTER, label, font.clone(), text);
     };
@@ -742,10 +742,15 @@ pub(crate) fn image_input(cx: &ImageCx<'_>, images: &[pdfcraft_engine::PageImage
                 if obb.is_rotated {
                     let pts = obb.corners();
                     for k in 0..4 {
-                        painter.line_segment([pts[k], pts[(k + 1) % 4]], Stroke::new(0.75, ACCENT.gamma_multiply(0.35)));
+                        painter.line_segment([pts[k], pts[(k + 1) % 4]], Stroke::new(0.75, crate::theme::PAGE_SELECTION.gamma_multiply(0.35)));
                     }
                 } else {
-                    painter.rect_stroke(*b, CornerRadius::ZERO, Stroke::new(0.75, ACCENT.gamma_multiply(0.35)), egui::StrokeKind::Outside);
+                    painter.rect_stroke(
+                        *b,
+                        CornerRadius::ZERO,
+                        Stroke::new(0.75, crate::theme::PAGE_SELECTION.gamma_multiply(0.35)),
+                        egui::StrokeKind::Outside,
+                    );
                 }
             }
         }
@@ -759,7 +764,7 @@ pub(crate) fn image_input(cx: &ImageCx<'_>, images: &[pdfcraft_engine::PageImage
         for i in selected.filter(|_| moving.is_none()).into_iter().chain(hovered_box.filter(|h| Some(*h) != selected)) {
             if let (Some(b), Some(img)) = (boxes.get(i).filter(|b| b.is_positive()), images.get(i)) {
                 let obb = ImageObb::from_image(img, xf, info, page);
-                picture_frame(painter, &obb, *b, Color32::TRANSPARENT, Stroke::new(0.75, ACCENT.gamma_multiply(0.35)));
+                picture_frame(painter, &obb, *b, Color32::TRANSPARENT, Stroke::new(0.75, crate::theme::PAGE_SELECTION.gamma_multiply(0.35)));
             }
         }
     }
@@ -768,10 +773,10 @@ pub(crate) fn image_input(cx: &ImageCx<'_>, images: &[pdfcraft_engine::PageImage
         let obb = ImageObb::from_image(img, xf, info, page);
         if selected == Some(i) {
             if !dragging {
-                picture_frame(painter, &obb, b, ACCENT.gamma_multiply(0.04), Stroke::NONE);
+                picture_frame(painter, &obb, b, crate::theme::PAGE_SELECTION.gamma_multiply(0.04), Stroke::NONE);
             }
         } else {
-            picture_frame(painter, &obb, b, Color32::TRANSPARENT, Stroke::new(1.5, ACCENT.gamma_multiply(0.7)));
+            picture_frame(painter, &obb, b, Color32::TRANSPARENT, Stroke::new(1.5, crate::theme::PAGE_SELECTION.gamma_multiply(0.7)));
         }
     }
 
@@ -800,17 +805,17 @@ pub(crate) fn image_input(cx: &ImageCx<'_>, images: &[pdfcraft_engine::PageImage
         let (knob, stem) = rotate_knob(b, ui.clip_rect());
         let shown_knob = if obb.is_rotated { obb.s_rot } else { knob };
         if view.image_selection.as_ref().is_some_and(|s| s.drag.is_none()) {
-            picture_frame(painter, &obb, b, Color32::TRANSPARENT, Stroke::new(1.5, ACCENT));
+            picture_frame(painter, &obb, b, Color32::TRANSPARENT, Stroke::new(1.5, crate::theme::PAGE_SELECTION));
             if obb.is_rotated {
-                painter.line_segment([obb.s_tc, obb.s_rot], Stroke::new(1.2, ACCENT));
-                painter.circle(obb.s_rot, 4.5, Color32::WHITE, Stroke::new(1.0, ACCENT));
+                painter.line_segment([obb.s_tc, obb.s_rot], Stroke::new(1.2, crate::theme::PAGE_SELECTION));
+                painter.circle(obb.s_rot, 4.5, Color32::WHITE, Stroke::new(1.0, crate::theme::PAGE_SELECTION));
             } else {
-                painter.line_segment([stem, knob], Stroke::new(1.0, ACCENT));
-                painter.circle(knob, 5.0, Color32::WHITE, Stroke::new(1.0, ACCENT));
+                painter.line_segment([stem, knob], Stroke::new(1.0, crate::theme::PAGE_SELECTION));
+                painter.circle(knob, 5.0, Color32::WHITE, Stroke::new(1.0, crate::theme::PAGE_SELECTION));
             }
             for (_, h) in obb.handles() {
                 let is_hovered = hover_pos.is_some_and(|p| p.distance(h) < 10.0);
-                draw_handle(painter, h, false, is_hovered, false, ACCENT);
+                draw_handle(painter, h, false, is_hovered, false, crate::theme::PAGE_SELECTION);
             }
         }
 
@@ -861,11 +866,11 @@ pub(crate) fn image_input(cx: &ImageCx<'_>, images: &[pdfcraft_engine::PageImage
                 centre + egui::vec2(v.x * cos - v.y * sin, v.x * sin + v.y * cos)
             };
             let outline = obb.corners().map(turn).to_vec();
-            painter.add(egui::Shape::closed_line(outline, Stroke::new(1.5, ACCENT)));
-            let galley = painter.layout_no_wrap(format!("{degrees:.0}\u{b0}"), egui::FontId::proportional(12.0), ACCENT);
+            painter.add(egui::Shape::closed_line(outline, Stroke::new(1.5, crate::theme::PAGE_SELECTION)));
+            let galley = painter.layout_no_wrap(format!("{degrees:.0}\u{b0}"), egui::FontId::proportional(12.0), crate::theme::PAGE_SELECTION);
             let label = Rect::from_center_size(turn(rot_knob) - egui::vec2(0.0, 14.0), galley.size() + egui::vec2(8.0, 4.0));
-            painter.rect(label, CornerRadius::same(3), Color32::WHITE, Stroke::new(1.0, ACCENT), egui::StrokeKind::Middle);
-            painter.galley(label.center() - galley.size() / 2.0, galley, ACCENT);
+            painter.rect(label, CornerRadius::same(3), Color32::WHITE, Stroke::new(1.0, crate::theme::PAGE_SELECTION), egui::StrokeKind::Middle);
+            painter.galley(label.center() - galley.size() / 2.0, galley, crate::theme::PAGE_SELECTION);
             view.cursor.claim(Layer::Drag, egui::CursorIcon::Grabbing);
             if resp.drag_stopped() || !ptr.primary_down {
                 if let Some(s) = view.image_selection.as_mut() {
@@ -916,8 +921,8 @@ pub(crate) fn image_input(cx: &ImageCx<'_>, images: &[pdfcraft_engine::PageImage
                         let blank: Vec<Rect> = left_at.map(screen).into_iter().chain(std::iter::once(b)).collect();
                         stretched_picture(painter, xf, tex, &blank, source, preview);
                     }
-                    painter.rect_filled(visible, CornerRadius::ZERO, ACCENT.gamma_multiply(0.04));
-                    painter.rect_stroke(visible, CornerRadius::ZERO, Stroke::new(1.5, ACCENT), egui::StrokeKind::Outside);
+                    painter.rect_filled(visible, CornerRadius::ZERO, crate::theme::PAGE_SELECTION.gamma_multiply(0.04));
+                    painter.rect_stroke(visible, CornerRadius::ZERO, Stroke::new(1.5, crate::theme::PAGE_SELECTION), egui::StrokeKind::Outside);
                     for h in [
                         preview.left_top(),
                         preview.right_top(),
@@ -928,7 +933,7 @@ pub(crate) fn image_input(cx: &ImageCx<'_>, images: &[pdfcraft_engine::PageImage
                         preview.center_bottom(),
                         preview.left_center(),
                     ] {
-                        draw_handle(painter, h, false, false, false, ACCENT);
+                        draw_handle(painter, h, false, false, false, crate::theme::PAGE_SELECTION);
                     }
                 }
 
@@ -985,9 +990,15 @@ pub(crate) fn image_input(cx: &ImageCx<'_>, images: &[pdfcraft_engine::PageImage
             }
 
             let visible = Rect::from_two_pos(preview_obb.s01, preview_obb.s10).intersect(xf.rect);
-            picture_frame(painter, &preview_obb, visible, ACCENT.gamma_multiply(0.04), Stroke::new(1.5, ACCENT));
+            picture_frame(
+                painter,
+                &preview_obb,
+                visible,
+                crate::theme::PAGE_SELECTION.gamma_multiply(0.04),
+                Stroke::new(1.5, crate::theme::PAGE_SELECTION),
+            );
             for (_, h) in preview_obb.handles() {
-                draw_handle(painter, h, false, false, false, ACCENT);
+                draw_handle(painter, h, false, false, false, crate::theme::PAGE_SELECTION);
             }
 
             if resp.drag_stopped() || !ptr.primary_down {

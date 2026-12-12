@@ -129,11 +129,11 @@ Implemented: `initialize` (protocol 2025-06-18, 2025-03-26, 2024-11-05), `ping`,
 
 ### From an installed release
 
-PSG PDF's release packages ship `pdfcraft-cli` alongside the desktop app, so no build is needed:
+Pagewise's release packages ship `pdfcraft-cli` alongside the desktop app, so no build is needed:
 
 | Install | CLI |
 |---|---|
-| Windows (PSG PDF MSI) | `%LOCALAPPDATA%\Programs\Panorama Scholarly Group\PSG PDF\pdfcraft-cli.exe` by default (`C:\Program Files\Panorama Scholarly Group\PSG PDF\pdfcraft-cli.exe` for an all-users install, or wherever you installed it otherwise), not on `PATH` |
+| Windows (Pagewise MSI) | `%LOCALAPPDATA%\Programs\Panorama Scholarly Group\PSG PDF\pdfcraft-cli.exe` by default (`C:\Program Files\Panorama Scholarly Group\PSG PDF\pdfcraft-cli.exe` for an all-users install, or wherever you installed it otherwise), not on `PATH` |
 | Linux (deb, rpm) | `/usr/bin/pdfcraft-cli` |
 | macOS | the separate `pdfcraft-cli-<version>-macos-<arch>.zip` release asset (the `.app` holds only the desktop app) |
 

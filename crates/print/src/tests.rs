@@ -1707,7 +1707,7 @@ fn printing_without_the_print_dlls_is_refused_before_the_spooler() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     SYSTEM32_FOR_TEST.with(|d| *d.borrow_mut() = Some(dir.clone()));
-    let job = crate::spool::Job { printer: Some("PSG PDF test: no such printer".into()), ..Default::default() };
+    let job = crate::spool::Job { printer: Some("Pagewise test: no such printer".into()), ..Default::default() };
     let named = |r: Result<String, crate::PrintError>| match r {
         Err(crate::PrintError::Spool(m)) => m.contains(PRINT_DLLS[0]),
         _ => false,
@@ -1720,7 +1720,7 @@ fn printing_without_the_print_dlls_is_refused_before_the_spooler() {
     PRINTER_BACKEND_CALLS.with(|c| c.set(0));
     assert!(printers().is_empty(), "no printers are listed");
     assert!(printer_queues().is_empty(), "no queues are listed");
-    assert_eq!(two_sided("PSG PDF test: no such printer"), None, "two-sided support is unknown");
+    assert_eq!(two_sided("Pagewise test: no such printer"), None, "two-sided support is unknown");
     assert_eq!(PRINTER_BACKEND_CALLS.with(|c| c.get()), 0, "the printer backend wasn't asked");
     SYSTEM32_FOR_TEST.with(|d| *d.borrow_mut() = None);
     let _ = std::fs::remove_dir_all(&dir);
@@ -1738,7 +1738,7 @@ fn paper_detection_without_print_dlls_never_reaches_the_driver() {
     for missing in PRINT_DLLS {
         SYSTEM32_FOR_TEST.with(|d| *d.borrow_mut() = Some(dir.clone()));
         PRINTER_BACKEND_CALLS.with(|c| c.set(0));
-        let name = "PSG PDF test: no such printer";
+        let name = "Pagewise test: no such printer";
         let papers = crate::spool::printer_papers(name);
         let info = crate::spool::printer_paper_info(name);
         let default = crate::spool::printer_default_paper(name);

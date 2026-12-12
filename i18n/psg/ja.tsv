@@ -1,4 +1,4 @@
-# PSG PDF's own interface strings in ja, appended to the craft-i18n catalog at build time
+# Pagewise's own interface strings in ja, appended to the craft-i18n catalog at build time
 # (crates/ui-egui/build.rs). Same format: context <TAB> English source <TAB> translation.
 # Written from the plain meaning of the English; no other product's translations were consulted.
 	No signature font can draw “{char}”. Use other letters, or draw or import your signature.	「{char}」を描ける署名フォントがありません。別の文字を使うか、手書きまたは画像の署名を使ってください。
@@ -40,7 +40,7 @@
 	Change Keywords	キーワードを変更
 	Change Subject	サブタイトルを変更
 	Change Title	タイトルを変更
-	Check for updates when PSG PDF starts	PSG PDF の起動時にアップデートを確認
+	Check for updates when Pagewise starts	Pagewise の起動時にアップデートを確認
 	Checking for updates…	アップデートを確認しています…
 	Cleans up the scanned pictures in place: recognized text, comments and links on the pages stay as they are.	スキャン画像をその場で補正します。ページ上の認識済みテキスト、注釈、リンクはそのまま残ります。
 	Close menu	メニューを閉じる
@@ -103,10 +103,10 @@
 	Installing update…	アップデートをインストールしています…
 	Invert middle-button drag	中ボタンのドラッグ方向を反転
 	Join beta	ベータに参加
-	Join the beta channel? Betas can have unfinished features and bugs. PSG PDF then updates to every new beta, and to each stable release as soon as it is newer.	ベータチャンネルに参加しますか？ベータ版には未完成の機能や不具合があることがあります。PSG PDF は新しいベータ版ごとに、また新しい安定版が出ればそれに更新されます。
+	Join the beta channel? Betas can have unfinished features and bugs. Pagewise then updates to every new beta, and to each stable release as soon as it is newer.	ベータチャンネルに参加しますか？ベータ版には未完成の機能や不具合があることがあります。Pagewise は新しいベータ版ごとに、また新しい安定版が出ればそれに更新されます。
 	Layout & Sizing	レイアウトとサイズ
 	Leave beta	ベータをやめる
-	Leave the beta channel? PSG PDF keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version.	ベータチャンネルをやめますか？PSG PDF は今のバージョンのままで、それより新しい安定版が出たときに更新されます。古いバージョンには戻りません。
+	Leave the beta channel? Pagewise keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version.	ベータチャンネルをやめますか？Pagewise は今のバージョンのままで、それより新しい安定版が出たときに更新されます。古いバージョンには戻りません。
 	Level {n}	レベル {n}
 	Lightens shadows along the edges of the scan, such as a book's gutter or a copier's dark border	本ののど部分やコピー機の黒い縁など、スキャンの端に沿った影を明るくします
 	Metadata stream {object} writes the namespace {namespace} with the prefix {written}, not {prefix}	メタデータストリーム {object} は名前空間 {namespace} の接頭辞を {prefix} ではなく {written} と書いています
@@ -118,13 +118,13 @@
 	No document language is set	文書の言語が設定されていません
 	No page has text: the document appears to be images of pages	テキストのあるページがありません。文書はページの画像のようです
 	No scanned pages were cleaned up.	補正されたスキャンページはありません。
-	Only web (http, https) and email addresses open, and PSG PDF asks first, as for other links.	開けるのは Web（http、https）とメールのアドレスだけで、ほかのリンクと同じく PSG PDF が先に確認します。
+	Only web (http, https) and email addresses open, and Pagewise asks first, as for other links.	開けるのは Web（http、https）とメールのアドレスだけで、ほかのリンクと同じく Pagewise が先に確認します。
 	Open web and email addresses written in the page text	ページの本文に書かれた Web アドレスとメールアドレスを開く
 	Optimizing… reading page {d} of {t}	最適化しています… {t} ページ中 {d} ページ目を読み込み中
 	Optimizing… reading the pages	最適化しています… ページを読み込み中
-	PSG PDF can't check this signature yet: {}.	PSG PDF はこの署名をまだ検証できません: {}。
-	PSG PDF's checks found no problems for {level}. This is not a validator result.	PSG PDF のチェックでは {level} について問題は見つかりませんでした。これは検証ツールの結果ではありません。
-	PSG PDF's checks now find no problems for {level}. This is not a validator result. Save to keep the changes.	PSG PDF のチェックで {level} の問題はなくなりました。これは検証ツールの結果ではありません。変更を残すには保存してください。
+	Pagewise can't check this signature yet: {}.	Pagewise はこの署名をまだ検証できません: {}。
+	Pagewise's checks found no problems for {level}. This is not a validator result.	Pagewise のチェックでは {level} について問題は見つかりませんでした。これは検証ツールの結果ではありません。
+	Pagewise's checks now find no problems for {level}. This is not a validator result. Save to keep the changes.	Pagewise のチェックで {level} の問題はなくなりました。これは検証ツールの結果ではありません。変更を残すには保存してください。
 	Page Properties	ページのプロパティ
 	Page Setup…	ページ設定…
 	Page properties…	ページのプロパティ…
@@ -137,7 +137,7 @@
 	Page {} has transparency but no device-independent blending colour space or PDF/A output intent	{} ページに透明効果がありますが、デバイス非依存の合成カラースペースも PDF/A 出力インテントもありません
 	Panning or auto-scrolling with the middle (wheel) button moves the page the other way.	中ボタン（ホイール）でパンや自動スクロールをすると、ページが逆方向に動きます。
 	Paste bookmarks	しおりを貼り付け
-	PSG PDF website	PSG PDF のウェブサイト
+	Pagewise website	Pagewise のウェブサイト
 	Panorama Scholarly Group website	Panorama Scholarly Group のウェブサイト
 	Prepare grouped text	グループ化したテキストを準備
 	Re-reading the page…	ページを読み取り直しています…
@@ -185,7 +185,7 @@
 	The XMP property {property} in metadata stream {object} should have the value type {type}	メタデータストリーム {object} の XMP プロパティ {property} は値の型が {type} である必要があります
 	The XMP property {property} in metadata stream {object}, written {written}, should have the value type {type}	メタデータストリーム {object} の XMP プロパティ {property}（{written} と記述）は値の型が {type} である必要があります
 	The certificate of {} does not allow this many CA certificates below it (path length), so it is not used to vouch for {}.	{} の証明書は配下にこれほど多くの CA 証明書を許可していない（パス長）ため、{} の保証には使いません。
-	The certificate of {} has critical extensions PSG PDF does not recognize, so it is not used to vouch for {}.	{} の証明書には PSG PDF が認識できない重要な拡張があるため、{} の保証には使われません。
+	The certificate of {} has critical extensions Pagewise does not recognize, so it is not used to vouch for {}.	{} の証明書には Pagewise が認識できない重要な拡張があるため、{} の保証には使われません。
 	The certificate of {} is not a CA certificate that may issue certificates, so it is not used to vouch for {}.	{} の証明書は証明書を発行できる CA 証明書ではないため、{} の保証には使いません。
 	The certificate of {} was not valid at the time of signing, so it is not used to vouch for {}.	{} の証明書は署名時点で有効ではなかったため、{} の保証には使いません。
 	The checker found problems which may prevent the document from being fully accessible.	チェックで、文書が完全にはアクセシブルにならないおそれのある問題が見つかりました。
@@ -232,7 +232,7 @@
 	The signed content is a constructed (segmented) OCTET STRING, as BER allows; it was read anyway.	署名された内容は BER が許す構造化（分割）OCTET STRING です。それでも読み取りました。
 	The signer's certificate does not allow digital signatures (its key usage has neither digital signature nor non-repudiation).	署名者の証明書はデジタル署名を許可していません（鍵用途にデジタル署名も否認防止もありません）。
 	The signer's certificate has been revoked ({}).	署名者の証明書は失効しています（{}）。
-	The signer's certificate has critical extensions PSG PDF does not recognize ({}).	署名者の証明書に PSG PDF が認識できない重要な拡張があります（{}）。
+	The signer's certificate has critical extensions Pagewise does not recognize ({}).	署名者の証明書に Pagewise が認識できない重要な拡張があります（{}）。
 	The signer's certificate is not in the signature.	署名に署名者の証明書が含まれていません。
 	The signer's certificate is not issued for signing documents (its extended key usage has no document-signing purpose).	署名者の証明書は文書署名用に発行されていません（拡張鍵用途に文書署名の目的がありません）。
 	The signer's certificate was not valid at the time of signing.	署名者の証明書は署名時点で有効ではありませんでした。
@@ -257,7 +257,7 @@
 	This document has no text to make bookmarks from.	この文書にはしおりを作れるテキストがありません。
 	This document has not been modified since this signature was applied.	この署名の後、文書は変更されていません。
 	This document has not been modified since this timestamp was applied.	このタイムスタンプの付与後、文書は変更されていません。
-	This form has too many fields, or a field name too long, for PSG PDF to read them all. Any signature among the rest is not listed, so the document is treated as signed.	このフォームはフィールドが多すぎるか、フィールド名が長すぎるため、PSG PDF ではすべてを読み込めません。残りに含まれる署名は一覧に出ないため、文書は署名済みとして扱われます。
+	This form has too many fields, or a field name too long, for Pagewise to read them all. Any signature among the rest is not listed, so the document is treated as signed.	このフォームはフィールドが多すぎるか、フィールド名が長すぎるため、Pagewise ではすべてを読み込めません。残りに含まれる署名は一覧に出ないため、文書は署名済みとして扱われます。
 	This script is too long to edit here ({kib} KiB); its start is shown. It is kept as it is.	このスクリプトは長すぎて（{kib} KiB）ここでは編集できません。先頭だけを表示しています。スクリプトはそのまま残ります。
 	This signature carries certification permissions, but the document does not name it as its certification, so it is checked as an approval signature.	この署名には認証の権限がありますが、文書がこれを認証署名として指定していないため、承認署名として検証します。
 	This signature uses RIPEMD-160, a legacy 160-bit hash algorithm that is no longer recommended for signatures. It still validates, but it should not be relied on.	この署名は RIPEMD-160 を使っています。これは署名にはもう推奨されない旧式の 160 ビットハッシュアルゴリズムです。検証は通りますが、信頼すべきではありません。
@@ -353,7 +353,7 @@
 	The provider's answer couldn't be read: {detail}	プロバイダーの応答を読み取れません: {detail}
 	The provider's rate limit or quota was reached: {detail}	プロバイダーのレート制限またはクォータに達しました: {detail}
 	The request stopped unexpectedly.	リクエストが予期せず停止しました。
-	The system keychain isn't available, so the key is kept only until PSG PDF quits.	システムのキーチェーンが使えないため、キーは PSG PDF を終了するまでしか保持されません。
+	The system keychain isn't available, so the key is kept only until Pagewise quits.	システムのキーチェーンが使えないため、キーは Pagewise を終了するまでしか保持されません。
 	The system keychain refused: {detail}	システムのキーチェーンが拒否しました: {detail}
 	The text of this document is sent to {provider}.	この文書のテキストは {provider} に送信されます。
 	This address isn't encrypted (http://): the key and the document cross the network as plain text.	このアドレスは暗号化されていません（http://）。キーと文書は平文でネットワークを通ります。
@@ -370,7 +370,7 @@
 	no key	キーなし
 	tokens (0: the provider's default)	トークン（0: プロバイダーの既定値）
 	Use the AI service you choose, with your own API key: OpenAI, Anthropic Claude, Google Gemini, Azure OpenAI, DeepSeek, Qwen, a model on your own computer through Ollama, or any OpenAI-compatible service.	お好きな AI サービスをご自分の API キーで使えます: OpenAI、Anthropic Claude、Google Gemini、Azure OpenAI、DeepSeek、Qwen、Ollama で自分のコンピューターで動かすモデル、または OpenAI 互換のサービス。
-	Off until you add a provider. Use your own API key with any AI service; the key is kept in your system's keychain, never in PSG PDF's settings. Only the document you ask about is sent, and only when you ask.	プロバイダーを追加するまではオフです。どの AI サービスもご自分の API キーで使えます。キーは PSG PDF の設定ではなくシステムのキーチェーンに保存されます。送信されるのは質問した文書だけで、質問したときだけです。
+	Off until you add a provider. Use your own API key with any AI service; the key is kept in your system's keychain, never in Pagewise's settings. Only the document you ask about is sent, and only when you ask.	プロバイダーを追加するまではオフです。どの AI サービスもご自分の API キーで使えます。キーは Pagewise の設定ではなくシステムのキーチェーンに保存されます。送信されるのは質問した文書だけで、質問したときだけです。
 	OpenAI-compatible	OpenAI 互換
 
 # Outlined PDF export
@@ -404,3 +404,23 @@
 	Turn off so that only Ctrl+L (⌘L on macOS) leaves full screen, as for a kiosk display.	オフにすると、Ctrl+L（macOS では ⌘L）でのみ全画面表示を終了します。展示用ディスプレイ向けです。
 	Turn off to keep the page display, such as continuous scrolling, in full screen.	オフにすると、全画面表示でも連続スクロールなどのページ表示を保ちます。
 	locked field	ロックされたフィールド
+	Close the translation	翻訳を閉じる
+	Include the original text	原文を含める
+	Page {n}	{n} ページ
+	Reading the pages…	ページを読み込んでいます…
+	Save as Markdown…	Markdown として保存…
+	Save translation	翻訳を保存
+	The AI assistant is still working on the last request.	AI アシスタントは前のリクエストをまだ処理しています。
+	The answer stopped at the length limit on pages {pages}.	{pages} ページの回答は長さの上限で途切れました。
+	This document is too long to translate at once. Choose Current page, or translate it in parts.	この文書は長すぎて一度に翻訳できません。「現在のページ」を選ぶか、分けて翻訳してください。
+	Translate the selection into {language}	選択したテキストを{language}に翻訳
+	Translating: part {done} of {total}	翻訳中：{total} 部分中 {done} 部分目
+	Translation into {language} · {n} pages	{language}への翻訳 · {n} ページ
+	A Panorama Scholarly Group product	Panorama Scholarly Group の製品
+brand lockup	Pagewise	Pagewise
+	Sends the selected text to the AI provider set up in Preferences	選択したテキストを環境設定で設定した AI プロバイダーに送信します
+	Organize	整理
+	Publish	公開
+	Open, organize and publish your PDFs.	PDF を開き、整理し、公開する。
+	Drop a PDF here, or	ここに PDF をドロップ、または
+	Open file…	ファイルを開く…

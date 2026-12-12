@@ -142,6 +142,9 @@ pub(super) fn paint_sign_tab(ui: &egui::Ui, painter: &egui::Painter, tab: &SignT
     }
 }
 
+/// The page viewer's viewport-edge fade: shorter and lighter than egui's 20 pt at half strength.
+pub(super) const PAGE_FADE: egui::style::ScrollFadeStyle = egui::style::ScrollFadeStyle { strength: 0.22, size: 12.0 };
+
 // Keep the viewer's scroll identity tied to the document instead of its parent UI. Without
 // `fades` (Show Page Edge Shadows off) the viewport-edge gradients are off for this area only.
 pub(super) fn page_scroll<R>(
@@ -151,12 +154,12 @@ pub(super) fn page_scroll<R>(
     fades: bool,
     draw: impl FnOnce(&mut egui::Ui, egui::Rect) -> R,
 ) -> egui::scroll_area::ScrollAreaOutput<R> {
-    let strength = ui.spacing().scroll.fade.strength;
-    if !fades {
-        ui.spacing_mut().scroll.fade.strength = 0.0;
-    }
+    let style = ui.spacing().scroll.fade;
+    // A hint that the pages go on, not a wash over them: the fade is drawn over the page itself,
+    // so it stays short and light enough that the page's own colours still read at the edge.
+    ui.spacing_mut().scroll.fade = if fades { PAGE_FADE } else { egui::style::ScrollFadeStyle { strength: 0.0, ..style } };
     let out = ui.scope_builder(egui::UiBuilder::new().scope_id(id), |ui| scroll.show_viewport(ui, draw)).inner;
-    ui.spacing_mut().scroll.fade.strength = strength;
+    ui.spacing_mut().scroll.fade = style;
     out
 }
 
@@ -231,7 +234,7 @@ pub(super) fn run_button(app: &mut PdfCraftApp, index: usize, name: &str, action
         }
         B::Alert(m) => app.notify(m),
         B::Submit(url) => app.notify_fmt(
-            "{name} submits the form to {url}; PSG PDF doesn't send form data. Save the document to keep your entries.",
+            "{name} submits the form to {url}; Pagewise doesn't send form data. Save the document to keep your entries.",
             &[("name", name), ("url", &url)],
         ),
         B::ImportIcon => app.choose_field_image(name),

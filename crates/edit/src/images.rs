@@ -311,7 +311,8 @@ pub fn page_images(doc: &Document, page: usize) -> Result<Vec<PageImage>, EditEr
                         for (n, v) in b.iter_mut().zip(a) {
                             *n = v.as_f64()?;
                         }
-                        Some(b)
+                        // Any two opposite corners name the box (ISO 32000-2 §7.9.5).
+                        Some([b[0].min(b[2]), b[1].min(b[3]), b[0].max(b[2]), b[1].max(b[3])])
                     })
                 }) else {
                     continue;
@@ -1634,7 +1635,7 @@ fn remove_image_crop(doc: &mut Document, p: &pdfcraft_model::Page, all: &[Conten
     if crops_there.is_empty() {
         // A crop in a scope that closes past a stream not read whole may clip what that stream draws.
         return Err(EditError::Invalid(if crops(ops.len())?.is_empty() {
-            "the image has no PSG PDF crop to remove".into()
+            "the image has no Pagewise crop to remove".into()
         } else {
             "the image's crop may also clip what a content stream that is damaged or can't be decoded draws, so it isn't removed".into()
         }));

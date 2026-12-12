@@ -8,6 +8,8 @@ fn harness() -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("form.pdf", None, include_bytes!("../data/form.pdf").to_vec()).unwrap();
         app.set_option("left", "closed").unwrap();
         // The whole 300×400 pt page on screen.
@@ -22,6 +24,8 @@ fn harness_with_bytes(name: &'static str, bytes: Vec<u8>) -> Harness<'static, Pd
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes(name, None, bytes).unwrap();
         app.set_option("zoom", "150").unwrap();
         app
@@ -316,6 +320,8 @@ fn check_box_harness() -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("agree.pdf", None, bytes).unwrap();
         app.set_option("left", "closed").unwrap();
         app.set_option("zoom", "150").unwrap();
@@ -749,6 +755,8 @@ fn lithuanian_calendar_localizes_months_and_weekdays_without_changing_field_valu
 fn saved_value(path: &std::path::Path, name: &str) -> Vec<String> {
     let mut app = PdfCraftApp::new();
     app.set_option("language", "en").unwrap();
+    // These tests were laid out with the quick tools bar in the page margin.
+    app.set_option("hotbar-layout", "vertical").unwrap();
     app.open_bytes("saved.pdf", None, std::fs::read(path).unwrap()).unwrap();
     app.session.get(app.views[0].id).unwrap().form.iter().find(|f| f.name == name).unwrap().value.clone()
 }
@@ -827,6 +835,8 @@ fn tabbing_back_to_the_same_field_then_saving_keeps_the_committed_value() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
+            // These tests were laid out with the quick tools bar in the page margin.
+            app.set_option("hotbar-layout", "vertical").unwrap();
             app.open_bytes("tab.pdf", None, bytes).unwrap();
             app.set_option("left", "closed").unwrap();
             app.set_option("zoom", "150").unwrap();
@@ -978,6 +988,8 @@ fn pressing_another_text_field_validates_the_refused_value_once() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("order.pdf", None, validated_form_with_note()).unwrap();
         app.set_option("left", "closed").unwrap();
         app.set_option("zoom", "150").unwrap();
@@ -1063,6 +1075,8 @@ fn buttons_over_text_show_the_pointing_hand_not_the_i_beam() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("sheet.pdf", None, fields_over_text()).unwrap();
         app.set_option("left", "closed").unwrap();
         app.set_option("zoom", "150").unwrap();
@@ -1113,6 +1127,8 @@ fn a_rejected_value_keeps_the_typing_and_stops_the_save() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("order.pdf", None, validated_form()).unwrap();
         app.set_option("left", "closed").unwrap();
         app.set_option("zoom", "150").unwrap();
@@ -1169,6 +1185,8 @@ fn refused_value_stops_save(commit_key: egui::Key, case: &str) {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("order.pdf", None, validated_form()).unwrap();
         app.set_option("left", "closed").unwrap();
         app.set_option("zoom", "150").unwrap();
@@ -1370,6 +1388,8 @@ fn the_fields_panel_lists_a_field_on_a_missing_page_as_unplaced() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("orphan.pdf", None, bytes).unwrap();
         app.set_option("panel", "fields").unwrap();
         app
@@ -1392,6 +1412,8 @@ fn list_box_clicks_select_directly_and_ctrl_click_toggles_multi() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("lists.pdf", None, bytes).unwrap();
         app.set_option("left", "closed").unwrap();
         app.set_option("zoom", "100").unwrap();
@@ -1471,6 +1493,8 @@ fn a_list_box_click_picks_one_of_two_options_with_the_same_export_value() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("dup.pdf", None, bytes).unwrap();
         app.set_option("left", "closed").unwrap();
         app.set_option("zoom", "100").unwrap();
@@ -1524,6 +1548,8 @@ fn a_click_in_a_twin_list_box_with_options_in_another_order_picks_the_row_clicke
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("twins.pdf", None, bytes).unwrap();
         app.set_option("left", "closed").unwrap();
         app.set_option("zoom", "100").unwrap();
@@ -1569,6 +1595,8 @@ fn a_single_select_list_box_given_two_values_shows_and_takes_one() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("pair.pdf", None, bytes).unwrap();
         app.set_option("left", "closed").unwrap();
         app.set_option("zoom", "100").unwrap();
@@ -1606,6 +1634,8 @@ fn auto_size_harness() -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("auto.pdf", None, auto_size_form()).unwrap();
         app.set_option("left", "closed").unwrap();
         app.set_option("zoom", "150").unwrap();
@@ -1679,6 +1709,8 @@ fn the_field_editor_sizes_auto_size_text_as_the_page_does() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("tall.pdf", None, tall_auto_size_form()).unwrap();
         app
     });
@@ -1809,6 +1841,8 @@ fn a_form_button_opens_only_a_real_pdf_and_returns_to_the_tab_it_opened() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("form.pdf", None, guide_fixture()).unwrap();
         // Another document named like the attachment, its bytes the attachment's and an update.
         app.open_bytes("inner.pdf", None, format!("{GUIDE_INNER}\n% updated later\n").into_bytes()).unwrap();
@@ -1847,6 +1881,8 @@ fn a_form_button_opens_its_attached_instructions_in_a_new_tab() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("form.pdf", None, guide_fixture()).unwrap();
         app
     });
@@ -1897,6 +1933,8 @@ fn combo_harness() -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("combo.pdf", None, combo_form()).unwrap();
         app.set_option("left", "closed").unwrap();
         app.set_option("zoom", "150").unwrap();
@@ -1961,6 +1999,8 @@ fn a_turned_editable_combo_box_places_the_caret_along_its_turned_text() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("turned-combo.pdf", None, pdf.clone()).unwrap();
         app.set_option("left", "closed").unwrap();
         app.set_option("zoom", "150").unwrap();
@@ -2066,6 +2106,8 @@ fn shared_state_radios() -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("radios.pdf", None, bytes).unwrap();
         app.set_option("left", "closed").unwrap();
         app.set_option("zoom", "150").unwrap();
@@ -2128,6 +2170,8 @@ fn a_read_only_radio_button_is_focused_but_not_selected() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("radios.pdf", None, bytes).unwrap();
         app.set_option("left", "closed").unwrap();
         app.set_option("zoom", "150").unwrap();
@@ -2177,6 +2221,8 @@ fn check_box_kids() -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("kids.pdf", None, bytes).unwrap();
         app.set_option("left", "closed").unwrap();
         app.set_option("zoom", "150").unwrap();
@@ -2232,6 +2278,8 @@ fn list_box(objects: &[&str], name: &str) -> (Harness<'static, PdfCraftApp>, egu
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("list.pdf", None, bytes).unwrap();
         app.set_option("left", "closed").unwrap();
         app.set_option("zoom", "100").unwrap();
@@ -2619,4 +2667,102 @@ fn a_pointer_resting_on_a_list_the_keys_scroll_keeps_the_highlight_on_the_keys()
     h.key_press(egui::Key::Enter);
     h.run_steps(3);
     assert_eq!(value(&h, "country"), ["2900"], "the item End went to, not the one under the pointer");
+}
+/// An original synthetic AcroForm with two consecutive, unrestricted text fields.
+fn text_fields_harness() -> Harness<'static, PdfCraftApp> {
+    harness_with_bytes(
+        "text-fields.pdf",
+        pdf_from_objects(&[
+            "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R 5 0 R] /DA (/Helv 12 Tf 0 g) /DR << /Font << /Helv 6 0 R >> >> >> >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 300 400] >>",
+            "<< /Type /Page /Parent 2 0 R /Annots [4 0 R 5 0 R] >>",
+            "<< /Type /Annot /Subtype /Widget /FT /Tx /T (first) /Rect [20 250 180 275] /P 3 0 R /F 4 >>",
+            "<< /Type /Annot /Subtype /Widget /FT /Tx /T (last) /Rect [20 200 180 225] /P 3 0 R /F 4 >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        ]),
+    )
+}
+
+/// #8953: committing one text editor must leave the next field able to receive text.
+#[test]
+fn consecutive_text_fields_keep_keyboard_focus_and_saved_values() {
+    for tab in [false, true] {
+        let mut h = text_fields_harness();
+        click_field(&mut h, "first", 0);
+        h.event(egui::Event::Text("alpha".into()));
+        h.run_steps(2);
+        if tab {
+            h.key_press(egui::Key::Tab);
+            h.run_steps(4);
+        } else {
+            click_field(&mut h, "last", 0);
+        }
+        assert_eq!(focused(&h), Some(("last".into(), 0)), "Tab: {tab}");
+        assert!(
+            h.query_by(|node| node.is_focused() && node.label().as_deref() == Some("last")).is_some(),
+            "the second editor has keyboard focus; Tab: {tab}"
+        );
+        h.event(egui::Event::Text("beta".into()));
+        h.run_steps(2);
+        h.key_press(egui::Key::Enter);
+        h.run_steps(4);
+        assert_eq!(value(&h, "first"), ["alpha"], "Tab: {tab}");
+        assert_eq!(value(&h, "last"), ["beta"], "Tab: {tab}");
+        let app = h.state();
+        let bytes = app.session.save_bytes(app.views[0].id).unwrap();
+        let mut reopened = pdfcraft_engine::Session::new();
+        let id = reopened.open("saved.pdf", None, bytes, None).unwrap();
+        for (name, expected) in [("first", "alpha"), ("last", "beta")] {
+            assert_eq!(reopened.get(id).unwrap().form.iter().find(|field| field.name == name).unwrap().value, [expected], "Tab: {tab}");
+        }
+    }
+}
+
+/// Upstream #8953 follow-up: pressing the page background while a field is being typed in
+/// must keep what was typed, either committed or still in the open editor, and a save must keep it.
+#[test]
+fn clicking_the_background_while_typing_keeps_the_field_text() {
+    let mut h = text_fields_harness();
+    click_field(&mut h, "first", 0);
+    h.event(egui::Event::Text("alpha".into()));
+    h.run_steps(2);
+    let (area, pages) = {
+        let app = h.state();
+        (app.views[0].viewport_rect(), app.views[0].visible_page_rects())
+    };
+    let blank = [area.left_center() + egui::vec2(12.0, 0.0), area.right_center() - egui::vec2(12.0, 0.0)]
+        .into_iter()
+        .find(|p| pages.iter().all(|(_, rect)| !rect.contains(*p)))
+        .expect("a blank point beside the page");
+    click_at(&mut h, blank);
+    let saved = value(&h, "first");
+    let draft = h.state().views[0].forms.focus.as_ref().map(|f| (f.name.clone(), f.text.clone()));
+    assert!(
+        saved == ["alpha"] || draft == Some(("first".into(), "alpha".into())),
+        "clicking the background must preserve the dirty field: saved {saved:?}, draft {draft:?}"
+    );
+    if saved == ["alpha"] {
+        let app = h.state();
+        let bytes = app.session.save_bytes(app.views[0].id).unwrap();
+        let mut reopened = pdfcraft_engine::Session::new();
+        let id = reopened.open("saved.pdf", None, bytes, None).unwrap();
+        assert_eq!(reopened.get(id).unwrap().form.iter().find(|field| field.name == "first").unwrap().value, ["alpha"]);
+    }
+}
+
+#[test]
+fn enter_and_escape_close_the_form_editor_without_reopening_it() {
+    for key in [egui::Key::Enter, egui::Key::Escape] {
+        let mut h = check_box_harness();
+        click_field(&mut h, "first", 0);
+        h.event(egui::Event::Text("alpha".into()));
+        h.run_steps(2);
+        h.key_press(key);
+        h.run_steps(4);
+        assert!(focused(&h).is_none(), "{key:?}");
+        h.event(egui::Event::Text("ignored".into()));
+        h.run_steps(4);
+        assert!(focused(&h).is_none(), "{key:?}");
+        assert_eq!(value(&h, "first"), if key == egui::Key::Enter { vec!["alpha".to_string()] } else { vec![] });
+    }
 }

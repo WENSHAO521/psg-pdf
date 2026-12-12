@@ -1,4 +1,4 @@
-# PSG PDF's own interface strings in fr, appended to the craft-i18n catalog at build time
+# Pagewise's own interface strings in fr, appended to the craft-i18n catalog at build time
 # (crates/ui-egui/build.rs). Same format: context <TAB> English source <TAB> translation.
 # Written from the plain meaning of the English; no other product's translations were consulted.
 	1 line	1 ligne
@@ -29,7 +29,7 @@
 	Built-in	Intégré
 	Cancel re-read	Annuler la relecture
 	Cannot auto-update this installation type. Please download manually.	Ce type d'installation ne peut pas se mettre à jour automatiquement. Téléchargez la mise à jour manuellement.
-	Check for updates when PSG PDF starts	Rechercher des mises à jour au démarrage de PSG PDF
+	Check for updates when Pagewise starts	Rechercher des mises à jour au démarrage de Pagewise
 	Checking for updates…	Recherche de mises à jour…
 	Cleans up the scanned pictures in place: recognized text, comments and links on the pages stay as they are.	Nettoie les images numérisées sur place : le texte reconnu, les commentaires et les liens des pages restent tels quels.
 	Close menu	Fermer le menu
@@ -80,10 +80,10 @@
 	Installing update…	Installation de la mise à jour…
 	Invert middle-button drag	Inverser le glissement au bouton central
 	Join beta	Rejoindre la bêta
-	Join the beta channel? Betas can have unfinished features and bugs. PSG PDF then updates to every new beta, and to each stable release as soon as it is newer.	Rejoindre le canal bêta ? Les bêtas peuvent contenir des fonctions inachevées et des bogues. PSG PDF se met alors à jour vers chaque nouvelle bêta, et vers chaque version stable dès qu'elle est plus récente.
+	Join the beta channel? Betas can have unfinished features and bugs. Pagewise then updates to every new beta, and to each stable release as soon as it is newer.	Rejoindre le canal bêta ? Les bêtas peuvent contenir des fonctions inachevées et des bogues. Pagewise se met alors à jour vers chaque nouvelle bêta, et vers chaque version stable dès qu'elle est plus récente.
 	Layout & Sizing	Disposition et taille
 	Leave beta	Quitter la bêta
-	Leave the beta channel? PSG PDF keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version.	Quitter le canal bêta ? PSG PDF garde sa version actuelle et se remet à jour avec la première version stable plus récente. Il ne revient jamais à une version antérieure.
+	Leave the beta channel? Pagewise keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version.	Quitter le canal bêta ? Pagewise garde sa version actuelle et se remet à jour avec la première version stable plus récente. Il ne revient jamais à une version antérieure.
 	Level {n}	Niveau {n}
 	Lightens shadows along the edges of the scan, such as a book's gutter or a copier's dark border	Éclaircit les ombres le long des bords de la numérisation, comme le pli d’un livre ou la bordure sombre d’un copieur
 	Metadata stream {object} writes the namespace {namespace} with the prefix {written}, not {prefix}	Le flux de métadonnées {object} écrit l'espace de noms {namespace} avec le préfixe {written}, et non {prefix}
@@ -94,12 +94,12 @@
 	New bookmarks from text styles…	Nouveaux signets à partir des styles de texte…
 	No scanned pages were cleaned up.	Aucune page numérisée n’a été nettoyée.
 	No signature font can draw “{char}”. Use other letters, or draw or import your signature.	Aucune police de signature ne peut dessiner « {char} ». Utilisez d’autres lettres, ou dessinez ou importez votre signature.
-	Only web (http, https) and email addresses open, and PSG PDF asks first, as for other links.	Seules les adresses web (http, https) et e-mail s'ouvrent, et PSG PDF demande d'abord, comme pour les autres liens.
+	Only web (http, https) and email addresses open, and Pagewise asks first, as for other links.	Seules les adresses web (http, https) et e-mail s'ouvrent, et Pagewise demande d'abord, comme pour les autres liens.
 	Open web and email addresses written in the page text	Ouvrir les adresses web et e-mail écrites dans le texte de la page
 	Optimizing… reading page {d} of {t}	Optimisation… lecture de la page {d} sur {t}
 	Optimizing… reading the pages	Optimisation… lecture des pages
-	PSG PDF's checks found no problems for {level}. This is not a validator result.	Les vérifications de PSG PDF n'ont trouvé aucun problème pour {level}. Ce n'est pas le résultat d'un validateur.
-	PSG PDF's checks now find no problems for {level}. This is not a validator result. Save to keep the changes.	Les vérifications de PSG PDF ne trouvent plus de problème pour {level}. Ce n'est pas le résultat d'un validateur. Enregistrez pour conserver les modifications.
+	Pagewise's checks found no problems for {level}. This is not a validator result.	Les vérifications de Pagewise n'ont trouvé aucun problème pour {level}. Ce n'est pas le résultat d'un validateur.
+	Pagewise's checks now find no problems for {level}. This is not a validator result. Save to keep the changes.	Les vérifications de Pagewise ne trouvent plus de problème pour {level}. Ce n'est pas le résultat d'un validateur. Enregistrez pour conserver les modifications.
 	Page Properties	Propriétés de la page
 	Page Setup…	Mise en page…
 	Page properties…	Propriétés de la page…
@@ -108,7 +108,7 @@
 	Page {} has transparency but no device-independent blending colour space or PDF/A output intent	La page {} contient de la transparence mais ni espace colorimétrique de fusion indépendant du périphérique, ni intention de sortie PDF/A
 	Panning or auto-scrolling with the middle (wheel) button moves the page the other way.	Le déplacement ou le défilement automatique au bouton central (molette) fait bouger la page dans l’autre sens.
 	Paste bookmarks	Coller les signets
-	PSG PDF website	Site web de PSG PDF
+	Pagewise website	Site web de Pagewise
 	Panorama Scholarly Group website	Site web de Panorama Scholarly Group
 	Prepare grouped text	Préparer le texte groupé
 	Re-reading the page…	Relecture de la page…
@@ -157,7 +157,7 @@
 	The update is installed. Close {app} to finish; it restarts by itself.	La mise à jour est installée. Fermez {app} pour terminer ; l'application redémarre d'elle-même.
 	The update stopped unexpectedly.	La mise à jour s'est arrêtée de manière inattendue.
 	This document has no text to make bookmarks from.	Ce document ne contient aucun texte à partir duquel créer des signets.
-	This form has too many fields, or a field name too long, for PSG PDF to read them all. Any signature among the rest is not listed, so the document is treated as signed.	Ce formulaire a trop de champs, ou un nom de champ trop long, pour que PSG PDF les lise tous. Une signature parmi les autres ne serait pas listée ; le document est donc traité comme signé.
+	This form has too many fields, or a field name too long, for Pagewise to read them all. Any signature among the rest is not listed, so the document is treated as signed.	Ce formulaire a trop de champs, ou un nom de champ trop long, pour que Pagewise les lise tous. Une signature parmi les autres ne serait pas listée ; le document est donc traité comme signé.
 	This script is too long to edit here ({kib} KiB); its start is shown. It is kept as it is.	Ce script est trop long pour être modifié ici ({kib} Kio) ; son début est affiché. Il est conservé tel quel.
 	This signature carries certification permissions, but the document does not name it as its certification, so it is checked as an approval signature.	Cette signature porte des autorisations de certification, mais le document ne la désigne pas comme sa certification ; elle est donc vérifiée comme signature d'approbation.
 	Toolbar size	Taille de la barre d’outils
@@ -215,7 +215,7 @@
 	The provider's answer couldn't be read: {detail}	La réponse du fournisseur est illisible : {detail}
 	The provider's rate limit or quota was reached: {detail}	Limite de débit ou quota du fournisseur atteint : {detail}
 	The request stopped unexpectedly.	La requête s’est arrêtée de façon inattendue.
-	The system keychain isn't available, so the key is kept only until PSG PDF quits.	Le trousseau du système n’est pas disponible : la clé n’est conservée que jusqu’à la fermeture de PSG PDF.
+	The system keychain isn't available, so the key is kept only until Pagewise quits.	Le trousseau du système n’est pas disponible : la clé n’est conservée que jusqu’à la fermeture de Pagewise.
 	The system keychain refused: {detail}	Le trousseau du système a refusé : {detail}
 	The text of this document is sent to {provider}.	Le texte de ce document est envoyé à {provider}.
 	This address isn't encrypted (http://): the key and the document cross the network as plain text.	Cette adresse n’est pas chiffrée (http://) : la clé et le document transitent en clair sur le réseau.
@@ -232,7 +232,7 @@
 	no key	aucune clé
 	tokens (0: the provider's default)	jetons (0 : valeur par défaut du fournisseur)
 	Use the AI service you choose, with your own API key: OpenAI, Anthropic Claude, Google Gemini, Azure OpenAI, DeepSeek, Qwen, a model on your own computer through Ollama, or any OpenAI-compatible service.	Utilisez le service d’IA de votre choix avec votre propre clé d’API : OpenAI, Anthropic Claude, Google Gemini, Azure OpenAI, DeepSeek, Qwen, un modèle sur votre ordinateur via Ollama, ou tout service compatible OpenAI.
-	Off until you add a provider. Use your own API key with any AI service; the key is kept in your system's keychain, never in PSG PDF's settings. Only the document you ask about is sent, and only when you ask.	Désactivé tant qu’aucun fournisseur n’est ajouté. Utilisez votre propre clé d’API avec n’importe quel service d’IA ; la clé est conservée dans le trousseau de votre système, jamais dans les réglages de PSG PDF. Seul le document sur lequel vous posez une question est envoyé, et seulement à ce moment-là.
+	Off until you add a provider. Use your own API key with any AI service; the key is kept in your system's keychain, never in Pagewise's settings. Only the document you ask about is sent, and only when you ask.	Désactivé tant qu’aucun fournisseur n’est ajouté. Utilisez votre propre clé d’API avec n’importe quel service d’IA ; la clé est conservée dans le trousseau de votre système, jamais dans les réglages de Pagewise. Seul le document sur lequel vous posez une question est envoyé, et seulement à ce moment-là.
 	OpenAI-compatible	Compatible OpenAI
 
 # Outlined PDF export
@@ -266,3 +266,21 @@
 	Turn off so that only Ctrl+L (⌘L on macOS) leaves full screen, as for a kiosk display.	Désactivez pour que seul Ctrl+L (⌘L sur macOS) quitte le plein écran, comme pour une borne d’affichage.
 	Turn off to keep the page display, such as continuous scrolling, in full screen.	Désactivez pour garder l’affichage des pages, par exemple le défilement continu, en plein écran.
 	locked field	champ verrouillé
+	Close the translation	Fermer la traduction
+	Include the original text	Inclure le texte original
+	Reading the pages…	Lecture des pages…
+	Save as Markdown…	Enregistrer en Markdown…
+	Save translation	Enregistrer la traduction
+	The AI assistant is still working on the last request.	L’assistant IA traite encore la demande précédente.
+	The answer stopped at the length limit on pages {pages}.	La réponse s’est arrêtée à la limite de longueur sur les pages {pages}.
+	This document is too long to translate at once. Choose Current page, or translate it in parts.	Ce document est trop long pour être traduit en une fois. Choisissez Page actuelle ou traduisez-le en plusieurs parties.
+	Translate the selection into {language}	Traduire la sélection en {language}
+	Translating: part {done} of {total}	Traduction : partie {done} sur {total}
+	Translation into {language} · {n} pages	Traduction en {language} · {n} pages
+	A Panorama Scholarly Group product	Un produit de Panorama Scholarly Group
+brand lockup	Pagewise	Pagewise
+	Sends the selected text to the AI provider set up in Preferences	Envoie le texte sélectionné au fournisseur d’IA configuré dans les Préférences
+	Publish	Publier
+	Open, organize and publish your PDFs.	Ouvrez, organisez et publiez vos PDF.
+	Drop a PDF here, or	Déposez un PDF ici, ou
+	Open file…	Ouvrir un fichier…

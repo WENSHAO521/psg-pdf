@@ -2022,8 +2022,8 @@ fn low_resolution_printing_prints_pictures_of_at_most_150_dpi() {
     let low = s.open("low.pdf", None, bytes.clone(), None).unwrap();
     let width = f64::from(s.get(low).unwrap().info.pages[0].width);
     let actual = print::Settings { pages: vec![0], layout: print::Layout::Size(print::SizeMode::Actual), ..Default::default() };
-    for raster in [None, Some(print::Raster { dpi: 600.0, grayscale: false })] {
-        let printed = s.print_pdf(low, &print::Settings { raster, ..actual.clone() }).unwrap();
+    for raster in [None, Some(print::Raster { dpi: 600.0, grayscale: false, colour: None })] {
+        let printed = s.print_pdf(low, &print::Settings { raster: raster.clone(), ..actual.clone() }).unwrap();
         let mut s2 = Session::new();
         let id2 = s2.open("print.pdf", None, Arc::new(printed.clone()), None).unwrap();
         assert!(page_texts(&s2, id2).iter().all(|t| t.trim().is_empty()), "{raster:?}: no text is left");
@@ -4182,8 +4182,8 @@ fn printing_applies_the_print_auto_state() {
     }
     // Hidden in the panel, View entry (no Print recommendation) leaves the preview too.
     assert!(printed_blue[1] * 4 < printed_blue[0] * 3, "the preview follows the panel: {printed_blue:?} blue");
-    for raster in [None, Some(print::Raster { dpi: 72.0, grayscale: false })] {
-        let bytes = Arc::new(s.print_pdf(id, &print::Settings { pages: vec![0], raster, ..Default::default() }).unwrap());
+    for raster in [None, Some(print::Raster { dpi: 72.0, grayscale: false, colour: None })] {
+        let bytes = Arc::new(s.print_pdf(id, &print::Settings { pages: vec![0], raster: raster.clone(), ..Default::default() }).unwrap());
         let mut out = Session::new();
         let printed = out.open("print.pdf", None, bytes.clone(), None).unwrap();
         let (red, green, blue) = colours(&render_page(&out, printed));
@@ -6087,7 +6087,7 @@ fn assert_signature_artwork_survives_trust(mut cos: pdfcraft_cos::Document, expe
     }
     let mut settings = print::Settings { pages: vec![0], paper: (200.0, 200.0), ..Default::default() };
     let original_vector_print = printed_pixels(session.print_pdf(id, &settings).unwrap());
-    settings.raster = Some(print::Raster { dpi: 72.0, grayscale: false });
+    settings.raster = Some(print::Raster { dpi: 72.0, grayscale: false, colour: None });
     let original_raster_print = printed_pixels(session.print_pdf(id, &settings).unwrap());
     session.set_trusted_certificates(vec![anchor.clone()]);
     let doc = session.get(id).unwrap();
@@ -6452,7 +6452,7 @@ fn named_layer_states_reach_exports_and_both_print_modes() {
     assert!(text.contains("Signature valid") && !text.contains("Not Verified"), "{text:?}");
     let mut settings = print::Settings { pages: vec![0], paper: (400.0, 300.0), ..Default::default() };
     let (_, _, vector) = printed_pixels(s.print_pdf(id, &settings).unwrap());
-    settings.raster = Some(print::Raster { dpi: 72.0, grayscale: false });
+    settings.raster = Some(print::Raster { dpi: 72.0, grayscale: false, colour: None });
     let (_, _, raster) = printed_pixels(s.print_pdf(id, &settings).unwrap());
     for (mode, pixels) in [("vector", &vector), ("raster", &raster)] {
         assert!(pixels_near(pixels, VALID_GREEN) > 500, "{mode} print draws the valid state");
@@ -8569,6 +8569,8 @@ fn an_xfa_form_without_a_template_opens_with_its_placeholder_and_a_warning() {
     assert!(doc.info.warnings.iter().any(|w| w.contains("could not be laid out") && w.contains("no template")), "{:?}", doc.info.warnings);
 }
 
+/// A dynamic form opens laid out with the values its datasets hold, and with the rows its data
+/// adds to a repeating table row.
 #[test]
 fn dynamic_xfa_forms_open_with_the_values_and_rows_of_their_data() {
     let data = "<form><head><familyName>Kaur</familyName><born>2001-02-03</born><answer>Y</answer></head><table><row><what0>a</what0></row><row><what0>b</what0></row><row><what0>c</what0></row></table></form>";
@@ -8582,6 +8584,29 @@ fn dynamic_xfa_forms_open_with_the_values_and_rows_of_their_data() {
     assert_eq!(value("answer"), vec!["Y".to_string()]);
     assert_eq!(value("what0_3"), vec!["c".to_string()], "three rows from the data: {:?}", doc.form.iter().map(|f| &f.name).collect::<Vec<_>>());
     assert!(!doc.dirty);
+}
+
+/// A dynamic form a viewer saved with its pages drawn holds only its signature box, so it opened as
+/// a picture with nothing to fill in. When its configuration says it must be rendered dynamically
+/// it is laid out from its template on opening, and its text field can be filled; once signed, it
+/// opens as saved, its pages and signature untouched.
+#[test]
+fn a_form_saved_with_its_pages_that_requires_dynamic_rendering_is_laid_out_unless_signed() {
+    let mut s = Session::new().with_clock(|| 1_700_000_000);
+    let unsigned = Arc::new(pdfcraft_xfa::fixtures::saved_with_pages_shell("required", false));
+    let id = s.open("saved.pdf", None, unsigned, None).expect("opens");
+    let doc = s.get(id).unwrap();
+    assert_eq!(doc.info.xfa, Some(pdfcraft_render::Xfa::Dynamic));
+    assert!(doc.xfa.is_some(), "laid out from the template");
+    let name = doc.form.iter().find(|f| f.name.contains("name")).map(|f| f.name.clone()).expect("the template's text field");
+    s.apply(id, Edit::SetFieldValue { name: name.clone(), value: FieldValue::Text("Ada".into()) }).expect("fills");
+    assert_eq!(s.get(id).unwrap().form.iter().find(|f| f.name == name).map(|f| f.value.clone()), Some(vec!["Ada".to_string()]));
+    let signed = Arc::new(pdfcraft_xfa::fixtures::saved_with_pages_shell("required", true));
+    let id = s.open("signed.pdf", None, signed.clone(), None).expect("opens");
+    let doc = s.get(id).unwrap();
+    assert_eq!(doc.info.xfa, Some(pdfcraft_render::Xfa::Static), "signed: as saved");
+    assert!(doc.xfa.is_none(), "nothing was laid out");
+    assert_eq!(doc.bytes[..], signed[..], "no revision was appended on open");
 }
 
 /// #3180: an XFA form with no fields whose configuration says `dynamicRender` is `forbidden` is a
@@ -11562,7 +11587,7 @@ fn printing_as_image_sends_pictures_instead_of_pages() {
     let settings = print::Settings {
         pages: vec![1, 2, 1],
         layout: print::Layout::Size(print::SizeMode::Actual),
-        raster: Some(print::Raster { dpi: 100.0, grayscale: false }),
+        raster: Some(print::Raster { dpi: 100.0, grayscale: false, colour: None }),
         ..Default::default()
     };
     let bytes = s.print_pdf(id, &settings).unwrap();
@@ -11584,13 +11609,52 @@ fn printing_as_image_sends_pictures_instead_of_pages() {
     assert!((w as f64 - page_size.0 * 100.0 / 72.0).abs() <= 1.0, "{w} px for {} pt", page_size.0);
     assert!(images.iter().all(|d| d.name(b"ColorSpace") == Some(b"DeviceRGB")), "{images:?}");
     // Grayscale renders the pictures grey (the printer is not merely asked for monochrome).
-    let grey = s.print_pdf(id, &print::Settings { raster: Some(print::Raster { dpi: 72.0, grayscale: true }), ..settings.clone() }).unwrap();
+    let grey =
+        s.print_pdf(id, &print::Settings { raster: Some(print::Raster { dpi: 72.0, grayscale: true, colour: None }), ..settings.clone() }).unwrap();
     let mut s3 = Session::new();
     let id3 = s3.open("grey.pdf", None, Arc::new(grey), None).unwrap();
     let mut ex = crate::export::Exporter::new(s3.get(id3).unwrap());
     let png = ex.png(0, 36.0).unwrap();
     let img = image::load_from_memory(&png).unwrap().to_rgba8();
     assert!(img.pixels().all(|p| p[0] == p[1] && p[1] == p[2]), "every pixel grey");
+}
+
+/// #6269: with app-managed colour the printed pictures carry the printer profile's values, not
+/// sRGB's: a pure green page converted into a wider-gamut RGB profile gains red; without it the
+/// pictures stay sRGB.
+#[test]
+fn app_managed_colour_converts_the_printed_pictures() {
+    let pdf = pdfcraft_testkit::Pdf::new()
+        .obj("<< /Type /Catalog /Pages 2 0 R >>")
+        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+        .obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R >>")
+        .stream("", "0 1 0 rg 0 0 100 100 re f")
+        .build();
+    let mut s = Session::new();
+    let id = s.open("green.pdf", None, Arc::new(pdf), None).unwrap();
+    let wide = craft_cms::Builtin::AdobeRgbCompat.profile().to_bytes();
+    let colour = print::colour::ManagedColour {
+        profile: print::colour::PrinterProfile::from_bytes(&wide).unwrap(),
+        intent: print::colour::Intent::RelativeColorimetric,
+        black_point: true,
+    };
+    let middle = |colour: Option<print::colour::ManagedColour>| {
+        let settings = print::Settings {
+            pages: vec![0],
+            layout: print::Layout::Size(print::SizeMode::Actual),
+            raster: Some(print::Raster { dpi: 72.0, grayscale: false, colour }),
+            ..Default::default()
+        };
+        let mut out = Session::new();
+        let printed = out.open("print.pdf", None, Arc::new(s.print_pdf(id, &settings).unwrap()), None).unwrap();
+        let png = crate::export::Exporter::new(out.get(printed).unwrap()).png(0, 72.0).unwrap();
+        let img = image::load_from_memory(&png).unwrap().to_rgba8();
+        img.get_pixel(img.width() / 2, img.height() / 2).0
+    };
+    let srgb = middle(None);
+    assert!(srgb[0] < 10 && srgb[1] > 245, "sRGB green: {srgb:?}");
+    let converted = middle(Some(colour));
+    assert!(converted[0] > 100 && converted[1] > 240, "the profile's values for sRGB green: {converted:?}");
 }
 
 /// A one-page PDF: a JPEG logo (DCTDecode) at the top and a big text title below it.
@@ -13361,7 +13425,7 @@ fn buttons_and_combs_left_to_the_viewer_are_displayed() {
     }
     assert_eq!(count(&shown, (95, 84, 97, 106), &blue), 0, "no line inside a cell");
     // Print as Image: the page as a picture, at 72 dpi so it is the size of the page here.
-    let raster = pdfcraft_print::Raster { dpi: 72.0, grayscale: false };
+    let raster = pdfcraft_print::Raster { dpi: 72.0, grayscale: false, colour: None };
     let pictures = crate::print_raster::rasterize(s.get(id).unwrap(), &[0], &raster, pdfcraft_print::Content::Document).unwrap();
     let printed = render(Arc::new(pictures));
     assert!(count(&printed, (24, 154, 56, 186), &red) > 60, "the check box prints");
@@ -13531,7 +13595,7 @@ fn need_appearances_buttons_are_displayed_from_their_captions() {
     let mut s = Session::new();
     let id = s.open("form.pdf", None, Arc::new(pdf(true)), None).unwrap();
     let shown = render(s.get(id).unwrap().display.clone());
-    let raster = pdfcraft_print::Raster { dpi: 72.0, grayscale: false };
+    let raster = pdfcraft_print::Raster { dpi: 72.0, grayscale: false, colour: None };
     let pictures = crate::print_raster::rasterize(s.get(id).unwrap(), &[0], &raster, pdfcraft_print::Content::Document).unwrap();
     let printed = render(Arc::new(pictures));
     for (page, how) in [(&shown, "shown"), (&printed, "printed")] {
@@ -13643,6 +13707,44 @@ fn repeated_backdrop_artwork_survives_background_undo_redo_and_both_save_modes()
     black(&s, rewritten);
     s.apply(rewritten, Edit::RemoveMarks { kind: MarkKind::Background }).unwrap();
     black(&s, rewritten);
+}
+
+/// A form saved with its pages whose signature box sits deeper than the 32 nested fields looked
+/// through counts as signed, as the xfa crate counts it, so it is left as saved rather than laid
+/// out again over a signature that may be there; nested less deep, unsigned, it is laid out.
+#[test]
+fn a_saved_form_too_deep_to_read_through_is_left_as_saved() {
+    let xfa = |depth: usize| {
+        let mut s = Session::new();
+        let id = s.open("deep.pdf", None, Arc::new(pdfcraft_xfa::fixtures::deep_saved_with_pages_shell(depth)), None).expect("opens");
+        s.get(id).unwrap().info.xfa
+    };
+    assert_eq!(xfa(5), Some(pdfcraft_render::Xfa::Dynamic), "nested, unsigned: laid out");
+    assert_eq!(xfa(40), Some(pdfcraft_render::Xfa::Static), "too deep to tell: left as saved");
+}
+
+/// The renderer's inspection and the xfa crate each decide whether a form saved with its pages
+/// is laid out again from its template, each walking the field tree for a signature in its own
+/// way (the renderer reads the file through lopdf, the xfa crate through cos). They agree on every
+/// such form: required or not, signed or not, and a signature box nested from shallow to past
+/// the depth either looks through.
+#[test]
+fn the_renderer_and_the_xfa_crate_agree_on_which_saved_forms_are_laid_out() {
+    let mut forms: Vec<(String, Vec<u8>)> = Vec::new();
+    for render in ["required", "forbidden", ""] {
+        for signed in [false, true] {
+            forms.push((format!("{render:?}, signed {signed}"), pdfcraft_xfa::fixtures::saved_with_pages_shell(render, signed)));
+        }
+    }
+    for depth in [1, 5, 30, 31, 32, 33, 34, 40] {
+        forms.push((format!("nested {depth} deep"), pdfcraft_xfa::fixtures::deep_saved_with_pages_shell(depth)));
+    }
+    for (what, bytes) in forms {
+        let bytes = Arc::new(bytes);
+        let info = pdfcraft_render::inspect(bytes.clone(), None).expect("inspects");
+        let cos = pdfcraft_cos::Document::open(bytes).expect("opens");
+        assert_eq!(info.xfa == Some(pdfcraft_render::Xfa::Dynamic), pdfcraft_xfa::is_dynamic(&cos), "{what}");
+    }
 }
 
 /// A page still exists after its only master widget is hidden: its master nodes stay in the

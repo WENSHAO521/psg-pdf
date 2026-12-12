@@ -1,6 +1,6 @@
 [package]
 name = "psg-pdf"
-description = "PSG PDF desktop app (Panorama Scholarly Group), built on the PdfCraft engine"
+description = "Pagewise (formerly PSG PDF) desktop app (Panorama Scholarly Group), built on the PdfCraft engine"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -30,10 +30,22 @@ fn harness(setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, P
     harness_with_bytes(TEXT_FIXTURE.to_vec(), setup)
 }
 
+/// [`harness`] 44 pt taller: the page area it had before the status bar took that much at the
+/// window's foot, so drags near the bottom of the fit-width page still reach it.
+fn tall_harness(setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, PdfCraftApp> {
+    sized_harness(TEXT_FIXTURE.to_vec(), 944.0, setup)
+}
+
 fn harness_with_bytes(bytes: Vec<u8>, setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, PdfCraftApp> {
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
+    sized_harness(bytes, 900.0, setup)
+}
+
+fn sized_harness(bytes: Vec<u8>, height: f32, setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, PdfCraftApp> {
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, height)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("text.pdf", None, bytes).expect("opens");
         app.set_option("left", "closed").unwrap();
         app.set_option("author", "Tester").unwrap();
@@ -170,6 +182,8 @@ fn double_click_a_cards_text(selected: bool) {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("text.pdf", None, TEXT_FIXTURE.to_vec()).expect("opens");
         app.set_option("left", "closed").unwrap();
         app.set_option("panel", "comments").unwrap();
@@ -250,7 +264,7 @@ fn the_quick_bar_colour_changes_the_selected_arrow() {
     use pdfcraft_ui_egui::comments::CommentTool;
 
     // Arrows are saved as Line annotations; the Arrow tool's colour must still reach them.
-    let mut h = harness(|app| app.set_option("quick", "arrow").unwrap());
+    let mut h = tall_harness(|app| app.set_option("quick", "arrow").unwrap());
     drag_pt(&mut h, (20.0, 20.0), (120.0, 30.0));
     assert_eq!(comments(&h)[0].subtype, "Line");
     assert_eq!(h.state().quick_tool, QuickTool::Comment(CommentTool::Arrow), "the arrow tool is still active");
@@ -684,7 +698,7 @@ fn selection_note_posts_highlight_and_hovers_author_and_comment() {
 
 #[test]
 fn shapes_and_ink_are_drawn_by_dragging() {
-    let mut h = harness(|app| app.set_option("quick", "square").unwrap());
+    let mut h = tall_harness(|app| app.set_option("quick", "square").unwrap());
     drag_pt(&mut h, (40.0, 100.0), (140.0, 40.0));
     h.state_mut().set_option("quick", "ink").unwrap();
     drag_pt(&mut h, (160.0, 100.0), (260.0, 40.0));
@@ -1012,7 +1026,7 @@ fn a_dragged_text_box_wraps_inside_its_border() {
 
 #[test]
 fn comments_are_selected_moved_and_deleted_with_the_select_tool() {
-    let mut h = harness(|app| app.set_option("quick", "square").unwrap());
+    let mut h = tall_harness(|app| app.set_option("quick", "square").unwrap());
     drag_pt(&mut h, (40.0, 100.0), (140.0, 40.0));
     h.state_mut().set_option("quick", "select").unwrap();
     // Click away, then on the rectangle's border area.
@@ -1188,7 +1202,7 @@ fn the_rubber_band_shows_the_closing_side_with_shift_held() {
 /// Shift they go where the pointer is.
 #[test]
 fn shift_holds_new_lines_and_sides_level_or_plumb() {
-    let mut h = harness(|app| app.set_option("quick", "line").unwrap());
+    let mut h = tall_harness(|app| app.set_option("quick", "line").unwrap());
     let shift = |h: &mut Harness<'static, PdfCraftApp>, on: bool| {
         h.event(egui::Event::ModifiersChanged(if on { egui::Modifiers::SHIFT } else { egui::Modifiers::NONE }));
         h.run_steps(1);
@@ -2867,6 +2881,8 @@ fn attachment_harness(setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("annexed.pdf", None, attachment_comment_fixture()).expect("opens");
         app.set_option("left", "closed").unwrap();
         setup(&mut app);
@@ -3051,6 +3067,8 @@ fn hovering_a_comment_shows_its_author_and_text() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("hover.pdf", None, pdf.into_bytes()).expect("opens");
         app.set_option("left", "closed").unwrap();
         // No Comments panel: the comment's text should only appear in the hover popup.
@@ -3082,6 +3100,8 @@ fn preference_hides_author_only_highlight_hover_previews() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("highlight_hover.pdf", None, pdf.into_bytes()).expect("opens");
         app.set_option("left", "closed").unwrap();
         app.set_option("panel", "none").unwrap();
@@ -3128,6 +3148,8 @@ fn markup_hover_harness(pdf: Vec<u8>, view_rotation: u16) -> Harness<'static, Pd
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("markup.pdf", None, pdf).expect("opens synthetic markup");
         app.set_option("left", "closed").unwrap();
         app.set_option("panel", "none").unwrap();
@@ -3993,6 +4015,8 @@ fn a_double_click_on_a_replace_text_opens_its_one_window() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_cc| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
+            // These tests were laid out with the quick tools bar in the page margin.
+            app.set_option("hotbar-layout", "vertical").unwrap();
             app.open_bytes("replace.pdf", None, pdf.clone()).expect("opens");
             app.set_option("left", "closed").unwrap();
             app
@@ -4028,6 +4052,8 @@ fn a_double_click_opens_a_notes_pop_up_which_drags_and_closes() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("text.pdf", None, TEXT_FIXTURE.to_vec()).expect("opens");
         app.set_option("left", "closed").unwrap();
         app.set_option("author", "Tester").unwrap();
@@ -4648,7 +4674,7 @@ fn hotbar_picker_searches_translated_tool_labels() {
     let mut h = harness(|app| {
         app.set_option("language", "fr").unwrap();
     });
-    // PSG PDF translates the hotbar's own labels too (i18n/psg/fr.tsv).
+    // Pagewise translates the hotbar's own labels too (i18n/psg/fr.tsv).
     h.get_by_label("Réglages de la barre rapide").click();
     h.run_steps(3);
     field(&h, "Rechercher dans tous les outils…").click();
@@ -4798,6 +4824,8 @@ fn hotbar_docked_in_compact_window_keeps_settings_button_visible() {
         let mut h = Harness::builder().with_size(egui::vec2(800.0, 480.0)).build_eframe(move |_cc| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
+            // These tests were laid out with the quick tools bar in the page margin.
+            app.set_option("hotbar-layout", "vertical").unwrap();
             app.open_bytes("text.pdf", None, TEXT_FIXTURE.to_vec()).expect("opens");
             app.set_option("left", "closed").unwrap();
             app.set_option("hotbar-side", side).unwrap();
@@ -4850,6 +4878,8 @@ fn hotbar_picker_in_narrow_viewport_fits_within_screen_width() {
     let mut h = Harness::builder().with_size(egui::vec2(270.0, 480.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("text.pdf", None, TEXT_FIXTURE.to_vec()).expect("opens");
         app
     });
@@ -4864,6 +4894,8 @@ fn hotbar_floating_picker_does_not_overlap_rendered_bar() {
     let mut h = Harness::builder().with_size(egui::vec2(1000.0, 600.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("text.pdf", None, TEXT_FIXTURE.to_vec()).expect("opens");
         app
     });
@@ -4986,7 +5018,7 @@ fn other_edit_composers_keep_trimming_trailing_whitespace() {
 /// Delete removes every selected comment as one undo step.
 #[test]
 fn ctrl_click_selects_several_comments_and_delete_removes_them_all() {
-    let mut h = harness(|app| app.set_option("quick", "square").unwrap());
+    let mut h = tall_harness(|app| app.set_option("quick", "square").unwrap());
     for (a, b) in [((20.0, 20.0), (60.0, 60.0)), ((100.0, 20.0), (140.0, 60.0)), ((180.0, 20.0), (220.0, 60.0))] {
         drag_pt(&mut h, a, b);
     }
@@ -5027,7 +5059,7 @@ fn ctrl_click_selects_several_comments_and_delete_removes_them_all() {
 /// grabbed one takes the handles and the one that had them stays selected.
 #[test]
 fn dragging_any_selected_comment_moves_the_whole_selection() {
-    let mut h = harness(|app| app.set_option("quick", "square").unwrap());
+    let mut h = tall_harness(|app| app.set_option("quick", "square").unwrap());
     for (a, b) in [((20.0, 20.0), (60.0, 60.0)), ((100.0, 20.0), (140.0, 60.0)), ((180.0, 20.0), (220.0, 60.0))] {
         drag_pt(&mut h, a, b);
     }

@@ -13,10 +13,11 @@ use serde_json::{Value, json};
 
 use crate::{Mode, PdfCraftApp};
 
-/// Default width of the Tools pane.
+/// Default width of the Tools pane: as narrow as Format text's widest row lets it be
+/// (`TOOLS_RANGE`), which is a little over the 240–260 pt the design brief suggests.
 pub const TOOLS_WIDTH: f32 = 272.0;
 /// Default width of the side panel.
-pub const SIDE_WIDTH: f32 = 330.0;
+pub const SIDE_WIDTH: f32 = 320.0;
 /// The Tools pane's own margins, left and right (14 pt each, and a pt of border), around what a panel lays out.
 const TOOLS_GUTTERS: f32 = 30.0;
 /// No narrower than Format text's widest row, so nothing in it is cut off.
@@ -328,6 +329,8 @@ pub fn command(app: &mut PdfCraftApp, reset: bool, params: &Value) -> Result<Val
 
 struct Content<'a> {
     app: &'a mut PdfCraftApp,
+    /// [`sheet_span`] this frame.
+    span: f32,
 }
 
 impl PaneContent<Pane> for Content<'_> {
@@ -340,6 +343,7 @@ impl PaneContent<Pane> for Content<'_> {
     }
 
     fn body(&mut self, ui: &mut egui::Ui, pane: &Pane) {
+        restore_dividers(ui);
         match pane {
             Pane::Tools => crate::panels::left_panel(self.app, ui),
             Pane::Side => {
@@ -350,11 +354,13 @@ impl PaneContent<Pane> for Content<'_> {
     }
 
     fn default_state(&self, pane: &Pane) -> PaneState {
-        state_of(&self.app.side_panels, *pane)
+        state_of(&self.app.side_panels, *pane, self.span)
     }
 
     fn size_range(&self, pane: &Pane) -> RangeInclusive<f32> {
-        pane.range()
+        // The host's panel includes the sheet's margin; the saved width is the sheet's.
+        let (range, span) = (pane.range(), self.span);
+        (*range.start() + span)..=(*range.end() + span)
     }
 
     fn movable(&self, _pane: &Pane) -> bool {
@@ -368,12 +374,12 @@ impl PaneContent<Pane> for Content<'_> {
 }
 
 /// Return the docked [`PaneState`] (edge and width) for `pane`.
-fn state_of(panels: &SidePanels, pane: Pane) -> PaneState {
+fn state_of(panels: &SidePanels, pane: Pane, span: f32) -> PaneState {
     let edge = match pane {
         Pane::Tools => panels.tools_edge(),
         Pane::Side => panels.rail_edge(),
     };
-    PaneState::docked(edge, panels.width(pane))
+    PaneState::docked(edge, panels.width(pane) + span)
 }
 
 /// The panes that show this frame, outermost first on a shared edge.
@@ -415,6 +421,87 @@ fn keep_resize_edges_off_scrollbars(ui: &mut egui::Ui, host: egui::Id, open: &[P
     }
 }
 
+/// The margin around a floating side panel, between it and the window's edge, the bars and the
+/// page area.
+pub(crate) const SHEET_MARGIN: i8 = 10;
+
+/// Whether the side panels float as sheets in a window this wide. A window narrower than
+/// `psg_brand::size::COMPACT_WIDTH` gives the margins back to the page: the panels dock flush, as
+/// they always did, so a small window keeps every point of its page area.
+pub(crate) fn panels_float(ctx: &egui::Context) -> bool {
+    ctx.content_rect().width() >= psg_brand::size::COMPACT_WIDTH
+}
+
+/// What a floating sheet adds to a panel's width, its margin and hairline on both sides.
+const FLOATING_SPAN: f32 = 2.0 * (SHEET_MARGIN as f32 + 1.0);
+
+/// What a sheet adds to a panel's width in this window ([`FLOATING_SPAN`] when panels float): the
+/// saved and reported widths are the sheet's content, so floating leaves every panel's content as
+/// wide as before.
+pub(crate) fn sheet_span(ctx: &egui::Context) -> f32 {
+    if panels_float(ctx) { FLOATING_SPAN } else { 0.0 }
+}
+
+/// The width the margins of the rail and the open panes take beside the document area while they
+/// float, whatever the window's width now: what floating adds to the chrome in a wide window and
+/// what docking them flush gives back in a narrow one. 0 when the document hides them
+/// (`HideWindowUI`), since nothing beside it is drawn then.
+pub(crate) fn floating_margins(app: &PdfCraftApp) -> f32 {
+    if app.hidden_interface().window_ui {
+        return 0.0;
+    }
+    let sheets = open_panes(app).len() + usize::from(app.active.is_some());
+    FLOATING_SPAN * sheets as f32
+}
+
+/// The frame of a side panel. In a window wide enough ([`panels_float`]), the Pagewise "paper"
+/// frame: a rounded sheet with a hairline and a soft shadow, floating on the desk with
+/// [`SHEET_MARGIN`] around it. Otherwise the plain docked panel.
+pub(crate) fn floating_sheet(ctx: &egui::Context, t: &crate::theme::Tokens) -> egui::Frame {
+    if !panels_float(ctx) {
+        return egui::Frame::NONE.fill(t.panel);
+    }
+    egui::Frame::NONE
+        .fill(t.panel)
+        // No outline: the sheet stands off the desk by its colour and shadow. The stroke keeps its
+        // width (in `FLOATING_SPAN`) so the layout doesn't move.
+        .stroke(egui::Stroke::new(1.0, egui::Color32::TRANSPARENT))
+        .corner_radius(egui::CornerRadius::same(psg_brand::radius::SHEET))
+        .outer_margin(egui::Margin::same(SHEET_MARGIN))
+        .shadow(egui::Shadow { offset: [0, 6], blur: 22, spread: 0, color: t.page_shadow.gamma_multiply(0.6) })
+}
+
+/// The corners of what a side panel paints over its sheet: the sheet's own radius while panels
+/// float, so the panel's fill never squares off the sheet's rounded corners; none when they dock.
+pub(crate) fn sheet_radius(ctx: &egui::Context) -> egui::CornerRadius {
+    if panels_float(ctx) { egui::CornerRadius::same(psg_brand::radius::SHEET) } else { egui::CornerRadius::ZERO }
+}
+
+/// Where [`show`] keeps the divider stroke it hides, for [`restore_dividers`].
+fn divider_key() -> egui::Id {
+    egui::Id::unique("pagewise-divider-stroke")
+}
+
+/// Puts back, inside a panel or the rail, the divider stroke [`show`] hid around them, so
+/// separators within a panel's own content still draw.
+pub(crate) fn restore_dividers(ui: &mut egui::Ui) {
+    if let Some(stroke) = ui.data(|d| d.get_temp::<egui::Stroke>(divider_key())) {
+        ui.style_mut().visuals.widgets.noninteractive.bg_stroke = stroke;
+    }
+}
+
+/// The Pagewise "paper" frame draws no hairlines between areas: egui's separator line at each
+/// bar's and panel's inner edge (and under a pane's header) is drawn in the parent's divider
+/// stroke, which this makes transparent, keeping its width so the layout is the same. Returns the
+/// stroke for the caller to put back once the bars and panels are drawn; inside them
+/// [`restore_dividers`] puts it back for their own separators.
+pub(crate) fn hide_dividers(ui: &mut egui::Ui) -> egui::Stroke {
+    let stroke = ui.style().visuals.widgets.noninteractive.bg_stroke;
+    ui.data_mut(|d| d.insert_temp(divider_key(), stroke));
+    ui.style_mut().visuals.widgets.noninteractive.bg_stroke.color = egui::Color32::TRANSPARENT;
+    stroke
+}
+
 /// Draws the rail and the open panes. Call after the top bars and before the central panel.
 pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     if let Some(panel) = app.right {
@@ -437,18 +524,19 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let panels = app.side_panels;
     // Columns: both panes may share the right edge, Tools outermost, as `open` lists them.
     let host = egui::Id::unique("pdfcraft-side-panels");
+    let span = sheet_span(ui.ctx());
     let output = PaneHost::new(host)
         .policy(SidePolicy::Columns)
         .f6(false)
         .labels(labels)
-        .frame(egui::Frame::NONE.fill(t.panel))
+        .frame(floating_sheet(ui.ctx(), &t))
         .body_margin(egui::Margin::ZERO)
-        .show(ui, &open, |pane| Some(state_of(&panels, *pane)), &mut Content { app });
+        .show(ui, &open, |pane| Some(state_of(&panels, *pane, span)), &mut Content { app, span });
 
     keep_resize_edges_off_scrollbars(ui, host, &open);
     for request in output.requests {
         match request {
-            PaneRequest::Resize(pane, width) => app.side_panels.set_width(pane, width),
+            PaneRequest::Resize(pane, width) => app.side_panels.set_width(pane, width - span),
             PaneRequest::Close(Pane::Tools) => app.left_open = false,
             PaneRequest::Close(Pane::Side) => app.choose_right_panel(None),
             _ => {}

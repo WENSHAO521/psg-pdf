@@ -39,13 +39,25 @@ fn fixture(n: usize) -> Vec<u8> {
 }
 
 fn harness(pages: usize, setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, PdfCraftApp> {
-    let mut builder = Harness::builder().with_size(egui::vec2(1400.0, 900.0));
+    sized_harness(pages, 900.0, setup)
+}
+
+/// [`harness`] 44 pt taller: the Pages panel's height before the status bar took that much at the
+/// window's foot, so its third thumbnail is wholly on screen.
+fn tall_harness(pages: usize, setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, PdfCraftApp> {
+    sized_harness(pages, 944.0, setup)
+}
+
+fn sized_harness(pages: usize, height: f32, setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, PdfCraftApp> {
+    let mut builder = Harness::builder().with_size(egui::vec2(1400.0, height));
     if std::env::var_os("PDFCRAFT_ORGANIZE_SNAPSHOT").is_some() {
         builder = builder.wgpu();
     }
     let mut h = builder.build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("doc.pdf", None, fixture(pages)).expect("fixture opens");
         setup(&mut app);
         app
@@ -864,6 +876,8 @@ fn session_harness(setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'s
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.reopen_last_session = true;
         setup(&mut app);
         app
@@ -980,6 +994,8 @@ fn opening_the_same_path_again_focuses_its_tab() {
 fn opening_a_missing_file_fails_and_tells_the_user() {
     let mut app = PdfCraftApp::new();
     app.set_option("language", "en").unwrap();
+    // These tests were laid out with the quick tools bar in the page margin.
+    app.set_option("hotbar-layout", "vertical").unwrap();
     let missing = std::env::temp_dir().join(format!("pdfcraft-no-such-file-{}.pdf", std::process::id()));
     assert_eq!(app.open_path(&missing.to_string_lossy()), OpenOutcome::Failed);
     assert!(app.views.is_empty());
@@ -1055,6 +1071,8 @@ fn save_prompt_stays_inside_the_screen_for_a_long_filename() {
     let mut h = Harness::builder().with_size(egui::vec2(1365.0, 719.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes(name, None, fixture(1)).expect("fixture opens");
         app.close_request = Some(CloseRequest::Tab(app.views[0].id));
         app
@@ -1093,6 +1111,8 @@ fn save_prompt_fits_the_smallest_window_whatever_the_name() {
         let mut h = Harness::builder().with_size(size).build_eframe(move |_cc| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
+            // These tests were laid out with the quick tools bar in the page margin.
+            app.set_option("hotbar-layout", "vertical").unwrap();
             app.open_bytes(&name, None, fixture(1)).expect("fixture opens");
             app.close_request = Some(CloseRequest::Tab(app.views[0].id));
             app
@@ -1262,6 +1282,8 @@ fn a_custom_property_whose_name_the_tools_refuse_is_listed_and_left_alone() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("doc.pdf", None, pdf.into_bytes()).expect("fixture opens");
         app.set_option("dialog", "custom").unwrap();
         app
@@ -1309,6 +1331,8 @@ fn a_custom_property_is_deleted_from_an_info_dictionary_in_the_trailer() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("doc.pdf", None, pdf.into_bytes()).expect("fixture opens");
         app.set_option("dialog", "custom").unwrap();
         app
@@ -1334,6 +1358,8 @@ fn add_stops_at_the_256_custom_properties_the_tab_lists() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
+            // These tests were laid out with the quick tools bar in the page margin.
+            app.set_option("hotbar-layout", "vertical").unwrap();
             app.open_bytes("doc.pdf", None, pdf.into_bytes()).expect("fixture opens");
             app.set_option("dialog", "custom").unwrap();
             app
@@ -1452,6 +1478,8 @@ fn combine_list_does_not_warn_that_a_split_file_collides_with_itself() {
 fn pasting_pages_into_their_own_document_keeps_field_names() {
     let mut app = PdfCraftApp::new();
     app.set_option("language", "en").unwrap();
+    // These tests were laid out with the quick tools bar in the page margin.
+    app.set_option("hotbar-layout", "vertical").unwrap();
     app.open_bytes("form.pdf", None, form_pdf("Text1")).unwrap();
     app.views[0].select_pages(&[0]);
     assert!(app.execute("page.copy"));
@@ -2421,6 +2449,8 @@ fn save_pages_writes_what_the_grid_shows() {
     assert!(!dirty(&h));
     let mut app = PdfCraftApp::new();
     app.set_option("language", "en").unwrap();
+    // These tests were laid out with the quick tools bar in the page margin.
+    app.set_option("hotbar-layout", "vertical").unwrap();
     app.open_bytes("saved.pdf", None, std::fs::read(&path).unwrap()).unwrap();
     assert_eq!(texts_of(&app, 0), ["Page 1", "Page 3"]);
 }
@@ -2521,7 +2551,7 @@ fn split_from_organize_grid_context_menu() {
 
 #[test]
 fn split_from_pages_panel_context_menu() {
-    let mut h = harness(4, |app| app.right = Some(pdfcraft_ui_egui::RightPanel::Pages));
+    let mut h = tall_harness(4, |app| app.right = Some(pdfcraft_ui_egui::RightPanel::Pages));
     let thumb = h.get_all_by_label("Page 3").max_by(|a, b| a.rect().left().total_cmp(&b.rect().left())).unwrap();
     thumb.click_button(egui::PointerButton::Secondary);
     h.run_steps(2);
@@ -2660,6 +2690,8 @@ fn asynchronous_launch_display(explicit: bool) {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.set_option("default-layout", "continuous").unwrap();
         app.open_bytes("other.pdf", None, fixture(2)).unwrap();
         app
@@ -2745,6 +2777,8 @@ fn a_startup_file_after_a_protected_one_keeps_its_password_prompt() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
+            // These tests were laid out with the quick tools bar in the page margin.
+            app.set_option("hotbar-layout", "vertical").unwrap();
             app.open_path(&first);
             app.open_path(&second);
             app
@@ -2788,6 +2822,8 @@ fn a_protected_file_named_twice_at_startup_asks_for_its_password_once() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_path(&first);
         app.open_path(&first);
         app.open_path(&second);
@@ -2822,6 +2858,8 @@ fn a_password_retry_finishes_before_the_next_protected_files_prompt() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_path(&first);
         app.open_path(&second);
         app
@@ -2857,6 +2895,8 @@ fn a_long_startup_list_behind_a_password_prompt_opens_every_file() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_path(&first);
         for path in &rest {
             app.open_path(path);
@@ -2884,6 +2924,8 @@ fn password_prompt_opens_and_security_tab_reports_the_details() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("secret.pdf", None, protected("pw", "owner", -1)).unwrap();
         app
     });
@@ -2910,10 +2952,13 @@ fn password_prompt_opens_and_security_tab_reports_the_details() {
 #[test]
 fn the_security_notice_wraps_beside_its_buttons_and_lines_up_with_them() {
     // Wide: one line. Narrower: wrapped. Narrowest: cut short (the full text is on hover).
-    for (width, wraps) in [(1700.0, false), (1250.0, true), (900.0, false)] {
+    // (In a window this wide the panels float with margins, 64 pt in all, so "narrower" is 1320.)
+    for (width, wraps) in [(1700.0, false), (1320.0, true), (900.0, false)] {
         let mut h = Harness::builder().with_size(egui::vec2(width, 800.0)).build_eframe(|_cc| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
+            // These tests were laid out with the quick tools bar in the page margin.
+            app.set_option("hotbar-layout", "vertical").unwrap();
             app.open_bytes("locked.pdf", None, protected("", "owner", 0b0100)).unwrap();
             app.set_option("panel", "bookmarks").unwrap();
             app
@@ -2940,6 +2985,8 @@ fn the_security_notice_unlocks_with_the_permissions_password() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("locked.pdf", None, protected("", "owner", 0b0100)).unwrap();
         app
     });
@@ -2973,6 +3020,8 @@ fn the_security_notice_can_be_turned_off_for_good() {
                 app.restore(s);
             }
             app.set_option("language", "en").unwrap();
+            // These tests were laid out with the quick tools bar in the page margin.
+            app.set_option("hotbar-layout", "vertical").unwrap();
             app.open_bytes("locked.pdf", None, protected("", "owner", 0b0100)).unwrap();
             app
         });
@@ -3023,6 +3072,8 @@ fn remove_security_asks_for_the_permissions_password_first() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("locked.pdf", None, protected("", "owner", 0b0100)).unwrap();
         app
     });
@@ -3052,6 +3103,8 @@ fn a_secured_form_shows_its_form_notice_and_its_security() {
     let mut h = Harness::builder().with_size(egui::vec2(1600.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("form.pdf", None, bytes).unwrap();
         app
     });
@@ -3067,6 +3120,8 @@ fn restricted_documents_show_a_notice_and_block_page_changes() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("locked.pdf", None, protected("", "owner", 0b0100)).unwrap(); // opens without a password
         app.set_option("organize", "on").unwrap();
         app
@@ -3098,6 +3153,8 @@ fn copying_out_of_a_document_honours_its_security() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
+            // These tests were laid out with the quick tools bar in the page margin.
+            app.set_option("hotbar-layout", "vertical").unwrap();
             app.system_clipboard = false;
             app.open_bytes("no-copy.pdf", None, protected("pw", "owner", -1 ^ 0b1_0000)).unwrap();
             app.submit_password(Some(password.into()));
@@ -3172,6 +3229,8 @@ fn copying_out_of_a_document_honours_its_security() {
 fn replace_pages_dialog_swaps_page_content() {
     let mut app = PdfCraftApp::new();
     app.set_option("language", "en").unwrap();
+    // These tests were laid out with the quick tools bar in the page margin.
+    app.set_option("hotbar-layout", "vertical").unwrap();
     app.open_bytes("doc.pdf", None, fixture(3)).unwrap();
     app.views[0].select_pages(&[1]);
     app.start_replace("other.pdf".into(), fixture(5));
@@ -3218,6 +3277,8 @@ fn replace_split_selection_keeps_the_unchecked_page() {
     let open = |selected: &[usize], edited: bool| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("original.pdf", None, sized(3, 200, 300, "Original")).unwrap();
         app.views[0].select_pages(selected);
         app.start_replace("other.pdf".into(), sized(5, 400, 500, "Replacement"));
@@ -3454,7 +3515,7 @@ fn source_font_fixture_with_text(body: &str) -> Vec<u8> {
         "<< /Type /Font /Subtype /Type1 /BaseFont /Times-BoldItalic >>".into(),
         "<< /Type /Page /Parent 2 0 R /Contents 7 0 R /Resources << /Font << /F1 3 0 R /F2 5 0 R >> >> >>".into(),
         "<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Oblique >>".into(),
-        "<< /Producer (PSG PDF) >>".into(),
+        "<< /Producer (Pagewise) >>".into(),
         format!("<< /Length {} >>\nstream\n{body}\nendstream", body.len()),
     ];
     let mut out = b"%PDF-1.7\n".to_vec();
@@ -3476,6 +3537,8 @@ fn open_source_font_fixture() -> Harness<'static, PdfCraftApp> {
     Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("fonts.pdf", None, source_font_fixture()).expect("font fixture opens");
         app
     })
@@ -3565,6 +3628,8 @@ fn switching_from_a_narrow_editor_keeps_one_frame_and_a_wide_heading_on_one_line
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("editor.pdf", None, bytes).unwrap();
         app
     });
@@ -3624,6 +3689,8 @@ fn opening_a_paragraph_leaves_the_page_as_it_is() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("banner.pdf", None, bytes).expect("opens");
         app
     });
@@ -3679,6 +3746,8 @@ fn a_quick_click_into_another_paragraph_keeps_both_in_place() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("boxes.pdf", None, bytes).expect("opens");
         app
     });
@@ -3739,6 +3808,8 @@ fn switching_straight_to_another_box_applies_the_open_paragraph() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("boxes.pdf", None, bytes).expect("opens");
         app
     });
@@ -3784,6 +3855,8 @@ fn text_typed_into_an_open_paragraph_counts_as_unsaved_work() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("box.pdf", None, bytes).expect("opens");
         app
     });
@@ -3834,6 +3907,8 @@ fn an_applied_paragraph_keeps_its_edited_look_until_the_page_is_redrawn() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("boxes.pdf", None, bytes).expect("opens");
         app
     });
@@ -3888,6 +3963,8 @@ fn a_paragraph_whose_edit_fails_stays_open_with_its_typing() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("boxes.pdf", None, bytes).expect("opens");
         app
     });
@@ -3927,6 +4004,8 @@ fn two_boxes_animated() -> (Harness<'static, PdfCraftApp>, [egui::Rect; 2]) {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("boxes.pdf", None, bytes).expect("opens");
         app
     });
@@ -4004,6 +4083,8 @@ fn open_letter(name: &'static str, bytes: Vec<u8>) -> Harness<'static, PdfCraftA
     let mut h = Harness::builder().with_size(egui::vec2(1100.0, 1400.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes(name, None, bytes).unwrap();
         app
     });
@@ -4356,6 +4437,8 @@ fn text_tool_mixed_style_row_grows_in_the_editor_and_saved_pdf() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("mixed-row.pdf", None, bytes).unwrap();
         app
     });
@@ -4432,6 +4515,8 @@ fn editing_a_double_drawn_line_replaces_every_copy() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("bold.pdf", None, double_drawn()).expect("opens");
         app
     });
@@ -4474,6 +4559,8 @@ fn add_text_places_a_box_on_a_picture_and_beside_a_paragraph() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("picture.png", None, png.clone()).expect("opens");
         app
     });
@@ -4564,6 +4651,8 @@ fn dragging_the_rotate_knob_turns_a_page_image() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("picture.png", None, png.clone()).expect("opens");
         app
     });
@@ -4621,6 +4710,8 @@ fn dragging_rotate_knob_on_already_rotated_image_applies_delta_only() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("picture.png", None, png.clone()).expect("opens");
         app
     });
@@ -4717,6 +4808,8 @@ fn check_existing_artwork(name: &'static str, bytes: Vec<u8>) {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes(name, None, bytes.clone()).expect("opens");
         app
     });
@@ -4764,6 +4857,8 @@ fn image_right_click_context_menu_items_and_actions() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("picture.png", None, png.clone()).expect("opens");
         app
     });
@@ -4869,6 +4964,8 @@ fn page_context_menu_items_disabled_on_protected_pdf() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("protected.pdf", None, bytes.clone()).expect("opens");
         app
     });
@@ -4916,6 +5013,8 @@ fn image_edge_handle_stretch_and_crop_mode() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("square.png", None, png.clone()).expect("opens");
         app
     });
@@ -4975,6 +5074,8 @@ fn tiny_image_crop_handle_drag_does_not_panic() {
     let mut h = Harness::builder().with_size(egui::vec2(800.0, 600.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("tiny.png", None, png.clone()).expect("opens");
         app
     });
@@ -5361,6 +5462,8 @@ fn selected_figure() -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("figure.pdf", None, bytes.clone()).expect("opens");
         app
     });
@@ -5631,6 +5734,8 @@ fn paragraph_drag_harness(bytes: Vec<u8>, view_rotation: u16) -> Harness<'static
         let mut app = PdfCraftApp::new();
         app.session = pdfcraft_engine::Session::new().with_clock(|| 1_700_000_000);
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("paragraphs.pdf", None, bytes).unwrap();
         app.set_option("zoom", "75").unwrap();
         app.views[0].rotation = view_rotation;
@@ -6139,6 +6244,8 @@ fn pages_panel(pages: usize) -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("doc.pdf", None, fixture(pages)).expect("fixture opens");
         app.set_option("panel", "pages").unwrap();
         app
@@ -6237,7 +6344,7 @@ fn print_shortcut_offers_the_pages_picked_in_the_pages_panel() {
 
 #[test]
 fn dragging_pages_panel_thumbnails_reorders_pages() {
-    let mut h = harness(4, |app| app.right = Some(pdfcraft_ui_egui::RightPanel::Pages));
+    let mut h = tall_harness(4, |app| app.right = Some(pdfcraft_ui_egui::RightPanel::Pages));
     let before = page_texts(h.state());
     // The Pages panel is on the right; the document view may label its pages too.
     let thumb = |h: &Harness<'static, PdfCraftApp>, label: &str| {
@@ -6384,6 +6491,8 @@ fn one_editor_contains_mixed_styles_and_visual_rows() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("mixed.pdf", None, bytes).unwrap();
         app
     });
@@ -6461,6 +6570,8 @@ fn the_caret_on_a_small_row_is_as_tall_as_that_row() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("mixed.pdf", None, bytes).unwrap();
         app
     });
@@ -6560,6 +6671,8 @@ fn dragging_over_a_word_selects_that_word_when_the_editor_uses_a_stand_in_face()
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("ocr-like.pdf", None, bytes).unwrap();
         app
     });
@@ -6613,6 +6726,8 @@ fn private_document_regions_open_as_one_editor() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("private.pdf", None, bytes).unwrap();
         app
     });
@@ -6745,6 +6860,8 @@ fn inline_editor_preserves_source_font_and_previews_live_bounds() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("stable.pdf", None, bytes).unwrap();
         app
     });
@@ -6881,6 +6998,8 @@ fn cropped_images_do_not_intercept_text_and_stay_inside_each_page() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("clipped.pdf", None, clipped_artwork_with_labels()).unwrap();
         app
     });
@@ -6932,6 +7051,8 @@ fn cropped_image_corner_resize_keeps_opposite_corner_and_scales_crop() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("clipped.pdf", None, clipped_artwork_with_labels_drawn(true)).unwrap();
         app
     });
@@ -7001,6 +7122,8 @@ fn image_pixels_follow_the_frame_while_a_corner_is_dragged() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("clipped.pdf", None, clipped_artwork_with_labels_drawn(true)).unwrap();
         app
     });
@@ -7127,6 +7250,8 @@ fn a_resized_image_keeps_its_new_size_until_the_page_is_redrawn() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("picture.pdf", None, bytes).unwrap();
         app
     });
@@ -7202,6 +7327,8 @@ fn private_cropped_image_grips_resize_without_moving_the_opposite_corner() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("private.pdf", None, bytes).unwrap();
         app
     });
@@ -7294,6 +7421,8 @@ fn private_document_cropped_artwork_does_not_block_text() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("private.pdf", None, bytes).unwrap();
         app
     });
@@ -7359,6 +7488,8 @@ fn private_new_chinese_keyboard_input_preserves_font_layout_and_saved_pixels() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("private.pdf", None, bytes).unwrap();
         app
     });
@@ -7519,6 +7650,8 @@ fn cropping_a_picture_with_its_handles() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("picture.png", None, png.clone()).expect("opens");
         app
     });
@@ -7584,6 +7717,8 @@ fn picture_pages_of(pdf: Vec<u8>, crop: bool) -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("clipped.pdf", None, pdf).unwrap();
         app.set_option("left", "closed").unwrap();
         app.set_option("zoom", "100").unwrap();
@@ -7723,6 +7858,8 @@ fn a_drag_from_the_selected_picture_under_another_moves_the_selected_one() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1400.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("two.pdf", None, two_image_fixture()).unwrap();
         app
     });
@@ -8096,6 +8233,8 @@ fn in_crop_mode_a_right_click_on_another_picture_selects_it() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1400.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("two.pdf", None, two_image_fixture()).unwrap();
         app
     });
@@ -8149,6 +8288,8 @@ fn a_right_click_on_a_crop_grip_past_the_page_edge_keeps_crop_mode() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("picture.png", None, png.clone()).expect("opens");
         app
     });
@@ -8178,6 +8319,8 @@ fn a_crop_grip_past_the_page_edge_drags() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("picture.png", None, png.clone()).expect("opens");
         app
     });
@@ -8385,6 +8528,8 @@ fn dragging_the_rotate_knob_past_the_page_edge_turns_the_picture() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("picture.png", None, png.clone()).expect("opens");
         app
     });
@@ -8583,6 +8728,8 @@ fn image_copy_cut_paste_keyboard_and_context_menu() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.system_clipboard = false;
         app.open_bytes("picture.png", None, png.clone()).expect("opens");
         app
@@ -8731,6 +8878,8 @@ fn delivered_image_with_key_releases_pastes_once() {
     let mut h = Harness::builder().with_step_dt(1.0 / 60.0).with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.system_clipboard = false;
         app.open_bytes("form.pdf", None, pdf.clone()).expect("opens");
         app
@@ -8763,6 +8912,8 @@ fn win_v_does_not_paste_on_open() {
     let mut h = Harness::builder().with_step_dt(1.0 / 60.0).with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.system_clipboard = false;
         app.open_bytes("form.pdf", None, pdf.clone()).expect("opens");
         app
@@ -8806,6 +8957,8 @@ fn paste_press_and_release_delivers_single_image() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.system_clipboard = false;
         app.open_bytes("form.pdf", None, pdf.clone()).expect("opens");
         app
@@ -8838,6 +8991,8 @@ fn paste_at_context_menu_point_centers_on_cursor() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.system_clipboard = false;
         app.open_bytes("form.pdf", None, pdf.clone()).expect("opens");
         app
@@ -8868,6 +9023,8 @@ fn newer_clipboard_override_beats_stale_in_app_copy() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.system_clipboard = false;
         app.open_bytes("form.pdf", None, pdf.clone()).expect("opens");
         app
@@ -8898,6 +9055,8 @@ fn rotated_image_selection_and_crop() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("picture.png", None, png.clone()).expect("opens");
         app
     });
@@ -8959,6 +9118,8 @@ fn test_image_8_handles_render_and_drag() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("square.png", None, png.clone()).expect("opens");
         app
     });
@@ -9036,6 +9197,8 @@ fn test_image_context_menu_precedence() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("picture.png", None, png.clone()).expect("opens");
         app
     });
@@ -9076,6 +9239,8 @@ fn test_image_context_menu_in_crop_mode_and_when_moved() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("picture.png", None, png.clone()).expect("opens");
         app
     });
@@ -9175,6 +9340,8 @@ fn test_image_context_menu_crop_overlapping_image_and_handle() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1400.0)).build_eframe(move |_cc| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
+            // These tests were laid out with the quick tools bar in the page margin.
+            app.set_option("hotbar-layout", "vertical").unwrap();
             app.open_bytes("overlap.pdf", None, two_image_fixture()).unwrap();
             app.views[0].rotation = rotation;
             app
@@ -9213,6 +9380,8 @@ fn a_right_click_on_the_part_a_crop_cuts_away_keeps_crop_mode() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1400.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("cut.pdf", None, two_image_fixture()).unwrap();
         app
     });
@@ -9240,6 +9409,8 @@ fn test_image_context_menu_crop_page_edge_pills() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1400.0)).build_eframe(move |_cc| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
+            // These tests were laid out with the quick tools bar in the page margin.
+            app.set_option("hotbar-layout", "vertical").unwrap();
             app.open_bytes("edge.pdf", None, two_image_fixture()).unwrap();
             app.views[0].rotation = rotation;
             app.views[0].fit = pdfcraft_ui_egui::canvas::Fit::Page;
@@ -9292,6 +9463,8 @@ fn test_rotated_image_crop_secondary_click_in_outer_bounding_box_clears_selectio
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1400.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("picture.png", None, png.clone()).expect("opens");
         app
     });
@@ -9354,6 +9527,8 @@ fn a_click_beside_a_turned_picture_in_its_bounds_applies_its_crop() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1400.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("picture.png", None, png.clone()).expect("opens");
         app
     });
@@ -9417,6 +9592,8 @@ fn a_click_away_from_the_picture_applies_its_crop() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("room.pdf", None, picture_with_room_around()).unwrap();
         app
     });
@@ -9477,6 +9654,8 @@ fn crop_action_pills_interactive_and_apply_cancel_reset() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("square.png", None, png.clone()).expect("opens");
         app
     });
@@ -9559,6 +9738,8 @@ fn test_cropped_image_selection_and_bounding_box() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("square.png", None, png.clone()).expect("opens");
         app
     });
@@ -9659,6 +9840,8 @@ fn convert_colours_from_the_dialog() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("colours.pdf", None, bytes.clone()).expect("opens");
         app
     });
@@ -9694,6 +9877,8 @@ fn fix_hairlines_from_the_dialog() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("lines.pdf", None, bytes.clone()).expect("opens");
         app
     });
@@ -9729,6 +9914,8 @@ fn fix_hairlines_notice_uses_singular_and_plural() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("lines.pdf", None, bytes.clone()).expect("opens");
         app
     });
@@ -9803,6 +9990,8 @@ fn arrange_duplicate_image_clears_selection_when_ambiguous() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("dup.pdf", None, bytes.clone()).expect("opens");
         app
     });
@@ -9861,6 +10050,8 @@ fn arrange_unique_image_preserves_selection() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("unique.pdf", None, bytes.clone()).expect("opens");
         app
     });
@@ -9917,6 +10108,8 @@ fn undo_arrange_re_resolves_image_selection_or_clears() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("undo_arrange.pdf", None, bytes.clone()).expect("opens");
         app
     });
@@ -10033,6 +10226,8 @@ fn a_paragraph_running_off_its_page_edits_without_covering_the_next_page() {
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 1400.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("off-page.pdf", None, bytes).unwrap();
         app
     });
@@ -10109,23 +10304,34 @@ fn mode_tab(h: &Harness<'static, PdfCraftApp>, label: &str) -> egui::Rect {
 }
 
 /// The cursor over each mode bar tab that page 1's text lies under, once that text is scrolled
-/// up under the bar. With the All tools panel closed it lies under Edit, Convert and E-Sign; it
-/// starts right of All tools.
-fn mode_tab_cursors(h: &mut Harness<'static, PdfCraftApp>, text: egui::Rect) -> [(&'static str, egui::CursorIcon); 3] {
+/// up under the bar, hovered where tab and text overlap. The modes are centred in the bar, so the
+/// text lies under some of them, not all: at least two.
+fn mode_tab_cursors(h: &mut Harness<'static, PdfCraftApp>, text: egui::Rect) -> Vec<(&'static str, egui::CursorIcon)> {
     h.state_mut().views[0].goto = Some((0, 0.5));
     h.run_steps(4);
     let offset = h.state().views[0].page_screen_rect(0).expect("on screen").top();
-    ["Edit", "Convert", "E-Sign"].map(|label| {
-        let at = mode_tab(h, label).center();
-        assert!(text.translate(egui::vec2(0.0, offset)).contains(at), "the text lies under {label}");
-        h.hover_at(at);
+    let under = text.translate(egui::vec2(0.0, offset));
+    let mut cursors = Vec::new();
+    for label in ["All tools", "Edit", "Convert", "E-Sign"] {
+        let overlap = mode_tab(h, label).intersect(under);
+        if !overlap.is_positive() {
+            continue;
+        }
+        h.hover_at(overlap.center());
         h.run_steps(2);
-        (label, h.output().platform_output.cursor_icon)
-    })
+        cursors.push((label, h.output().platform_output.cursor_icon));
+    }
+    assert!(cursors.len() >= 2, "the text lies under at least two tabs: {cursors:?}");
+    cursors
 }
 
-const HAND_ON_EVERY_TAB: [(&str, egui::CursorIcon); 3] =
-    [("Edit", egui::CursorIcon::PointingHand), ("Convert", egui::CursorIcon::PointingHand), ("E-Sign", egui::CursorIcon::PointingHand)];
+/// Every tab the text lies under keeps the hand.
+#[track_caller]
+fn assert_hand_on_every_tab(cursors: Vec<(&'static str, egui::CursorIcon)>, what: &str) {
+    for (label, cursor) in cursors {
+        assert_eq!(cursor, egui::CursorIcon::PointingHand, "{what}: {label}");
+    }
+}
 
 /// Page 1's text block on screen, relative to the page's top edge, in the window as it is now.
 fn page_text(h: &Harness<'static, PdfCraftApp>) -> egui::Rect {
@@ -10155,7 +10361,7 @@ fn mode_tabs_keep_the_hand_over_page_text_scrolled_under_them() {
         cursor == egui::CursorIcon::Text
     });
     assert!(text_cursor, "the I-beam over page text, not {cursor:?}");
-    assert_eq!(mode_tab_cursors(&mut h, text), HAND_ON_EVERY_TAB);
+    assert_hand_on_every_tab(mode_tab_cursors(&mut h, text), "page text under the tabs");
 }
 
 /// Edit text, then the All tools panel closed, as reported (#2755): a paragraph scrolled up
@@ -10168,14 +10374,14 @@ fn mode_tabs_keep_the_hand_over_a_paragraph_scrolled_under_them() {
     h.state_mut().set_option("left", "closed").unwrap();
     h.run_steps(4);
     let text = page_text(&h);
-    assert_eq!(mode_tab_cursors(&mut h, text), HAND_ON_EVERY_TAB, "a closed paragraph under the tabs");
+    assert_hand_on_every_tab(mode_tab_cursors(&mut h, text), "a closed paragraph under the tabs");
     // Open it, where it shows.
     h.state_mut().views[0].goto = Some((0, 0.3));
     h.run_steps(4);
     let top = h.state().views[0].page_screen_rect(0).expect("on screen").top();
     click_at(&mut h, text.center() + egui::vec2(0.0, top));
     assert!(h.state().views[0].line_editor.is_some());
-    assert_eq!(mode_tab_cursors(&mut h, text), HAND_ON_EVERY_TAB, "the open paragraph under the tabs");
+    assert_hand_on_every_tab(mode_tab_cursors(&mut h, text), "the open paragraph under the tabs");
     // Nor does the editor's frame, with the paragraph's top edge just under a tab (the frame
     // reaches 2 to 6 points outside it).
     let convert = mode_tab(&h, "Convert").center();
@@ -10244,6 +10450,8 @@ fn clicking_after_image_context_menu_action_resets_menu_state_and_updates_select
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("picture.png", None, png.clone()).expect("opens");
         app
     });
@@ -10379,6 +10587,8 @@ fn format_panel_shows_selection_size_and_updates_after_font_applied() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("test.pdf", None, pdf).expect("fixture opens");
         app
     });
@@ -10949,6 +11159,8 @@ fn duplicate_xobject_at_different_rects_arrange_and_delete_keeps_other_instance_
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1400.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("dup.pdf", None, two_image_fixture()).expect("opens fixture");
         app
     });
@@ -11071,6 +11283,8 @@ fn ungroup_in_the_artwork_menu_makes_a_forms_text_editable() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("table.pdf", None, pdf.clone()).expect("opens");
         app
     });
@@ -11147,6 +11361,8 @@ fn one_click_on_grouped_text_opens_it_for_editing() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("grouped.pdf", None, pdf.clone()).expect("opens");
         app
     });
@@ -11196,6 +11412,8 @@ fn outward_image_grip_drags_grow_on_rotated_pages() {
                 let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
                     let mut app = PdfCraftApp::new();
                     app.set_option("language", "en").unwrap();
+                    // These tests were laid out with the quick tools bar in the page margin.
+                    app.set_option("hotbar-layout", "vertical").unwrap();
                     app.open_bytes("grips.png", None, png.clone()).unwrap();
                     app
                 });
@@ -11265,6 +11483,8 @@ fn author_image_clip_is_not_offered_as_a_removable_editor_crop() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("author-clip.pdf", None, clipped_artwork_with_labels()).unwrap();
         app
     });
@@ -11336,6 +11556,8 @@ fn affine_review_harness(bytes: Vec<u8>) -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 1000.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("affine-review.pdf", None, bytes.clone()).unwrap();
         app
     });
@@ -11672,6 +11894,8 @@ fn a_modified_click_away_from_a_cropped_picture_applies_its_crop() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(|_cc| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
+            // These tests were laid out with the quick tools bar in the page margin.
+            app.set_option("hotbar-layout", "vertical").unwrap();
             app.open_bytes("room.pdf", None, picture_with_room_around()).unwrap();
             app
         });

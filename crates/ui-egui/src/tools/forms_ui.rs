@@ -20,7 +20,6 @@ use crate::page_keys::PageKeys;
 use crate::page_pointer::PagePointer;
 use crate::page_router::{Hit, Owner, PagePress};
 
-const FOCUS_BLUE: Color32 = Color32::from_rgb(0x14, 0x73, 0xE6);
 /// Background of the in-place text field editor, the same in every theme.
 const FIELD_FILL: Color32 = Color32::from_rgb(0xFF, 0xFF, 0xF4);
 
@@ -803,12 +802,17 @@ pub(crate) fn paint_page(
             let r = widget_rect(xf, info, page, w.rect);
             let focused = view.forms.focus.as_ref().is_some_and(|x| x.is_on(f, wi));
             if focused {
-                painter.rect_stroke(r.expand(1.0), CornerRadius::same(2), Stroke::new(2.0, FOCUS_BLUE), egui::StrokeKind::Outside);
+                painter.rect_stroke(r.expand(1.0), CornerRadius::same(2), Stroke::new(2.0, crate::theme::PAGE_SELECTION), egui::StrokeKind::Outside);
             }
             if view.forms.unbaked.contains(&(f.name.clone(), page)) {
                 paint_unbaked_widget(painter, xf, TextFrame::of(xf, info, page, w, r), f, wi, w, r);
             } else if fillable(f) && hovered == Some((fi, wi)) {
-                painter.rect_stroke(r, CornerRadius::same(1), Stroke::new(1.0, FOCUS_BLUE.gamma_multiply(0.8)), egui::StrokeKind::Outside);
+                painter.rect_stroke(
+                    r,
+                    CornerRadius::same(1),
+                    Stroke::new(1.0, crate::theme::PAGE_SELECTION.gamma_multiply(0.8)),
+                    egui::StrokeKind::Outside,
+                );
             }
             if f.kind == FormFieldKind::Combo && fillable(f) {
                 paint_drop_down_arrow(painter, r);

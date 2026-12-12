@@ -126,7 +126,7 @@ fn release_badges_are_marked_for_translation() {
 /// Every character the Latin-script translations use (German, French, Spanish, Portuguese and
 /// Vietnamese, with its stacked diacritics) is in all three Inter weights, so a translated label
 /// is never drawn partly in a fallback face or as a box. CJK and Hangul come from craft-fonts.
-/// With `CRAFT_I18N_DIR` set (a craft-i18n checkout), PSG PDF's craft-i18n catalogs are checked
+/// With `CRAFT_I18N_DIR` set (a craft-i18n checkout), Pagewise's craft-i18n catalogs are checked
 /// too.
 #[test]
 fn inter_draws_every_latin_translation() {
@@ -135,7 +135,6 @@ fn inter_draws_every_latin_translation() {
     let mut files: Vec<std::path::PathBuf> = Vec::new();
     for code in ["de", "fr", "es", "pt-br", "vi"] {
         files.push(root.join(format!("i18n/psg/{code}.tsv")));
-        files.push(root.join(format!("i18n/psg-academic/{code}.tsv")));
         if let Some(dir) = std::env::var_os("CRAFT_I18N_DIR") {
             for name in ["common.tsv", "pdfcraft.tsv"] {
                 files.push(std::path::Path::new(&dir).join("locales").join(code).join(name));

@@ -70,7 +70,8 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 field.request_focus();
             }
         });
-        ui.separator();
+        // No rule under the search (the "paper" frame has no hairlines): the same room, blank.
+        ui.add_space(6.0);
         let query = app.all_tools_query.trim().to_lowercase();
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             egui::Frame::NONE.inner_margin(egui::Margin { left: 36, right: 28, top: 8, bottom: 28 }).show(ui, |ui| {
@@ -120,8 +121,7 @@ fn tile(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, items: &[&'static str]) ->
     ui.painter().rect(rect, CornerRadius::same(10), press.fill(t.card, t.hover, t.pressed), Stroke::new(1.0, t.divider), egui::StrokeKind::Inside);
     let body = rect.translate(press.offset());
     let ready = g.availability == Availability::Ready;
-    let hue = Color32::from_rgb(g.hue[0], g.hue[1], g.hue[2]);
-    icons::paint(ui, Rect::from_center_size(body.center_top() + vec2(0.0, 34.0), vec2(32.0, 32.0)), g.icon, 30.0, hue);
+    icons::paint(ui, Rect::from_center_size(body.center_top() + vec2(0.0, 34.0), vec2(32.0, 32.0)), g.icon, 30.0, theme::tool_tint(t, false));
     let mut job =
         egui::text::LayoutJob::simple(tl!(g.label).to_owned(), theme::medium(13.0), if ready { t.text } else { t.text_muted }, body.width() - 16.0);
     job.halign = egui::Align::Center;

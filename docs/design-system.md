@@ -1,6 +1,6 @@
 # PSG Desktop Design System
 
-PSG PDF and PSG Academic PDF are built from one design system, so they look like one family and
+Pagewise and PSG Academic PDF are built from one design system, so they look like one family and
 behave the same way, while each keeps a workspace made for its job. The brand rules (names, logo,
 colours) are in [brand.md](brand.md); this page is about the interface.
 
@@ -10,19 +10,21 @@ colours) are in [brand.md](brand.md); this page is about the interface.
 |---|---|---|
 | Tokens | [`crates/brand`](../crates/brand/src/lib.rs) (`psg-brand`) | Colours of both themes (`surfaces`, `Product::accent`, `Tone`), radii, spacing, type sizes, control and layout sizes, motion. Plain data: no UI dependency, so packaging, the website and tests read it too. |
 | egui implementation | [`crates/desktop-ui`](../crates/desktop-ui/src/lib.rs) (`psg-desktop-ui`) | The egui style of both themes, the shared fonts, and the components. |
-| PSG PDF | `crates/ui-egui` | Its own detailed egui style (`theme.rs`) written from the same tokens and fonts, and its PDF workspace. |
-| PSG Academic PDF | `apps/psg-academic-pdf` | `psg_desktop_ui::style::install` with the academic accent, and its typesetting workspace built from the components. |
+| Pagewise | `crates/ui-egui` | Its own detailed egui style (`theme.rs`) written from the same tokens and fonts, and its PDF workspace. |
+| PSG Academic PDF (withdrawn) | `apps/psg-academic-pdf` until v0.20.3 | Used `psg_desktop_ui::style::install` with the academic accent; removed from the workspace ([academic.md](academic.md)). |
 
 Nothing visual is maintained twice: both products take every neutral colour, tone, radius,
 spacing step, font file and size from these two crates. Only the accent differs.
 
 ## Colour
 
-- **Accent**: PSG PDF deep blue `#1E4384`, PSG Academic PDF academic purple `#5B2A78` (dark
-  theme `#4472C4` / `#9A55C0`). Primary buttons, focus rings, the selected navigation entry,
-  links, progress.
+- **Accent**: Pagewise vermilion `#C8381F` in both themes (accent text `#A8321C` light,
+  `#F2846D` dark), PSG Academic PDF academic purple `#5B2A78` (dark theme `#9A55C0`). Primary
+  buttons, focus rings, the active tool, links, progress. The selected *mode* is not accent but
+  ink: an ink pill in the light theme, a paper pill in the dark one, with a vermilion icon.
 - **Neutrals** (`psg_brand::surfaces`): titlebar, chrome, panel, canvas, card, border, divider,
-  text, muted text, faint text, icon, hover, pressed, field — identical in both products.
+  text, muted text, faint text, icon, hover, pressed, field — identical in both products. Warm
+  paper (`#F2EEE5`) and ink (`#1B1F27`) from the Pagewise brand.
 - **Tones** (`psg_brand::Tone`): Neutral, Info (the product accent), Success, Warning, Danger.
   Each has a text colour, a soft wash and a solid mark. Badges, banners, notifications, status
   dots and the problem list use them.
@@ -60,6 +62,65 @@ embedded once (`psg_desktop_ui::fonts`).
 | `layout::toolbar`, `status_bar`, `side_panel`, `split`, `pane_header` | The workspace frame: toolbar, status bar, resizable panels, a two-pane split that is dragged, double-clicked to reset, and moved with the arrow keys. |
 | `notice::Notices` | Notifications in the window corner. Information and successes fade after six seconds; warnings and errors stay until dismissed. |
 | `keys::command` | Shortcuts written per platform: `⌘S` on macOS, `Ctrl+S` elsewhere. |
+
+## Pagewise's window: the "paper" frame
+
+Chosen by the owner on 2026-12-11 from three studied directions (grid, ink frame, paper). The
+chrome recedes so the pages are what you see:
+
+- **Tab strip** on top: window controls, the **main menu** (one button, the Lucide `menu` glyph,
+  holding File, Edit, View, Sign, Window and Help on Windows, Linux and the web;
+  `PdfCraftApp::main_menu_ui`, craft-menu's own bar in its one-title form, so Alt, the mnemonics,
+  the arrows and AccessKit work as before; macOS keeps its native menu bar), Home, document tabs
+  and Open; at the right end the command search field, help, theme and Preferences.
+- **Mode bar**: the workspaces **centred on the window** as a row of pills with icons
+  (`widgets::mode_pill`; the active one is an ink pill, a paper one in the dark theme), the
+  document actions (properties, save, print) at the right, and the same room kept free at the left
+  so the centre is the window's. The workspaces (`chrome::WORKSPACES`) are Read, All tools, Edit,
+  Organize, Convert, E-Sign, Protect and Publish; Organize, Protect and Publish are tool panels of
+  All tools named as workspaces. How they fit is chosen from the row's width alone
+  (`chrome::ModeFit`): every pill named, then every pill an icon (named by its tooltip), then one
+  menu; switching workspace never changes it, so no pill moves.
+- **Desk**: below the bars everything lies on the canvas colour. The Tools and Inspector panels
+  and the navigation rail are sheets floating on it (`side_panels::floating_sheet`: radius
+  `radius::SHEET`, a soft shadow, a 10 px margin). The quick tools bar is a vertical floating pill
+  beside the pages' left edge, in four groups set apart by short rules: the grip, the tools, Undo
+  and Redo, and its settings. It can be dragged (its place is remembered), docked, or turned
+  horizontal, when an unmoved bar runs across a strip of its own above the pages
+  (`Hotbar::strip_height`) so it covers no page (`hotbar-layout` sets the layout headlessly).
+- **Side panels** (Tools at the left, the panels at the right) share one header
+  (`panels::panel_header`): a Back button when there is one, the title left-aligned at
+  `text::HEADING`, then Expand and Close at the right end, every header button
+  `size::CONTROL` (28). Counts beside a title are muted body text. Both use the same margins
+  (`right::PANEL_MARGIN`) and paint with the sheet's radius (`side_panels::sheet_radius`), so no
+  square corner shows on a rounded sheet. Defaults: Tools 272 (the narrowest Format text fits), the right panel 320.
+- **Tool icons** are one neutral tint everywhere (`theme::tool_tint`; vermilion only for the tool
+  in use): the catalogue's per-family hues are not drawn. The All tools list groups tools under
+  the workspace they belong to (`tools::TOOL_FAMILIES`: Edit, Convert, Organize, Protect,
+  Publish) in 36 pt rows, and View more is a chevron row (`tools::expander_row`).
+- **Selected icon buttons** use the mode pills' treatment (`theme::active_colors`): an ink
+  well in the light theme and a paper well in the dark one, with a vermilion glyph. They have no
+  coloured wash and no outline, so a selected tool in the quick toolbar, a panel or a dialog
+  reads the same as the current mode.
+- **Status bar** at the foot (`chrome::status_bar`): one control strip on a card, centred on the
+  desk, its groups (view history; page steps, page field and count; saved state; zoom; fit,
+  rotation and page display) set apart by short upright rules. Every control is
+  `size::CONTROL` (28) tall; the page and zoom fields, the page count and the saved state keep
+  fixed widths so changing values never move the strip. Below 760 pt the history and page display
+  step aside (the View menu and keys still have them). The rail keeps only the panel buttons and
+  where it docks.
+- **Page edges**: with Show page edge shadows on, the viewer's viewport fade is 12 pt at 22 %
+  (`canvas::area::PAGE_FADE`), a hint that pages continue rather than a wash over the page.
+- **No hairlines.** Areas are told apart by colour, radius and shadow, never by a thin line:
+  egui's panel separators are hidden (`side_panels::hide_dividers`, which keeps their width so the
+  layout doesn't move), and panels, cards and bars draw no outline. Lines stay where they mean
+  something inside content (a list's rules, a field's box).
+- **Settings** (Preferences): the sections listed down the left (`preferences::preferences_nav`,
+  the one in view an ink pill; a click scrolls its card to the top), their cards on the right in
+  the panel colour without outlines; the search stays at the top right.
+- **Home**: the welcome and a headline centred over a drop zone holding Open file, a row of quick
+  actions (Create, Combine, Export, Fill & Sign, Scan & OCR), then Recent, the recommended tools
+  and the rest.
 
 ## Behaviour both products share
 

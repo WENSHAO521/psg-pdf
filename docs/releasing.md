@@ -1,6 +1,6 @@
-# Releasing PSG PDF
+# Releasing Pagewise
 
-PSG PDF ([products.md](products.md)) is released into GitHub releases on the rhythm
+Pagewise ([products.md](products.md)) is released into GitHub releases on the rhythm
 panorama-secure-access uses: small pull requests into `beta`, a pre-release for every push to
 `beta`, and a stable release when `beta` is merged into `main` with a release commit.
 `.github/workflows/build.yaml` ("PSG PDF — Build & Release", the repository's only workflow,
@@ -45,7 +45,7 @@ If a platform build or install test fails or is cancelled, publication waits for
 with installers for all three platforms.
 
 Release titles follow the PSG brand guide ([brand.md](brand.md#release-badge)):
-`PSG PDF 0.19.0` for a stable release, `PSG PDF 0.19.0 Beta 3` for a beta. `packaging/ci/release-notes.sh`
+`Pagewise 0.19.0` for a stable release, `Pagewise 0.19.0 Beta 3` for a beta. `packaging/ci/release-notes.sh`
 writes the title (`--title`) and the notes: one section per product with its icon, tagline and a
 download table per platform, then the changes, checksums and the suite migration note.
 
@@ -155,7 +155,7 @@ The web build does not include these models, and OCR remains limited to the Lati
 
 `packaging/macos/package.sh` builds both architectures, joins them with `lipo`, and assembles
 `PSG PDF.app` from `Info.plist.in` (bundle id `com.panoramascholarly.psgpdf`, macOS 11+, PDF declared
-as a document type with rank Alternate, so PSG PDF is offered under Open With without taking over
+as a document type with rank Alternate, so Pagewise is offered under Open With without taking over
 from Preview). Files opened from Finder arrive as Apple events, which
 `apps/pdfcraft/src/apple_events.rs` receives.
 
@@ -166,7 +166,7 @@ from Preview). Files opened from Finder arrive as Apple events, which
   stapled, and the result is checked with `codesign --verify`, `stapler validate` and `spctl`. The
   app ships on a drag-to-Applications DMG, which is signed and notarized too.
   Its Finder window (background, icon size and positions) comes from
-  [`packaging/macos/dmg/`](../packaging/macos/dmg/README.md), and its volume is named `PSG PDF`
+  [`packaging/macos/dmg/`](../packaging/macos/dmg/README.md), and its volume is named `Pagewise`
   without the version, which the window's background needs; the DMG file name keeps the version.
 - **CLI:** `pdfcraft-cli` is signed and notarized as a zip. A bare executable can't hold a stapled
   ticket, so Gatekeeper looks it up online the first time a downloaded copy runs.
@@ -206,7 +206,7 @@ neither the MSI nor the portable zip needs the Visual C++ redistributable.
   (`INSTALLATION.md`). `/qn` and `/qb` stay unattended and create both unless
   `INSTALLDESKTOPSHORTCUT=0` or `INSTALLPDFCONTEXTMENU=0` is passed;
   `INSTALLIMAGECONTEXTMENU=0` (no checkbox) leaves out the image menu. An update (the launcher runs
-  `msiexec /passive` with no properties) keeps the desktop shortcut only if `PSG PDF.lnk` is still
+  `msiexec /passive` with no properties) keeps the desktop shortcut only if `Pagewise.lnk` (or, updating from PSG PDF, `PSG PDF.lnk`) is still
   on the all-users desktop, so deleting it once keeps it away (#1058), and keeps each menu only if
   its key path is still in HKLM (#305). Both are AppSearch results read before the old version is
   removed. An update from a release that didn't have a menu yet (before 0.7.1 for the PDF menu,
@@ -218,7 +218,7 @@ neither the MSI nor the portable zip needs the Visual C++ redistributable.
   limit for a `Document` verb) start one `psg-pdf.exe "<file>"` each, and the single-instance
   hand-off opens them as tabs. On Windows 11 it is under "Show more options"; a first-level entry
   needs an `IExplorerCommand` handler and package identity (a sparse MSIX package), which the MSI
-  doesn't have. "Combine files in PSG PDF" (#585) is a second verb in the same component,
+  doesn't have. "Combine files in Pagewise" (#585) is a second verb in the same component,
   `PSGPDF.Combine`, running `psg-pdf --combine "<file>"` once per selected file; the
   single-instance hand-off sends them with `"combine": true`, and the running app adds them to
   its Combine files tab (`OsEvent::Combine`). Both verbs come and go with `INSTALLPDFCONTEXTMENU`.
@@ -287,7 +287,7 @@ Locally (on Linux, with nfpm): `packaging/linux/package.sh` or `--formats "deb t
 
 ### FreeBSD
 
-To build a local FreeBSD package for PSG PDF, run `packaging/freebsd/package.sh` on FreeBSD.
+To build a local FreeBSD package for Pagewise, run `packaging/freebsd/package.sh` on FreeBSD.
 The script produces a `/usr/local`-style tarball with the same desktop entry, metainfo and icons
 as Linux.
 

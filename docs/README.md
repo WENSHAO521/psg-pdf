@@ -1,4 +1,4 @@
-# PSG PDF and PSG Academic PDF documentation
+# Pagewise and PSG Academic PDF documentation
 
 Documentation for the two products of Panorama Scholarly Group. For an overview and downloads,
 start at the [project page](../README.md). The product website is [`index.html`](index.html) in this
@@ -10,11 +10,11 @@ step, and `.nojekyll` keeps Pages from processing these notes.
 
 | Page | What it covers |
 |---|---|
-| [PSG Academic PDF guide](academic-guide.md) | What it needs (TeX), making an article step by step, the command-line form, languages |
+| [PSG Academic PDF (withdrawn)](academic.md) | What stays after its withdrawal, and where its projects and TeX are kept |
 | [Products](products.md) | Installers, install folders, updates, and migrating from the old PSG PDF Suite |
-| [Interface language](localization.md) | Choosing PSG PDF's interface language |
+| [Interface language](localization.md) | Choosing Pagewise's interface language |
 | [Batch conversion, OCR and compression](cli-batch.md) | Running `pdfcraft-cli batch` over many files |
-| [Windows printing](windows-printing.md) | How PSG PDF prints on Windows |
+| [Windows printing](windows-printing.md) | How Pagewise prints on Windows |
 
 ## Brand
 
@@ -43,7 +43,8 @@ open-source project they are based on. These notes come from it and describe the
 PDF's interface in depth; they keep PdfCraft's name where they describe its design and history.
 
 - [Architecture](architecture.md), [MCP conventions](mcp.md), [page display](page-display.md)
-- Status: [gaps](gaps.md), [roadmap](roadmap.md), [feature parity](target-app-parity.md),
+- Translation: [providers](translation-providers.md)
+- Status: [Pagewise roadmap](pagewise-roadmap.md), [upstream integration](upstream-integration.md), [gaps](gaps.md), [roadmap](roadmap.md), [feature parity](target-app-parity.md),
   [UI parity](ui-parity.md), [file formats](file-format-parity.md),
   [PDF specification](pdf-spec-parity.md), [localization](localization-parity.md),
   [hardware](hardware-parity.md)

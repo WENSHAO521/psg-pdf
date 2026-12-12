@@ -17,6 +17,14 @@ fn harness(height: f32) -> Harness<'static, PdfCraftApp> {
     h
 }
 
+/// Whether the card titled `title` is there (not the side list's button of the same name).
+fn card(h: &Harness<'static, PdfCraftApp>, title: &str) -> bool {
+    // A label's text is its value.
+    h.query_all_by(|n| n.role() != egui::accesskit::Role::Button && (n.label().as_deref() == Some(title) || n.value().as_deref() == Some(title)))
+        .next()
+        .is_some()
+}
+
 fn on_screen(rect: Rect, height: f32) -> bool {
     rect.min.x >= 0.0 && rect.min.y >= 0.0 && rect.max.x <= 1000.0 && rect.max.y <= height
 }
@@ -154,9 +162,9 @@ fn segmented_pill_controls_switch_modes_and_layouts() {
 fn search_settings_scans_and_highlights_in_situ_without_hiding_cards() {
     let mut h = harness(900.0);
     // Initially all card titles exist
-    assert!(h.query_by_label("General & Interface").is_some());
-    assert!(h.query_by_label("Comment").is_some());
-    assert!(h.query_by_label("JavaScript").is_some());
+    assert!(card(&h, "General & Interface"));
+    assert!(card(&h, "Comment"));
+    assert!(card(&h, "JavaScript"));
 
     // Type "Hide hover" in search box
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search settings…").click();
@@ -165,9 +173,9 @@ fn search_settings_scans_and_highlights_in_situ_without_hiding_cards() {
     h.run_steps(4);
 
     // In browser-style search, cards are NOT hidden
-    assert!(h.query_by_label("General & Interface").is_some());
-    assert!(h.query_by_label("Comment").is_some());
-    assert!(h.query_by_label("JavaScript").is_some());
+    assert!(card(&h, "General & Interface"));
+    assert!(card(&h, "Comment"));
+    assert!(card(&h, "JavaScript"));
 
     // The setting "Hide hover previews for highlights without comment text" is present and matched
     assert!(h.query_by_label("Hide hover previews for highlights without comment text").is_some());
@@ -186,16 +194,16 @@ fn search_settings_scans_and_highlights_in_situ_without_hiding_cards() {
     h.run_steps(4);
 
     // Cards remain visible and multiple matches are reported
-    assert!(h.query_by_label("JavaScript").is_some());
-    assert!(h.query_by_label("General & Interface").is_some());
+    assert!(card(&h, "JavaScript"));
+    assert!(card(&h, "General & Interface"));
     assert!(h.query_by_label_contains("matches").is_some());
 
     // Clearing search shows everything again
     h.get_by_label("Clear search").click();
     h.run_steps(4);
-    assert!(h.query_by_label("General & Interface").is_some());
-    assert!(h.query_by_label("Comment").is_some());
-    assert!(h.query_by_label("JavaScript").is_some());
+    assert!(card(&h, "General & Interface"));
+    assert!(card(&h, "Comment"));
+    assert!(card(&h, "JavaScript"));
 }
 
 #[test]
@@ -250,4 +258,24 @@ fn search_scrolls_option_only_and_theme_card_matches_into_visible_viewport() {
         dark_card.min.y >= title.max.y && dark_card.max.y <= ok.min.y,
         "Dark theme card scrolled into visible viewport: {dark_card:?} between title {title:?} and OK {ok:?}"
     );
+}
+
+/// The side list names every section; a click scrolls that section's card to the top of the
+/// settings.
+#[test]
+fn the_side_list_goes_to_a_section() {
+    let mut h = harness(700.0);
+    let row = |h: &Harness<'static, PdfCraftApp>, title: &str| {
+        h.get_by(|n| n.role() == egui::accesskit::Role::Button && n.label().as_deref() == Some(title)).rect()
+    };
+    let first = row(&h, "General & Interface");
+    h.get_by(|n| n.role() == egui::accesskit::Role::Button && n.label().as_deref() == Some("Documents and view")).click();
+    h.run_steps(30);
+    // The card's title comes first of the texts that read "Documents and view" in it.
+    let title = h
+        .query_all_by(|n| n.role() != egui::accesskit::Role::Button && n.value().as_deref() == Some("Documents and view"))
+        .map(|n| n.rect())
+        .min_by(|a, b| a.top().total_cmp(&b.top()))
+        .expect("the Documents and view card");
+    assert!((title.top() - first.top()).abs() < 60.0, "the Documents and view card {title:?} is at the top, by {first:?}");
 }

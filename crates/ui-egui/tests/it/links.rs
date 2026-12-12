@@ -1,5 +1,5 @@
 //! Project links: the Help menu, About dialog and home screen open PSG's own websites and
-//! repository. No upstream, ArtCraft brand or community link remains in PSG PDF.
+//! repository. No upstream, ArtCraft brand or community link remains in Pagewise.
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -7,7 +7,8 @@ use pdfcraft_engine::links;
 use pdfcraft_ui_egui::{Dialog, PdfCraftApp};
 
 fn harness(setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, PdfCraftApp> {
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
+    // Tall enough for the brand card at the foot of Home, under its drop zone and quick actions.
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1200.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
         setup(&mut app);
@@ -19,7 +20,7 @@ fn harness(setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, P
 
 #[test]
 fn no_artcraft_community_links_remain() {
-    // PSG PDF is a modified version of PdfCraft: the ArtCraft brand and community links are
+    // Pagewise is a modified version of PdfCraft: the ArtCraft brand and community links are
     // removed (docs/brand/LICENSE-brand.txt upstream), so nothing suggests ArtCraft endorses it.
     let h = harness(|_| {});
     assert!(h.query_by_label("Discord").is_none());
@@ -38,12 +39,12 @@ fn links_match_the_psg_brand() {
 #[test]
 fn home_screen_links() {
     for (label, url) in [
-        ("PSG PDF website", "https://pdf.panorama-sg.com/"),
+        ("Pagewise website", "https://pdf.panorama-sg.com/"),
         ("Panorama Scholarly Group website", "https://panorama-sg.com/"),
-        ("PSG PDF on GitHub", "https://github.com/WENSHAO521/psg-pdf"),
+        ("Pagewise on GitHub", "https://github.com/WENSHAO521/psg-pdf"),
     ] {
         let mut h = harness(|_| {});
-        h.get_by_label("Welcome to PSG PDF");
+        h.get_by_label("Welcome to Pagewise");
         h.get_by_label(label).click();
         h.run_steps(2);
         assert_eq!(h.state().last_opened_url.as_deref(), Some(url), "{label}");
@@ -53,12 +54,12 @@ fn home_screen_links() {
 #[test]
 fn home_brand_card_closes_for_this_run() {
     let mut h = harness(|_| {});
-    h.get_by_label("PSG PDF · Panorama Scholarly Group");
+    h.get_by_label("A Panorama Scholarly Group product");
     h.get_by_label("Close").click();
     h.run_steps(2);
     assert!(h.state().community_card_closed);
-    assert!(h.query_by_label("PSG PDF · Panorama Scholarly Group").is_none());
-    assert!(h.query_by_label("PSG PDF on GitHub").is_none());
+    assert!(h.query_by_label("A Panorama Scholarly Group product").is_none());
+    assert!(h.query_by_label("Pagewise on GitHub").is_none());
     // Not remembered: a fresh app shows the card again.
     assert!(!PdfCraftApp::new().community_card_closed);
 }
@@ -71,9 +72,10 @@ fn about_dialog_shows_the_brand_and_links() {
         app.open_bytes("one.pdf", None, pdf.to_vec()).unwrap();
         app.dialog = Some(Dialog::About);
     });
-    assert!(h.query_all_by_label("PSG PDF").count() >= 1, "the mark (alt text) and the name");
+    assert!(h.query_all_by_label("Pagewise").count() >= 1, "the mark (alt text) and the name");
     assert!(h.query_by_label("ArtCraft").is_none(), "no ArtCraft mark");
-    h.get_by_label("PSG PDF on GitHub").click();
+    h.get_by_label("A Panorama Scholarly Group product");
+    h.get_by_label("Pagewise on GitHub").click();
     h.run_steps(2);
     assert_eq!(h.state().last_opened_url.as_deref(), Some(links::GITHUB));
 }

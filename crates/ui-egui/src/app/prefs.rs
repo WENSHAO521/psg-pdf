@@ -237,6 +237,9 @@ impl PdfCraftApp {
             if v["hotbar"].get("placed").is_none() {
                 bar.adopt_legacy();
             }
+            if v["hotbar"].get("paper").is_none() {
+                bar.adopt_paper_frame();
+            }
             bar.normalize();
             self.hotbar = bar;
         }

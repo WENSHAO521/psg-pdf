@@ -64,7 +64,7 @@ fn settle(h: &mut Harness<'static, PdfCraftApp>) {
 fn shown(h: &Harness<'static, PdfCraftApp>) -> (bool, bool, bool) {
     (
         h.query_by_label("Find tools and commands").is_some(),
-        h.query_by(|n| n.role() == egui::accesskit::Role::MenuItem && n.label().as_deref() == Some("File")).is_some(),
+        h.query_by(|n| n.role() == egui::accesskit::Role::MenuItem && n.label().as_deref() == Some("Menu")).is_some(),
         h.query_by_label("Toggle fit page / fit width").is_some(),
     )
 }
@@ -144,7 +144,8 @@ fn each_preference_hides_its_own_part() {
     let h = harness(|_| {}, &["/ViewerPreferences << /HideToolbar false /HideMenubar false /HideWindowUI false >>"]);
     assert_eq!(shown(&h), (true, true, true));
     let with_bar = top(&h);
-    // With both the tools and the menu hidden, the mode bar goes and the document moves up.
+    // With the tools hidden, the mode bar goes and the document moves up (the menus are in the
+    // tab strip's main menu, not on that bar).
     let h = harness(|_| {}, &["/ViewerPreferences << /HideToolbar true /HideMenubar true >>"]);
     assert_eq!(shown(&h), (false, false, true));
     assert!(top(&h) < with_bar - 40.0, "{} against {with_bar}", top(&h));

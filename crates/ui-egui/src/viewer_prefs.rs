@@ -38,10 +38,11 @@ impl HiddenInterface {
         self.toolbar || self.menubar || self.window_ui
     }
 
-    /// The mode bar has nothing left to show: the tools are hidden, and so are the menus, by the
-    /// document or because the native macOS menu bar (`native_menu`) has them instead.
-    pub fn mode_bar(self, native_menu: bool) -> bool {
-        self.toolbar && (self.menubar || native_menu)
+    /// The mode bar has nothing left to show: the tools are hidden. The menus are not on it (the
+    /// tab strip's main menu has them, or the native macOS menu bar), so hiding them alone leaves
+    /// the workspaces.
+    pub fn mode_bar(self) -> bool {
+        self.toolbar
     }
 
     /// For the control channel's `ui.state`.
@@ -99,6 +100,10 @@ pub struct WindowNow {
     pub monitor: Option<Vec2>,
     /// The document area inside the window.
     pub document_area: Vec2,
+    /// The width the side panels' margins take while they float (`side_panels::floating_margins`).
+    /// They float only in a window at least `psg_brand::size::COMPACT_WIDTH` wide, so the chrome
+    /// gains them when a fitted window grows to that width and loses them when it shrinks below it.
+    pub float_margins: f32,
     pub maximized: bool,
     pub fullscreen: bool,
 }
@@ -146,6 +151,15 @@ pub fn window_commands(now: WindowNow, page: PageNow, fit: bool, center: bool) -
             Some(zoom) => page.size * zoom + page.margins,
         };
         let mut target = area + chrome;
+        // The chrome with the panels docked flush, then with their floating margins if the window
+        // it makes is wide enough for them to float.
+        let margins = if now.float_margins.is_finite() { now.float_margins.max(0.0) } else { 0.0 };
+        if now.inner.x >= psg_brand::size::COMPACT_WIDTH {
+            target.x -= margins;
+        }
+        if target.x + margins >= psg_brand::size::COMPACT_WIDTH {
+            target.x += margins;
+        }
         if let Some(monitor) = now.monitor.filter(|m| usable(*m)) {
             target = target.min(monitor * MONITOR_SHARE);
         }
@@ -245,6 +259,7 @@ impl crate::PdfCraftApp {
             return;
         };
         let content = ctx.content_rect().size();
+        let float_margins = crate::side_panels::floating_margins(self);
         let now = ctx.input(|i| {
             let vp = i.viewport();
             WindowNow {
@@ -252,6 +267,7 @@ impl crate::PdfCraftApp {
                 outer: vp.outer_rect,
                 monitor: vp.monitor_size,
                 document_area: area.size(),
+                float_margins,
                 maximized: vp.maximized.unwrap_or(false),
                 fullscreen: vp.fullscreen.unwrap_or(false),
             }
@@ -272,12 +288,31 @@ mod tests {
             outer: Some(Rect::from_min_size(Pos2::new(50.0, 40.0), vec2(1400.0, 930.0))),
             monitor: Some(vec2(1920.0, 1080.0)),
             document_area: vec2(1300.0, 800.0),
+            float_margins: 0.0,
             maximized: false,
             fullscreen: false,
         }
     }
 
     const FITTED: PageNow = PageNow { size: vec2(200.0, 300.0), margins: vec2(140.0, 56.0), zoom: None };
+
+    /// Fitting the page to a window too narrow for floating panels takes their margins off the
+    /// chrome, so the page fills the narrower window's document area as it does in a wide one.
+    #[test]
+    fn a_narrower_window_gives_the_floating_margins_back() {
+        let c = window_commands(WindowNow { float_margins: 64.0, ..now() }, FITTED, true, false);
+        assert_eq!(c, vec![ViewportCommand::InnerSize(vec2(736.0 - 64.0, 900.0))]);
+    }
+
+    /// A compact window (docked panels) that fitting makes wide enough for floating panels gains
+    /// their margins, so the page still fits beside them.
+    #[test]
+    fn a_wider_window_makes_room_for_the_floating_margins() {
+        let compact = WindowNow { inner: vec2(900.0, 900.0), document_area: vec2(800.0, 800.0), float_margins: 64.0, ..now() };
+        let page = PageNow { size: vec2(1000.0, 700.0), margins: vec2(140.0, 56.0), zoom: Some(1.0) };
+        // 1140 × 756 of document area and 100 points of chrome each way, plus the margins.
+        assert_eq!(window_commands(compact, page, true, false), vec![ViewportCommand::InnerSize(vec2(1240.0 + 64.0, 856.0))]);
+    }
 
     #[test]
     fn a_fitted_page_gets_a_window_of_its_shape() {
@@ -359,16 +394,13 @@ mod tests {
 
     #[test]
     fn the_mode_bar_goes_when_nothing_is_left_on_it() {
+        // The tools hidden: the bar holds only the workspaces and the document actions, so it goes.
         let toolbar = HiddenInterface { toolbar: true, ..HiddenInterface::NONE };
-        // The in-window menus are still there.
-        assert!(!toolbar.mode_bar(false));
-        // #4378 review: on macOS the native menu bar has the menus, so hiding the tools leaves an
-        // empty bar, which goes too.
-        assert!(toolbar.mode_bar(true));
+        assert!(toolbar.mode_bar());
         let both = HiddenInterface { menubar: true, ..toolbar };
-        assert!(both.mode_bar(false) && both.mode_bar(true));
-        // Menus hidden, tools shown: the bar has the tools.
+        assert!(both.mode_bar());
+        // Menus hidden, tools shown: the menus live in the tab strip's main menu, the bar stays.
         let menubar = HiddenInterface { menubar: true, ..HiddenInterface::NONE };
-        assert!(!menubar.mode_bar(false) && !menubar.mode_bar(true));
+        assert!(!menubar.mode_bar());
     }
 }

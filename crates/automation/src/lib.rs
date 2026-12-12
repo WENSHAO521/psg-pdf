@@ -31,12 +31,14 @@ pub mod mcp;
 mod measure;
 mod model3d;
 mod model_render;
+mod print_colour;
 mod printing;
 mod reading;
 mod redact;
 mod signing;
 mod text_cache;
 mod tools;
+mod translate_pages;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};

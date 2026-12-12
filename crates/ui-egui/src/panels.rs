@@ -27,7 +27,7 @@ pub use bookmarks::BmAction;
 pub(crate) use bookmarks::ellipsized_prefix;
 pub use right::right_panel;
 pub use tools::left_panel;
-pub(crate) use tools::panel_header;
+pub(crate) use tools::{PANEL_ACTION, PANEL_TITLE, panel_header};
 
 // ───────────────────────────────────────────────────────────────────────────── right panels
 

@@ -1,4 +1,4 @@
-//! The interface languages of PSG PDF and PSG Academic PDF, in one place.
+//! The interface languages of Pagewise and PSG Academic PDF, in one place.
 //!
 //! Both products offer the same ten languages ([`LANGUAGES`]): English, Simplified Chinese,
 //! Traditional Chinese, Korean, Japanese, German, French, Spanish, Brazilian Portuguese and
@@ -20,10 +20,10 @@
 //! source, bibliographies, metadata, file names, command ids and log output never pass through
 //! here, so switching the interface language can't change a document.
 //!
-//! PSG PDF's large engine catalog stays in craft-i18n (see `crates/ui-egui/src/i18n.rs`), which
-//! it shares with upstream; the strings PSG adds sit in `i18n/psg/<code>.tsv`. PSG Academic PDF's
-//! catalogs are `i18n/psg-academic/<code>.tsv`. Both are checked against [`LANGUAGES`] and the
-//! glossary (`i18n/glossary.tsv`) by the tests in each app.
+//! Pagewise's large engine catalog stays in craft-i18n (see `crates/ui-egui/src/i18n.rs`), which
+//! it shares with upstream; the strings PSG adds sit in `i18n/psg/<code>.tsv`, checked against
+//! [`LANGUAGES`] and the glossary (`i18n/glossary.tsv`) by Pagewise's tests. PSG Academic PDF and
+//! its catalogs were withdrawn (docs/academic.md).
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 

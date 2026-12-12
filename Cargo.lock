@@ -307,9 +307,9 @@ dependencies = [
 
 [[package]]
 name = "async-executor"
-version = "1.14.0"
+version = "1.14.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c96bf972d85afc50bf5ab8fe2d54d1586b4e0b46c97c50a0c9e71e2f7bcd812a"
+checksum = "f426a31126c735126297bc5ea7a521263c9faff4f63ca415267ee625651c4f37"
 dependencies = [
  "async-task",
  "concurrent-queue",
@@ -988,9 +988,9 @@ dependencies = [
 
 [[package]]
 name = "clipboard-win"
-version = "5.4.1"
+version = "5.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bde03770d3df201d4fb868f2c9c59e66a3e4e2bd06692a0fe701e7103c7e84d4"
+checksum = "052af7878466feccda12ba7a6a67d019d712f296809559b47c12c8cc196d3a9a"
 dependencies = [
  "error-code",
 ]
@@ -1160,6 +1160,14 @@ dependencies = [
 name = "craft-cfb"
 version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=b8eaa8e2f3561f9fa27fcf3b7f67ce915e93caa3#b8eaa8e2f3561f9fa27fcf3b7f67ce915e93caa3"
+
+[[package]]
+name = "craft-cms"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=60ede99985ef1e5df87a2aca66ed538eb23dec99#60ede99985ef1e5df87a2aca66ed538eb23dec99"
+dependencies = [
+ "rayon",
+]
 
 [[package]]
 name = "craft-docpath"
@@ -1468,9 +1476,9 @@ checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 
 [[package]]
 name = "crypto-bigint"
-version = "0.7.6"
+version = "0.7.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6bb08299a6046833a879ace115697f12fd2bd6c8d3e93c909ffc9e0738e7cae0"
+checksum = "914c195c4d7fbc5ed7f88d14cbf85914d5c664967658d43404b263913a477e82"
 dependencies = [
  "cpubits",
  "ctutils",
@@ -1516,9 +1524,9 @@ dependencies = [
 
 [[package]]
 name = "ctutils"
-version = "0.4.5"
+version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "38d28fb6aa7dd680b3ffd1a3e64e115c177bdba63c0ae7f9cd48129ff05c4fa0"
+checksum = "261af4dc7a06ea8a527a8717d8cbba3417530d6ea14e1edb3de6b67806be474f"
 dependencies = [
  "cmov",
  "subtle",
@@ -1532,9 +1540,9 @@ checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 
 [[package]]
 name = "curve25519-dalek"
-version = "5.0.0"
+version = "5.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5eed333089e2e1c1ac8c6c0398e5e2497b4c9926ca6d0365ed1e099afa5bc23"
+checksum = "94c1aa5a9b7626ed65ac0cf5ea9d4f1547af89017fbac20bd4de40022fff516f"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
@@ -1721,9 +1729,9 @@ dependencies = [
 
 [[package]]
 name = "ecdsa"
-version = "0.17.0"
+version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0681a4fc24c767085329728d8dfba959af91228aa4610cca4f8ce317ba46ae0"
+checksum = "b31635845eb6b8be1cc614f7362b617641f5cac177e88da15cc759461c832d53"
 dependencies = [
  "der",
  "digest 0.11.3",
@@ -1927,9 +1935,9 @@ checksum = "252afb9ae5eaa683babdc6a068b3f5726eb19e05070c731f9b2a23a7c3e8ed34"
 
 [[package]]
 name = "elliptic-curve"
-version = "0.14.1"
+version = "0.14.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9d65aa39b3a5c1c9c1b745c9a019234bb7a21b77abcb4f4d266d706e2d577d65"
+checksum = "900f37e7e18d74a2347389af6cd69e3a30d5cc9e697f40004865679aa75e9c7c"
 dependencies = [
  "base16ct",
  "crypto-bigint",
@@ -2346,9 +2354,9 @@ checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
 name = "form_urlencoded"
-version = "1.2.2"
+version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf"
+checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
 ]
@@ -4198,9 +4206,9 @@ dependencies = [
 
 [[package]]
 name = "p521"
-version = "0.14.0"
+version = "0.14.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ad64cc32c2dc466317c12ee5853e61f159f9eab1fe7efade0395dc2e7b43449"
+checksum = "8e6634cd83c1e13e476d1ffefb06c9c070ec60c3f556cd6f5191fe495759dc08"
 dependencies = [
  "base16ct",
  "ecdsa",
@@ -4257,7 +4265,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-a11y"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "pdfcraft-content",
  "pdfcraft-cos",
@@ -4268,7 +4276,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-annot"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "hayro-syntax",
  "pdfcraft-cos",
@@ -4280,7 +4288,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-audit"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "pdfcraft-content",
  "pdfcraft-cos",
@@ -4291,9 +4299,10 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-automation"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "base64 0.23.1",
+ "craft-cms",
  "craft-docx",
  "craft-wordmodel",
  "flate2",
@@ -4310,6 +4319,7 @@ dependencies = [
  "pdfcraft-xfa",
  "png 0.18.1",
  "psg-ai",
+ "psg-translate",
  "rustix 1.1.6",
  "serde_json",
  "sha2 0.11.1",
@@ -4318,7 +4328,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-cli"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "base64 0.23.1",
  "pdfcraft-audit",
@@ -4336,11 +4346,11 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-compare"
-version = "0.20.3"
+version = "0.21.0"
 
 [[package]]
 name = "pdfcraft-content"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "hayro-syntax",
  "pdfcraft-cos",
@@ -4348,7 +4358,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-cos"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "hayro-syntax",
  "jiff",
@@ -4365,7 +4375,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-create"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "encoding_rs",
  "hayro-ccitt",
@@ -4384,7 +4394,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-crypt"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "aes",
  "md-5",
@@ -4397,7 +4407,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-edit"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "hayro-syntax",
  "icu_segmenter",
@@ -4416,8 +4426,9 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-engine"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
+ "craft-cms",
  "craft-docpath",
  "getrandom 0.4.3",
  "icu_properties",
@@ -4460,7 +4471,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-export"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "craft-docx",
  "craft-wordmodel",
@@ -4470,7 +4481,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-filters"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "fax",
  "flate2",
@@ -4483,7 +4494,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-fonts"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "harfrust",
  "pdfcraft-cos",
@@ -4494,7 +4505,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-forms"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "hayro-syntax",
  "pdfcraft-content",
@@ -4507,11 +4518,11 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-geom"
-version = "0.20.3"
+version = "0.21.0"
 
 [[package]]
 name = "pdfcraft-js"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "boa_engine",
  "jiff",
@@ -4519,7 +4530,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-measure"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "pdfcraft-annot",
  "pdfcraft-content",
@@ -4532,14 +4543,14 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-model"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "pdfcraft-cos",
 ]
 
 [[package]]
 name = "pdfcraft-ocr"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "ocrs",
  "pdfcraft-fonts",
@@ -4554,7 +4565,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-ocr-worker"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "js-sys",
  "pdfcraft-ocr",
@@ -4564,7 +4575,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-optimize"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "image",
  "pdfcraft-annot",
@@ -4581,11 +4592,11 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-oracle"
-version = "0.20.3"
+version = "0.21.0"
 
 [[package]]
 name = "pdfcraft-organize"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "hayro-syntax",
  "pdfcraft-content",
@@ -4596,7 +4607,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-platform"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "async-channel",
  "futures-lite",
@@ -4607,7 +4618,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-prc"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "flate2",
  "proptest",
@@ -4616,7 +4627,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-prc-render"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "flate2",
  "pdfcraft-prc",
@@ -4625,7 +4636,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-preflight"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "flate2",
  "pdfcraft-content",
@@ -4636,8 +4647,9 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-print"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
+ "craft-cms",
  "craft-print",
  "log",
  "pdfcraft-content",
@@ -4651,7 +4663,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-redact"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "aho-corasick",
  "pdfcraft-annot",
@@ -4675,7 +4687,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-render"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "bytemuck",
  "flate2",
@@ -4699,7 +4711,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-sign"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "aes",
  "aws-lc-rs",
@@ -4738,11 +4750,11 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-testkit"
-version = "0.20.3"
+version = "0.21.0"
 
 [[package]]
 name = "pdfcraft-ui-egui"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "arboard",
  "base64 0.23.1",
@@ -4807,7 +4819,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-web"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "craft-web-api",
  "craft-web-host",
@@ -4822,7 +4834,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-xfa"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "base64 0.23.1",
  "image",
@@ -4836,7 +4848,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-xfdf"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "base64 0.23.1",
  "pdfcraft-annot",
@@ -5010,9 +5022,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.17"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "piper"
@@ -5275,45 +5287,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "psg-academic"
-version = "0.20.3"
-dependencies = [
- "flate2",
- "jiff",
- "log",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "toml",
- "zip",
-]
-
-[[package]]
-name = "psg-academic-pdf"
-version = "0.20.3"
-dependencies = [
- "craft-update",
- "eframe",
- "egui",
- "fmv-macos-events",
- "jiff",
- "log",
- "pdfcraft-fonts",
- "pdfcraft-render",
- "psg-academic",
- "psg-brand",
- "psg-desktop-ui",
- "psg-i18n",
- "rfd",
- "serde_json",
- "tempfile",
- "winresource",
-]
-
-[[package]]
 name = "psg-ai"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "log",
  "serde",
@@ -5323,11 +5298,11 @@ dependencies = [
 
 [[package]]
 name = "psg-brand"
-version = "0.20.3"
+version = "0.21.0"
 
 [[package]]
 name = "psg-desktop-ui"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "craft-ui",
  "egui",
@@ -5341,14 +5316,14 @@ dependencies = [
 
 [[package]]
 name = "psg-i18n"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "sys-locale",
 ]
 
 [[package]]
 name = "psg-pdf"
-version = "0.20.3"
+version = "0.21.0"
 dependencies = [
  "craft-update",
  "eframe",
@@ -5368,6 +5343,18 @@ dependencies = [
  "winit",
  "winresource",
  "winsafe",
+]
+
+[[package]]
+name = "psg-translate"
+version = "0.21.0"
+dependencies = [
+ "log",
+ "psg-ai",
+ "regex",
+ "serde_json",
+ "sha2 0.11.1",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -6127,9 +6114,9 @@ checksum = "cd0b0ec5f1c1ca621c432a25813d8d60c88abe6d3e08a3eb9cf37d97a0fe3d73"
 
 [[package]]
 name = "serde"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba"
+checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
 dependencies = [
  "serde_core",
  "serde_derive",
@@ -6137,18 +6124,18 @@ dependencies = [
 
 [[package]]
 name = "serde_core"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48"
+checksum = "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28"
 dependencies = [
  "serde_derive",
 ]
 
 [[package]]
 name = "serde_derive"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
+checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6157,9 +6144,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",
@@ -6618,7 +6605,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.6",
  "windows-sys 0.61.2",
@@ -7012,9 +6999,9 @@ dependencies = [
 
 [[package]]
 name = "url"
-version = "2.5.8"
+version = "2.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed"
+checksum = "f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a"
 dependencies = [
  "form_urlencoded",
  "idna",

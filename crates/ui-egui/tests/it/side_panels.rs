@@ -46,21 +46,24 @@ fn tools(h: &Harness<'static, PdfCraftApp>) -> egui::Rect {
 
 #[test]
 fn rail_is_outermost_then_tools_then_the_side_panel_then_the_page() {
+    // Each pane is a sheet floating with a margin around it (`side_panels::floating_sheet`).
+    const M: f32 = 2.0 * 10.0;
     // Tools on the left: the page between Tools and the side panel, the rail at the right edge.
     let h = harness(|app| app.set_option("panel", "bookmarks").unwrap());
     let (r, s, t) = (rail(&h), side(&h), tools(&h));
-    assert!(r.right() > WIDTH - 12.0, "{r:?}");
-    assert!(s.right() < r.left() && s.left() > WIDTH - 48.0 - 340.0, "{s:?} {r:?}");
-    assert!(t.left() < 48.0, "{t:?}");
+    assert!(r.right() > WIDTH - 12.0 - M / 2.0, "{r:?}");
+    assert!(s.right() < r.left() && s.left() > WIDTH - 48.0 - 340.0 - 2.0 * M, "{s:?} {r:?}");
+    // Expand sits at the right end of the Tools header, within the pane's default width.
+    assert!(t.right() < 272.0 + M, "{t:?}");
     // Tools on the right: rail, Tools, side panel, page.
     let h = harness(|app| {
         app.set_option("tools-side", "right").unwrap();
         app.set_option("panel", "bookmarks").unwrap();
     });
     let (r, s, t) = (rail(&h), side(&h), tools(&h));
-    assert!(r.right() > WIDTH - 12.0, "{r:?}");
-    assert!(t.right() < r.left() && t.left() > WIDTH - 48.0 - 280.0, "{t:?} {r:?}");
-    assert!(s.right() < t.left() && s.left() > WIDTH - 48.0 - 280.0 - 340.0, "{s:?} {t:?}");
+    assert!(r.right() > WIDTH - 12.0 - M / 2.0, "{r:?}");
+    assert!(t.right() < r.left() && t.left() > WIDTH - 48.0 - 280.0 - 2.0 * M, "{t:?} {r:?}");
+    assert!(s.right() < t.left() && s.left() > WIDTH - 48.0 - 280.0 - 340.0 - 3.0 * M, "{s:?} {t:?}");
 }
 
 #[test]
@@ -220,7 +223,13 @@ fn scrollbar_and_panel_resize_handle_do_not_collide_on_either_dock_side() {
         (right_splitter_rect.center().x - page_bar.max.x).abs() < 6.0,
         "the page's scrollbar is beside the edge: {page_bar:?} {right_splitter_rect:?}"
     );
-    let tools_bar = bars.iter().copied().find(|r| r.min.x > right_splitter_rect.center().x).expect("Tools panel scrollbar should exist");
+    // The nearest right of the edge: the rail beyond the pane can scroll its buttons too.
+    let tools_bar = bars
+        .iter()
+        .copied()
+        .filter(|r| r.min.x > right_splitter_rect.center().x)
+        .min_by(|a, b| a.min.x.total_cmp(&b.min.x))
+        .expect("Tools panel scrollbar should exist");
     let initial_right_width = h_right.state().side_panels.tools_width;
 
     // All of either scrollbar is the scrollbar, not the resize edge.

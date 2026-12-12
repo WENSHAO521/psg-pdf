@@ -1,4 +1,4 @@
-//! Design tokens and egui style (neutral chrome, white panels, one accent: PSG PDF's deep blue).
+//! Design tokens and egui style (paper chrome, ink text, one accent: Pagewise's vermilion).
 //! The colours come from the PSG Desktop Design System (`psg-brand`, `psg-desktop-ui`), shared
 //! with PSG Academic PDF; Dark Gray keeps pages white. Every custom widget reads `Tokens::get`.
 
@@ -75,7 +75,7 @@ pub struct Tokens {
 
 impl Tokens {
     /// The tokens of `kind`: the PSG Desktop Design System's shared neutrals (`psg_brand::surfaces`,
-    /// the same ones PSG Academic PDF draws with) and PSG PDF's deep-blue accent.
+    /// the same ones PSG Academic PDF draws with) and Pagewise's vermilion accent.
     pub fn for_kind(kind: ThemeKind) -> Self {
         let dark = kind == ThemeKind::Dark;
         let p = psg_desktop_ui::Palette::new(crate::brand::PRODUCT, dark);
@@ -147,22 +147,66 @@ impl Press {
         Vec2::new(0.0, self.down)
     }
 
-    /// The colour [`Self::wash`] paints.
+    /// The colour [`Self::wash`] paints. A selected row is a neutral well, a shade deeper than
+    /// a pressed one; [`Self::wash`] marks it with a vermilion bar, so the selection is not a
+    /// coloured background.
     pub fn wash_color(self, t: &Tokens, selected: bool) -> Color32 {
         if selected {
-            self.fill(t.accent_soft, t.accent_soft.lerp_to_gamma(t.accent, 0.16), t.selected)
+            let well = t.hover.lerp_to_gamma(t.pressed, 0.7);
+            self.fill(well, t.pressed, t.pressed.lerp_to_gamma(t.text, 0.06))
         } else {
             self.fill(Color32::TRANSPARENT, t.hover, t.pressed)
         }
     }
 
-    /// Soft wash behind a control. `selected` keeps the accent fill.
+    /// Soft wash behind a row or control. A `selected` one also gets a short vermilion bar at its
+    /// leading edge (the right edge in a right-to-left layout), which carries the selection by
+    /// shape as well as by colour.
     pub fn wash(self, ui: &egui::Ui, rect: Rect, radius: impl Into<CornerRadius>, selected: bool) {
-        let fill = self.wash_color(&Tokens::get(ui.ctx()), selected);
+        let t = Tokens::get(ui.ctx());
+        let fill = self.wash_color(&t, selected);
         if fill.a() > 0 {
             ui.painter().rect_filled(rect, radius, fill);
         }
+        if selected && rect.height() >= 12.0 {
+            let rtl = ui.style().right_to_left;
+            let x = if rtl { rect.right() - 5.0 } else { rect.left() + 2.0 };
+            let bar = Rect::from_min_max(egui::pos2(x, rect.top() + 6.0), egui::pos2(x + 3.0, rect.bottom() - 6.0));
+            // The text accent, not the brand vermilion: it keeps 3:1 on the well in both themes
+            // (the brand vermilion falls to about 2.5:1 on the dark well).
+            ui.painter().rect_filled(bar, CornerRadius::same(2), t.accent_text);
+        }
     }
+}
+
+/// The colour of what is selected or being placed on a page: selection frames and handles, the
+/// box being dragged out, the field or link being edited, the text cursor's frame. One blue in
+/// every theme, apart from the interface's vermilion, so it reads over any page content and is
+/// never mistaken for the document's own red marks.
+pub const PAGE_SELECTION: Color32 = Color32::from_rgb(0x14, 0x73, 0xE6);
+
+/// The "in use" treatment shared by the mode pills and every selected icon button: an ink
+/// well in the light theme and a paper one in the dark theme, with a vermilion glyph, so a
+/// selected control reads the same wherever it is and carries its state by shape and contrast,
+/// not by a coloured wash and outline. Returns `(fill, glyph, text)`; `text` is for a label
+/// drawn on the well.
+pub fn active_colors(t: &Tokens) -> (Color32, Color32, Color32) {
+    let rgb = |[r, g, b]: psg_brand::Rgb| Color32::from_rgb(r, g, b);
+    let (ink, paper) = (rgb(psg_brand::INK), rgb(psg_brand::PAPER));
+    if t.dark() {
+        (paper, t.accent, ink)
+    } else {
+        // The light vermilion that keeps 4.5:1 on ink (the brand vermilion is too dark there).
+        (ink, Color32::from_rgb(0xf0, 0x7a, 0x63), paper)
+    }
+}
+
+/// The tint of a tool's icon in a list, a card or a picker: the neutral icon colour, and
+/// vermilion only for the tool in use. One tint for every tool, so the lists read as one calm
+/// column (the catalogue's per-family hues are not drawn); status (planned, needs a provider)
+/// is said in words and chips, not by colour.
+pub fn tool_tint(t: &Tokens, active: bool) -> Color32 {
+    if active { t.accent_text } else { t.icon }
 }
 
 /// Pointing hand, the cursor for a control that clicks.
@@ -425,7 +469,7 @@ pub fn apply(ctx: &egui::Context, kind: ThemeKind) {
     let rtl = crate::i18n::current().rtl();
     let t = Tokens::for_kind(kind);
     ctx.data_mut(|d| d.insert_temp(egui::Id::unique("pdfcraft-theme"), t));
-    // Shared design-system components (psg-desktop-ui) drawn in this window use PSG PDF's palette.
+    // Shared design-system components (psg-desktop-ui) drawn in this window use Pagewise's palette.
     psg_desktop_ui::style::remember_product(ctx, crate::brand::PRODUCT);
     let mut v = if t.dark() { Visuals::dark() } else { Visuals::light() };
     v.panel_fill = t.panel;
@@ -480,6 +524,12 @@ pub fn apply(ctx: &egui::Context, kind: ThemeKind) {
         s.spacing.scroll.floating = true;
         s.spacing.scroll.floating_width = 3.0;
         s.spacing.scroll.foreground_color = true;
+        // A calm handle: half-strength ink at rest over the area (still 3:1 on paper), firmer
+        // under the pointer, and no track behind it.
+        s.spacing.scroll.active_handle_opacity = 0.5;
+        s.spacing.scroll.interact_handle_opacity = 0.7;
+        s.spacing.scroll.active_background_opacity = 0.0;
+        s.spacing.scroll.interact_background_opacity = 0.0;
         s.text_styles.insert(egui::TextStyle::Body, regular(13.0));
         s.text_styles.insert(egui::TextStyle::Button, regular(13.0));
         s.text_styles.insert(egui::TextStyle::Small, regular(11.0));

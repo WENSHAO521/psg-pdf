@@ -6,10 +6,6 @@ use super::{
 
 const COLLAPSED_TOOLS: usize = 14;
 
-fn hue(g: &ToolGroup) -> Color32 {
-    Color32::from_rgb(g.hue[0], g.hue[1], g.hue[2])
-}
-
 pub fn left_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
     // Organize closed another way (the grid's Close, or a page opened from it) closes the tool too,
@@ -17,9 +13,12 @@ pub fn left_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     if app.left == LeftPanel::Tool("organize") && app.active.and_then(|i| app.views.get(i)).is_some_and(|v| !v.organize) {
         app.left = crate::organize_panel::workspace_panel(app.mode);
     }
-    egui::Frame::NONE.fill(t.panel).inner_margin(egui::Margin { left: 14, right: 14, top: 12, bottom: 10 }).stroke(Stroke::new(1.0, t.divider)).show(
-        ui,
-        |ui| match app.left {
+    egui::Frame::NONE
+        .fill(t.panel)
+        .inner_margin(super::right::PANEL_MARGIN)
+        .corner_radius(crate::side_panels::sheet_radius(ui.ctx()))
+        .stroke(Stroke::new(1.0, egui::Color32::TRANSPARENT))
+        .show(ui, |ui| match app.left {
             // Organize pages has its own panel whenever the grid shows (with a document open).
             _ if app.active.is_some() && crate::organize_panel::showing(app) => crate::organize_panel::panel(app, ui, &t),
             LeftPanel::AllTools => all_tools(app, ui, &t),
@@ -28,34 +27,52 @@ pub fn left_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 None => app.left = LeftPanel::AllTools,
             },
             LeftPanel::CalculationOrder => crate::calc_order_ui::panel(app, ui, &t),
-        },
-    );
+        });
 }
 
-/// A panel's title row: a leading button (`lead`: its icon and tooltip) when given, the title
-/// and Close. Returns whether the leading button and Close were clicked.
-pub(crate) fn panel_header(ui: &mut egui::Ui, t: &Tokens, title: &str, lead: Option<(&str, &str)>) -> (bool, bool) {
-    let mut go_back = false;
+/// Size of a panel header's buttons (Close, Expand, Back, a panel's own actions), on both sides.
+pub(crate) const PANEL_ACTION: f32 = psg_brand::size::CONTROL;
+/// Size of a panel's title.
+pub(crate) const PANEL_TITLE: f32 = psg_brand::text::HEADING;
+
+/// A panel's title row, as every side panel draws it (left and right alike): a Back button
+/// (`back`: its tooltip) before the title when given, the title left-aligned, then at the right
+/// end an Expand button (`expand`: its tooltip) when given, and Close. Returns whether Back or
+/// Expand, and Close, were clicked.
+pub(crate) fn panel_header(ui: &mut egui::Ui, t: &Tokens, title: &str, back: Option<&str>, expand: Option<&str>) -> (bool, bool) {
+    let mut lead = false;
     let mut close = false;
     ui.horizontal(|ui| {
-        if let Some((icon, tip)) = lead
-            && icons::button(ui, icon, 26.0, false, tip).clicked()
+        ui.spacing_mut().item_spacing.x = psg_brand::space::XS;
+        if let Some(tip) = back
+            && icons::button(ui, "chevron-left", PANEL_ACTION, false, tip).clicked()
         {
-            go_back = true;
+            lead = true;
         }
-        // Reserve space for Close before laying out the translated title. Long tool names
-        // must never expand the fixed-width sidebar or push the Close control off-screen.
-        let title_width = (ui.available_width() - 26.0 - ui.spacing().item_spacing.x).max(1.0);
-        ui.add_sized([title_width, 26.0], egui::Label::new(egui::RichText::new(tl!(title)).font(theme::semibold(15.5)).color(t.text)).truncate())
-            .on_hover_text(tl!(title));
-        if icons::button(ui, "x", 26.0, false, tl!("Close panel")).clicked() {
-            close = true;
-        }
+        // Reserve the buttons at the right before laying out the translated title. Long tool
+        // names must never expand the fixed-width sidebar or push Close off-screen.
+        let buttons = if expand.is_some() { 2.0 } else { 1.0 };
+        let gap = ui.spacing().item_spacing.x;
+        let title_width = (ui.available_width() - buttons * (PANEL_ACTION + gap)).max(1.0);
+        ui.allocate_ui_with_layout(vec2(title_width, PANEL_ACTION), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.set_min_width(title_width);
+            ui.add(egui::Label::new(egui::RichText::new(tl!(title)).font(theme::semibold(PANEL_TITLE)).color(t.text)).truncate())
+                .on_hover_text(tl!(title));
+        });
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if icons::button(ui, "x", PANEL_ACTION, false, tl!("Close panel")).clicked() {
+                close = true;
+            }
+            if let Some(tip) = expand
+                && icons::button(ui, "maximize-2", PANEL_ACTION, false, tip).clicked()
+            {
+                lead = true;
+            }
+        });
     });
-    ui.add_space(4.0);
-    ui.separator();
-    ui.add_space(6.0);
-    (go_back, close)
+    // No rule under the header (the "paper" frame has no hairlines): a gap instead.
+    ui.add_space(psg_brand::space::M);
+    (lead, close)
 }
 
 /// Width kept free at the right of a scrolling list for the floating scrollbar.
@@ -67,11 +84,45 @@ pub(super) fn clear_of_scrollbar(ui: &mut egui::Ui) {
     ui.set_max_width((ui.available_width() - SCROLLBAR_GUTTER).max(0.0));
 }
 
-/// The All tools sidebar: Expand (the full view) and Close, then the tool list, the first few
-/// tools until View more shows them all.
+/// The All tools sidebar's families, in order, each named like the workspace it belongs to:
+/// (English heading, the catalogue's tool ids). A tool the catalogue adds later and no family
+/// names is listed under the last one, so it is never left out (`tool_families`).
+const TOOL_FAMILIES: [(&str, &[&str]); 5] = [
+    ("Edit", &["edit", "comment", "fill_sign", "stamp", "form", "measure", "ai"]),
+    ("Convert", &["export", "create", "scan", "compress"]),
+    ("Organize", &["combine", "organize", "compare"]),
+    ("Protect", &["protect", "redact", "certificate"]),
+    ("Publish", &["print_production", "accessibility", "standards", "search_index", "actions", "javascript"]),
+];
+
+/// The catalogue's tool groups under [`TOOL_FAMILIES`]' headings: each family's tools in the
+/// catalogue's order, and any tool no family names under the last.
+pub(crate) fn tool_families() -> Vec<(&'static str, Vec<&'static ToolGroup>)> {
+    let mut families: Vec<(&'static str, Vec<&'static ToolGroup>)> = TOOL_FAMILIES.iter().map(|(h, _)| (*h, Vec::new())).collect();
+    let last = families.len() - 1;
+    for g in TOOL_GROUPS {
+        let i = TOOL_FAMILIES.iter().position(|(_, ids)| ids.contains(&g.id)).unwrap_or(last);
+        if let Some((_, tools)) = families.get_mut(i) {
+            tools.push(g);
+        }
+    }
+    families
+}
+
+/// Height of a row of the All tools sidebar.
+const TOOL_ROW: f32 = 36.0;
+/// The size of a tool's icon in the sidebar, and its left inset.
+const TOOL_ICON: f32 = 18.0;
+const TOOL_INSET: f32 = 8.0;
+/// Where a row's label starts: the inset, the icon and a gap.
+const TOOL_LABEL_X: f32 = TOOL_INSET + TOOL_ICON + 10.0;
+
+/// The All tools sidebar: the title with Expand (the full view) and Close, then the tools under
+/// their families' headings: the first [`COLLAPSED_TOOLS`] of the catalogue until View more shows
+/// them all.
 fn all_tools(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     // Labels distinct from the Combine grid's Expand and Collapse, which can show beside them.
-    let (expand, close) = panel_header(ui, t, "All tools", Some(("maximize-2", tl!("Expand all tools"))));
+    let (expand, close) = panel_header(ui, t, "All tools", None, Some(tl!("Expand all tools")));
     if expand {
         app.expand_all_tools();
     }
@@ -80,30 +131,65 @@ fn all_tools(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     }
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         clear_of_scrollbar(ui);
-        ui.add_space(2.0);
-        let shown = if app.all_tools_expanded { TOOL_GROUPS.len() } else { COLLAPSED_TOOLS.min(TOOL_GROUPS.len()) };
-        for g in &TOOL_GROUPS[..shown] {
-            let (resp, pin_clicked) = tool_row(ui, t, g, app.is_tool_pinned(g.id));
-            if pin_clicked {
-                app.toggle_pin_tool(g.id);
-            } else if resp.clicked() {
-                app.select_tool(g.id);
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let shown: Vec<&str> =
+            TOOL_GROUPS.iter().take(if app.all_tools_expanded { TOOL_GROUPS.len() } else { COLLAPSED_TOOLS }).map(|g| g.id).collect();
+        for (heading, tools) in tool_families() {
+            let tools: Vec<_> = tools.into_iter().filter(|g| shown.contains(&g.id)).collect();
+            if tools.is_empty() {
+                continue;
+            }
+            family_heading(ui, t, tl!(heading));
+            for g in tools {
+                let (resp, pin_clicked) = tool_row(ui, t, g, app.is_tool_pinned(g.id));
+                if pin_clicked {
+                    app.toggle_pin_tool(g.id);
+                } else if resp.clicked() {
+                    app.select_tool(g.id);
+                }
             }
         }
-        ui.add_space(4.0);
-        let more = if app.all_tools_expanded { "View less" } else { "View more" };
-        if ui
-            .add(
-                egui::Label::new(egui::RichText::new(tl!(more)).color(t.accent_text).font(theme::medium(13.0)))
-                    .selectable(false)
-                    .sense(Sense::click()),
-            )
-            .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .clicked()
-        {
+        ui.add_space(psg_brand::space::XS);
+        let (icon, more) = if app.all_tools_expanded { ("chevron-up", "View less") } else { ("chevron-down", "View more") };
+        if expander_row(ui, t, icon, tl!(more), app.all_tools_expanded).clicked() {
             app.all_tools_expanded = !app.all_tools_expanded;
         }
     });
+}
+
+/// A family's heading in the All tools sidebar: small, quiet text over its tools, lined up with
+/// their labels' left edge.
+fn family_heading(ui: &mut egui::Ui, t: &Tokens, text: &str) {
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::hover());
+    let font = theme::semibold(psg_brand::text::SMALL);
+    row_label(ui, text, font, t.text_muted, egui::pos2(rect.left() + TOOL_INSET, rect.bottom() - 9.0), rect.width() - TOOL_INSET);
+}
+
+/// A row that shows or hides more of a list: a chevron where the tools have their icons and the
+/// label in the muted text colour, the height of a tool row. A button for assistive tech, which
+/// also says whether the list is expanded.
+pub(crate) fn expander_row(ui: &mut egui::Ui, t: &Tokens, icon: &str, label: &str, expanded: bool) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), TOOL_ROW), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, expanded, label));
+    let press = theme::Press::track(ui, &resp);
+    press.wash(ui, rect, psg_brand::radius::CONTROL, false);
+    let body = rect.translate(press.offset());
+    icons::paint(
+        ui,
+        Rect::from_min_size(body.min + vec2(TOOL_INSET, (TOOL_ROW - TOOL_ICON) / 2.0), vec2(TOOL_ICON, TOOL_ICON)),
+        icon,
+        16.0,
+        t.text_muted,
+    );
+    row_label(
+        ui,
+        label,
+        theme::medium(psg_brand::text::BODY),
+        t.text_muted,
+        body.left_center() + vec2(TOOL_LABEL_X, 0.0),
+        rect.width() - TOOL_LABEL_X,
+    );
+    theme::hand(resp)
 }
 
 /// Draw a one-line row label without painting into the status chip or beyond the sidebar.
@@ -119,12 +205,13 @@ pub(super) fn row_label(ui: &mut egui::Ui, text: &str, font: egui::FontId, color
 
 /// Draw one tool-group row with its icon, label, badge and availability hint.
 fn tool_row(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, is_pinned: bool) -> (egui::Response, bool) {
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), TOOL_ROW), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!(g.label)));
     let press = theme::Press::track(ui, &resp);
-    press.wash(ui, rect, 6, false);
+    press.wash(ui, rect, psg_brand::radius::CONTROL, false);
     let body = rect.translate(press.offset());
-    icons::paint(ui, Rect::from_min_size(body.min + vec2(6.0, 7.0), vec2(20.0, 20.0)), g.icon, 19.0, hue(g));
+    let icon = Rect::from_min_size(body.min + vec2(TOOL_INSET, (TOOL_ROW - TOOL_ICON) / 2.0), vec2(TOOL_ICON, TOOL_ICON));
+    icons::paint(ui, icon, g.icon, TOOL_ICON, theme::tool_tint(t, false));
 
     let pin_rect = Rect::from_center_size(body.right_center() - vec2(14.0, 0.0), vec2(22.0, 22.0));
     let pin_resp = ui.interact(pin_rect, ui.scope_id().with(("pin_toggle_row", g.id)), Sense::click());
@@ -141,8 +228,14 @@ fn tool_row(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, is_pinned: bool) -> (e
         _ => 0.0,
     };
     let right_reserved = pin_space + badge_or_hint_reserved + 8.0;
-    let clipped =
-        row_label(ui, tl!(g.label), theme::regular(13.5), t.text, body.left_center() + vec2(36.0, 0.0), rect.width() - 36.0 - right_reserved);
+    let clipped = row_label(
+        ui,
+        tl!(g.label),
+        theme::regular(psg_brand::text::BODY),
+        t.text,
+        body.left_center() + vec2(TOOL_LABEL_X, 0.0),
+        rect.width() - TOOL_LABEL_X - right_reserved,
+    );
     match (g.badge, g.availability) {
         (Some(b), _) => {
             let font = theme::semibold(9.5);
@@ -200,7 +293,7 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static
         edit_panel(app, ui, t, g);
         return;
     }
-    let (back, close) = panel_header(ui, t, g.label, Some(("chevron-left", tl!("Back to all tools"))));
+    let (back, close) = panel_header(ui, t, g.label, Some(tl!("Back to all tools")), None);
     if back {
         app.left = LeftPanel::AllTools;
         app.enter_mode(crate::Mode::AllTools);
@@ -276,7 +369,7 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static
                     Rect::from_min_size(body.min + vec2(6.0, 8.0), vec2(18.0, 18.0)),
                     item.icon,
                     17.0,
-                    if ready { hue(g) } else { t.text_faint },
+                    if ready { theme::tool_tint(t, false) } else { t.text_faint },
                 );
                 let (chip, fill, cfg) = match item.availability {
                     Availability::Ready => (tl!("Ready"), Color32::from_rgb(0xDD, 0xF3, 0xE4), Color32::from_rgb(0x1E, 0x7B, 0x43)),
@@ -336,5 +429,26 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static
     }
     if let Some(cmd) = run {
         app.run_command(cmd);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every tool of the catalogue is listed once, under one family, and every id a family names
+    /// is a tool of the catalogue.
+    #[test]
+    fn every_tool_is_in_one_family() {
+        let listed: Vec<&str> = tool_families().iter().flat_map(|(_, tools)| tools.iter().map(|g| g.id)).collect();
+        assert_eq!(listed.len(), TOOL_GROUPS.len());
+        for g in TOOL_GROUPS {
+            assert_eq!(listed.iter().filter(|id| **id == g.id).count(), 1, "{}", g.id);
+        }
+        for (heading, ids) in TOOL_FAMILIES {
+            for id in ids {
+                assert!(catalog::group(id).is_some(), "{heading} names {id}, which the catalogue lacks");
+            }
+        }
     }
 }

@@ -1,13 +1,16 @@
 //! Home tab: recommended tools, open card, pinned folders and recent files (local only, never
 //! another app's list).
 
-use egui::{Align2, CornerRadius, Rect, Sense, Stroke, vec2};
+use egui::{Align2, CornerRadius, Rect, Sense, vec2};
 use pdfcraft_engine::catalog;
 
 use crate::theme::{self, Tokens};
 use crate::{PdfCraftApp, icons, panels::human_size, widgets};
 
 pub mod folders_ui;
+
+/// The quick actions under Home's drop zone: tool panels people open a document for.
+const QUICK: [&str; 5] = ["create", "combine", "export", "fill_sign", "scan"];
 
 const RECOMMENDED: [&str; 5] = ["organize", "comment", "form", "edit", "protect"];
 
@@ -28,10 +31,10 @@ fn tool_card(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static c
     let press = theme::Press::track(ui, &resp);
     card_lift(ui, t, rect, press);
     let fill = press.fill(t.card, t.hover, t.pressed);
-    ui.painter().rect(rect, CornerRadius::same(10), fill, Stroke::new(1.0, t.divider), egui::StrokeKind::Inside);
+    // Fill alone: no hairlines in the "paper" frame.
+    ui.painter().rect_filled(rect, CornerRadius::same(10), fill);
     let body = rect.translate(press.offset());
-    let color = egui::Color32::from_rgb(g.hue[0], g.hue[1], g.hue[2]);
-    icons::paint(ui, Rect::from_min_size(body.min + vec2(14.0, 14.0), vec2(22.0, 22.0)), g.icon, 21.0, color);
+    icons::paint(ui, Rect::from_min_size(body.min + vec2(14.0, 14.0), vec2(22.0, 22.0)), g.icon, 21.0, theme::tool_tint(t, false));
 
     let mut unpin_clicked = false;
     if allow_unpin {
@@ -74,27 +77,78 @@ fn tool_card(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static c
 /// Draw the Home page. It is centred on documents: the way to open one and the recent files come
 /// first, then the tools, pinned tools and watched folders, and last the product card and the
 /// privacy note.
+/// Home's head, as the Pagewise "paper" frame has it: the welcome, the headline, a drop zone with
+/// the page's one primary action, and a row of quick actions, all centred on the window.
+fn hero(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
+    let full = ui.available_width();
+    let centred = |ui: &mut egui::Ui, width: f32, height: f32, add: &mut dyn FnMut(&mut egui::Ui)| {
+        let (rect, _) = ui.allocate_exact_size(vec2(full, height), Sense::hover());
+        let inner = Rect::from_center_size(rect.center(), vec2(width.min(full), height));
+        // A child that doesn't move the cursor: the row's own allocation above did.
+        add(&mut ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center))));
+    };
+    ui.vertical_centered(|ui| {
+        ui.label(egui::RichText::new(tl!("Welcome to Pagewise")).color(t.text_muted).font(theme::medium(14.0)));
+        ui.add_space(4.0);
+        ui.label(egui::RichText::new(tl!("Open, organize and publish your PDFs.")).color(t.text).font(theme::semibold(30.0)));
+        ui.label(
+            egui::RichText::new(tl!("An open-source PDF workbench — local, private, and scriptable.")).color(t.text_muted).font(theme::regular(13.0)),
+        );
+    });
+    ui.add_space(18.0);
+    // The drop zone: a card without an outline (no hairlines in the "paper" frame). A PDF dropped
+    // anywhere on the window opens; this says so and holds the Open button.
+    let zone_w = full.min(760.0);
+    let (row, _) = ui.allocate_exact_size(vec2(full, 112.0), Sense::hover());
+    let zone = Rect::from_center_size(row.center(), vec2(zone_w, 112.0));
+    ui.painter().rect_filled(zone, CornerRadius::same(psg_brand::radius::SHEET), t.card);
+    let font = theme::regular(14.0);
+    let prompt = tl!("Drop a PDF here, or");
+    let prompt_w = widgets::text_width(ui, prompt, &font);
+    let button_w = widgets::text_width(ui, tl!("Open file"), &theme::medium(14.0)) + 40.0;
+    let content_w = 22.0 + 10.0 + prompt_w + 12.0 + button_w;
+    let content = Rect::from_center_size(zone.center(), vec2(content_w.min(zone_w - 24.0), 44.0));
+    {
+        let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(content).layout(egui::Layout::left_to_right(egui::Align::Center)));
+        ui.spacing_mut().item_spacing.x = 10.0;
+        let (icon, _) = ui.allocate_exact_size(egui::Vec2::splat(22.0), Sense::hover());
+        icons::paint(ui, icon, "cloud-upload", 22.0, t.icon);
+        ui.label(egui::RichText::new(prompt).font(font.clone()).color(t.text_muted));
+        // The page's one primary action (PSG Desktop Design System).
+        let open = psg_desktop_ui::widgets::button_large(ui, psg_desktop_ui::widgets::ButtonKind::Primary, tl!("Open file"));
+        if theme::hand(open).on_hover_text(crate::commands::command_tip(ui.ctx(), tl!("Open a PDF ({key})"), "file.open")).clicked() {
+            app.open_dialog();
+        }
+    }
+    ui.add_space(14.0);
+    // Quick actions: each a pill that opens its tool's panel.
+    let groups: Vec<&'static catalog::ToolGroup> = QUICK.iter().filter_map(|id| catalog::group(id)).collect();
+    let chip_font = theme::medium(13.0);
+    let widths: Vec<f32> = groups.iter().map(|g| 14.0 + 16.0 + 8.0 + widgets::text_width(ui, tl!(g.label), &chip_font) + 16.0).collect();
+    let total = widths.iter().sum::<f32>() + 10.0 * (widths.len().saturating_sub(1)) as f32;
+    centred(ui, total, 40.0, &mut |ui| {
+        ui.spacing_mut().item_spacing.x = 10.0;
+        for (g, w) in groups.iter().zip(&widths) {
+            let (rect, resp) = ui.allocate_exact_size(vec2(*w, 36.0), Sense::click());
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!(g.label)));
+            let press = theme::Press::track(ui, &resp);
+            ui.painter().rect_filled(rect, CornerRadius::same(18), press.fill(t.card, t.hover, t.pressed));
+            let body = rect.translate(press.offset());
+            let icon = Rect::from_center_size(egui::pos2(body.left() + 14.0 + 8.0, body.center().y), egui::Vec2::splat(16.0));
+            icons::paint(ui, icon, g.icon, 16.0, t.icon);
+            ui.painter().text(egui::pos2(icon.right() + 8.0, body.center().y), Align2::LEFT_CENTER, tl!(g.label), chip_font.clone(), t.text);
+            if theme::hand(resp).clicked() {
+                app.select_tool(g.id);
+            }
+        }
+    });
+}
+
 pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         egui::Frame::NONE.inner_margin(egui::Margin { left: 36, right: 36, top: 28, bottom: 28 }).show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.label(egui::RichText::new(tl!("Welcome to PSG PDF")).font(theme::semibold(24.0)));
-                    ui.label(
-                        egui::RichText::new(tl!("An open-source PDF workbench — local, private, and scriptable."))
-                            .color(t.text_muted)
-                            .font(theme::regular(14.0)),
-                    );
-                });
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    // The page's one primary action (PSG Desktop Design System).
-                    let open = psg_desktop_ui::widgets::button_large(ui, psg_desktop_ui::widgets::ButtonKind::Primary, tl!("Open file"));
-                    if theme::hand(open).on_hover_text(crate::commands::command_tip(ui.ctx(), tl!("Open a PDF ({key})"), "file.open")).clicked() {
-                        app.open_dialog();
-                    }
-                });
-            });
+            hero(app, ui, &t);
             ui.add_space(22.0);
 
             let mut clear = false;
@@ -112,7 +166,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 });
                 ui.add_space(8.0);
                 if app.recent.is_empty() {
-                    ui.label(egui::RichText::new(tl!("Files you open in PSG PDF appear here. Drop a PDF anywhere to open it.")).color(t.text_muted));
+                    ui.label(egui::RichText::new(tl!("Files you open in Pagewise appear here. Drop a PDF anywhere to open it.")).color(t.text_muted));
                 }
             }
             let mut open = None;
@@ -177,12 +231,10 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 app.execute("file.clear_recent");
             }
             ui.add_space(26.0);
-            egui::Frame::NONE
-                .fill(t.card)
-                .stroke(Stroke::new(1.0, t.border))
-                .corner_radius(CornerRadius::same(12))
-                .inner_margin(egui::Margin::same(18))
-                .show(ui, |ui| {
+            // A sheet in the panel colour holding white cards, without outlines.
+            egui::Frame::NONE.fill(t.panel).corner_radius(CornerRadius::same(psg_brand::radius::SHEET)).inner_margin(egui::Margin::same(18)).show(
+                ui,
+                |ui| {
                     ui.set_width(ui.available_width());
                     ui.label(egui::RichText::new(tl!("Recommended tools")).font(theme::semibold(15.0)));
                     ui.add_space(10.0);
@@ -196,7 +248,8 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             tool_card(app, ui, &t, g, false);
                         }
                     });
-                });
+                },
+            );
 
             ui.add_space(26.0);
             let mut unpin_tool = None;
@@ -236,23 +289,18 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
 
             ui.add_space(26.0);
             if !app.community_card_closed {
-                egui::Frame::NONE
-                    .fill(t.card)
-                    .stroke(Stroke::new(1.0, t.border))
-                    .corner_radius(CornerRadius::same(12))
-                    .inner_margin(egui::Margin::same(14))
-                    .show(ui, |ui| {
+                egui::Frame::NONE.fill(t.card).corner_radius(CornerRadius::same(psg_brand::radius::SHEET)).inner_margin(egui::Margin::same(14)).show(
+                    ui,
+                    |ui| {
                         ui.set_width(ui.available_width());
                         ui.horizontal(|ui| {
                             widgets::psg_mark(ui, 28.0);
                             ui.vertical(|ui| {
                                 ui.horizontal(|ui| {
-                                    ui.label(
-                                        egui::RichText::new(format!("{} · {}", crate::brand::APP_NAME, crate::brand::PUBLISHER))
-                                            .font(theme::semibold(15.0)),
-                                    );
+                                    ui.label(egui::RichText::new(crate::brand::lockup()).font(theme::semibold(15.0)));
                                     crate::brand::badge(ui);
                                 });
+                                ui.label(egui::RichText::new(crate::brand::byline()).color(t.text_muted));
                                 ui.label(egui::RichText::new(crate::brand::BASED_ON).color(t.text_muted));
                             });
                             // Closed for this run only: the card is back on the next launch.
@@ -266,14 +314,15 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                         if let Some(cmd) = widgets::community_links(ui) {
                             app.execute(cmd);
                         }
-                    });
+                    },
+                );
                 ui.add_space(22.0);
             }
 
             ui.add_space(20.0);
             widgets::section_title(ui, tl!("Privacy"));
             ui.label(
-                egui::RichText::new(tl!("PSG PDF works offline. No telemetry, no account, and no cloud processing unless you add a provider."))
+                egui::RichText::new(tl!("Pagewise works offline. No telemetry, no account, and no cloud processing unless you add a provider."))
                     .color(t.text_muted),
             );
         });

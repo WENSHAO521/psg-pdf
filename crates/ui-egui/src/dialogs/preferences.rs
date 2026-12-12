@@ -8,7 +8,7 @@ use crate::canvas::{Fit, PageLayout, ViewDefaults};
 use crate::motion::AnimationEffects;
 use crate::scroll_speed::ScrollSpeed;
 use crate::side_panels::ToolsSide;
-use crate::theme::{self, ThemeKind, Tokens};
+use crate::theme::{self, Tokens};
 use crate::units::Unit;
 use crate::widgets::{self, icons};
 
@@ -21,7 +21,7 @@ pub(crate) const PREFERENCES_MIN_SCROLL: f32 = 60.0;
 /// A segmented pill control for mutually exclusive choices.
 ///
 /// Draws a rounded container with options inside. The active option is highlighted
-/// with the accent colour. Emits AccessKit RadioButton widget info with the option's label.
+/// with the mode pills' ink well. Emits AccessKit RadioButton widget info with the option's label.
 pub fn segmented_pill_choice<T: PartialEq + Copy>(ui: &mut egui::Ui, t: &Tokens, current: &mut T, options: &[(T, &str)]) -> bool {
     let with_a11y: Vec<(T, &str, &str)> = options.iter().map(|&(v, l)| (v, l, l)).collect();
     segmented_pill_choice_a11y(ui, t, current, &with_a11y)
@@ -54,7 +54,9 @@ pub fn segmented_pill_choice_a11y_query<T: PartialEq + Copy>(
                 for &(value, label, a11y_label) in options {
                     let is_active = *current == value;
                     let font = theme::medium(12.0);
-                    let text_color = if is_active { Color32::WHITE } else { t.text };
+                    // The chosen segment wears the mode pills' well (`theme::active_colors`).
+                    let (well, _, on_well) = theme::active_colors(t);
+                    let text_color = if is_active { on_well } else { t.text };
                     let label_galley = layout_pill_label(ui, label, query, font, text_color);
                     let w = label_galley.size().x;
                     let (rect, resp) = ui.allocate_exact_size(vec2(w + 18.0, 24.0), Sense::click());
@@ -65,7 +67,7 @@ pub fn segmented_pill_choice_a11y_query<T: PartialEq + Copy>(
                     }
 
                     if is_active {
-                        ui.painter().rect(rect, CornerRadius::same(12), t.accent, Stroke::NONE, egui::StrokeKind::Inside);
+                        ui.painter().rect(rect, CornerRadius::same(12), well, Stroke::NONE, egui::StrokeKind::Inside);
                     } else {
                         let press = theme::Press::track(ui, &resp);
                         let fill = press.fill(Color32::TRANSPARENT, t.hover, t.pressed);
@@ -148,12 +150,13 @@ pub fn preference_card<R>(
     ctx: &mut PrefSearchContext,
     content: impl FnOnce(&mut egui::Ui, &mut PrefSearchContext) -> R,
 ) -> R {
-    let card_fill = if t.kind == ThemeKind::Light { Color32::from_rgb(0xF7, 0xF8, 0xFA) } else { Color32::from_rgb(0x24, 0x24, 0x28) };
-    egui::Frame::new()
-        .fill(card_fill)
-        .stroke(Stroke::new(1.0, t.border))
-        .corner_radius(CornerRadius::same(8))
-        .inner_margin(Margin::symmetric(14, 12))
+    // A card in the panel colour without an outline (the Pagewise "paper" frame has no hairlines).
+    let section = ctx.next_section;
+    ctx.next_section = section.saturating_add(1);
+    let shown = egui::Frame::new()
+        .fill(t.panel)
+        .corner_radius(CornerRadius::same(psg_brand::radius::SHEET))
+        .inner_margin(Margin::symmetric(16, 14))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
@@ -165,8 +168,62 @@ pub fn preference_card<R>(
             });
             ui.add_space(8.0);
             content(ui, ctx)
-        })
-        .inner
+        });
+    let rect = shown.response.rect;
+    if ctx.nav_target == Some(section) {
+        shown.response.scroll_to_me(Some(egui::Align::TOP));
+        ctx.nav_target = None;
+    }
+    // The card the scroll's top edge (plus a little) falls in is the current section.
+    let line = ui.clip_rect().top() + 24.0;
+    if ctx.nav_current.is_none() && rect.bottom() > line {
+        ctx.nav_current = Some(section);
+    }
+    shown.inner
+}
+
+/// The Preferences sections, in the order of their cards: icon and (translated) title.
+pub(crate) fn sections() -> [(&'static str, &'static str); 7] {
+    [
+        ("settings", tl!("General & Interface")),
+        ("sun", tl_ctx!("theme", "Appearance")),
+        ("file-text", tl!("Documents and view")),
+        ("message-square-text", tl!("Comment")),
+        ("pen-tool", tl!("Fill & Sign")),
+        ("code-xml", "JavaScript"),
+        ("sparkles", tl!("AI assistant")),
+    ]
+}
+
+/// The side list of the Preferences dialog (the Pagewise "paper" frame's settings page): one row
+/// per section, the one in view marked as an ink pill; a click scrolls its card to the top.
+pub(crate) fn preferences_nav(ui: &mut egui::Ui, t: &Tokens) {
+    let target_id = egui::Id::unique("pdfcraft_pref_nav_target");
+    let current_id = egui::Id::unique("pdfcraft_pref_nav_current");
+    let current: usize = ui.data(|d| d.get_temp(current_id)).unwrap_or(0);
+    ui.spacing_mut().item_spacing.y = 2.0;
+    for (i, (icon, title)) in sections().into_iter().enumerate() {
+        let active = i == current;
+        let font = if active { theme::semibold(13.5) } else { theme::regular(13.5) };
+        let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, title));
+        let rgb = |[r, g, b]: psg_brand::Rgb| Color32::from_rgb(r, g, b);
+        let (fill, text, glyph) = match (active, t.dark()) {
+            (true, false) => (rgb(psg_brand::INK), rgb(psg_brand::PAPER), Color32::from_rgb(0xf0, 0x7a, 0x63)),
+            (true, true) => (rgb(psg_brand::PAPER), rgb(psg_brand::INK), t.accent),
+            (false, _) => (if resp.hovered() { t.hover } else { Color32::TRANSPARENT }, t.text, t.icon),
+        };
+        ui.painter().rect_filled(rect, CornerRadius::same(9), fill);
+        let icon_rect = Rect::from_center_size(pos2(rect.left() + 12.0 + 8.0, rect.center().y), vec2(16.0, 16.0));
+        crate::icons::paint(ui, icon_rect, icon, 16.0, glyph);
+        ui.painter().text(pos2(icon_rect.right() + 10.0, rect.center().y), egui::Align2::LEFT_CENTER, title, font, text);
+        if theme::hand(resp).clicked() {
+            ui.data_mut(|d| {
+                d.insert_temp(target_id, i);
+                d.insert_temp(current_id, i);
+            });
+        }
+    }
 }
 
 /// Folds a character for case-insensitive search, folding dotted/dotless i variants
@@ -296,11 +353,17 @@ pub(crate) struct PrefSearchContext<'a> {
     pub total_matches: usize,
     pub first_match_scrolled: bool,
     pub should_scroll: bool,
+    /// The section the side list asked to show, scrolled to the top once its card is laid out.
+    pub nav_target: Option<usize>,
+    /// The section whose card is at the top of the scroll this frame (the side list marks it).
+    pub nav_current: Option<usize>,
+    /// The index the next [`preference_card`] has in [`SECTIONS`].
+    next_section: usize,
 }
 
 impl<'a> PrefSearchContext<'a> {
     pub fn new(query: &'a str, should_scroll: bool) -> Self {
-        Self { query, total_matches: 0, first_match_scrolled: false, should_scroll }
+        Self { query, total_matches: 0, first_match_scrolled: false, should_scroll, nav_target: None, nav_current: None, next_section: 0 }
     }
 
     pub fn scroll_if_first_match(&mut self, resp: &egui::Response, count: usize) {
@@ -501,6 +564,9 @@ pub(crate) fn preferences_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
 
     let should_scroll = !query.trim().is_empty() && query != last_scrolled_query;
     let mut ctx = PrefSearchContext::new(&query, should_scroll);
+    let target_id = egui::Id::unique("pdfcraft_pref_nav_target");
+    ctx.nav_target = ui.data_mut(|d| d.remove_temp::<usize>(target_id));
+    let asked = ctx.nav_target;
 
     // Card 1: General & Interface
     let title1 = tl!("General & Interface");
@@ -550,6 +616,16 @@ pub(crate) fn preferences_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
     });
     ui.add_space(12.0);
 
+    // The side list marks the card in view, except on the frame a click scrolls to another.
+    if asked.is_none()
+        && let Some(current) = ctx.nav_current
+    {
+        let current_id = egui::Id::unique("pdfcraft_pref_nav_current");
+        if ui.data(|d| d.get_temp::<usize>(current_id)) != Some(current) {
+            ui.data_mut(|d| d.insert_temp(current_id, current));
+            ui.ctx().request_repaint();
+        }
+    }
     if ctx.first_match_scrolled {
         ui.data_mut(|d| d.insert_temp(last_scrolled_id, query.clone()));
     } else if query.trim().is_empty() {
@@ -660,13 +736,13 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
     ui.add_space(6.0);
 
     #[cfg(not(target_arch = "wasm32"))]
-    ctx.checkbox(ui, &mut app.reopen_last_session, tl!("Reopen the files that were open when PSG PDF last closed"), t);
+    ctx.checkbox(ui, &mut app.reopen_last_session, tl!("Reopen the files that were open when Pagewise last closed"), t);
     #[cfg(not(target_arch = "wasm32"))]
     ctx.checkbox(ui, &mut app.restore_last_view, tl!("Restore the last view (page, zoom and page display) when a document is opened again"), t);
     #[cfg(not(target_arch = "wasm32"))]
     ctx.checkbox(ui, &mut app.reload_changed_files, tl!("Reload documents when their files change on disk"), t);
     #[cfg(not(target_arch = "wasm32"))]
-    ctx.checkbox(ui, &mut app.update_check_at_start, tl!("Check for updates when PSG PDF starts"), t);
+    ctx.checkbox(ui, &mut app.update_check_at_start, tl!("Check for updates when Pagewise starts"), t);
     #[cfg(not(target_arch = "wasm32"))]
     beta_channel(ui, app, t, ctx);
     ctx.checkbox(ui, &mut app.show_secured_notice, tl!("Show a notice when a document is secured"), t);
@@ -706,14 +782,14 @@ fn beta_channel(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
         let (question, confirm) = if join {
             (
                 tl!(
-                    "Join the beta channel? Betas can have unfinished features and bugs. PSG PDF then updates to every new beta, and to each stable release as soon as it is newer."
+                    "Join the beta channel? Betas can have unfinished features and bugs. Pagewise then updates to every new beta, and to each stable release as soon as it is newer."
                 ),
                 tl!("Join beta"),
             )
         } else {
             (
                 tl!(
-                    "Leave the beta channel? PSG PDF keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version."
+                    "Leave the beta channel? Pagewise keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version."
                 ),
                 tl!("Leave beta"),
             )
@@ -882,7 +958,7 @@ fn card_documents_and_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens,
         apply_view_pref_changes(&mut app.views[i], &defaults, ViewPrefChanges { always_reset: false, ..changes });
     }
     ctx.checkbox(ui, &mut app.text_links, tl!("Open web and email addresses written in the page text"), t);
-    ctx.label_secondary(ui, tl!("Only web (http, https) and email addresses open, and PSG PDF asks first, as for other links."), t);
+    ctx.label_secondary(ui, tl!("Only web (http, https) and email addresses open, and Pagewise asks first, as for other links."), t);
     ui.add_space(6.0);
 
     ui.horizontal(|ui| {

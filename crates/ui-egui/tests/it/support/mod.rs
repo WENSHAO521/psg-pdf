@@ -52,9 +52,27 @@ pub fn wait_until(h: &mut Harness<'static, PdfCraftApp>, what: &str, ready: impl
     );
 }
 
-/// Open the in-window menu bar's `title` menu (File, Edit, View…).
+/// Open the in-window main menu (the tab strip's "Menu" button), unless it is open already.
+pub fn open_main_menu(h: &mut Harness<'static, PdfCraftApp>) {
+    open_main_menu_named(h, "Menu");
+}
+
+/// [`open_main_menu`] in a language whose "Menu" is `name` (a CJK title adds its key: "選單(M)").
+pub fn open_main_menu_named(h: &mut Harness<'static, PdfCraftApp>, name: &str) {
+    use egui_kittest::kittest::Queryable;
+    // Open, it lists the menus as rows of its own beside its title.
+    if h.query_all_by(|n| n.role() == egui::accesskit::Role::MenuItem).count() > 1 {
+        return;
+    }
+    let name = name.to_owned();
+    h.get_by(move |n| n.role() == egui::accesskit::Role::MenuItem && n.label().is_some_and(|l| l.starts_with(name.as_str()))).click();
+    h.run_steps(2);
+}
+
+/// Open the in-window menu `title` (File, Edit, View…): the main menu, then its `title` submenu.
 pub fn open_menu(h: &mut Harness<'static, PdfCraftApp>, title: &str) {
     use egui_kittest::kittest::Queryable;
+    open_main_menu(h);
     h.get_by(|n| n.role() == egui::accesskit::Role::MenuItem && n.label().as_deref() == Some(title)).click();
     h.run_steps(2);
 }

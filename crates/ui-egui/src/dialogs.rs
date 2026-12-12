@@ -1488,7 +1488,9 @@ fn dialog_signature(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending)
 
 /// `Dialog::Preferences` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_preferences(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
-    ui.set_width(610.0);
+    // The Pagewise "paper" frame's settings page: the sections listed down the left, their cards
+    // scrolling on the right (the cards keep 610 pt, as before).
+    ui.set_width(PREFERENCES_NAV_WIDTH + 16.0 + 610.0);
     let t = Tokens::get(ui.ctx());
     preferences::preferences_header(ui, &t);
     ui.add_space(10.0);
@@ -1501,14 +1503,32 @@ fn dialog_preferences(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pendin
     // (which only applies when the settings overflow it) opens the dialog at full size.
     // A scrollbar of its own: the floating one lies over the right edge of the theme
     // cards and other full-width rows (#3557).
-    preferences_scroll(ui, max, |ui| preferences::preferences_body(ui, app, &t));
+    ui.horizontal_top(|ui| {
+        ui.allocate_ui_with_layout(egui::vec2(PREFERENCES_NAV_WIDTH, max), egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.set_width(PREFERENCES_NAV_WIDTH);
+            // No taller than the settings beside it, so a short window keeps OK in sight.
+            egui::ScrollArea::vertical().id_salt("preferences-nav-scroll").max_height(max).show(ui, |ui| {
+                preferences::preferences_nav(ui, &t);
+            });
+        });
+        ui.add_space(16.0);
+        ui.vertical(|ui| {
+            ui.set_width(610.0);
+            preferences_scroll(ui, max, |ui| preferences::preferences_body(ui, app, &t));
+        });
+    });
     req.close = preferences::preferences_buttons(ui);
     false
 }
 
+/// Width of the Preferences dialog's side list of sections.
+const PREFERENCES_NAV_WIDTH: f32 = 200.0;
+
 fn preferences_scroll(ui: &mut egui::Ui, max: f32, add_contents: impl FnOnce(&mut egui::Ui)) {
     ui.scope(|ui| {
+        // Always shown (the list is long), but as a slim rule rather than a heavy bar.
         ui.spacing_mut().scroll.floating = false;
+        ui.spacing_mut().scroll.bar_width = 4.0;
         ui.spacing_mut().scroll.bar_inner_margin = 14.0;
         ui.spacing_mut().scroll.bar_outer_margin = 2.0;
         if ui.style().scroll_animation != egui::style::ScrollAnimation::none() {
@@ -1592,7 +1612,7 @@ fn dialog_recovery(ui: &mut egui::Ui, app: &mut PdfCraftApp) -> bool {
         ui.label(egui::RichText::new(tl!("Recover unsaved documents?")).font(theme::semibold(18.0)));
     });
     ui.add_space(6.0);
-    ui.label(tl!("PSG PDF didn't shut down normally. These documents had changes that were autosaved:"));
+    ui.label(tl!("Pagewise didn't shut down normally. These documents had changes that were autosaved:"));
     ui.add_space(8.0);
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     egui::Grid::new("recoverable").num_columns(2).spacing([18.0, 6.0]).show(ui, |ui| {
@@ -1697,7 +1717,7 @@ fn dialog_about(ui: &mut egui::Ui, req: &mut Pending) -> bool {
                 widgets::psg_mark(ui, 40.0);
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new(crate::brand::APP_NAME).font(theme::semibold(20.0)));
+                        ui.label(egui::RichText::new(crate::brand::lockup()).font(theme::semibold(20.0)));
                         crate::brand::badge(ui);
                     });
                     ui.label(crate::i18n::fmt(tl!("Version {v}"), &[("v", &crate::brand::display_version())]));
@@ -1713,7 +1733,7 @@ fn dialog_about(ui: &mut egui::Ui, req: &mut Pending) -> bool {
                 .small(),
             );
             ui.add_space(12.0);
-            ui.label(egui::RichText::new(crate::brand::PUBLISHER).color(t.text_muted));
+            ui.label(egui::RichText::new(crate::brand::byline()).color(t.text_muted));
             ui.label(egui::RichText::new(crate::brand::BASED_ON).color(t.text_muted).small());
             ui.add_space(6.0);
             if let Some(cmd) = widgets::community_links(ui) {
@@ -1773,7 +1793,7 @@ fn dialog_pin_tool(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) 
             press.wash(ui, rect, 6, false);
             let body = rect.translate(press.offset());
 
-            let color = egui::Color32::from_rgb(g.hue[0], g.hue[1], g.hue[2]);
+            let color = crate::theme::tool_tint(&t, false);
             crate::icons::paint(ui, egui::Rect::from_min_size(body.min + egui::vec2(8.0, 11.0), egui::vec2(22.0, 22.0)), g.icon, 20.0, color);
 
             let btn_w = 78.0;

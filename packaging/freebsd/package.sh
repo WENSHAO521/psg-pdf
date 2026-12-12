@@ -48,7 +48,7 @@ if [[ -n "${CARGO_BUILD_TARGET:-}" ]] && [[ "$(uname -s)" != FreeBSD ]]; then
 fi
 BASENAME="psg-pdf-$VERSION-freebsd-$ARCH"
 
-echo "==> PSG PDF $VERSION for FreeBSD $ARCH"
+echo "==> Pagewise $VERSION for FreeBSD $ARCH"
 
 if [[ "$SKIP_BUILD" = 0 ]]; then
   (cd "$ROOT" && cargo build --release --locked ${CARGO_BUILD_TARGET:+--target "$CARGO_BUILD_TARGET"} -p psg-pdf -p pdfcraft-cli)

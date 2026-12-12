@@ -35,6 +35,8 @@ fn harness() -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("a.pdf", None, fixture(5)).unwrap();
         app.open_bytes("b.pdf", None, fixture(2)).unwrap();
         app
@@ -948,6 +950,8 @@ trailer << /Root 1 0 R >>
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("damaged.pdf", None, damaged.clone()).unwrap();
         app
     });
@@ -988,6 +992,8 @@ fn initial_view_is_edited_and_honoured_on_open() {
     let bytes = s.session.save_bytes(id).unwrap();
     let mut app = PdfCraftApp::new();
     app.set_option("language", "en").unwrap();
+    // These tests were laid out with the quick tools bar in the page margin.
+    app.set_option("hotbar-layout", "vertical").unwrap();
     app.open_bytes("again.pdf", None, bytes.to_vec()).unwrap();
     let view = &app.views[0];
     assert_eq!((view.current, view.cover, app.right), (1, true, Some(pdfcraft_ui_egui::RightPanel::Bookmarks)));
@@ -1178,6 +1184,8 @@ trailer << /Root 1 0 R >>
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("large.pdf", None, pdf.into_bytes()).unwrap();
         app.system_clipboard = false;
         app
@@ -1215,7 +1223,7 @@ fn tab_and_window_show_the_document_title_when_asked() {
     use pdfcraft_engine::Edit;
     let mut h = harness();
     h.run_steps(2);
-    assert_eq!(h.state().window_title, "b.pdf — PSG PDF");
+    assert_eq!(h.state().window_title, "b.pdf — Pagewise");
     {
         let s = h.state_mut();
         let id = s.views[s.active.unwrap()].id;
@@ -1226,7 +1234,7 @@ fn tab_and_window_show_the_document_title_when_asked() {
     }
     h.run_steps(2);
     // The edits are unsaved, so the title says so (#3640).
-    assert_eq!(h.state().window_title, "Quarterly report • — PSG PDF");
+    assert_eq!(h.state().window_title, "Quarterly report • — Pagewise");
     h.get_by_label_contains("Quarterly report");
 }
 
@@ -1235,14 +1243,14 @@ fn the_window_title_marks_unsaved_changes_until_saved() {
     use pdfcraft_engine::Edit;
     let mut h = harness();
     h.run_steps(2);
-    assert_eq!(h.state().window_title, "b.pdf — PSG PDF");
+    assert_eq!(h.state().window_title, "b.pdf — Pagewise");
     {
         let s = h.state_mut();
         let id = s.views[s.active.unwrap()].id;
         s.session.apply(id, Edit::SetInfo { key: "Subject".into(), value: "Budget".into() }).unwrap();
     }
     h.run_steps(2);
-    assert_eq!(h.state().window_title, "b.pdf • — PSG PDF", "unsaved changes (#3640)");
+    assert_eq!(h.state().window_title, "b.pdf • — Pagewise", "unsaved changes (#3640)");
     // Removed on drop, so a failing assert below doesn't leave it behind.
     struct Dir(std::path::PathBuf);
     impl Drop for Dir {
@@ -1258,7 +1266,7 @@ fn the_window_title_marks_unsaved_changes_until_saved() {
     h.run_steps(2);
     let s = h.state();
     assert!(!s.session.get(s.views[s.active.unwrap()].id).unwrap().dirty);
-    assert_eq!(s.window_title, "b.pdf — PSG PDF", "saved");
+    assert_eq!(s.window_title, "b.pdf — Pagewise", "saved");
 }
 
 /// #3640: text typed but not yet applied is unsaved work too, as closing the tab says, so the
@@ -1268,7 +1276,7 @@ fn the_window_title_marks_a_draft_that_is_not_applied_yet() {
     use pdfcraft_ui_egui::fill_sign::TypeBox;
     let mut h = harness();
     h.run_steps(2);
-    assert_eq!(h.state().window_title, "b.pdf — PSG PDF");
+    assert_eq!(h.state().window_title, "b.pdf — Pagewise");
     let i = h.state().active.unwrap();
     h.state_mut().views[i].fill_text = Some(TypeBox {
         page: 0,
@@ -1282,8 +1290,8 @@ fn the_window_title_marks_a_draft_that_is_not_applied_yet() {
     h.run_steps(2);
     let s = h.state();
     assert!(!s.session.get(s.views[i].id).unwrap().dirty, "nothing applied to the document yet");
-    assert_eq!(s.window_title, "b.pdf • — PSG PDF");
-    assert_eq!(s.page_title, "b.pdf • — PSG PDF");
+    assert_eq!(s.window_title, "b.pdf • — Pagewise");
+    assert_eq!(s.page_title, "b.pdf • — Pagewise");
 }
 
 /// #3640: a document that arrives while the window or browser tab is hidden, when eframe runs
@@ -1307,8 +1315,8 @@ fn a_document_opened_while_hidden_names_the_titles() {
     }
     let s = h.state();
     assert_eq!(s.views.len(), before + 1, "the document opened in logic");
-    assert_eq!(s.page_title, "arrived.pdf — PSG PDF");
-    assert_eq!(s.window_title, "arrived.pdf — PSG PDF");
+    assert_eq!(s.page_title, "arrived.pdf — Pagewise");
+    assert_eq!(s.window_title, "arrived.pdf — Pagewise");
 }
 
 /// #3640: a document that asks to show its own title shows it in the window, but the web page's
@@ -1326,8 +1334,8 @@ fn the_web_page_title_names_the_file_when_the_document_shows_its_title() {
         s.session.apply(id, Edit::SetInitialView(Box::new(v))).unwrap();
     }
     h.run_steps(2);
-    assert_eq!(h.state().window_title, "Budget 2026 • — PSG PDF");
-    assert_eq!(h.state().page_title, "b.pdf • — PSG PDF");
+    assert_eq!(h.state().window_title, "Budget 2026 • — Pagewise");
+    assert_eq!(h.state().page_title, "b.pdf • — Pagewise");
 }
 
 #[test]
@@ -1345,7 +1353,7 @@ fn a_placeholder_title_leaves_the_file_name_on_the_tab_and_window() {
         s.session.apply(id, Edit::SetInitialView(Box::new(v))).unwrap();
     }
     h.run_steps(2);
-    assert_eq!(h.state().window_title, "b.pdf • — PSG PDF");
+    assert_eq!(h.state().window_title, "b.pdf • — Pagewise");
     assert!(h.query_by_label_contains("about:blank").is_none());
 }
 
@@ -1434,6 +1442,8 @@ fn wrapped_revision_buttons_stay_above_binding_and_open_the_saved_revision() {
         let mut h = Harness::builder().with_size(egui::vec2(width, 900.0)).build_eframe(move |_cc| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
+            // These tests were laid out with the quick tools bar in the page margin.
+            app.set_option("hotbar-layout", "vertical").unwrap();
             app.open_bytes("revisions.pdf", None, pdf.to_vec()).unwrap();
             app
         });
@@ -1609,6 +1619,8 @@ fn a_new_document_opens_at_the_top_after_a_relaunch() {
         cc.egui_ctx.memory_mut(|m| *m = memory);
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("c.pdf", None, fixture(5)).unwrap();
         app.views[0].fit = Fit::Width;
         app
@@ -1779,6 +1791,8 @@ fn left_and_right_follow_the_current_pages_width_in_continuous_view() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("mixed.pdf", None, sized_fixture(&[(200, 1200), (3000, 1200), (200, 1200)])).unwrap();
         app
     });
@@ -1816,6 +1830,8 @@ fn right_scrolls_to_a_spreads_second_page_off_screen_before_turning() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
+            // These tests were laid out with the quick tools bar in the page margin.
+            app.set_option("hotbar-layout", "vertical").unwrap();
             app.open_bytes("spread.pdf", None, sized_fixture(&[(600, 800); 4])).unwrap();
             app.set_option("layout", "two-page").unwrap();
             // Before the first layout: zoomed about the content's top left, scrolled to it.
@@ -1936,6 +1952,8 @@ fn page_down_steps_every_spread_when_several_fit_on_screen() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
+            // These tests were laid out with the quick tools bar in the page margin.
+            app.set_option("hotbar-layout", "vertical").unwrap();
             app.open_bytes("book.pdf", None, bytes).unwrap();
             app
         });
@@ -1959,9 +1977,12 @@ fn page_down_steps_every_spread_when_several_fit_on_screen() {
 /// Open `sizes` in Fit width, continuous, with the Pages panel showing.
 fn pages_panel_harness(sizes: &[(u32, u32)]) -> Harness<'static, PdfCraftApp> {
     let bytes = sized_fixture(sizes);
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
+    // 944 pt: the Pages panel's height before the status bar took 44 pt at the window's foot.
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 944.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("cheques.pdf", None, bytes).unwrap();
         app.right = Some(pdfcraft_ui_egui::RightPanel::Pages);
         app
@@ -2233,6 +2254,8 @@ fn picture_harness_sized(size: egui::Vec2) -> (image::RgbaImage, Harness<'static
     let mut h = Harness::builder().with_size(size).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("pic.pdf", None, pdf.to_vec()).unwrap();
         app
     });
@@ -2366,6 +2389,8 @@ fn a_picture_inside_form_artwork_under_text_is_selected_and_copied() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("scan.pdf", None, pdf).unwrap();
         app
     });
@@ -2731,6 +2756,8 @@ fn go_to_page_brings_the_page_into_view_horizontally() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // These tests were laid out with the quick tools bar in the page margin.
+        app.set_option("hotbar-layout", "vertical").unwrap();
         app.open_bytes("wide.pdf", None, sized_fixture(&[(595, 842), (595, 842), (595, 842), (6000, 2000)])).unwrap();
         app.views[0].fit = Fit::None;
         app.views[0].zoom = 1.0;
@@ -2754,7 +2781,7 @@ fn the_accessible_window_has_the_window_title_as_its_name() {
     let mut h = harness();
     h.run_steps(2);
     let name = |h: &Harness<'static, PdfCraftApp>| h.root().accesskit_node().label().map(|l| l.to_string());
-    assert_eq!(name(&h).as_deref(), Some("b.pdf — PSG PDF"));
+    assert_eq!(name(&h).as_deref(), Some("b.pdf — Pagewise"));
     {
         use pdfcraft_engine::Edit;
         let s = h.state_mut();
@@ -2766,7 +2793,7 @@ fn the_accessible_window_has_the_window_title_as_its_name() {
     }
     h.run_steps(2);
     // Unsaved, so it carries the window title's mark too (#3640).
-    assert_eq!(name(&h).as_deref(), Some("Quarterly report • — PSG PDF"));
+    assert_eq!(name(&h).as_deref(), Some("Quarterly report • — Pagewise"));
     assert_eq!(name(&h), Some(h.state().window_title.clone()));
 }
 
