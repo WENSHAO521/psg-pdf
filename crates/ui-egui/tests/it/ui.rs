@@ -2254,21 +2254,23 @@ fn full_screen_neither_is_remembered_nor_hides_the_last_view() {
     assert_eq!((view.fit, view.zoom, view.layout, view.continuous), (Fit::None, 0.5, PageLayout::TwoUp, false), "the remembered view");
 }
 
-/// The default quick tools bar runs across a strip of its own above the pages (the Pagewise
-/// "paper" frame), centred on them, so it covers no page; `hotbar-layout vertical` puts it back
-/// in the margin, over the page area.
+/// The default quick tools bar is the vertical pill in the margin, over the page area;
+/// `hotbar-layout horizontal` moves an unmoved bar into a strip of its own above the pages,
+/// centred on them, so it covers no page.
 #[test]
-fn the_default_quick_tools_bar_stands_above_the_pages() {
+fn the_default_quick_tools_bar_is_vertical_and_a_horizontal_one_stands_above_the_pages() {
     let mut h = harness(|app| app.open_bytes("fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
+    crate::support::settle(&mut h);
+    let grip = h.get_by_label("Drag hotbar").rect();
+    let viewport = h.state().views[0].viewport_rect();
+    assert!(grip.top() >= viewport.top(), "in the margin, over the page area: {grip:?} {viewport:?}");
+    assert!(grip.width() > grip.height(), "the grip of a vertical bar lies across it: {grip:?}");
+    h.state_mut().set_option("hotbar-layout", "horizontal").unwrap();
+    h.run_steps(4);
     crate::support::settle(&mut h);
     let grip = h.get_by_label("Drag hotbar").rect();
     let viewport = h.state().views[0].viewport_rect();
     assert!(grip.bottom() <= viewport.top(), "the bar {grip:?} is above the pages {viewport:?}");
     assert!((grip.center().y - viewport.top()).abs() < 60.0, "in the strip just above them");
-    h.state_mut().set_option("hotbar-layout", "vertical").unwrap();
-    h.run_steps(4);
-    let grip = h.get_by_label("Drag hotbar").rect();
-    let viewport = h.state().views[0].viewport_rect();
-    assert!(grip.top() >= viewport.top(), "in the margin, over the page area: {grip:?} {viewport:?}");
     assert!(h.state_mut().set_option("hotbar-layout", "diagonal").is_err());
 }
