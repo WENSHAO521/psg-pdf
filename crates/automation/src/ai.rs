@@ -28,7 +28,7 @@ fn invalid(what: impl Into<String>) -> ToolError {
 }
 
 /// The provider object: format, base_url, model, and optional api_version and max_tokens.
-fn provider(v: Option<&Value>) -> Result<Profile> {
+pub(crate) fn provider(v: Option<&Value>) -> Result<Profile> {
     let v = v.ok_or_else(|| Args::missing("provider"))?;
     let obj = v.as_object().ok_or_else(|| Args::wrong("provider", "an object with format, base_url and model"))?;
     for key in obj.keys() {

@@ -4319,6 +4319,7 @@ dependencies = [
  "pdfcraft-xfa",
  "png 0.18.1",
  "psg-ai",
+ "psg-translate",
  "rustix 1.1.6",
  "serde_json",
  "sha2 0.11.1",
@@ -5342,6 +5343,18 @@ dependencies = [
  "winit",
  "winresource",
  "winsafe",
+]
+
+[[package]]
+name = "psg-translate"
+version = "0.20.3"
+dependencies = [
+ "log",
+ "psg-ai",
+ "regex",
+ "serde_json",
+ "sha2 0.11.1",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
