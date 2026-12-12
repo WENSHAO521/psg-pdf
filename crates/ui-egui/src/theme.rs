@@ -147,20 +147,32 @@ impl Press {
         Vec2::new(0.0, self.down)
     }
 
-    /// The colour [`Self::wash`] paints.
+    /// The colour [`Self::wash`] paints. A selected row is a neutral well, a shade deeper than
+    /// a pressed one; [`Self::wash`] marks it with a vermilion bar, so the selection is not a
+    /// coloured background.
     pub fn wash_color(self, t: &Tokens, selected: bool) -> Color32 {
         if selected {
-            self.fill(t.accent_soft, t.accent_soft.lerp_to_gamma(t.accent, 0.16), t.selected)
+            let well = t.hover.lerp_to_gamma(t.pressed, 0.7);
+            self.fill(well, t.pressed, t.pressed.lerp_to_gamma(t.text, 0.06))
         } else {
             self.fill(Color32::TRANSPARENT, t.hover, t.pressed)
         }
     }
 
-    /// Soft wash behind a control. `selected` keeps the accent fill.
+    /// Soft wash behind a row or control. A `selected` one also gets a short vermilion bar at its
+    /// leading edge (the right edge in a right-to-left layout), which carries the selection by
+    /// shape as well as by colour.
     pub fn wash(self, ui: &egui::Ui, rect: Rect, radius: impl Into<CornerRadius>, selected: bool) {
-        let fill = self.wash_color(&Tokens::get(ui.ctx()), selected);
+        let t = Tokens::get(ui.ctx());
+        let fill = self.wash_color(&t, selected);
         if fill.a() > 0 {
             ui.painter().rect_filled(rect, radius, fill);
+        }
+        if selected && rect.height() >= 12.0 {
+            let rtl = ui.style().right_to_left;
+            let x = if rtl { rect.right() - 5.0 } else { rect.left() + 2.0 };
+            let bar = Rect::from_min_max(egui::pos2(x, rect.top() + 6.0), egui::pos2(x + 3.0, rect.bottom() - 6.0));
+            ui.painter().rect_filled(bar, CornerRadius::same(2), t.accent);
         }
     }
 }
