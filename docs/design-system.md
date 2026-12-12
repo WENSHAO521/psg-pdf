@@ -91,7 +91,7 @@ chrome recedes so the pages are what you see:
   `text::HEADING`, then Expand and Close at the right end, every header button
   `size::CONTROL` (28). Counts beside a title are muted body text. Both use the same margins
   (`right::PANEL_MARGIN`) and paint with the sheet's radius (`side_panels::sheet_radius`), so no
-  square corner shows on a rounded sheet. Defaults: Tools 252, the right panel 300.
+  square corner shows on a rounded sheet. Defaults: Tools 272 (the narrowest Format text fits), the right panel 320.
 - **Tool icons** are one neutral tint everywhere (`theme::tool_tint`; vermilion only for the tool
   in use): the catalogue's per-family hues are not drawn. The All tools list groups tools under
   the workspace they belong to (`tools::TOOL_FAMILIES`: Edit, Convert, Organize, Protect,

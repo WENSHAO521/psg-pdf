@@ -35,6 +35,8 @@ pub(super) fn edit_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g
         let action = crate::panels::PANEL_ACTION;
         let title_width = (ui.available_width() - 2.0 * (action + ui.spacing().item_spacing.x)).max(1.0);
         ui.allocate_ui_with_layout(egui::vec2(title_width, action), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            // The title's room is kept whatever its length, so the buttons stay at the right end.
+            ui.set_min_width(title_width);
             ui.add(egui::Label::new(egui::RichText::new(title).font(theme::semibold(crate::panels::PANEL_TITLE)).color(t.text)).truncate())
                 .on_hover_text(title);
         });

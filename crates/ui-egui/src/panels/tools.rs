@@ -55,6 +55,7 @@ pub(crate) fn panel_header(ui: &mut egui::Ui, t: &Tokens, title: &str, back: Opt
         let gap = ui.spacing().item_spacing.x;
         let title_width = (ui.available_width() - buttons * (PANEL_ACTION + gap)).max(1.0);
         ui.allocate_ui_with_layout(vec2(title_width, PANEL_ACTION), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.set_min_width(title_width);
             ui.add(egui::Label::new(egui::RichText::new(tl!(title)).font(theme::semibold(PANEL_TITLE)).color(t.text)).truncate())
                 .on_hover_text(tl!(title));
         });

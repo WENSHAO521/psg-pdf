@@ -13,10 +13,11 @@ use serde_json::{Value, json};
 
 use crate::{Mode, PdfCraftApp};
 
-/// Default width of the Tools pane.
-pub const TOOLS_WIDTH: f32 = 252.0;
+/// Default width of the Tools pane: as narrow as Format text's widest row lets it be
+/// (`TOOLS_RANGE`), which is a little over the 240–260 pt the design brief suggests.
+pub const TOOLS_WIDTH: f32 = 272.0;
 /// Default width of the side panel.
-pub const SIDE_WIDTH: f32 = 300.0;
+pub const SIDE_WIDTH: f32 = 320.0;
 /// The Tools pane's own margins, left and right (14 pt each, and a pt of border), around what a panel lays out.
 const TOOLS_GUTTERS: f32 = 30.0;
 /// No narrower than Format text's widest row, so nothing in it is cut off.
