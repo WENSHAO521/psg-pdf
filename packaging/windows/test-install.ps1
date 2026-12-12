@@ -29,10 +29,25 @@ $PdfMsi = Find-Msi 'psg-pdf'
 Write-Host "Pagewise: $PdfMsi"
 
 function Step([string] $What) { Write-Host ''; Write-Host "==> $What" }
+# Wait for a started process, but not forever: a hung msiexec or app used to hold the runner until
+# GitHub lost it ("The hosted runner lost communication"), with no log to say which step hung.
+# On a timeout, say what was running, stop it and fail the step with that name.
+function Wait-Bounded([System.Diagnostics.Process] $Process, [int] $Seconds, [string] $What, [string] $Log = '') {
+  if ($Process.WaitForExit($Seconds * 1000)) { $Process.WaitForExit(); return $Process.ExitCode }
+  Write-Host "  $What did not finish in $Seconds s; processes still running:"
+  Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'msiexec|psg' } |
+    Format-Table Id, ProcessName, StartTime -AutoSize | Out-String | Write-Host
+  if ($Log -and (Test-Path -LiteralPath $Log)) { Get-Content -LiteralPath $Log -Tail 60 | Write-Host }
+  Stop-Process -Id $Process.Id -Force -ErrorAction SilentlyContinue
+  throw "$What timed out after $Seconds s"
+}
 function Invoke-Msi([string] $Verb, [string] $Msi, [string] $Name) {
   $log = Join-Path $Logs ("{0}-{1}-{2}.log" -f $Name, $Verb.TrimStart('/'), (Get-Date -Format 'HHmmssfff'))
-  $p = Start-Process msiexec.exe -ArgumentList @($Verb, "`"$Msi`"", '/qn', 'ALLUSERS=1', '/l*v', "`"$log`"") -Wait -PassThru
-  return @{ Code = $p.ExitCode; Log = $log }
+  $p = Start-Process msiexec.exe -ArgumentList @($Verb, "`"$Msi`"", '/qn', 'ALLUSERS=1', '/l*v', "`"$log`"") -PassThru
+  # Read the handle now, or PowerShell can lose the exit code of a process that has already ended.
+  $null = $p.Handle
+  $code = Wait-Bounded $p 600 "msiexec $Verb $Name" $log
+  return @{ Code = $code; Log = $log }
 }
 function Install([string] $Msi, [string] $Name) {
   $r = Invoke-Msi '/i' $Msi $Name
@@ -61,8 +76,10 @@ function Assert-Installed([string] $Name, [string] $Exe, [string[]] $Arguments) 
   $path = Get-AppPath $Exe
   if (-not $path -or -not (Test-Path -LiteralPath $path)) { throw "$Name's $Exe is not installed (App Paths: '$path')" }
   foreach ($a in $Arguments) {
-    $p = Start-Process -FilePath $path -ArgumentList $a -Wait -PassThru -WindowStyle Hidden
-    if ($p.ExitCode -ne 0) { throw "$path $a exited with $($p.ExitCode)" }
+    $p = Start-Process -FilePath $path -ArgumentList $a -PassThru -WindowStyle Hidden
+    $null = $p.Handle
+    $code = Wait-Bounded $p 120 "$path $a"
+    if ($code -ne 0) { throw "$path $a exited with $code" }
   }
   Write-Host "  $Name installed at $path"
   return $path

@@ -228,6 +228,9 @@ jobs:
         run: packaging/ci/verify-signatures.sh "${{ matrix.platform }}" "$SIGNED" ${{ matrix.products }}
       # Install, coexist, uninstall and migrate on this runner, as soon as its own build is done.
       - name: Install tests (install, uninstall, upgrade from the suite)
+        # They take about two minutes. A hung installer once held a Windows runner for 45 minutes
+        # until GitHub lost it, failing the beta build with no log; stop and fail the step instead.
+        timeout-minutes: 20
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
