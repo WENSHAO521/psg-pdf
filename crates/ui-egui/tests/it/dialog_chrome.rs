@@ -236,8 +236,9 @@ fn page_hover_cursors_stay_off_while_a_dialog_is_open() {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
         app.open_bytes("form.pdf", None, include_bytes!("../data/form.pdf").to_vec()).unwrap();
-        // Large enough that the drop-down sits below the dialog card.
-        app.set_option("zoom", "300").unwrap();
+        // Large enough that the drop-down sits below the dialog card, small enough that it is
+        // still on screen above the status bar.
+        app.set_option("zoom", "250").unwrap();
         app
     });
     for _ in 0..30 {
@@ -247,6 +248,8 @@ fn page_hover_cursors_stay_off_while_a_dialog_is_open() {
     let page = h.state().views[0].page_screen_rect(0).expect("on screen");
     let k = page.width() / 300.0;
     let field = page.min + egui::vec2(110.0 * k, (400.0 - 230.0) * k);
+    let viewport = h.state().views[0].viewport_rect();
+    assert!(viewport.contains(field), "the drop-down {field:?} is on screen, in {viewport:?}");
     h.hover_at(field);
     h.run_steps(2);
     assert_eq!(h.output().platform_output.cursor_icon, egui::CursorIcon::PointingHand, "the drop-down takes clicks");
