@@ -14912,6 +14912,67 @@ fn ai_ask_reports_provider_errors_and_bad_arguments_an_agent_can_fix() {
 }
 
 #[test]
+fn translate_pages_translates_paragraphs_with_stable_ids_and_needs_consent_for_remote_providers() {
+    let dir = workdir("translate-pages");
+    // A provider that answers the JSON array of texts with "DE:" before each.
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<psg_ai::HttpCall>::new()));
+    let log = seen.clone();
+    let send = move |call: &psg_ai::HttpCall| {
+        log.lock().unwrap().push(call.clone());
+        let body: Value = serde_json::from_str(call.body.as_deref().unwrap()).unwrap();
+        let user = body["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_string();
+        let texts: Vec<String> = serde_json::from_str(&user).unwrap();
+        let answer = serde_json::to_string(&texts.iter().map(|t| format!("DE:{t}")).collect::<Vec<_>>()).unwrap();
+        Ok((200, json!({ "choices": [{ "message": { "content": answer }, "finish_reason": "stop" }] }).to_string()))
+    };
+    let mut a = auto(&dir).with_ai_transport(std::sync::Arc::new(send));
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let local = json!({ "format": "openai", "base_url": "http://localhost:11434/v1", "model": "local" });
+    let out = ok(&mut a, "translate_pages", json!({ "doc": doc, "to": "de", "provider": local, "path": "a.de.json" }));
+    let segs = out["segments"].as_array().unwrap();
+    let texts: Vec<_> = segs.iter().map(|s| (s["page"].as_u64().unwrap(), s["translation"].as_str().unwrap().to_string())).collect();
+    assert_eq!(texts, vec![(1, "DE:Page 1".to_string()), (2, "DE:Page 2".to_string()), (3, "DE:Page 3".to_string())]);
+    assert!(segs.iter().all(|s| s["state"] == "machine" && s["issues"] == json!([]) && s["bbox"].is_array()));
+    assert_eq!((out["reviewed"].as_bool(), out["provider"]["on_device"].as_bool()), (Some(false), Some(true)));
+    let written: Value = serde_json::from_slice(&std::fs::read(dir.join("a.de.json")).unwrap()).unwrap();
+    assert_eq!(written["segments"], out["segments"]);
+    // The same text in the same file keeps its id.
+    let again = ok(&mut a, "translate_pages", json!({ "doc": doc, "to": "de", "provider": local, "pages": [2] }));
+    assert_eq!(again["segments"][0]["id"], segs[1]["id"]);
+    assert_eq!(page_text(&mut a, doc), ["Page 1", "Page 2", "Page 3"], "the document is unchanged");
+
+    // A provider elsewhere is refused, and sent nothing, until consent covers what would go.
+    let calls = seen.lock().unwrap().len();
+    let remote = json!({ "format": "openai", "base_url": "https://llm.example.com/v1", "model": "m" });
+    let e = err(&mut a, "translate_pages", json!({ "doc": doc, "to": "de", "provider": remote }));
+    assert!(matches!(&e, ToolError::Failed(m) if m.contains("consent \"full_text\"")), "{e}");
+    assert_eq!(seen.lock().unwrap().len(), calls, "a refused call sends nothing");
+    // Consent for two pages covers two pages (this custom server needs no key).
+    let sent = ok(&mut a, "translate_pages", json!({ "doc": doc, "to": "de", "pages": [1, 2], "consent": "pages", "provider": remote.clone() }));
+    assert_eq!((sent["provider"]["on_device"].as_bool(), sent["segments"].as_array().map(Vec::len)), (Some(false), Some(2)));
+    let calls = seen.lock().unwrap().len();
+    let e = err(&mut a, "translate_pages", json!({ "doc": doc, "to": "de", "consent": "pages", "provider": remote }));
+    assert!(matches!(&e, ToolError::Failed(m) if m.contains("consent")), "pages consent does not cover the whole text: {e}");
+    assert_eq!(seen.lock().unwrap().len(), calls, "a refused call sends nothing");
+
+    // Arguments an agent can fix, and no network without a transport.
+    for (args, what) in [
+        (json!({ "doc": doc, "to": "German", "provider": local }), "to"),
+        (json!({ "doc": doc, "to": "de", "style": "poetic", "provider": local }), "style"),
+        (json!({ "doc": doc, "to": "de", "consent": "everything", "provider": local }), "consent"),
+        (json!({ "doc": doc, "to": "de", "path": "a.md", "provider": local }), ".json"),
+        (json!({ "doc": doc, "to": "de", "keep": [1], "provider": local }), "keep"),
+    ] {
+        let e = err(&mut a, "translate_pages", args);
+        assert!(matches!(&e, ToolError::InvalidArgs(m) if m.contains(what)), "{what}: {e}");
+    }
+    let mut bare = auto(&dir);
+    let doc = ok(&mut bare, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let e = err(&mut bare, "translate_pages", json!({ "doc": doc, "to": "de", "provider": local }));
+    assert!(matches!(&e, ToolError::Failed(m) if m.contains("no network access")), "{e}");
+}
+
+#[test]
 fn ai_translate_translates_every_page_and_writes_a_bilingual_markdown_file() {
     let dir = workdir("ai-translate");
     // A provider that "translates" Page into Seite and keeps the [Page N] lines, as asked.

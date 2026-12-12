@@ -74,6 +74,7 @@ impl Automation {
             "text_extract" => self.text_extract(&a)?,
             "ai_ask" => self.ai_ask(&a)?,
             "ai_translate" => self.ai_translate(&a)?,
+            "translate_pages" => self.translate_pages(&a)?,
             "text_word_count" => self.text_word_count(&a)?,
             "text_find" => self.text_find(&a)?,
             "text_replace" => self.text_replace(&a)?,
