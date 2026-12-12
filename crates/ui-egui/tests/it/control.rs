@@ -561,6 +561,8 @@ fn language_switch_preserves_document_and_command_ids() {
         let lang = i18n::Lang::from_code(code).unwrap();
         // A title without an ASCII letter shows its mnemonic after it ("ファイル(F)").
         let file = i18n::tr(lang, "File");
+        // The menus are under the tab strip's main menu ("メニュー(M)").
+        crate::support::open_main_menu_named(&mut h, i18n::tr(lang, "Menu"));
         h.get_by(|n| n.role() == egui::accesskit::Role::MenuItem && n.label().is_some_and(|l| l.starts_with(file))).click();
         h.run_steps(2);
         // The mnemonic goes before an ellipsis: "開く(O)…".
@@ -1116,7 +1118,7 @@ fn preferences_menu_and_shortcut_allow_switching_interface_languages() {
     }
     let (mut h, c) = harness();
     ok(&mut h, &c, "ui.set", json!({ "key": "language", "value": "ja" }));
-    // The menu bar's Edit menu holds Preferences on Windows and Linux. On macOS the in-window bar
+    // The main menu's Edit menu holds Preferences on Windows and Linux. On macOS the in-window bar
     // takes the Mac layout (`Target::current()`), which moves it to the app menu as Settings….
     // Titles and rows carry their mnemonic ("編集(E)", "環境設定(P)…"), so match by the start of
     // the label.
@@ -1131,6 +1133,8 @@ fn preferences_menu_and_shortcut_allow_switching_interface_languages() {
             n.role() == egui::accesskit::Role::MenuItem && n.label().is_some_and(|l| l.starts_with(text))
         }
     };
+    let ja = pdfcraft_ui_egui::i18n::Lang::from_code("ja").unwrap();
+    crate::support::open_main_menu_named(&mut h, pdfcraft_ui_egui::i18n::tr(ja, "Menu"));
     h.get_by(menu_row(menu)).click();
     h.run_steps(2);
     h.get_by(menu_row(preferences)).click();

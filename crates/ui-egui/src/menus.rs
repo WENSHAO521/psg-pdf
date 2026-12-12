@@ -23,11 +23,6 @@ pub(super) mod tab_context;
 /// The app's name in the menus the layouts write (About, Hide, Quit).
 pub(crate) const APP_NAME: &str = crate::brand::APP_NAME;
 
-/// The top bar's width after the menus: the mode tabs, the search box and the buttons.
-const ROW_AFTER_MENUS: f32 = 720.0;
-/// The narrowest the menu bar gets: one "Menu" title.
-const MIN_MENUS_WIDTH: f32 = 80.0;
-
 /// Menu-only commands. The registry's commands keep their own ids.
 pub(crate) const CUT: &str = "edit.cut";
 pub(crate) const PASTE: &str = "edit.paste";
@@ -601,22 +596,55 @@ impl PdfCraftApp {
         ctx.request_repaint();
     }
 
-    /// The menu bar drawn in the window (Windows, Linux, the web, and macOS when the native one
-    /// couldn't be installed), where the top bar starts. Runs the commands chosen.
-    pub(crate) fn menu_bar_ui(&mut self, ui: &mut egui::Ui) {
+    /// The main menu drawn in the window (Windows, Linux, the web, and macOS when the native one
+    /// couldn't be installed): every menu (File, Edit, View, Sign, Window, Help) under one button
+    /// at the start of the tab strip, drawn as the Lucide "menu" glyph in a `size` square, so the
+    /// workspaces below have their row to themselves (the Pagewise "paper" frame). Runs the
+    /// commands chosen.
+    ///
+    /// It is craft-menu's own bar, shown as its one-title "Menu" form, so the menus keep their
+    /// keyboard handling (Alt and the mnemonics, the arrows, F10), their gate and their AccessKit
+    /// roles: the title keeps its translated name for assistive tech and is painted as the glyph.
+    pub(crate) fn main_menu_ui(&mut self, ui: &mut egui::Ui, size: f32) {
         let ctx = ui.ctx().clone();
+        let t = crate::theme::Tokens::get(&ctx);
         let bar = craft_menu::layout(&self.menu_bar(&ctx), Target::current(), &layout_options()).bar;
         let gate = self.menu_gate(&ctx);
-        // The mode tabs, search and buttons follow the bar in the same row: it takes its titles'
-        // width, less when the row is short, where the menus that don't fit move into its "⋯".
-        let fit = (ui.available_width() - ROW_AFTER_MENUS).max(MIN_MENUS_WIDTH);
-        let chosen = craft_menu::MenuBarUi::new(&bar)
-            .gate(gate)
-            .label(&translate)
-            .english(&english)
-            .id(egui::Id::unique("pdfcraft-menu-bar"))
-            .shrink_to_fit(fit)
-            .show(ui);
+        let title = translate("Menu");
+        let font = egui::TextStyle::Button.resolve(ui.style());
+        let text_w = ui.fonts_mut(|f| f.layout_no_wrap(title.clone(), font, egui::Color32::PLACEHOLDER).size().x);
+        // The title's padding makes it the square the other strip buttons are (wider for a long name).
+        let pad = ((size - text_w) / 2.0).max(4.0);
+        let width = text_w + 2.0 * pad;
+        let style = craft_menu::BarStyle {
+            title_padding: egui::vec2(pad, 0.0),
+            // The name is there for assistive tech and the keyboard; the glyph is what shows.
+            title_color: egui::Color32::TRANSPARENT,
+            ..craft_menu::BarStyle::from_style(ui.style())
+        };
+        // craft-menu shows its one "Menu" title when no menu title fits beside its "⋯": measured
+        // as two titles' worth, "⋯" never fits in the title's own width, so every menu goes under it.
+        let overflow = format!("{title}{title}");
+        let label = |english: &'static str| if english == "\u{22ef}" { overflow.clone() } else { translate(english) };
+        let mut chosen = Vec::new();
+        let rect = ui
+            .scope(|ui| {
+                // Buttons are at least `interact_size` wide: the title is exactly its square.
+                ui.spacing_mut().interact_size = egui::vec2(0.0, size);
+                chosen = craft_menu::MenuBarUi::new(&bar)
+                    .gate(gate)
+                    .style(style)
+                    .label(&label)
+                    .english(&english)
+                    .id(egui::Id::unique("pdfcraft-menu-bar"))
+                    .shrink_to_fit(width)
+                    .show(ui);
+            })
+            .response
+            .rect;
+        // On the title as drawn: a language without Latin titles adds its key, as in "選單(M)".
+        let glyph = egui::Rect::from_center_size(rect.center(), egui::Vec2::splat(18.0));
+        crate::icons::paint(ui, glyph, "menu", 18.0, t.icon);
         for command in chosen {
             self.run_menu_command(&ctx, &command);
         }

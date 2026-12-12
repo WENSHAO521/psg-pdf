@@ -68,22 +68,33 @@ embedded once (`psg_desktop_ui::fonts`).
 Chosen by the owner on 2026-12-11 from three studied directions (grid, ink frame, paper). The
 chrome recedes so the pages are what you see:
 
-- **Tab strip** on top (window controls, Home, document tabs, Open), in paper, with the command
-  search field at its right end beside help, theme and Preferences.
-- **Mode bar**: the menus at the left, the workspaces **centred** as a row of pills with icons
+- **Tab strip** on top: window controls, the **main menu** (one button, the Lucide `menu` glyph,
+  holding File, Edit, View, Sign, Window and Help on Windows, Linux and the web;
+  `PdfCraftApp::main_menu_ui`, craft-menu's own bar in its one-title form, so Alt, the mnemonics,
+  the arrows and AccessKit work as before; macOS keeps its native menu bar), Home, document tabs
+  and Open; at the right end the command search field, help, theme and Preferences.
+- **Mode bar**: the workspaces **centred on the window** as a row of pills with icons
   (`widgets::mode_pill`; the active one is an ink pill, a paper one in the dark theme), the
-  document actions at the right. The workspaces (`chrome::WORKSPACES`) are Read, All tools, Edit,
+  document actions (properties, save, print) at the right, and the same room kept free at the left
+  so the centre is the window's. The workspaces (`chrome::WORKSPACES`) are Read, All tools, Edit,
   Organize, Convert, E-Sign, Protect and Publish; Organize, Protect and Publish are tool panels of
-  All tools named as workspaces. A bar too narrow for every name keeps the current one's name and
-  shows the others as icons; narrower still, the workspaces fold into one menu.
+  All tools named as workspaces. How they fit is chosen from the row's width alone
+  (`chrome::ModeFit`): every pill named, then every pill an icon (named by its tooltip), then one
+  menu; switching workspace never changes it, so no pill moves.
 - **Desk**: below the bars everything lies on the canvas colour. The Tools and Inspector panels
   and the navigation rail are sheets floating on it (`side_panels::floating_sheet`: radius
   `radius::SHEET`, a soft shadow, a 10 px margin). The quick tools bar runs across a strip of its
   own above the pages, centred (`Hotbar::strip_height`), so it covers no page; a bar the user
   moves, docks or turns vertical leaves the strip (`hotbar-layout` sets the layout headlessly).
-- **Status bar** at the foot (`chrome::status_bar`): view history, the page field with the page
-  count, whether the document is saved, and zoom, fit, rotation and page display, each group a card
-  centred on the desk. The rail keeps only the panel buttons and where it docks.
+- **Status bar** at the foot (`chrome::status_bar`): one control strip on a card, centred on the
+  desk, its groups (view history; page steps, page field and count; saved state; zoom; fit,
+  rotation and page display) set apart by short upright rules. Every control is
+  `size::CONTROL` (28) tall; the page and zoom fields, the page count and the saved state keep
+  fixed widths so changing values never move the strip. Below 760 pt the history and page display
+  step aside (the View menu and keys still have them). The rail keeps only the panel buttons and
+  where it docks.
+- **Page edges**: with Show page edge shadows on, the viewer's viewport fade is 12 pt at 22 %
+  (`canvas::area::PAGE_FADE`), a hint that pages continue rather than a wash over the page.
 - **No hairlines.** Areas are told apart by colour, radius and shadow, never by a thin line:
   egui's panel separators are hidden (`side_panels::hide_dividers`, which keeps their width so the
   layout doesn't move), and panels, cards and bars draw no outline. Lines stay where they mean
