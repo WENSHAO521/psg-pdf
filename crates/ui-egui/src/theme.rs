@@ -172,7 +172,9 @@ impl Press {
             let rtl = ui.style().right_to_left;
             let x = if rtl { rect.right() - 5.0 } else { rect.left() + 2.0 };
             let bar = Rect::from_min_max(egui::pos2(x, rect.top() + 6.0), egui::pos2(x + 3.0, rect.bottom() - 6.0));
-            ui.painter().rect_filled(bar, CornerRadius::same(2), t.accent);
+            // The text accent, not the brand vermilion: it keeps 3:1 on the well in both themes
+            // (the brand vermilion falls to about 2.5:1 on the dark well).
+            ui.painter().rect_filled(bar, CornerRadius::same(2), t.accent_text);
         }
     }
 }
