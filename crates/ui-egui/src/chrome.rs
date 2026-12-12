@@ -1057,10 +1057,13 @@ pub fn status_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             let shown = if view.current < page_count { view.current + 1 } else { page_count };
                             let of = crate::i18n::fmt(tl!("Page {p} of {n}"), &[("p", &shown.to_string()), ("n", &page_count.to_string())]);
                             // "/ n" in the widest form this document can show, so paging never moves the strip.
-                            let widest = format!("/ {page_count}/{page_count}");
-                            let narrow = format!("/ {page_count}");
-                            let all: &[&str] = if numbered_apart { &[&widest] } else { &[&narrow] };
-                            status_text(ui, &format!("/ {position}"), &position, all, t.text_muted).on_hover_text(of);
+                            // Every digit is tried in each place, since digits differ in width in
+                            // proportional faces: adding or deleting a page (6 to 7) keeps the width.
+                            let form = if numbered_apart { format!("/ {page_count}/{page_count}") } else { format!("/ {page_count}") };
+                            let forms: Vec<String> =
+                                ('0'..='9').map(|d| form.chars().map(|c| if c.is_ascii_digit() { d } else { c }).collect()).collect();
+                            let all: Vec<&str> = forms.iter().map(String::as_str).collect();
+                            status_text(ui, &format!("/ {position}"), &position, &all, t.text_muted).on_hover_text(of);
                             if icons::button(ui, "chevron-down", STATUS_CONTROL, false, tl!("Next page")).clicked() {
                                 view.step_page(true);
                             }
