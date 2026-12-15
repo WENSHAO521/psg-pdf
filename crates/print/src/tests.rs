@@ -2234,10 +2234,36 @@ fn ppd_imageable_areas_give_the_printers_margins() {
     assert_eq!(m(Some("US Letter Borderless"), (612.0, 792.0)), Some(Margins::uniform(0.0)), "or its label");
     assert_eq!(m(Some("Letter.Fullbleed"), (595.0, 842.0)), Margins::new(12.0, 12.0, 12.0, 12.0), "a keyword of another size is not believed");
     assert_eq!(m(None, (842.0, 595.0)), Margins::new(12.0, 12.0, 12.0, 12.0), "the first ImageableArea for a keyword, turned");
-    assert_eq!(m(None, (792.0, 612.0)), Margins::new(36.0, 18.0, 36.0, 18.0), "turned: the wider of each pair");
+    assert_eq!(m(None, (792.0, 612.0)), Margins::new(18.0, 36.0, 18.0, 18.0), "a job on Letter turned: the paper's own, held portrait");
     assert_eq!(m(None, (612.0, 1008.0)), None, "a malformed area");
     assert_eq!(m(None, (288.0, 432.0)), None, "an area past the paper");
     assert_eq!(m(None, (500.0, 500.0)), None, "a size the PPD lacks");
+}
+
+/// The margins come from the paper a job is submitted on, and are given for that paper held
+/// portrait whichever way the driver feeds it.
+#[test]
+fn ppd_margins_follow_the_submitted_paper_held_portrait() {
+    let ppd = "*PPD-Adobe: \"4.3\"\n\
+*PaperDimension w162h90/2.25 x 1.25 in: \"162 90\"\n\
+*ImageableArea w162h90/2.25 x 1.25 in: \"4 20 158 86\"\n\
+*PaperDimension w289h431/4 x 6 in: \"289.13 430.87\"\n\
+*ImageableArea w289h431/4 x 6 in: \"6 24 283.13 424.87\"\n";
+    let papers = spool::parse_ppd_papers(ppd);
+    // A label fed landscape: its 20 pt bottom edge is a side of the portrait paper, and the
+    // turned sheet layout gives it back as the bottom.
+    let label = spool::ppd_margins(&papers, Some("w162h90"), (162.0, 90.0)).unwrap();
+    assert_eq!(Some(label), Margins::new(20.0, 4.0, 20.0, 4.0));
+    let s = Settings { paper: (90.0, 162.0), margins: Some(label), ..settings(vec![0], Layout::Size(SizeMode::Fit)) };
+    let sheets = layout(&[(162.0, 90.0)], &s).unwrap();
+    assert_eq!(sheets[0].size, (162.0, 90.0));
+    let b = sheets[0].placed[0].matrix.bbox(sheets[0].placed[0].clip);
+    assert!(b[1] >= 19.99 && b[3] <= 70.01 && b[0] >= 3.99 && b[2] <= 158.01, "{b:?}");
+    // A metric 4 x 6 in stock, which a job on the standard size is submitted on, gives its own.
+    let six = Margins::new(6.0, 24.0, 6.0, 6.0);
+    assert_eq!(spool::ppd_margins(&papers, None, (288.0, 432.0)), six, "by size, a few points off");
+    assert_eq!(spool::ppd_margins(&papers, Some("na_index-4x6_4x6in"), (288.0, 432.0)), six, "by standard name");
+    assert_eq!(spool::ppd_margins(&papers, Some("w289h431"), (288.0, 432.0)), six, "by keyword");
 }
 
 /// The driver's margins reach a layout: Fit on that printer keeps inside them.

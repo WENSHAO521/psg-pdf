@@ -572,12 +572,13 @@ pub(crate) fn cups_paper_info_in(printer: &str, ppd_dir: &std::path::Path, chose
     (papers.into_iter().map(|p| (p.label, p.size)).collect(), default)
 }
 
-/// The printer's unprintable margins on a paper of `paper` points (portrait or landscape as the
-/// job lays it out), from the driver: on CUPS the PPD's `*ImageableArea` for that paper, chosen
-/// by `media` (a PPD keyword or label) when it names one of that size, else by size. A paper the
-/// driver feeds the other way round gets, on each side, the larger of the two edges it could
-/// land on. `None` where the driver says nothing (Windows, where the driver shrinks to its own
-/// printable area at print time; the web; a PPD without `*ImageableArea`).
+/// The printer's unprintable margins for a job on a paper of `paper` points sent as `media`,
+/// from the driver: on CUPS the PPD's `*ImageableArea` of the paper the job goes to (as
+/// [`with_ppd_media`] picks it: by keyword, label or standard name, else by size within a few
+/// points). Given for the paper held portrait, as [`crate::Settings`] takes them; a paper the
+/// driver feeds landscape gets, on each side, the larger of the two edges it could be. `None`
+/// where the driver says nothing (Windows, where the driver shrinks to its own printable area at
+/// print time; the web; a PPD without `*ImageableArea`).
 pub fn printer_margins(printer: &str, media: Option<&str>, paper: (f64, f64)) -> Option<crate::Margins> {
     #[cfg(all(unix, not(target_arch = "wasm32")))]
     {
@@ -597,19 +598,35 @@ pub(crate) fn printer_margins_in(printer: &str, media: Option<&str>, paper: (f64
     ppd_margins(&papers, media, paper)
 }
 
-/// The margins of the paper of `papers` that `media` names, or that has `paper`'s size.
+/// The margins of the paper of `papers` that a job on `paper` with `media` goes to, found as
+/// [`with_ppd_media`] finds the paper it submits: the paper `media` names by keyword, label or
+/// standard name when it is that size (within [`NOMINAL_SIZE_EPSILON`]), else the paper of that
+/// size, else the nearest within the same tolerance. Given as for the paper held portrait
+/// ([`portrait_margins`]).
 #[cfg(any(test, all(unix, not(target_arch = "wasm32"))))]
 pub(crate) fn ppd_margins(papers: &[PpdPaper], media: Option<&str>, paper: (f64, f64)) -> Option<crate::Margins> {
-    let close = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() <= 0.5 && (a.1 - b.1).abs() <= 0.5;
-    let named =
-        media.and_then(|m| papers.iter().find(|p| (p.key == m || p.label == m) && (close(p.size, paper) || close(p.size, (paper.1, paper.0)))));
-    let chosen = named.or_else(|| ppd_paper_of_size(papers, paper))?;
-    let m = crate::Margins::from_imageable(chosen.size, chosen.imageable?)?;
-    if close(chosen.size, paper) {
+    let fits = |p: &&PpdPaper| ppd_paper_near_size(std::slice::from_ref(*p), paper).is_some();
+    let named = media.and_then(|m| {
+        papers
+            .iter()
+            .find(|p| p.key == m)
+            .or_else(|| papers.iter().find(|p| p.label == m))
+            .or_else(|| ppd_paper_near_size(papers, nominal_media_size(m)?))
+    });
+    let chosen = named.filter(fits).or_else(|| ppd_paper_of_size(papers, paper)).or_else(|| ppd_paper_near_size(papers, paper))?;
+    portrait_margins(chosen.size, crate::Margins::from_imageable(chosen.size, chosen.imageable?)?)
+}
+
+/// Margins `m` of a paper fed as `fed`, given as for that paper held portrait, which is how
+/// [`crate::Settings`] takes them. A paper fed landscape (a wide label) is turned to portrait,
+/// and which way is not known, so each side takes the larger of the two edges it could be.
+#[cfg(any(test, all(unix, not(target_arch = "wasm32"))))]
+pub(crate) fn portrait_margins(fed: (f64, f64), m: crate::Margins) -> Option<crate::Margins> {
+    if fed.0 <= fed.1 {
         Some(m)
     } else {
-        let (ends, sides) = (m.bottom.max(m.top), m.left.max(m.right));
-        crate::Margins::new(ends, sides, ends, sides)
+        let (sides, ends) = (m.bottom.max(m.top), m.left.max(m.right));
+        crate::Margins::new(sides, ends, sides, ends)
     }
 }
 

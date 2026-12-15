@@ -8418,6 +8418,7 @@ evidence = [
     "crates/automation/tests/it/automation.rs::print_margins_through_tools",
     "crates/print/src/tests.rs::ppd_imageable_areas_give_the_printers_margins",
     "crates/print/src/tests.rs::printer_margins_are_read_from_the_queue_ppd",
+    "crates/print/src/tests.rs::ppd_margins_follow_the_submitted_paper_held_portrait",
     "crates/print/src/tests.rs::ppd_papers_come_from_the_ppd",
     "crates/print/src/tests.rs::a_job_on_a_ppd_paper_names_the_ppd_keyword",
     "crates/print/src/tests.rs::a_job_on_a_standard_size_names_the_ppd_keyword_of_that_size",
