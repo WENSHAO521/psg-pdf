@@ -2150,3 +2150,53 @@ fn sheets_beyond_the_printable_area_are_reported() {
     let s = Settings { margins: Some(m), ..settings(vec![0], Layout::Size(SizeMode::Custom(50.0))) };
     assert!(!beyond_printable_area(&layout(&letter, &s).unwrap()[0], &s), "half size is well inside");
 }
+
+/// Round 03-c2: a PPD's `*ImageableArea` gives the printer's margins for each of its papers, by
+/// the job's keyword where it names one, else by size; a paper fed the other way round keeps the
+/// wider edge of each pair; nonsense areas give none.
+#[test]
+fn ppd_imageable_areas_give_the_printers_margins() {
+    let ppd = "*PPD-Adobe: \"4.3\"\n\
+*PaperDimension Letter/US Letter: \"612 792\"\n\
+*PaperDimension Letter.Fullbleed/US Letter Borderless: \"612 792\"\n\
+*PaperDimension A4: \"595 842\"\n\
+*PaperDimension Legal: \"612 1008\"\n\
+*PaperDimension w288h432: \"288 432\"\n\
+*ImageableArea Letter/US Letter: \"18 36 594 774\"\n\
+*ImageableArea Letter.Fullbleed/US Letter Borderless: \"0 0 612 792\"\n\
+*ImageableArea A4: \"12.00 12.00 583.00 830.00\"\r\n\
+*ImageableArea A4: \"0 0 595 842\"\n\
+*ImageableArea Legal: \"18 36 594\"\n\
+*ImageableArea w288h432: \"400 0 288 432\"\n";
+    let papers = spool::parse_ppd_papers(ppd);
+    let m = |media: Option<&str>, paper| spool::ppd_margins(&papers, media, paper);
+    assert_eq!(m(None, (612.0, 792.0)), Margins::new(18.0, 36.0, 18.0, 18.0), "by size: the first paper of it");
+    assert_eq!(m(Some("Letter.Fullbleed"), (612.0, 792.0)), Some(Margins::uniform(0.0)), "by the job's keyword");
+    assert_eq!(m(Some("US Letter Borderless"), (612.0, 792.0)), Some(Margins::uniform(0.0)), "or its label");
+    assert_eq!(m(Some("Letter.Fullbleed"), (595.0, 842.0)), Margins::new(12.0, 12.0, 12.0, 12.0), "a keyword of another size is not believed");
+    assert_eq!(m(None, (842.0, 595.0)), Margins::new(12.0, 12.0, 12.0, 12.0), "the first ImageableArea for a keyword, turned");
+    assert_eq!(m(None, (792.0, 612.0)), Margins::new(36.0, 18.0, 36.0, 18.0), "turned: the wider of each pair");
+    assert_eq!(m(None, (612.0, 1008.0)), None, "a malformed area");
+    assert_eq!(m(None, (288.0, 432.0)), None, "an area past the paper");
+    assert_eq!(m(None, (500.0, 500.0)), None, "a size the PPD lacks");
+}
+
+/// The driver's margins reach a layout: Fit on that printer keeps inside them.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+#[test]
+fn printer_margins_are_read_from_the_queue_ppd() {
+    let dir = std::env::temp_dir().join(format!("pdfcraft-print-margins-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("Office.ppd"), "*PPD-Adobe: \"4.3\"\n*PaperDimension Letter: \"612 792\"\n*ImageableArea Letter: \"12 30 600 780\"\n")
+        .unwrap();
+    let m = spool::printer_margins_in("Office/draft", Some("Letter"), (612.0, 792.0), &dir);
+    assert_eq!(m, Margins::new(12.0, 30.0, 12.0, 12.0));
+    assert_eq!(spool::printer_margins_in("Missing", None, (612.0, 792.0), &dir), None);
+    assert_eq!(spool::printer_margins_in("../Office", None, (612.0, 792.0), &dir), None, "not a plain queue name");
+    let settings = Settings { margins: m, ..settings(vec![0], Layout::Size(SizeMode::Fit)) };
+    let sheets = layout(&[(612.0, 792.0)], &settings).unwrap();
+    assert!(!beyond_printable_area(&sheets[0], &settings));
+    let b = sheets[0].placed[0].matrix.bbox(sheets[0].placed[0].clip);
+    assert!(b[0] >= 11.99 && b[1] >= 29.99 && b[2] <= 600.01 && b[3] <= 780.01, "{b:?}");
+    std::fs::remove_dir_all(dir).unwrap();
+}

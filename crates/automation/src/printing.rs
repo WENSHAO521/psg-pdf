@@ -380,7 +380,12 @@ impl Automation {
                 Some([r[0].min(r[2]), h - r[1].max(r[3]), r[0].max(r[2]), h - r[1].min(r[3])])
             }
         };
-        let margins = margins_arg(a)?;
+        // The caller's margins, else the printer driver's for this paper, so Fit keeps inside
+        // what the printer can mark and Actual size reports what it will cut off.
+        let margins = match margins_arg(a)? {
+            Some(m) => Some(m),
+            None => resolved_printer.as_deref().and_then(|p| spool::printer_margins(p, media.as_deref(), paper)),
+        };
         let settings = print::Settings { pages, paper, orientation, layout, content, raster, crops: Vec::new(), area, margins };
         let laid_out = print::layout(&sizes, &settings).map_err(|e| bad(e.to_string()))?;
         let sheets = laid_out.len();
