@@ -7,7 +7,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use crate::spool::Cancel;
+use crate::spool::{self, Cancel};
 
 /// A job's number, unique within one [`PrintJobs`].
 pub type JobId = u64;
@@ -17,9 +17,11 @@ pub const FINISHED_KEPT: usize = 32;
 
 /// How long a job may wait for the system's print queue and the printer's driver before it is
 /// stopped. On Windows a networked printer asleep in power save, or a driver that has hung, can
-/// hold the driver's answer for good, and a driver call can't be interrupted: the job is
-/// cancelled instead, so it is never sent whenever the driver answers, and it fails with a
-/// message that says so. The same limit `lp` has on macOS and Linux.
+/// hold the driver's answer for good, and a driver call can't be interrupted: the job is stopped
+/// instead, so it is never sent whenever the driver answers, and it fails with a message that
+/// says so. Its token enforces the limit when the job would start sending, whether or not anyone
+/// looks; a status read past the limit also ends the job at once. The same limit `lp` has on
+/// macOS and Linux. A job someone cancelled stays cancelled.
 pub const DRIVER_LIMIT: std::time::Duration = std::time::Duration::from_secs(300);
 
 /// Where a print job stands.
@@ -82,17 +84,6 @@ pub enum CancelOutcome {
 struct Shared {
     sent: Option<(usize, usize)>,
     result: Option<Result<String, String>>,
-    /// Stopped by [`PrintJobs`] for waiting too long on the driver, not cancelled by anyone.
-    timed_out: bool,
-}
-
-/// Why a job that waited `limit` for the driver was stopped.
-fn driver_timeout_message(limit: std::time::Duration) -> String {
-    let minutes = limit.as_secs().div_ceil(60).max(1);
-    let wait = if minutes == 1 { "1 minute".to_string() } else { format!("{minutes} minutes") };
-    format!(
-        "the printer's driver did not answer within {wait}, so the job was stopped and nothing was sent; check that the printer is on and awake, then print again"
-    )
 }
 
 struct Entry {
@@ -104,21 +95,22 @@ struct Entry {
 }
 
 impl Entry {
-    /// The job as it stands, first stopping it if it has waited for the driver past `limit`.
+    /// The job as it stands, first stopping it if it has waited for the driver past `limit`
+    /// (its work stops it too, if no one looks before the driver answers).
     fn status(&self, limit: std::time::Duration) -> JobStatus {
         // A worker that panicked while holding the lock has nothing more to say: what it said
         // stands.
         let mut shared = self.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let waited_too_long = self.cancel.waiting_since().is_some_and(|since| since.elapsed() >= limit);
-        // Only a job still waiting: one being sent completes as usual, and `cancel` refuses it.
-        if shared.result.is_none() && shared.sent.is_none() && waited_too_long && self.cancel.cancel() {
-            shared.result = Some(Err(driver_timeout_message(limit)));
-            shared.timed_out = true;
+        // A job past the limit has nothing more to wait for here, though its driver call may
+        // still be ending: it is finished, and never sent.
+        if shared.sent.is_none() && self.cancel.expire() {
+            shared.result.get_or_insert_with(|| Err(spool::wait_limit_message(limit)));
         }
         let finished = shared.result.is_some();
         let state = match &shared.result {
             Some(Ok(answer)) => JobState::Submitted(answer.clone()),
-            Some(Err(_)) | None if self.cancel.is_cancelled() && !shared.timed_out => JobState::Cancelled,
+            Some(Err(_)) | None if self.cancel.is_timed_out() => JobState::Failed(spool::wait_limit_message(limit)),
+            Some(Err(_)) | None if self.cancel.is_cancelled() => JobState::Cancelled,
             Some(Err(error)) => JobState::Failed(error.clone()),
             None if self.cancel.is_sending() || shared.sent.is_some() => JobState::Sending(shared.sent),
             None => JobState::Queued,
@@ -168,8 +160,7 @@ impl PrintJobs {
         Self::default()
     }
 
-    /// Jobs that may wait `limit` for the driver instead of [`DRIVER_LIMIT`]. The limit is
-    /// checked whenever a job's status is read, as the progress card and the status tools do.
+    /// Jobs that may wait `limit` for the driver instead of [`DRIVER_LIMIT`].
     pub fn with_driver_limit(limit: std::time::Duration) -> Self {
         Self { driver_limit: limit, ..Self::default() }
     }
@@ -179,7 +170,7 @@ impl PrintJobs {
     pub fn start(&mut self, printer: &str, title: &str, work: JobWork, changed: impl Fn() + Send + Sync + 'static) -> JobId {
         self.next += 1;
         let id = self.next;
-        let cancel = Cancel::new();
+        let cancel = Cancel::with_wait_limit(self.driver_limit);
         let shared = Arc::new(Mutex::new(Shared::default()));
         let changed = Arc::new(changed);
         let worker = (cancel.clone(), Arc::clone(&shared), Arc::clone(&changed));
@@ -223,8 +214,7 @@ impl PrintJobs {
         let Some(job) = self.jobs.iter().find(|j| j.id == id) else { return CancelOutcome::Unknown };
         let status = job.status(self.driver_limit);
         // Stopped for waiting too long on the driver: it will never be sent either.
-        let timed_out = job.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner).timed_out;
-        if matches!(status.state, JobState::Cancelled) || timed_out {
+        if matches!(status.state, JobState::Cancelled) || job.cancel.is_timed_out() {
             return CancelOutcome::Cancelled;
         }
         // Sheets reported sent are with the print queue, whatever the token says.

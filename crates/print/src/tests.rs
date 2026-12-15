@@ -2435,6 +2435,16 @@ fn a_print_job_cancelled_before_it_is_sent_never_reaches_the_spooler() {
 
 /// A job whose work waits for `go` before it reports, as preparing the print-ready PDF or a
 /// driver call does.
+/// The application's own submission starts the job's clock before anything it asks the driver
+/// itself (on Windows its two-sided and colour defaults) or waits for another job's driver call.
+#[test]
+fn submitting_starts_the_jobs_clock_before_the_driver_is_asked() {
+    let cancel = spool::Cancel::new();
+    assert!(cancel.cancel());
+    let _ = spool::submit_cancellable(b"%PDF-1.7", &Job::default(), &mut |_, _| {}, &cancel);
+    assert!(cancel.waiting_since().is_some());
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn gated(
     then: impl FnOnce(&mut dyn FnMut(usize, usize), &spool::Cancel) -> Result<String, String> + Send + 'static,
@@ -2554,13 +2564,64 @@ fn a_print_job_the_driver_never_answers_is_stopped_after_the_limit_and_never_sen
     assert_eq!(jobs.cancel(id), CancelOutcome::Cancelled, "it will never be sent");
     // The driver answers at last: the job is not sent, and the reason stands.
     let _ = answer.send(());
-    assert_eq!(
-        end.recv_timeout(JOB_WAIT).expect("the work ended"),
-        Err("the print job was cancelled before anything was sent to the printer".to_string())
-    );
+    assert_eq!(end.recv_timeout(JOB_WAIT).expect("the work ended"), Err(message.to_string()));
     assert_eq!(jobs.status(id).map(|s| s.state), Some(JobState::Failed(message.into())));
     let taken: Vec<_> = jobs.take_finished().into_iter().map(|s| s.state.name()).collect();
     assert_eq!(taken, ["failed"]);
+}
+
+/// A job waiting on its driver, started from a session that never looks at it again (a
+/// background `doc_print`): the limit still holds when the driver answers late.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn a_late_driver_answer_sends_nothing_even_when_no_one_looks() {
+    use crate::jobs::{JobState, PrintJobs};
+    const LIMIT: std::time::Duration = std::time::Duration::from_millis(50);
+    let mut jobs = PrintJobs::with_driver_limit(LIMIT);
+    let (asking, asked) = std::sync::mpsc::channel::<()>();
+    let (go, wait) = std::sync::mpsc::channel::<()>();
+    let (ended, end) = std::sync::mpsc::channel::<Result<String, String>>();
+    let work: crate::jobs::JobWork = Box::new(move |progress, cancel| {
+        let job = Job { printer: Some("pdfcraft-no-such-printer".into()), ..Job::default() };
+        cancel.start_waiting();
+        let _ = asking.send(());
+        let _ = wait.recv();
+        let result = spool::submit_cancellable(b"%PDF-1.7", &job, progress, cancel).map_err(|e| e.to_string());
+        let _ = ended.send(result.clone());
+        result
+    });
+    let id = jobs.start("Office", "Report", work, || {});
+    asked.recv_timeout(JOB_WAIT).expect("the job asked the driver");
+    std::thread::sleep(LIMIT * 3);
+    let _ = go.send(());
+    let message = spool::wait_limit_message(LIMIT);
+    assert_eq!(end.recv_timeout(JOB_WAIT).expect("the work ended"), Err(message.clone()), "refused before anything reached the spooler");
+    assert_eq!(jobs.wait(id, JOB_WAIT).map(|s| (s.state, s.finished)), Some((JobState::Failed(message), true)));
+}
+
+/// A job the user cancelled while its driver was busy stays cancelled past the limit: the
+/// notice is the cancellation they asked for, not a driver failure.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn a_cancelled_job_stays_cancelled_past_the_limit() {
+    use crate::jobs::{CancelOutcome, JobState, PrintJobs};
+    const LIMIT: std::time::Duration = std::time::Duration::from_millis(50);
+    let mut jobs = PrintJobs::with_driver_limit(LIMIT);
+    let (asking, asked) = std::sync::mpsc::channel::<()>();
+    let (go, wait) = std::sync::mpsc::channel::<()>();
+    let work: crate::jobs::JobWork = Box::new(move |progress, cancel| {
+        cancel.start_waiting();
+        let _ = asking.send(());
+        let _ = wait.recv();
+        spool::submit_cancellable(b"%PDF-1.7", &Job::default(), progress, cancel).map_err(|e| e.to_string())
+    });
+    let id = jobs.start("Office", "Report", work, || {});
+    asked.recv_timeout(JOB_WAIT).expect("the job asked the driver");
+    assert_eq!(jobs.cancel(id), CancelOutcome::Cancelled);
+    std::thread::sleep(LIMIT * 3);
+    assert_eq!(jobs.status(id).map(|s| s.state), Some(JobState::Cancelled));
+    let _ = go.send(());
+    assert_eq!(jobs.wait(id, JOB_WAIT).map(|s| (s.state, s.finished)), Some((JobState::Cancelled, true)));
 }
 
 #[cfg(not(target_arch = "wasm32"))]

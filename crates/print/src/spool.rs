@@ -3,7 +3,7 @@
 
 pub use craft_print::{
     AUTO_SELECT, Cancel, Duplex, HANDLED_OPTIONS, HAS_PRINTER_PREFERENCES, Job, Printer, PrinterOption, Scaling, apply_queue_defaults, lp_args,
-    lpstat_command, parse_lpoptions, parse_lpstat, parse_lpstat_e, parse_ppd, parse_windows_printers, ppd_text, printers_parsed,
+    lpstat_command, parse_lpoptions, parse_lpstat, parse_lpstat_e, parse_ppd, parse_windows_printers, ppd_text, printers_parsed, wait_limit_message,
 };
 
 #[cfg(any(windows, test))]
@@ -455,6 +455,9 @@ pub fn submit_with_progress(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usiz
 /// [`submit_with_progress`] that [`Cancel::cancel`] can stop until the job starts reaching the
 /// spooler. A cancelled job returns an error and nothing is sent.
 pub fn submit_cancellable(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usize, usize), cancel: &Cancel) -> Result<String, crate::PrintError> {
+    // The job waits on the printer's driver from here: the lock another job's driver call holds,
+    // and on Windows the driver's own two-sided and colour defaults, count toward its limit.
+    cancel.start_waiting();
     if let Some(dll) = missing_print_dll() {
         return Err(unavailable(dll));
     }
