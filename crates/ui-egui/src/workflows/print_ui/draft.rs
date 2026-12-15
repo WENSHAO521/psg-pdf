@@ -457,6 +457,7 @@ impl PrintDraft {
                 raster,
                 crops: Vec::new(),
                 area: Some(area),
+                margins: None,
             });
         }
         if self.cut_and_stack() && matches!(self.chosen_duplex(), Some(spool::Duplex::LongEdge | spool::Duplex::ShortEdge)) {
@@ -504,6 +505,7 @@ impl PrintDraft {
             raster: self.raster(),
             crops: self.crops.clone(),
             area: None,
+            margins: None,
         })
     }
 

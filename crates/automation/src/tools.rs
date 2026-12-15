@@ -868,6 +868,18 @@ pub fn tools() -> Vec<ToolDef> {
                 "orientation": { "type": "string", "enum": ["auto", "portrait", "landscape"] },
                 "comments_forms": { "type": "string", "enum": ["document", "document-and-markups", "document-and-stamps", "form-fields-only"] },
                 "paper": { "type": "string", "description": "A paper name (US Letter, A4…) or a size of its own such as 8.5x14in, 210x297mm, 10x15cm or 612x792pt (1 to 200 inches a side)." },
+                "margins": {
+                    "type": "object",
+                    "description": "The printer's unprintable edges in points, of the paper held portrait (as printer_papers or the driver reports them). Fit, Multiple and Booklet keep inside them instead of the assumed 18 pt; the output lists beyond_printable_area, the sheets whose pages are cut off.",
+                    "properties": {
+                        "left": { "type": "number", "minimum": 0, "maximum": 144 },
+                        "bottom": { "type": "number", "minimum": 0, "maximum": 144 },
+                        "right": { "type": "number", "minimum": 0, "maximum": 144 },
+                        "top": { "type": "number", "minimum": 0, "maximum": 144 }
+                    },
+                    "required": ["left", "bottom", "right", "top"],
+                    "additionalProperties": false
+                },
                 "path": { "type": "string" },
                 "printer": { "type": "string" },
                 "copies": { "type": "integer", "minimum": 1, "maximum": 999 },
