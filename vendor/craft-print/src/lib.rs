@@ -764,6 +764,16 @@ impl Cancel {
         }
     }
 
+    /// Whether [`Cancel::cancel`] stopped the job: it is never sent.
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Acquire) == CANCELLED
+    }
+
+    /// Whether the job has started reaching the spooler: too late to cancel it here.
+    pub fn is_sending(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Acquire) == SENDING
+    }
+
     /// The last point before anything reaches the spooler: the job is being sent from here on,
     /// unless it was cancelled.
     pub(crate) fn start_sending(&self) -> Result<(), Error> {

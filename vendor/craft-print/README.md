@@ -18,6 +18,9 @@ opens Windows printer preferences and submits jobs with copies, collation, duple
 - **`lp` limit (PSG patch):** `lp` has 5 minutes to take a job and answer. Past that it is
   killed, so the job stops, and the error says to check the printer's queue before printing
   again: a scheduler that has stopped answering no longer holds the caller for good.
+- **Job state (PSG patch):** a `Cancel` token also says whether its job was cancelled
+  (`is_cancelled`) or has started reaching the spooler (`is_sending`), so a caller can tell a
+  job still waiting from one on its way without a second record of its own.
 - **macOS paper tray:** a job whose options name no `InputSlot` also sends `AP_D_InputSlot=`,
   the system Print dialog's Paper Feed: Auto Select. Without it CUPS uses the PPD's default
   tray, and a printer whose default tray is empty holds the job while CUPS reports it completed

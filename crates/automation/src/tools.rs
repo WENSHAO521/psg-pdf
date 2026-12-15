@@ -882,6 +882,7 @@ pub fn tools() -> Vec<ToolDef> {
                 },
                 "path": { "type": "string" },
                 "printer": { "type": "string" },
+                "background": { "type": "boolean", "description": "With printer: return at once with the print job's id and state (queued) instead of waiting for the spooler's answer; follow it with print_job_status and stop it with print_job_cancel (default false)." },
                 "copies": { "type": "integer", "minimum": 1, "maximum": 999 },
                 "collate": { "type": "boolean" },
                 "duplex": { "type": "string", "enum": ["off", "long-edge", "short-edge", "printer"], "description": "Two-sided printing (default off); printer uses the printer's current default: Windows sends its duplex setting when supported, otherwise preserves the driver default, including manual two-sided preferences; CUPS leaves the setting unspecified." },
@@ -897,6 +898,19 @@ pub fn tools() -> Vec<ToolDef> {
             }),
             &["doc"],
         )),
+        t(
+            "print_job_status",
+            "Print job status",
+            "Where doc_print's print jobs stand, by job id (from doc_print's print_job) or all jobs of this session: state queued (being prepared, or waiting on the printer's driver; print_job_cancel stops it), sending (reaching the system's print queue; sent and sheets on Windows), submitted (the print queue accepted it, with the spooler's answer; this is not proof that it printed), failed (with error) or cancelled (nothing was sent); finished once the state no longer changes. The last 32 finished jobs are kept.",
+        )
+        .ro()
+        .with(schema(json!({ "job": { "type": "integer", "minimum": 1 } }), &[])),
+        t(
+            "print_job_cancel",
+            "Cancel a print job",
+            "Stop a doc_print job that has not started reaching the system's print queue: outcome cancelled (nothing is sent) or too_late (it was already being sent or had finished; cancel it from the printer's queue). Returns the job's status.",
+        )
+        .with(schema(json!({ "job": { "type": "integer", "minimum": 1 } }), &["job"])),
         t("content_list", "List added content", "Text and images added with page_add_text/page_add_image (or Edit a PDF ▸ Add content), per page with a 1-based index, rect (points from the top-left of the page), and text style; text painted in gray or CMYK also has gray (its level) or cmyk ([c, m, y, k]).")
             .ro()
             .with(schema(json!({ "doc": doc() }), &["doc"])),
