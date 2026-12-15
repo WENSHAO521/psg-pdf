@@ -572,6 +572,64 @@ pub(crate) fn cups_paper_info_in(printer: &str, ppd_dir: &std::path::Path, chose
     (papers.into_iter().map(|p| (p.label, p.size)).collect(), default)
 }
 
+/// The printer's unprintable margins for a job on a paper of `paper` points sent as `media`,
+/// from the driver: on CUPS the PPD's `*ImageableArea` of the paper the job goes to (as
+/// [`with_ppd_media`] picks it: by keyword, label or standard name, else by size within a few
+/// points). Given for the paper held portrait, as [`crate::Settings`] takes them; a paper the
+/// driver feeds landscape gets, on each side, the larger of the two edges it could be. `None`
+/// where the driver says nothing (Windows, where the driver shrinks to its own printable area at
+/// print time; the web; a PPD without `*ImageableArea`).
+pub fn printer_margins(printer: &str, media: Option<&str>, paper: (f64, f64)) -> Option<crate::Margins> {
+    #[cfg(all(unix, not(target_arch = "wasm32")))]
+    {
+        printer_margins_in(printer, media, paper, std::path::Path::new("/etc/cups/ppd"))
+    }
+    #[cfg(not(all(unix, not(target_arch = "wasm32"))))]
+    {
+        let _ = (printer, media, paper);
+        None
+    }
+}
+
+/// [`printer_margins`] with the PPD directory supplied.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+pub(crate) fn printer_margins_in(printer: &str, media: Option<&str>, paper: (f64, f64), ppd_dir: &std::path::Path) -> Option<crate::Margins> {
+    let papers = ppd_papers_in(printer, ppd_dir);
+    ppd_margins(&papers, media, paper)
+}
+
+/// The margins of the paper of `papers` that a job on `paper` with `media` goes to, found as
+/// [`with_ppd_media`] finds the paper it submits: the paper `media` names by keyword, label or
+/// standard name when it is that size (within [`NOMINAL_SIZE_EPSILON`]), else the paper of that
+/// size, else the nearest within the same tolerance. Given as for the paper held portrait
+/// ([`portrait_margins`]).
+#[cfg(any(test, all(unix, not(target_arch = "wasm32"))))]
+pub(crate) fn ppd_margins(papers: &[PpdPaper], media: Option<&str>, paper: (f64, f64)) -> Option<crate::Margins> {
+    let fits = |p: &&PpdPaper| ppd_paper_near_size(std::slice::from_ref(*p), paper).is_some();
+    let named = media.and_then(|m| {
+        papers
+            .iter()
+            .find(|p| p.key == m)
+            .or_else(|| papers.iter().find(|p| p.label == m))
+            .or_else(|| ppd_paper_near_size(papers, nominal_media_size(m)?))
+    });
+    let chosen = named.filter(fits).or_else(|| ppd_paper_of_size(papers, paper)).or_else(|| ppd_paper_near_size(papers, paper))?;
+    portrait_margins(chosen.size, crate::Margins::from_imageable(chosen.size, chosen.imageable?)?)
+}
+
+/// Margins `m` of a paper fed as `fed`, given as for that paper held portrait, which is how
+/// [`crate::Settings`] takes them. A paper fed landscape (a wide label) is turned to portrait,
+/// and which way is not known, so each side takes the larger of the two edges it could be.
+#[cfg(any(test, all(unix, not(target_arch = "wasm32"))))]
+pub(crate) fn portrait_margins(fed: (f64, f64), m: crate::Margins) -> Option<crate::Margins> {
+    if fed.0 <= fed.1 {
+        Some(m)
+    } else {
+        let (sides, ends) = (m.bottom.max(m.top), m.left.max(m.right));
+        crate::Margins::new(sides, ends, sides, ends)
+    }
+}
+
 /// The driver's own keyword for one of [`printer_papers`]' names, so a job asks for exactly that
 /// paper: a PPD can list two papers of one size (`Letter` and `Letter.Fullbleed`), which a name
 /// rebuilt from the size could not tell apart. `None` where the driver picks paper by size
@@ -607,6 +665,9 @@ pub(crate) struct PpdPaper {
     pub size: (f64, f64),
     /// Whether it is the PPD's `*DefaultPageSize`.
     pub default: bool,
+    /// Its `*ImageableArea`, the rectangle the printer can mark (`[llx, lly, urx, ury]` in points
+    /// from the lower left of the paper as fed); `None` when the PPD gives none or a malformed one.
+    pub imageable: Option<[f64; 4]>,
 }
 
 /// The papers of the queue's PPD in `ppd_dir`; none when the destination is not a plain name or
@@ -660,6 +721,17 @@ pub(crate) fn parse_ppd_papers(ppd: &str) -> Vec<PpdPaper> {
         .filter(|k| keyword(k))
         .map(str::to_string);
     let fits = |v: f64| v.is_finite() && (1.0..=MAX_PAPER_SIDE).contains(&v);
+    // `*ImageableArea key: "llx lly urx ury"`, the first entry for each keyword.
+    let mut areas: std::collections::BTreeMap<String, [f64; 4]> = Default::default();
+    for line in ppd.lines() {
+        let Some((key, _, value)) = entry(line, "*ImageableArea ") else { continue };
+        let v: Vec<f64> = value.trim_matches('"').split_whitespace().map_while(|v| v.parse::<f64>().ok()).collect();
+        if let [a, b, c, d] = v[..]
+            && [a, b, c, d].iter().all(|v| v.is_finite())
+        {
+            areas.entry(key).or_insert([a, b, c, d]);
+        }
+    }
     let mut out: Vec<PpdPaper> = Vec::new();
     for line in ppd.lines() {
         if out.len() >= MAX_PAPERS {
@@ -676,7 +748,8 @@ pub(crate) fn parse_ppd_papers(ppd: &str) -> Vec<PpdPaper> {
         }
         let label = if label == key { names.get(&key).cloned().unwrap_or(label) } else { label };
         let default = default_key.as_deref() == Some(key.as_str());
-        out.push(PpdPaper { key, label, size: (w, h), default });
+        let imageable = areas.get(&key).copied();
+        out.push(PpdPaper { key, label, size: (w, h), default, imageable });
     }
     out
 }

@@ -2043,3 +2043,245 @@ fn texts_read_up_answers_many_pages_from_one_walk() {
     assert!(up.iter().all(|u| !u), "upright text, and no page 3000");
     assert_eq!(up[1], text_reads_up(&doc, 1));
 }
+
+/// Every placement's content box on `sheet`, in sheet space.
+fn content_boxes(sheet: &Sheet) -> Vec<[f64; 4]> {
+    sheet.placed.iter().map(|pl| pl.matrix.bbox(pl.clip)).collect()
+}
+
+/// Whether box `b` lies inside `r`, give or take a hundredth of a point.
+fn inside_rect(b: [f64; 4], r: [f64; 4]) -> bool {
+    b[0] >= r[0] - 0.01 && b[1] >= r[1] - 0.01 && b[2] <= r[2] + 0.01 && b[3] <= r[3] + 0.01
+}
+
+/// P1 (Round 00 audit): with the driver's margins, Fit, Multiple and Booklet keep inside them
+/// rather than inside an assumed 18 pt, and use the room a narrow margin leaves.
+#[test]
+fn layouts_keep_inside_the_printers_own_margins() {
+    // A printer with a slightly wider bottom edge and narrow sides on US Letter.
+    let m = Margins::new(9.0, 20.0, 9.0, 9.0).unwrap();
+    let with = |pages: Vec<usize>, layout: Layout| Settings { margins: Some(m), ..settings(pages, layout) };
+    let page = [(612.0, 792.0)];
+
+    // Fit: inside the printable rectangle, larger than with the assumed margin, centred in it.
+    let fit = layout(&page, &with(vec![0], Layout::Size(SizeMode::Fit))).unwrap();
+    let b = content_boxes(&fit[0])[0];
+    assert!(inside_rect(b, [9.0, 20.0, 603.0, 783.0]), "{b:?}");
+    let assumed = layout(&page, &settings(vec![0], Layout::Size(SizeMode::Fit))).unwrap();
+    assert!(fit[0].placed[0].matrix.0[0] > assumed[0].placed[0].matrix.0[0], "narrow side margins give a larger page");
+    assert!(close((b[1] - 20.0) - (783.0 - b[3]), 0.0), "centred between the bottom and top margins: {b:?}");
+
+    // Multiple: every cell inside, the grid filling the printable width.
+    let sheets = layout(&[(612.0, 792.0); 4], &with((0..4).collect(), Layout::multiple(4))).unwrap();
+    for b in content_boxes(&sheets[0]) {
+        assert!(inside_rect(b, [9.0, 20.0, 603.0, 783.0]), "{b:?}");
+    }
+
+    // Booklet: a landscape sheet, so each side takes the wider edge it could land on (20 pt);
+    // the fold stays in the middle.
+    let booklet = layout(
+        &[(612.0, 792.0); 4],
+        &with((0..4).collect(), Layout::Booklet { subset: BookletSubset::BothSides, binding: Binding::Left, creep: 0.0 }),
+    )
+    .unwrap();
+    for sheet in &booklet {
+        assert_eq!(sheet.size, (792.0, 612.0));
+        for b in content_boxes(sheet) {
+            assert!(inside_rect(b, [20.0, 9.0, 772.0, 603.0]), "{b:?}");
+            assert!(b[2] <= 396.01 || b[0] >= 395.99, "no page crosses the fold: {b:?}");
+        }
+    }
+
+    // Poster: tiles keep 18 pt for the cut marks inside the driver's widest margin.
+    let poster = layout(&page, &with(vec![0], Layout::Poster { scale: 200.0, overlap: 18.0, cut_marks: true })).unwrap();
+    for sheet in &poster {
+        for b in content_boxes(sheet) {
+            assert!(inside_rect(b, [20.0, 20.0, sheet.size.0 - 20.0, sheet.size.1 - 20.0]), "{b:?}");
+        }
+    }
+
+    // Without margins nothing moves: the assumed 18 pt on every side.
+    let b = content_boxes(&assumed[0])[0];
+    assert!(inside_rect(b, [18.0, 18.0, 594.0, 774.0]) && (close(b[0], 18.0) || close(b[1], 18.0)), "{b:?}");
+}
+
+/// Margins that differ side to side are checked by what each layout leaves: a portrait sheet
+/// uses them as they are, so only their sums must fit; a turned sheet takes the wider of each
+/// pair, so it needs twice that.
+#[test]
+fn uneven_margins_are_checked_by_the_room_each_layout_leaves() {
+    let m = Margins::new(40.0, 0.0, 5.0, 0.0).unwrap();
+    let narrow = |layout: Layout, orientation| Settings { paper: (72.0, 144.0), orientation, margins: Some(m), ..settings(vec![0], layout) };
+    // 72 pt wide less 45 pt of margins leaves 27 pt: Fit and Multiple use it.
+    for l in [Layout::Size(SizeMode::Fit), Layout::Size(SizeMode::Shrink), Layout::multiple(1)] {
+        let s = narrow(l, Orientation::Portrait);
+        let sheets = layout(&[(100.0, 200.0)], &s).unwrap_or_else(|e| panic!("{l:?}: {e:?}"));
+        assert!(inside_rect(content_boxes(&sheets[0])[0], [40.0, 0.0, 67.0, 144.0]), "{l:?}");
+    }
+    // Turned, each 72 pt end takes the wider side margin, 40 pt, on both ends: no room.
+    let turned = narrow(Layout::Size(SizeMode::Fit), Orientation::Landscape);
+    assert!(matches!(layout(&[(200.0, 100.0)], &turned), Err(PrintError::Invalid(_))));
+    // Sums past the paper are refused for every layout.
+    let s = Settings { paper: (72.0, 144.0), margins: Margins::new(40.0, 0.0, 32.0, 0.0), ..settings(vec![0], Layout::Size(SizeMode::Fit)) };
+    assert!(matches!(layout(&[(100.0, 200.0)], &s), Err(PrintError::Invalid(_))));
+}
+
+/// A poster's cut marks are printed where the printer can mark: past its driver's margins, not
+/// in them.
+#[test]
+fn poster_cut_marks_stay_inside_the_printers_margins() {
+    let m = Margins::uniform(36.0);
+    let s = Settings { margins: Some(m), ..settings(vec![0], Layout::Poster { scale: 200.0, overlap: 18.0, cut_marks: true }) };
+    let sheets = layout(&[(612.0, 792.0)], &s).unwrap();
+    assert!(sheets.len() > 1);
+    for sheet in &sheets {
+        assert!(!sheet.lines.is_empty());
+        for l in &sheet.lines {
+            for (x, y) in [(l[0], l[1]), (l[2], l[3])] {
+                assert!(x >= 35.99 && y >= 35.99 && x <= sheet.size.0 - 35.99 && y <= sheet.size.1 - 35.99, "{l:?} on {:?}", sheet.size);
+            }
+        }
+        assert!(!beyond_printable_area(sheet, &s));
+    }
+    // Without the driver's margins, and without marks, tiles keep the 18 pt they always had.
+    for s in [
+        settings(vec![0], Layout::Poster { scale: 200.0, overlap: 18.0, cut_marks: true }),
+        Settings { margins: Some(Margins::uniform(0.0)), ..settings(vec![0], Layout::Poster { scale: 200.0, overlap: 18.0, cut_marks: false }) },
+    ] {
+        let b = content_boxes(&layout(&[(612.0, 792.0)], &s).unwrap()[0])[0];
+        assert!(close(b[0], 18.0) && close(b[3], 774.0), "{b:?}");
+    }
+}
+
+/// A landscape sheet is turned onto the portrait paper either way, so each of its sides keeps the
+/// larger of the two paper edges it could land on.
+#[test]
+fn a_turned_sheet_keeps_the_larger_margin_of_each_pair() {
+    let m = Margins::new(5.0, 30.0, 12.0, 10.0).unwrap();
+    let s = Settings { margins: Some(m), ..settings(vec![0], Layout::Size(SizeMode::Fit)) };
+    let sheets = layout(&[(900.0, 300.0)], &s).unwrap();
+    assert_eq!(sheets[0].size, (792.0, 612.0));
+    let b = content_boxes(&sheets[0])[0];
+    // Sides: max(bottom, top) = 30; ends: max(left, right) = 12.
+    assert!(inside_rect(b, [30.0, 12.0, 762.0, 600.0]), "{b:?}");
+}
+
+#[test]
+fn margins_from_drivers_are_checked() {
+    assert_eq!(Margins::new(0.0, 0.0, 0.0, 0.0), Some(Margins::uniform(0.0)), "borderless");
+    for bad in [f64::NAN, f64::INFINITY, -1.0, MAX_MARGIN + 1.0] {
+        assert_eq!(Margins::new(bad, 0.0, 0.0, 0.0), None, "{bad}");
+        assert_eq!(Margins::new(0.0, 0.0, 0.0, bad), None, "{bad}");
+    }
+    // PPD *ImageableArea on Letter: "18 36 594 774".
+    assert_eq!(Margins::from_imageable((612.0, 792.0), [18.0, 36.0, 594.0, 774.0]), Margins::new(18.0, 36.0, 18.0, 18.0));
+    assert_eq!(Margins::from_imageable((612.0, 792.0), [594.0, 36.0, 18.0, 774.0]), None, "corners swapped");
+    assert_eq!(Margins::from_imageable((612.0, 792.0), [-5.0, 0.0, 612.0, 792.0]), None, "outside the paper");
+    assert_eq!(Margins::from_imageable((612.0, 792.0), [0.0, 0.0, 400.0, 792.0]), None, "a margin past MAX_MARGIN");
+    // A caller's own values are checked by layout too, and margins that leave no room are refused.
+    for m in [Margins { left: f64::NAN, ..Margins::uniform(0.0) }, Margins::uniform(-3.0), Margins::uniform(MAX_MARGIN)] {
+        let s = Settings { paper: (200.0, 250.0), margins: Some(m), ..settings(vec![0], Layout::Size(SizeMode::Fit)) };
+        assert!(matches!(layout(&[(100.0, 100.0)], &s), Err(PrintError::Invalid(_))), "{m:?}");
+    }
+}
+
+/// P2 (Round 00 audit): Actual size and custom scales can put a page where it will not print.
+/// Sheets that do are reported: past the paper's edge always, into the driver's margins when
+/// they are known. Fit never is.
+#[test]
+fn sheets_beyond_the_printable_area_are_reported() {
+    let letter = [(612.0, 792.0)];
+    let a3 = [(841.89, 1190.55)];
+    let m = Margins::uniform(12.0);
+    let actual = |sizes: &[(f64, f64)], margins| {
+        let s = Settings { margins, ..settings(vec![0], Layout::Size(SizeMode::Actual)) };
+        let sheets = layout(sizes, &s).unwrap();
+        beyond_printable_area(&sheets[0], &s)
+    };
+    assert!(!actual(&letter, None), "a Letter page on Letter fills the paper and no more");
+    assert!(actual(&letter, Some(m)), "but runs into the driver's 12 pt edges");
+    assert!(actual(&a3, None), "an A3 page at 100% on Letter is cut off at the paper's edge");
+    for margins in [None, Some(m)] {
+        let s = Settings { margins, ..settings(vec![0], Layout::Size(SizeMode::Fit)) };
+        let sheets = layout(&a3, &s).unwrap();
+        assert!(!beyond_printable_area(&sheets[0], &s), "Fit stays inside: {margins:?}");
+    }
+    let s = Settings { margins: Some(m), ..settings(vec![0], Layout::Size(SizeMode::Custom(50.0))) };
+    assert!(!beyond_printable_area(&layout(&letter, &s).unwrap()[0], &s), "half size is well inside");
+}
+
+/// Round 03-c2: a PPD's `*ImageableArea` gives the printer's margins for each of its papers, by
+/// the job's keyword where it names one, else by size; a paper fed the other way round keeps the
+/// wider edge of each pair; nonsense areas give none.
+#[test]
+fn ppd_imageable_areas_give_the_printers_margins() {
+    let ppd = "*PPD-Adobe: \"4.3\"\n\
+*PaperDimension Letter/US Letter: \"612 792\"\n\
+*PaperDimension Letter.Fullbleed/US Letter Borderless: \"612 792\"\n\
+*PaperDimension A4: \"595 842\"\n\
+*PaperDimension Legal: \"612 1008\"\n\
+*PaperDimension w288h432: \"288 432\"\n\
+*ImageableArea Letter/US Letter: \"18 36 594 774\"\n\
+*ImageableArea Letter.Fullbleed/US Letter Borderless: \"0 0 612 792\"\n\
+*ImageableArea A4: \"12.00 12.00 583.00 830.00\"\r\n\
+*ImageableArea A4: \"0 0 595 842\"\n\
+*ImageableArea Legal: \"18 36 594\"\n\
+*ImageableArea w288h432: \"400 0 288 432\"\n";
+    let papers = spool::parse_ppd_papers(ppd);
+    let m = |media: Option<&str>, paper| spool::ppd_margins(&papers, media, paper);
+    assert_eq!(m(None, (612.0, 792.0)), Margins::new(18.0, 36.0, 18.0, 18.0), "by size: the first paper of it");
+    assert_eq!(m(Some("Letter.Fullbleed"), (612.0, 792.0)), Some(Margins::uniform(0.0)), "by the job's keyword");
+    assert_eq!(m(Some("US Letter Borderless"), (612.0, 792.0)), Some(Margins::uniform(0.0)), "or its label");
+    assert_eq!(m(Some("Letter.Fullbleed"), (595.0, 842.0)), Margins::new(12.0, 12.0, 12.0, 12.0), "a keyword of another size is not believed");
+    assert_eq!(m(None, (842.0, 595.0)), Margins::new(12.0, 12.0, 12.0, 12.0), "the first ImageableArea for a keyword, turned");
+    assert_eq!(m(None, (792.0, 612.0)), Margins::new(18.0, 36.0, 18.0, 18.0), "a job on Letter turned: the paper's own, held portrait");
+    assert_eq!(m(None, (612.0, 1008.0)), None, "a malformed area");
+    assert_eq!(m(None, (288.0, 432.0)), None, "an area past the paper");
+    assert_eq!(m(None, (500.0, 500.0)), None, "a size the PPD lacks");
+}
+
+/// The margins come from the paper a job is submitted on, and are given for that paper held
+/// portrait whichever way the driver feeds it.
+#[test]
+fn ppd_margins_follow_the_submitted_paper_held_portrait() {
+    let ppd = "*PPD-Adobe: \"4.3\"\n\
+*PaperDimension w162h90/2.25 x 1.25 in: \"162 90\"\n\
+*ImageableArea w162h90/2.25 x 1.25 in: \"4 20 158 86\"\n\
+*PaperDimension w289h431/4 x 6 in: \"289.13 430.87\"\n\
+*ImageableArea w289h431/4 x 6 in: \"6 24 283.13 424.87\"\n";
+    let papers = spool::parse_ppd_papers(ppd);
+    // A label fed landscape: its 20 pt bottom edge is a side of the portrait paper, and the
+    // turned sheet layout gives it back as the bottom.
+    let label = spool::ppd_margins(&papers, Some("w162h90"), (162.0, 90.0)).unwrap();
+    assert_eq!(Some(label), Margins::new(20.0, 4.0, 20.0, 4.0));
+    let s = Settings { paper: (90.0, 162.0), margins: Some(label), ..settings(vec![0], Layout::Size(SizeMode::Fit)) };
+    let sheets = layout(&[(162.0, 90.0)], &s).unwrap();
+    assert_eq!(sheets[0].size, (162.0, 90.0));
+    let b = sheets[0].placed[0].matrix.bbox(sheets[0].placed[0].clip);
+    assert!(b[1] >= 19.99 && b[3] <= 70.01 && b[0] >= 3.99 && b[2] <= 158.01, "{b:?}");
+    // A metric 4 x 6 in stock, which a job on the standard size is submitted on, gives its own.
+    let six = Margins::new(6.0, 24.0, 6.0, 6.0);
+    assert_eq!(spool::ppd_margins(&papers, None, (288.0, 432.0)), six, "by size, a few points off");
+    assert_eq!(spool::ppd_margins(&papers, Some("na_index-4x6_4x6in"), (288.0, 432.0)), six, "by standard name");
+    assert_eq!(spool::ppd_margins(&papers, Some("w289h431"), (288.0, 432.0)), six, "by keyword");
+}
+
+/// The driver's margins reach a layout: Fit on that printer keeps inside them.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+#[test]
+fn printer_margins_are_read_from_the_queue_ppd() {
+    let dir = std::env::temp_dir().join(format!("pdfcraft-print-margins-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("Office.ppd"), "*PPD-Adobe: \"4.3\"\n*PaperDimension Letter: \"612 792\"\n*ImageableArea Letter: \"12 30 600 780\"\n")
+        .unwrap();
+    let m = spool::printer_margins_in("Office/draft", Some("Letter"), (612.0, 792.0), &dir);
+    assert_eq!(m, Margins::new(12.0, 30.0, 12.0, 12.0));
+    assert_eq!(spool::printer_margins_in("Missing", None, (612.0, 792.0), &dir), None);
+    assert_eq!(spool::printer_margins_in("../Office", None, (612.0, 792.0), &dir), None, "not a plain queue name");
+    let settings = Settings { margins: m, ..settings(vec![0], Layout::Size(SizeMode::Fit)) };
+    let sheets = layout(&[(612.0, 792.0)], &settings).unwrap();
+    assert!(!beyond_printable_area(&sheets[0], &settings));
+    let b = sheets[0].placed[0].matrix.bbox(sheets[0].placed[0].clip);
+    assert!(b[0] >= 11.99 && b[1] >= 29.99 && b[2] <= 600.01 && b[3] <= 780.01, "{b:?}");
+    std::fs::remove_dir_all(dir).unwrap();
+}

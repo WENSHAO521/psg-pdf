@@ -59,6 +59,19 @@ fn parse_custom_dimensions(s: &str) -> Option<(f64, f64)> {
     if w.is_finite() && h.is_finite() && w >= 72.0 && h >= 72.0 && w <= 14400.0 && h <= 14400.0 { Some((w, h)) } else { None }
 }
 
+/// `doc_print`'s `margins`: the printer's unprintable edges in points, `left`, `bottom`, `right`
+/// and `top` of the paper held portrait, each 0 to `print::MAX_MARGIN`.
+fn margins_arg(a: &Args) -> Result<Option<print::Margins>> {
+    let refused = || bad(format!("margins must be an object of left, bottom, right and top, in points from 0 to {}", print::MAX_MARGIN));
+    let Some(value) = a.get("margins") else { return Ok(None) };
+    let Value::Object(m) = value else { return Err(refused()) };
+    if m.keys().any(|k| !matches!(k.as_str(), "left" | "bottom" | "right" | "top")) {
+        return Err(refused());
+    }
+    let side = |k: &str| m.get(k).and_then(Value::as_f64).ok_or_else(refused);
+    print::Margins::new(side("left")?, side("bottom")?, side("right")?, side("top")?).map(Some).ok_or_else(refused)
+}
+
 /// `doc_print`'s `paper`, by its name, short form, driver-detected paper name, or custom dimensions.
 /// Returns `((width, height), media_name)`.
 fn resolve_paper(name: Option<&str>, printer: Option<&str>) -> Result<((f64, f64), Option<String>)> {
@@ -367,11 +380,24 @@ impl Automation {
                 Some([r[0].min(r[2]), h - r[1].max(r[3]), r[0].max(r[2]), h - r[1].min(r[3])])
             }
         };
-        let settings = print::Settings { pages, paper, orientation, layout, content, raster, crops: Vec::new(), area };
+        // The caller's margins, else the printer driver's for this paper, so Fit keeps inside
+        // what the printer can mark and Actual size reports what it will cut off.
+        let margins = match margins_arg(a)? {
+            Some(m) => Some(m),
+            None => resolved_printer.as_deref().and_then(|p| spool::printer_margins(p, media.as_deref(), paper)),
+        };
+        let settings = print::Settings { pages, paper, orientation, layout, content, raster, crops: Vec::new(), area, margins };
         let laid_out = print::layout(&sizes, &settings).map_err(|e| bad(e.to_string()))?;
         let sheets = laid_out.len();
         let bytes = self.session.print_pdf(id, &settings).map_err(failed)?;
         let mut out = json!({ "sheets": sheets, "pages": settings.pages.len(), "bytes": bytes.len() });
+        // Sheets (1-based) whose pages run past the paper, or into the printer's margins when
+        // they were given: what an Actual size or custom scale print will cut off.
+        let cut: Vec<usize> =
+            laid_out.iter().enumerate().filter(|(_, sheet)| print::beyond_printable_area(sheet, &settings)).map(|(i, _)| i + 1).collect();
+        if !cut.is_empty() {
+            out["beyond_printable_area"] = json!(cut);
+        }
         if let Some(c) = settings.raster.as_ref().and_then(|r| r.colour.as_ref()) {
             out["color_management"] =
                 json!({ "profile": c.profile.name(), "rendering_intent": c.intent.id(), "black_point_compensation": c.black_point });

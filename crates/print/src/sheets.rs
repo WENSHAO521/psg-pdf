@@ -1,6 +1,6 @@
 use super::error::PrintError;
 use super::imposition::decoded_contents;
-use super::settings::{Binding, BookletSubset, Layout, Orientation, PAPERS, PageOrder, Settings, SizeMode};
+use super::settings::{Binding, BookletSubset, Layout, Margins, Orientation, PAPERS, PageOrder, Settings, SizeMode};
 use super::{DecodeBudget, Dict, Document, Matrix, Object};
 
 /// The CUPS job option that keeps landscape sheets landscape (`orientation-requested` 4).
@@ -124,6 +124,42 @@ pub fn matching_paper(size: (f64, f64)) -> Option<usize> {
 /// The unprintable margin assumed around the sheet for Fit, Multiple and Booklet.
 pub const MARGIN: f64 = 18.0;
 
+/// The margins of a sheet of `size` (points, as laid out): the driver's, when `settings` has
+/// them, else [`MARGIN`] all round. A sheet laid out landscape is turned onto the portrait paper,
+/// and which way the driver turns it is not known, so each side takes the larger of the two
+/// edges it could land on.
+fn sheet_margins(settings: &Settings, size: (f64, f64)) -> Margins {
+    let Some(m) = settings.margins else { return Margins::uniform(MARGIN) };
+    if size.0 > size.1 {
+        let (side, end) = (m.top.max(m.bottom), m.left.max(m.right));
+        Margins { left: side, bottom: end, right: side, top: end }
+    } else {
+        m
+    }
+}
+
+/// The printable rectangle `[x0, y0, x1, y1]` of a sheet of `size` with margins `m`.
+fn printable(size: (f64, f64), m: Margins) -> [f64; 4] {
+    [m.left, m.bottom, size.0 - m.right, size.1 - m.top]
+}
+
+/// Whether `sheet` puts page content where it will not print: past the paper's edge, or, when
+/// `settings` has the driver's margins, into them. Actual size and custom scales can do this on
+/// purpose; Fit, Multiple and Booklet stay inside. The assumed [`MARGIN`] is not counted, so a
+/// page printed at 100% on its own paper size is reported only when the driver's margins are
+/// known.
+pub fn beyond_printable_area(sheet: &Sheet, settings: &Settings) -> bool {
+    let limit = match settings.margins {
+        Some(_) => printable(sheet.size, sheet_margins(settings, sheet.size)),
+        None => [0.0, 0.0, sheet.size.0, sheet.size.1],
+    };
+    // Half a point allows for rounding in page sizes.
+    sheet.placed.iter().any(|pl| {
+        let b = pl.matrix.bbox(pl.clip);
+        b[0] < limit[0] - 0.5 || b[1] < limit[1] - 0.5 || b[2] > limit[2] + 0.5 || b[3] > limit[3] + 0.5
+    })
+}
+
 /// One page as placed on a sheet: the source page, the matrix from its *display space* to the
 /// sheet, and the visible part of it in display space (clipping).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -222,7 +258,11 @@ fn layout_size(sizes: &[(f64, f64)], pages: &[usize], settings: &Settings, mode:
         }
         let d = area.map_or(page_size, |a| (a[2] - a[0], a[3] - a[1]));
         let size = oriented(settings.paper, settings.orientation, d.0 > d.1);
-        let fit = fit_scale(d, (size.0 - 2.0 * MARGIN, size.1 - 2.0 * MARGIN));
+        let inside = printable(size, sheet_margins(settings, size));
+        if !(inside[2] > inside[0] && inside[3] > inside[1]) {
+            return Err(PrintError::Invalid("the printer's margins leave no room on the paper".into()));
+        }
+        let fit = fit_scale(d, (inside[2] - inside[0], inside[3] - inside[1]));
         let s = match mode {
             SizeMode::Fit => fit,
             SizeMode::Actual => 1.0,
@@ -230,7 +270,9 @@ fn layout_size(sizes: &[(f64, f64)], pages: &[usize], settings: &Settings, mode:
             SizeMode::Custom(pct) if pct.is_finite() && pct > 0.0 => pct / 100.0,
             SizeMode::Custom(_) => return Err(PrintError::Invalid("the scale must be more than 0%".into())),
         };
-        let sheet = [0.0, 0.0, size.0, size.1];
+        // Fit and Shrink centre the page in the printable rectangle; Actual size and a custom
+        // scale centre it on the paper, where a page of the paper's own size belongs.
+        let sheet = if matches!(mode, SizeMode::Fit | SizeMode::Shrink) { inside } else { [0.0, 0.0, size.0, size.1] };
         // An area is placed as a page of its size would be, and clipped to it.
         let placed = match area {
             Some(a) => place_crop(p, a, sheet, s, 0),
@@ -253,6 +295,15 @@ pub fn layout(sizes: &[(f64, f64)], settings: &Settings) -> Result<Vec<Sheet>, P
     let paper = settings.paper;
     if !(paper.0 >= MIN_PAPER_SIDE && paper.1 >= MIN_PAPER_SIDE && paper.0.is_finite() && paper.1.is_finite()) {
         return Err(PrintError::Invalid("invalid paper size".into()));
+    }
+    if let Some(m) = settings.margins {
+        // The fields are public, so a caller's values are checked here too. The margins are the
+        // paper's held portrait, so the opposite pairs must leave room across it; layouts that
+        // turn the sheet or keep it symmetrical check their own, wider, needs below.
+        let (w, h) = (paper.0.min(paper.1), paper.0.max(paper.1));
+        if Margins::new(m.left, m.bottom, m.right, m.top).is_none() || w <= m.left + m.right || h <= m.bottom + m.top {
+            return Err(PrintError::Invalid("the printer's margins leave no room on the paper".into()));
+        }
     }
     let area = selected_area(sizes, &pages, settings)?;
     let mut sheets = Vec::new();
@@ -289,7 +340,8 @@ pub fn layout(sizes: &[(f64, f64)], settings: &Settings) -> Result<Vec<Sheet>, P
             };
             let size = oriented(paper, settings.orientation, sheet_landscape);
             let gap = 6.0;
-            let (aw, ah) = (size.0 - 2.0 * MARGIN, size.1 - 2.0 * MARGIN);
+            let m = sheet_margins(settings, size);
+            let (aw, ah) = (size.0 - m.left - m.right, size.1 - m.bottom - m.top);
             let (cw, ch) = ((aw - gap * (gc - 1) as f64) / gc as f64, (ah - gap * (gr - 1) as f64) / gr as f64);
             if cw <= 0.0 || ch <= 0.0 {
                 return Err(PrintError::Invalid("the page grid does not fit on the paper".into()));
@@ -301,12 +353,12 @@ pub fn layout(sizes: &[(f64, f64)], settings: &Settings) -> Result<Vec<Sheet>, P
                     // Marks align across every sheet, including unoccupied cells. Cut in the
                     // middle of each gutter; marks stay in the printable area, clear of cells.
                     for col in 1..gc {
-                        let x = MARGIN + col as f64 * (cw + gap) - gap / 2.0;
-                        sheet.lines.extend([[x, MARGIN, x, MARGIN + 8.0], [x, size.1 - MARGIN - 8.0, x, size.1 - MARGIN]]);
+                        let x = m.left + col as f64 * (cw + gap) - gap / 2.0;
+                        sheet.lines.extend([[x, m.bottom, x, m.bottom + 8.0], [x, size.1 - m.top - 8.0, x, size.1 - m.top]]);
                     }
                     for row in 1..gr {
-                        let y = size.1 - MARGIN - row as f64 * (ch + gap) + gap / 2.0;
-                        sheet.lines.extend([[MARGIN, y, MARGIN + 8.0, y], [size.0 - MARGIN - 8.0, y, size.0 - MARGIN, y]]);
+                        let y = size.1 - m.top - row as f64 * (ch + gap) + gap / 2.0;
+                        sheet.lines.extend([[m.left, y, m.left + 8.0, y], [size.0 - m.right - 8.0, y, size.0 - m.right, y]]);
                     }
                 }
                 for k in 0..per_sheet {
@@ -325,8 +377,8 @@ pub fn layout(sizes: &[(f64, f64)], settings: &Settings) -> Result<Vec<Sheet>, P
                         PageOrder::Vertical => (k / gr, k % gr),
                         PageOrder::VerticalReversed => (gc - 1 - k / gr, k % gr),
                     };
-                    let x0 = MARGIN + col as f64 * (cw + gap);
-                    let y1 = size.1 - MARGIN - row as f64 * (ch + gap);
+                    let x0 = m.left + col as f64 * (cw + gap);
+                    let y1 = size.1 - m.top - row as f64 * (ch + gap);
                     let cell = [x0, y1 - ch, x0 + cw, y1];
                     let d = sizes.get(p).copied().ok_or_else(|| PrintError::Invalid("page size is missing".into()))?;
                     if !(d.0.is_finite() && d.1.is_finite() && d.0 > 0.0 && d.1 > 0.0) {
@@ -352,8 +404,15 @@ pub fn layout(sizes: &[(f64, f64)], settings: &Settings) -> Result<Vec<Sheet>, P
             let n4 = pages.len().div_ceil(4) * 4;
             let at = |i: usize| pages.get(i).copied();
             let size = oriented(paper, Orientation::Landscape, true);
-            let half = (size.0 - 2.0 * MARGIN) / 2.0;
-            let cells = [[MARGIN, MARGIN, MARGIN + half, size.1 - MARGIN], [MARGIN + half, MARGIN, size.0 - MARGIN, size.1 - MARGIN]];
+            // The fold stays at the middle of the sheet, so both halves take the wider margin of
+            // each pair, and so do both sides of a sheet printed two-sided.
+            let m = sheet_margins(settings, size);
+            let (mx, my) = (m.left.max(m.right), m.bottom.max(m.top));
+            let half = (size.0 - 2.0 * mx) / 2.0;
+            if half <= 0.0 || size.1 - 2.0 * my <= 0.0 {
+                return Err(PrintError::Invalid("the margins leave no room for the booklet's pages".into()));
+            }
+            let cells = [[mx, my, mx + half, size.1 - my], [mx + half, my, size.0 - mx, size.1 - my]];
             // The innermost sheet moves furthest; it must stay within half its cell. `pages` is not
             // empty (checked above), so there is at least one sheet.
             let innermost = creep * (n4 / 4 - 1) as f64;
@@ -378,7 +437,7 @@ pub fn layout(sizes: &[(f64, f64)], settings: &Settings) -> Result<Vec<Sheet>, P
                             let d = sizes[p];
                             let s = fit_scale(d, (cell[2] - cell[0], cell[3] - cell[1]));
                             let placed = place_in(p, d, cell, s, false);
-                            sheet.placed.push(creep_toward_fold(placed, toward * creep * k as f64, MARGIN + half, s));
+                            sheet.placed.push(creep_toward_fold(placed, toward * creep * k as f64, mx + half, s));
                         }
                     }
                     sheets.push(sheet);
@@ -393,8 +452,14 @@ pub fn layout(sizes: &[(f64, f64)], settings: &Settings) -> Result<Vec<Sheet>, P
             for &p in &pages {
                 let d = sizes[p];
                 let size = oriented(paper, settings.orientation, d.0 > d.1);
+                // A tile keeps at least MARGIN clear, and the driver's widest margin when that is
+                // more. Cut marks need MARGIN of their own where the printer can mark, so with
+                // them the tile stays MARGIN inside the driver's widest margin.
+                let m = sheet_margins(settings, size);
+                let edge = settings.margins.map_or(0.0, |_| m.left.max(m.bottom).max(m.right).max(m.top));
+                let margin = if cut_marks { edge + MARGIN } else { MARGIN.max(edge) };
                 // Each tile shows `step` of the scaled page plus `overlap` shared with the next.
-                let (tw, th) = (size.0 - 2.0 * MARGIN, size.1 - 2.0 * MARGIN);
+                let (tw, th) = (size.0 - 2.0 * margin, size.1 - 2.0 * margin);
                 if overlap * 2.0 >= tw.min(th) {
                     return Err(PrintError::Invalid("the overlap is larger than the tile".into()));
                 }
@@ -412,11 +477,11 @@ pub fn layout(sizes: &[(f64, f64)], settings: &Settings) -> Result<Vec<Sheet>, P
                         // The window into the scaled page (scaled display space, y up).
                         let wx0 = tx as f64 * stepx;
                         let wy1 = sh - ty as f64 * stepy;
-                        let matrix = Matrix([s, 0.0, 0.0, s, MARGIN - wx0, size.1 - MARGIN - wy1]);
+                        let matrix = Matrix([s, 0.0, 0.0, s, margin - wx0, size.1 - margin - wy1]);
                         let clip = [wx0 / s, (wy1 - th) / s, (wx0 + tw) / s, wy1 / s];
                         let mut sheet = Sheet { size, placed: vec![Placement { page: p, matrix, clip }], ..Sheet::default() };
                         if cut_marks {
-                            let (x0, y0, x1, y1) = (MARGIN, MARGIN, size.0 - MARGIN, size.1 - MARGIN);
+                            let (x0, y0, x1, y1) = (margin, margin, size.0 - margin, size.1 - margin);
                             for (x, y) in [(x0, y0), (x1, y0), (x0, y1), (x1, y1)] {
                                 let dx = if x == x0 { -1.0 } else { 1.0 };
                                 let dy = if y == y0 { -1.0 } else { 1.0 };
