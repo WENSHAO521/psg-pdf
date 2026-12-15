@@ -2419,3 +2419,16 @@ fn every_papers_margins_are_read_once_and_picked_by_name_then_size() {
     assert!(spool::printer_paper_margins_in("Missing", &dir).is_empty());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// Cancel from the progress card reaches the spooler's token: a job cancelled before it is sent
+/// never starts `lp`, and says why. (`lp` is not run, so no job reaches a real spooler.)
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+#[test]
+fn a_print_job_cancelled_before_it_is_sent_never_reaches_the_spooler() {
+    let worker = spool::Cancel::new();
+    let card = worker.clone();
+    assert!(card.cancel(), "nothing has been sent yet");
+    let job = Job { printer: Some("pdfcraft-no-such-printer".into()), ..Job::default() };
+    let sent = spool::submit_cancellable(b"%PDF-1.7", &job, &mut |_, _| {}, &worker);
+    assert_eq!(sent.map_err(|e| e.to_string()), Err("the print job was cancelled before anything was sent to the printer".to_string()));
+}

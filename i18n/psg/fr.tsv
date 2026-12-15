@@ -286,3 +286,6 @@ brand lockup	Pagewise	Pagewise
 	Open file…	Ouvrir un fichier…
 	Content on sheet {list} reaches past the edges this printer can print and may be cut off. Fit or Shrink oversized pages keeps it inside.	Le contenu de la feuille {list} dépasse la zone que cette imprimante peut imprimer et risque d’être coupé. « Ajuster » ou « Réduire les pages trop grandes » le garde à l’intérieur.
 	Content on sheets {list} reaches past the edges this printer can print and may be cut off. Fit or Shrink oversized pages keeps it inside.	Le contenu des feuilles {list} dépasse la zone que cette imprimante peut imprimer et risque d’être coupé. « Ajuster » ou « Réduire les pages trop grandes » le garde à l’intérieur.
+	Print to {printer} cancelled. Nothing was sent.	Impression sur {printer} annulée. Rien n’a été envoyé.
+	Cancelling the print to {printer}…	Annulation de l’impression sur {printer}…
+	The job is already on its way to {printer}. Cancel it from the printer's queue.	La tâche est déjà en cours d’envoi à {printer}. Annulez-la depuis la file d’attente de l’imprimante.

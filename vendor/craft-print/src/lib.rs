@@ -817,15 +817,37 @@ pub fn submit_cancellable(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usize,
     }
 }
 
+/// How long `lp` is given to take a job and answer. It reads the job from stdin and hands it to
+/// the local scheduler, which takes far less than this even for a long document; a scheduler
+/// that has stopped answering (a hung `cupsd`, a remote server that has gone away) would
+/// otherwise hold the job, and the progress card, forever.
+#[cfg(any(test, all(unix, not(target_arch = "wasm32"))))]
+pub(crate) const LP_LIMIT: std::time::Duration = std::time::Duration::from_secs(300);
+
 /// [`submit`] with the spooler command given, so tests can stand in for `lp`.
 ///
 /// The job goes to `lp` on stdin, never through a file: a predictable job folder in a shared
 /// temp directory lets another local user read printed documents or swap the file before `lp`
 /// reads it.
 #[cfg(any(test, all(unix, not(target_arch = "wasm32"))))]
-pub(crate) fn submit_via(mut lp: std::process::Command, pdf: &[u8], job: &Job, cancel: &Cancel) -> Result<String, Error> {
-    use std::io::Write;
+pub(crate) fn submit_via(lp: std::process::Command, pdf: &[u8], job: &Job, cancel: &Cancel) -> Result<String, Error> {
+    submit_via_within(lp, pdf, job, cancel, LP_LIMIT)
+}
+
+/// [`submit_via`] giving `lp` `limit` to take the job and answer: an `lp` still running then is
+/// killed and reaped, so the job stops, and the error says so.
+#[cfg(any(test, all(unix, not(target_arch = "wasm32"))))]
+pub(crate) fn submit_via_within(
+    mut lp: std::process::Command,
+    pdf: &[u8],
+    job: &Job,
+    cancel: &Cancel,
+    limit: std::time::Duration,
+) -> Result<String, Error> {
+    use std::io::{Read, Write};
     use std::process::Stdio;
+    /// The most of `lp`'s output that is kept: its reply is one line.
+    const REPLY_CAP: u64 = 64 << 10;
     cancel.start_sending()?;
     let mut child = lp
         .args(lp_args(job))
@@ -835,39 +857,84 @@ pub(crate) fn submit_via(mut lp: std::process::Command, pdf: &[u8], job: &Job, c
         .spawn()
         .map_err(|e| Error::Spool(format!("the print spooler is not available: {e}")))?;
     let stdin = child.stdin.take();
-    // Feed the job on its own thread while collecting the output, so neither side can fill a
-    // pipe and wait on the other. Dropping `stdin` at the end closes it: the end of the job.
-    let fed_and_out = std::thread::scope(|s| {
-        let feeder = std::thread::Builder::new().name("print job".into()).spawn_scoped(s, move || match stdin {
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    // Read a pipe to its end, keeping the first `REPLY_CAP` bytes and dropping the rest, so `lp`
+    // never waits on a full pipe.
+    let drain = |pipe: Option<Box<dyn Read + Send>>| -> Vec<u8> {
+        let mut out = Vec::new();
+        if let Some(mut pipe) = pipe {
+            let _ = (&mut pipe).take(REPLY_CAP).read_to_end(&mut out);
+            let _ = std::io::copy(&mut pipe, &mut std::io::sink());
+        }
+        out
+    };
+    // Feed the job and read the replies on threads of their own while the deadline is kept here,
+    // so neither side can fill a pipe and wait on the other. Dropping `stdin` at the end closes
+    // it: the end of the job. Killing `lp` closes its ends of the pipes, which ends all three.
+    let waited = std::thread::scope(|s| {
+        let spawn = |name: &str| std::thread::Builder::new().name(name.into());
+        let feeder = spawn("print job").spawn_scoped(s, move || match stdin {
             Some(mut stdin) => stdin.write_all(pdf),
             None => Err(std::io::Error::other("no pipe to the spooler")),
         });
-        match feeder {
-            Ok(feeder) => {
-                let out = child.wait_with_output();
-                Ok((feeder.join(), out))
+        let out = spawn("print job reply").spawn_scoped(s, move || drain(stdout.map(|p| Box::new(p) as Box<dyn Read + Send>)));
+        let err = spawn("print job errors").spawn_scoped(s, move || drain(stderr.map(|p| Box::new(p) as Box<dyn Read + Send>)));
+        let stop = |child: &mut std::process::Child| {
+            let _ = child.kill();
+            let _ = child.wait();
+        };
+        let (feeder, out, err) = match (feeder, out, err) {
+            (Ok(f), Ok(o), Ok(e)) => (f, o, e),
+            (f, o, e) => {
+                // No thread to feed it or to read it: stop `lp` rather than leave it with an empty
+                // or unread job.
+                stop(&mut child);
+                let failed = [f.err(), o.err(), e.err()].into_iter().flatten().next();
+                let why = failed.map_or_else(String::new, |e| format!(": {e}"));
+                return Err(Error::Spool(format!("the print job could not be sent to the spooler{why}")));
             }
-            Err(e) => {
-                // No thread to feed it: stop `lp` rather than leave it with an empty job.
-                let _ = child.kill();
-                let _ = child.wait();
-                Err(Error::Spool(format!("the print job could not be sent to the spooler: {e}")))
+        };
+        let deadline = std::time::Instant::now() + limit;
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break Ok(status),
+                Ok(None) if std::time::Instant::now() >= deadline => {
+                    stop(&mut child);
+                    break Err(Error::Spool(timed_out_message(limit)));
+                }
+                Ok(None) => std::thread::sleep(std::time::Duration::from_millis(20)),
+                Err(e) => {
+                    stop(&mut child);
+                    break Err(Error::Spool(format!("the print spooler is not available: {e}")));
+                }
             }
-        }
+        };
+        let (fed, out, err) = (feeder.join(), out.join().unwrap_or_default(), err.join().unwrap_or_default());
+        status.map(|status| (status, fed, out, err))
     });
-    let (fed, out) = fed_and_out?;
-    let out = out.map_err(|e| Error::Spool(format!("the print spooler is not available: {e}")))?;
-    if !out.status.success() {
+    let (status, fed, stdout, stderr) = waited?;
+    if !status.success() {
         // `lp` may refuse before reading the job (an unknown printer); its message says why,
         // and the broken pipe that leaves behind does not.
-        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        let err = String::from_utf8_lossy(&stderr).trim().to_string();
         return Err(Error::Spool(if err.is_empty() { "the print job was refused".into() } else { err }));
     }
     match fed {
-        Ok(Ok(())) => Ok(job_message(&out.stdout)),
+        Ok(Ok(())) => Ok(job_message(&stdout)),
         Ok(Err(e)) => Err(Error::Spool(format!("the print job could not be sent to the spooler: {e}"))),
         Err(_) => Err(Error::Spool("the print job could not be sent to the spooler".into())),
     }
+}
+
+/// What a job that `lp` held past `limit` reports: it was stopped, and part of it may have
+/// reached the queue.
+#[cfg(any(test, all(unix, not(target_arch = "wasm32"))))]
+pub(crate) fn timed_out_message(limit: std::time::Duration) -> String {
+    let secs = limit.as_secs();
+    let (n, unit) = if secs >= 60 && secs.is_multiple_of(60) { (secs / 60, "minute") } else { (secs, "second") };
+    let wait = format!("{n} {unit}{}", if n == 1 { "" } else { "s" });
+    format!("the print job was stopped: the print spooler did not answer within {wait}. Check the printer's queue before printing again")
 }
 
 /// `lp`'s reply ("request id is Office-12"), without the "(0 file(s))" CUPS adds when the job came

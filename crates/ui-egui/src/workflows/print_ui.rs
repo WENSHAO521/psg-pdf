@@ -92,9 +92,10 @@ pub(crate) struct PrintTasks {
     two_sided: Vec<(String, std::sync::mpsc::Receiver<Option<bool>>)>,
     #[cfg(not(target_arch = "wasm32"))]
     jobs: Vec<PrintJob>,
-    /// The progress card is showing a print job (it is shared with other long jobs).
+    /// The card a print job last put on the progress card (which other long jobs share): the
+    /// card is the print job's only while it still shows exactly this.
     #[cfg(not(target_arch = "wasm32"))]
-    showing_progress: bool,
+    card: Option<crate::widgets::ProgressNotice>,
     /// The driver options being read, per printer (`read_options_in_background`).
     #[cfg(not(target_arch = "wasm32"))]
     options: Vec<(String, std::sync::mpsc::Receiver<Vec<spool::PrinterOption>>)>,
@@ -141,12 +142,35 @@ fn printer_label(name: &str) -> String {
     if name == crate::web_print::BROWSER_PRINTER { crate::web_print::browser_printer_label().to_string() } else { name.to_string() }
 }
 
-/// A job being spooled: its printer, the sheets sent so far of how many, and its worker's news.
+/// A job being spooled: its printer, the sheets sent so far of how many, its worker's news, and
+/// what became of a Cancel the user pressed.
 #[cfg(not(target_arch = "wasm32"))]
 struct PrintJob {
     printer: String,
     sheets: Option<(usize, usize)>,
     news: std::sync::mpsc::Receiver<JobNews>,
+    /// Stops the job until it starts reaching the spooler; the worker holds a clone.
+    cancel: spool::Cancel,
+    asked: CancelAsked,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl PrintJob {
+    fn new(printer: String, news: std::sync::mpsc::Receiver<JobNews>, cancel: spool::Cancel) -> Self {
+        Self { printer, sheets: None, news, cancel, asked: CancelAsked::No }
+    }
+}
+
+/// Whether Cancel was pressed on a print job's progress card, and what it did.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CancelAsked {
+    No,
+    /// The job will not be sent: its worker ends with the cancellation.
+    Cancelled,
+    /// The job had started reaching the spooler: it completes, and the printer's queue can
+    /// cancel it.
+    TooLate,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -533,20 +557,26 @@ impl PdfCraftApp {
                     match job.news.try_recv() {
                         Ok(JobNews::Sent(sent, sheets)) => job.sheets = Some((sent, sheets)),
                         Ok(JobNews::Done(r)) => {
-                            finished.push((job.printer.clone(), r));
+                            finished.push((job.printer.clone(), r, job.asked));
                             break false;
                         }
                         Err(std::sync::mpsc::TryRecvError::Empty) => break true,
                         Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                            finished.push((job.printer.clone(), Err("the print job stopped unexpectedly".into())));
+                            finished.push((job.printer.clone(), Err("the print job stopped unexpectedly".into()), job.asked));
                             break false;
                         }
                     }
                 }
             });
             self.show_print_progress();
-            for (printer, result) in finished {
-                self.report_print_job(&printer, result);
+            for (printer, result, asked) in finished {
+                match (asked, result) {
+                    // The cancellation the user asked for, not a failure.
+                    (CancelAsked::Cancelled, Err(_)) => {
+                        self.notify(crate::i18n::fmt(tl!("Print to {printer} cancelled. Nothing was sent."), &[("printer", &printer)]));
+                    }
+                    (_, result) => self.report_print_job(&printer, result),
+                }
             }
         }
     }
@@ -556,16 +586,18 @@ impl PdfCraftApp {
     #[cfg(not(target_arch = "wasm32"))]
     fn show_print_progress(&mut self) {
         let Some(job) = self.print_tasks.jobs.first() else {
-            if std::mem::take(&mut self.print_tasks.showing_progress) {
+            if self.print_card_shown() {
                 self.progress_notice = None;
             }
+            self.print_tasks.card = None;
             return;
         };
-        if self.progress_notice.is_some() && !self.print_tasks.showing_progress {
+        if self.progress_notice.is_some() && !self.print_card_shown() {
             return;
         }
         let printer = job.printer.as_str();
         let (label, fraction) = match job.sheets {
+            _ if job.asked == CancelAsked::Cancelled => (crate::i18n::fmt(tl!("Cancelling the print to {printer}…"), &[("printer", printer)]), 0.0),
             Some((sent, sheets)) if sheets > 0 => {
                 // The sheet on its way: one past those sent, until the last is.
                 let sheet = sent.saturating_add(1).min(sheets).to_string();
@@ -577,12 +609,46 @@ impl PdfCraftApp {
             }
             _ => (crate::i18n::fmt(tl!("Sending to {printer}…"), &[("printer", printer)]), 0.0),
         };
-        self.progress_notice = Some(crate::widgets::ProgressNotice { label, fraction, cancellable: false });
-        self.print_tasks.showing_progress = true;
+        let cancellable = job.asked == CancelAsked::No;
+        let card = crate::widgets::ProgressNotice { label, fraction, cancellable };
+        self.print_tasks.card = Some(card.clone());
+        self.progress_notice = Some(card);
         // The bar's sweep keeps moving between sheets.
         if let Some(ctx) = &self.ctx {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
+    }
+
+    /// Whether the progress card shows a print job: the card a print job put there and no other
+    /// long job has replaced since.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn print_card_shown(&self) -> bool {
+        self.progress_notice.is_some() && self.progress_notice == self.print_tasks.card
+    }
+
+    /// Cancel on the progress card while it shows a print job: the job is not sent if it hasn't
+    /// started reaching the spooler; one that has completes, and the user is told to cancel it
+    /// from the printer's queue.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn cancel_print(&mut self) {
+        if !self.print_card_shown() {
+            return;
+        }
+        let Some(job) = self.print_tasks.jobs.first_mut() else { return };
+        if job.asked != CancelAsked::No {
+            return;
+        }
+        if job.cancel.cancel() {
+            job.asked = CancelAsked::Cancelled;
+        } else {
+            job.asked = CancelAsked::TooLate;
+            let printer = job.printer.clone();
+            self.notify(crate::i18n::fmt(
+                tl!("The job is already on its way to {printer}. Cancel it from the printer's queue."),
+                &[("printer", &printer)],
+            ));
+        }
+        self.show_print_progress();
     }
 
     /// Pick up two-sided answers that arrived, and ask for the picked printer's when the list
@@ -706,6 +772,8 @@ impl PdfCraftApp {
         let (tx, rx) = std::sync::mpsc::channel();
         let ctx = self.ctx.clone();
         let spooler = self.spooler.clone();
+        let cancel = spool::Cancel::new();
+        let worker_cancel = cancel.clone();
         std::thread::spawn(move || {
             let repaint = || {
                 if let Some(ctx) = &ctx {
@@ -721,16 +789,21 @@ impl PdfCraftApp {
             // The receiver may be gone (the app quit): nothing to report to then.
             let result = match &spooler {
                 Some(submit) => submit(&bytes, &job),
-                None => spool::submit_with_progress(&bytes, &job, &mut |sent, sheets| {
-                    let _ = tx.send(JobNews::Sent(sent, sheets));
-                    repaint();
-                })
+                None => spool::submit_cancellable(
+                    &bytes,
+                    &job,
+                    &mut |sent, sheets| {
+                        let _ = tx.send(JobNews::Sent(sent, sheets));
+                        repaint();
+                    },
+                    &worker_cancel,
+                )
                 .map_err(|e| e.to_string()),
             };
             let _ = tx.send(JobNews::Done(result));
             repaint();
         });
-        self.print_tasks.jobs.push(PrintJob { printer, sheets: None, news: rx });
+        self.print_tasks.jobs.push(PrintJob::new(printer, rx, cancel));
         self.show_print_progress();
         true
     }
@@ -1048,7 +1121,7 @@ mod tests {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
         let (tx, rx) = std::sync::mpsc::channel();
-        app.print_tasks.jobs.push(PrintJob { printer: "Office".into(), sheets: None, news: rx });
+        app.print_tasks.jobs.push(PrintJob::new("Office".into(), rx, spool::Cancel::new()));
         app.poll_print();
         assert_eq!(app.progress_notice.as_ref().map(|p| p.label.as_str()), Some("Sending to Office…"));
 
@@ -1057,7 +1130,7 @@ mod tests {
         app.poll_print();
         let shown = app.progress_notice.clone().unwrap();
         assert_eq!(shown.label, "Sending sheet 2 of 3 to Office…");
-        assert!((shown.fraction - 1.0 / 3.0).abs() < 1e-4 && !shown.cancellable, "{shown:?}");
+        assert!((shown.fraction - 1.0 / 3.0).abs() < 1e-4 && shown.cancellable, "{shown:?}");
 
         tx.send(JobNews::Sent(3, 3)).unwrap();
         tx.send(JobNews::Done(Ok(String::new()))).unwrap();
@@ -1069,7 +1142,7 @@ mod tests {
         let other = crate::widgets::ProgressNotice { label: "Optimizing…".into(), fraction: 0.5, cancellable: true };
         app.progress_notice = Some(other.clone());
         let (tx, rx) = std::sync::mpsc::channel();
-        app.print_tasks.jobs.push(PrintJob { printer: "Office".into(), sheets: None, news: rx });
+        app.print_tasks.jobs.push(PrintJob::new("Office".into(), rx, spool::Cancel::new()));
         tx.send(JobNews::Sent(1, 2)).unwrap();
         app.poll_print();
         assert_eq!(app.progress_notice, Some(other));
@@ -1077,6 +1150,67 @@ mod tests {
         app.poll_print();
         assert!(app.print_tasks.jobs.is_empty() && app.progress_notice.is_some());
         assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("the print job stopped unexpectedly"));
+    }
+
+    /// Cancel on a print job's progress card stops a job that hasn't reached the spooler: the
+    /// worker's token is cancelled, the card says so and offers Cancel no more, and the job's end
+    /// reads as the cancellation the user asked for, not as a failure. Cancel only reaches the
+    /// print job while the card shows it.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn cancel_on_the_progress_card_stops_a_print_job_not_yet_sent() {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let worker = spool::Cancel::new();
+        app.print_tasks.jobs.push(PrintJob::new("Office".into(), rx, worker.clone()));
+        app.poll_print();
+        assert!(app.progress_notice.as_ref().is_some_and(|p| p.cancellable), "a job not yet sent can be cancelled");
+
+        app.cancel_print();
+        let shown = app.progress_notice.clone().unwrap();
+        assert_eq!(shown.label, "Cancelling the print to Office…");
+        assert!(!shown.cancellable, "{shown:?}");
+        assert!(worker.cancel(), "the worker's token is cancelled, so the job is never sent");
+        app.cancel_print();
+        assert_eq!(app.print_tasks.jobs[0].asked, CancelAsked::Cancelled, "a second press changes nothing");
+
+        tx.send(JobNews::Done(Err("the print job was cancelled before anything was sent to the printer".into()))).unwrap();
+        app.poll_print();
+        assert!(app.progress_notice.is_none() && app.print_tasks.jobs.is_empty());
+        assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("Print to Office cancelled. Nothing was sent."));
+
+        // Another long job that replaces the print card owns it, and its Cancel: the print job
+        // carries on, and takes the card back only once the other job's card has gone.
+        let (_tx2, rx) = std::sync::mpsc::channel();
+        let printing = spool::Cancel::new();
+        app.print_tasks.jobs.push(PrintJob::new("Office".into(), rx, printing.clone()));
+        app.poll_print();
+        assert!(app.print_card_shown());
+        let optimizing = crate::widgets::ProgressNotice { label: "Optimizing…".into(), fraction: 0.2, cancellable: true };
+        app.progress_notice = Some(optimizing.clone());
+        assert!(!app.print_card_shown(), "the optimizer replaced the print card");
+        app.cancel_print();
+        app.poll_print();
+        assert_eq!(app.progress_notice, Some(optimizing), "the print job leaves the other card alone");
+        assert_eq!(app.print_tasks.jobs[0].asked, CancelAsked::No, "the other card's Cancel is not the print job's");
+        app.progress_notice = None;
+        app.poll_print();
+        assert!(app.print_card_shown(), "the print job shows again once the card is free");
+        app.print_tasks.jobs.clear();
+        app.poll_print();
+        assert!(app.progress_notice.is_none());
+
+        // Another job's card: its Cancel is not the print job's.
+        let other = crate::widgets::ProgressNotice { label: "Optimizing…".into(), fraction: 0.5, cancellable: true };
+        app.progress_notice = Some(other.clone());
+        let (_tx, rx) = std::sync::mpsc::channel();
+        let untouched = spool::Cancel::new();
+        app.print_tasks.jobs.push(PrintJob::new("Office".into(), rx, untouched.clone()));
+        app.poll_print();
+        app.cancel_print();
+        assert_eq!(app.progress_notice, Some(other));
+        assert_eq!(app.print_tasks.jobs[0].asked, CancelAsked::No);
     }
 
     /// Issue #1308: Current page is the page on screen, even when a later page is labelled with

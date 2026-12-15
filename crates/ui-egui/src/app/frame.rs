@@ -4,6 +4,12 @@ impl PdfCraftApp {
     /// Draw the running job's progress card and pass a Cancel click on to the job.
     pub(super) fn show_progress(&mut self, ctx: &egui::Context) {
         if widgets::progress_notice(self, ctx) {
+            // Cancel goes to the job whose card it is: a print job's card is its own.
+            #[cfg(not(target_arch = "wasm32"))]
+            if self.print_card_shown() {
+                self.cancel_print();
+                return;
+            }
             self.cancel_optimize();
             self.cancel_scan_clean();
         }

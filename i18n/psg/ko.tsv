@@ -385,3 +385,6 @@ brand lockup	Pagewise	Pagewise
 	Open file…	파일 열기…
 	Content on sheet {list} reaches past the edges this printer can print and may be cut off. Fit or Shrink oversized pages keeps it inside.	용지 {list}의 내용이 이 프린터가 인쇄할 수 있는 가장자리를 넘어 잘릴 수 있습니다. ‘맞춤’ 또는 ‘큰 페이지 축소’를 선택하면 안쪽에 유지됩니다.
 	Content on sheets {list} reaches past the edges this printer can print and may be cut off. Fit or Shrink oversized pages keeps it inside.	용지 {list}의 내용이 이 프린터가 인쇄할 수 있는 가장자리를 넘어 잘릴 수 있습니다. ‘맞춤’ 또는 ‘큰 페이지 축소’를 선택하면 안쪽에 유지됩니다.
+	Print to {printer} cancelled. Nothing was sent.	{printer}(으)로 인쇄를 취소했습니다. 아무것도 보내지 않았습니다.
+	Cancelling the print to {printer}…	{printer}(으)로 인쇄를 취소하는 중…
+	The job is already on its way to {printer}. Cancel it from the printer's queue.	작업이 이미 {printer}(으)로 전송되고 있습니다. 프린터 대기열에서 취소하세요.

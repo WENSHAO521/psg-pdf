@@ -106,10 +106,15 @@ const STAND_IN_LP: &str = "CRAFT_STAND_IN_LP";
 /// Not a test of its own: [`stand_in_lp`] re-runs this binary with only this test selected, and it
 /// then plays `lp`. It records its arguments and stdin in the folder named by [`STAND_IN_LP`], or,
 /// when the folder is `refuse`, exits without reading stdin, the way `lp` refuses an unknown
-/// printer.
+/// printer, or, when it is `hang`, waits without reading stdin, the way `lp` waits on a scheduler
+/// that has stopped answering.
 #[test]
 fn stand_in_for_lp() {
     let Some(record) = std::env::var_os(STAND_IN_LP) else { return };
+    if record == "hang" {
+        std::thread::sleep(std::time::Duration::from_secs(60));
+        std::process::exit(0);
+    }
     if record == "refuse" {
         eprintln!("lp: The printer or class does not exist.");
         std::process::exit(1);
@@ -200,6 +205,29 @@ fn a_refused_print_job_reports_the_spoolers_message() {
     let pdf = vec![b'%'; 3 << 20];
     let err = spool::submit_via(stand_in_lp("refuse".as_ref()), &pdf, &Job::default(), &Cancel::new());
     assert_eq!(err, Err(Error::Spool("lp: The printer or class does not exist.".into())));
+}
+
+#[test]
+fn an_lp_that_never_answers_is_stopped_at_its_deadline() {
+    // `lp` waits on the scheduler; one that has stopped answering held the job, and the
+    // progress card, for good. Past the limit `lp` is killed and the job reports that it was
+    // stopped. The job is bigger than any pipe buffer, so the thread feeding it is stuck too
+    // until `lp` goes.
+    let pdf = vec![b'%'; 3 << 20];
+    let started = std::time::Instant::now();
+    let limit = std::time::Duration::from_secs(1);
+    let sent = spool::submit_via_within(stand_in_lp("hang".as_ref()), &pdf, &Job::default(), &Cancel::new(), limit);
+    let took = started.elapsed();
+    assert_eq!(sent, Err(Error::Spool(spool::timed_out_message(limit))));
+    assert!(took < std::time::Duration::from_secs(20), "stopped at the deadline, not when lp gave up: {took:?}");
+    // The limit given to the real `lp`, as the message words it.
+    assert_eq!(
+        spool::timed_out_message(spool::LP_LIMIT),
+        "the print job was stopped: the print spooler did not answer within 5 minutes. Check the printer's queue before printing again"
+    );
+    assert!(spool::timed_out_message(std::time::Duration::from_secs(60)).contains("within 1 minute."));
+    assert!(spool::timed_out_message(std::time::Duration::from_secs(1)).contains("within 1 second."));
+    assert!(spool::timed_out_message(std::time::Duration::from_secs(90)).contains("within 90 seconds."));
 }
 
 #[test]
