@@ -21,7 +21,7 @@ any PR, any release and any change to update channels still wait for the owner (
 | A2 | `model` becomes the one object model; lopdf and the second parser are retired crate by crate, each step its own PR. |
 | A3 | Keep `lp`/`lpstat`/`lpoptions` through craft-print; no libcups binding. |
 | A4 | Extend craft-cms (pure Rust, MIT OR Apache-2.0, already used by app-managed colour) for CMYK output; no lcms2 binding unless craft-cms cannot do it, which would come back as a new ADR. |
-| B1 | The interface already says Pagewise. Round 01 completes the rights-holder text (Panorama Scholarly Group) and keeps every identity key in `packaging/products.toml` unchanged. |
+| B1 | The product is renamed **Panopage** (2026-12-15). "Pagewise" is already used by several other products (an AI product, a company at pagewise.com, and the similar-sounding PageWyze app), so users could not tell them apart and a trademark would be hard to hold. A search of app stores, GitHub and the web on 2026-12-15 found no product named Panopage; nearby names (Panoply, Panopto) are in other categories. Round 01 changes the user-facing name and the rights-holder text (Panorama Scholarly Group) and keeps every identity key in `packaging/products.toml` unchanged, so existing installs upgrade in place. Domain and trademark checks, and registering the mark, are the owner's. |
 | B3 | PSG keeps its own tag format so the updater is untouched; upstream tags are never pushed to the PSG repository (fetch them under a separate ref namespace when needed). |
 
 The table below is the analysis these choices came from.
@@ -32,7 +32,7 @@ The table below is the analysis these choices came from.
 | A2 | One PDF object model | ADR | (a) keep cos + hayro-syntax + lopdf; (b) make `model` the one model and retire lopdf step by step | (b), crate by crate, never as one PR | E1, E3 |
 | A3 | Print transport on Linux/macOS | ADR | (a) keep `lp`/`lpstat` via craft-print; (b) call libcups directly | (a) for now: (b) adds a C dependency and a licence review; revisit if job status (P4) needs it | P4, P12 |
 | A4 | Colour engine for ICC/CMYK print | ADR + dependency review | (a) extend `pdfcraft-print` colour with an existing pure-Rust CMM; (b) lcms2 binding | Decide in Round 05 after a licence and maintenance review | P14, Round 05 |
-| B1 | Formal rename to Pagewise and rights holder text | Owner | — | Separate Round 01 PRs; identity keys in `packaging/products.toml` stay unchanged | Round 01 |
+| B1 | Formal rename to Panopage and rights holder text | Owner | — | Separate Round 01 PRs; identity keys in `packaging/products.toml` stay unchanged | Round 01 |
 | B2 | Merging any PR, any release, any change to update channels | Owner | — | — | all |
 | B3 | Version tag clash: PSG and upstream both have `v0.21.0` | Owner | rename future PSG tags (for example `psg-v…`) or keep | Ask before the next release | release |
 
