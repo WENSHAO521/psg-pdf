@@ -17,7 +17,7 @@ Every colour Pagewise draws with comes from these crates: `theme::Tokens` is bui
 `psg_desktop_ui::Palette`. Pagewise does not install `psg_desktop_ui::style`, though: it writes its
 own egui style in `theme::apply`, and every number that style uses is in `theme::metrics`, which
 takes the token wherever the paper frame matches one. The values that differ are listed under
-[Exceptions](#exceptions) and pinned by `theme::tests::metrics_match_the_tokens`. Pagewise also
+[Exceptions](#exceptions). Pagewise also
 draws most of its controls with its own `widgets.rs` rather than the shared components below; the
 UI/UX programme (`docs/audit/ui-00`) moves them over one at a time.
 
@@ -153,8 +153,9 @@ Then use it from both products where it fits, rather than copying it into one of
 ## Exceptions
 
 Values in Pagewise's egui style (`crates/ui-egui/src/theme.rs`, `metrics`) that are not a token,
-kept as they shipped with the paper frame. Changing one is a design decision; the test above
-fails until this table and the code agree.
+kept as they shipped with the paper frame. Changing one is a design decision: update this table in
+the same change. The tests in `theme/tests.rs` check what the values must keep doing (a body-text
+button fits `size::CONTROL`; dialogs are rounder and float higher than menus), not the values.
 
 | Value | Pagewise | Token | Why |
 |---|---|---|---|

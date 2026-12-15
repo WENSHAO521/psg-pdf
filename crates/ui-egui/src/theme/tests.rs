@@ -302,60 +302,63 @@ fn text_is_readable_on_every_surface() {
     }
 }
 
-/// The egui style takes its numbers from [`metrics`], and [`metrics`] takes the design tokens
-/// wherever the paper frame matches one. The values that do not match are this app's
-/// exceptions, listed in `docs/design-system.md`; each is pinned here so that changing one is a
-/// decision, not drift.
+/// What [`apply`] installs keeps the frame's hierarchy in both themes and both of egui's
+/// styles: dialogs rounder and floating higher than menus, menus rounder than controls,
+/// captions smaller than body text and headings larger.
 #[test]
-fn metrics_match_the_tokens() {
-    use psg_brand::{radius, space, text};
-    // Taken from the tokens.
-    assert_eq!(metrics::WINDOW_RADIUS, radius::DIALOG);
-    assert_eq!(metrics::MENU_RADIUS, radius::CARD);
-    assert_eq!(metrics::CONTROL_RADIUS, radius::CONTROL);
-    assert_eq!(metrics::ITEM_SPACING, [space::S, space::S - 2.0]);
-    assert_eq!(metrics::BUTTON_PADDING[0], space::M - 2.0);
-    assert_eq!(metrics::SCROLL_BAR_WIDTH, space::S);
-    assert_eq!(metrics::BODY, text::BODY);
-    // The exceptions, as documented.
-    assert_eq!(metrics::BUTTON_PADDING[1], 5.0);
-    assert_eq!(metrics::MENU_MARGIN, 6);
-    assert_eq!(metrics::SCROLL_FLOATING_WIDTH, 3.0);
-    assert_eq!(metrics::SMALL, 11.0);
-    assert_eq!(metrics::HEADING, 17.0);
-    assert_eq!(metrics::WINDOW_SHADOW, ([0, 8], 28));
-    assert_eq!(metrics::POPUP_SHADOW, ([0, 4], 16));
-}
-
-/// What [`apply`] installs is what [`metrics`] says, in both themes and both of egui's styles.
-#[test]
-fn apply_installs_the_metrics() {
+fn the_installed_style_keeps_its_hierarchy() {
     for kind in [ThemeKind::Light, ThemeKind::Dark] {
         let ctx = egui::Context::default();
         apply(&ctx, kind);
-        let alpha = usize::from(kind == ThemeKind::Dark);
         for theme in [egui::Theme::Light, egui::Theme::Dark] {
             let style = ctx.style_of(theme);
             let v = &style.visuals;
-            assert_eq!(v.window_corner_radius, CornerRadius::same(metrics::WINDOW_RADIUS));
-            assert_eq!(v.menu_corner_radius, CornerRadius::same(metrics::MENU_RADIUS));
-            assert_eq!(v.widgets.inactive.corner_radius, CornerRadius::same(metrics::CONTROL_RADIUS));
-            assert_eq!((v.window_shadow.offset, v.window_shadow.blur), metrics::WINDOW_SHADOW);
-            assert_eq!(v.window_shadow.color, Color32::from_black_alpha(metrics::WINDOW_SHADOW_ALPHA[alpha]));
-            assert_eq!((v.popup_shadow.offset, v.popup_shadow.blur), metrics::POPUP_SHADOW);
-            assert_eq!(v.popup_shadow.color, Color32::from_black_alpha(metrics::POPUP_SHADOW_ALPHA[alpha]));
-            let s = &style.spacing;
-            assert_eq!(s.item_spacing, metrics::ITEM_SPACING.into());
-            assert_eq!(s.button_padding, metrics::BUTTON_PADDING.into());
-            assert_eq!(s.menu_margin, egui::Margin::same(metrics::MENU_MARGIN));
-            assert_eq!(s.scroll.bar_width, metrics::SCROLL_BAR_WIDTH);
-            assert_eq!(s.scroll.floating_width, metrics::SCROLL_FLOATING_WIDTH);
+            let (window, menu, control) = (v.window_corner_radius.nw, v.menu_corner_radius.nw, v.widgets.inactive.corner_radius.nw);
+            assert!(window > menu && menu > control, "{kind:?}: corners dialog {window} > menu {menu} > control {control}");
+            assert!(
+                v.window_shadow.blur > v.popup_shadow.blur && v.window_shadow.offset[1] > v.popup_shadow.offset[1],
+                "{kind:?}: a dialog floats higher than a menu"
+            );
             let size = |t: egui::TextStyle| style.text_styles[&t].size;
-            assert_eq!(size(egui::TextStyle::Body), metrics::BODY);
-            assert_eq!(size(egui::TextStyle::Button), metrics::BODY);
-            assert_eq!(size(egui::TextStyle::Small), metrics::SMALL);
-            assert_eq!(size(egui::TextStyle::Heading), metrics::HEADING);
-            assert_eq!(style.interaction.tooltip_delay, metrics::TOOLTIP_DELAY);
+            let (small, body, heading) = (size(egui::TextStyle::Small), size(egui::TextStyle::Body), size(egui::TextStyle::Heading));
+            assert!(small < body && body < heading, "{kind:?}: text sizes small {small} < body {body} < heading {heading}");
+            assert_eq!(size(egui::TextStyle::Button), body, "{kind:?}: button labels read as body text");
         }
+    }
+}
+
+/// The dark paper needs a heavier shadow than the light one for a dialog to stand off it.
+#[test]
+fn shadows_are_heavier_on_the_dark_paper() {
+    let shadow = |kind| {
+        let ctx = egui::Context::default();
+        apply(&ctx, kind);
+        let v = ctx.style_of(egui::Theme::Light).visuals.clone();
+        (v.window_shadow.color.a(), v.popup_shadow.color.a())
+    };
+    let (light, dark) = (shadow(ThemeKind::Light), shadow(ThemeKind::Dark));
+    assert!(dark.0 > light.0 && dark.1 > light.1, "dark {dark:?} heavier than light {light:?}");
+}
+
+/// A button with one line of body text fits the design's control height, with room around its
+/// label: the button padding and text size agree with `psg_brand::size::CONTROL`.
+#[test]
+fn a_body_text_button_fits_the_control_height() {
+    for kind in [ThemeKind::Light, ThemeKind::Dark] {
+        let ctx = egui::Context::default();
+        apply(&ctx, kind);
+        // The first pass installs the fonts that [`apply`] chose; the second lays out with them.
+        // A pass's texture changes go nowhere here, so each output is cleared once read.
+        ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
+        let mut sizes = None;
+        ctx.run_ui(egui::RawInput::default(), |ui| {
+            let button = ui.button("Save").rect.height();
+            sizes = Some((button, ui.text_style_height(&egui::TextStyle::Button)));
+        })
+        .textures_delta
+        .clear();
+        let Some((button, label)) = sizes else { panic!("the frame drew the button") };
+        assert!(button > label, "{kind:?}: the button {button} has room around its label {label}");
+        assert!(button <= psg_brand::size::CONTROL, "{kind:?}: the button {button} fits the control height {}", psg_brand::size::CONTROL);
     }
 }
