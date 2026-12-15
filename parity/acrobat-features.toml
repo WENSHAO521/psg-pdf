@@ -8413,6 +8413,8 @@ evidence = [
     "crates/print/src/tests.rs::a_turned_sheet_keeps_the_larger_margin_of_each_pair",
     "crates/print/src/tests.rs::margins_from_drivers_are_checked",
     "crates/print/src/tests.rs::sheets_beyond_the_printable_area_are_reported",
+    "crates/print/src/tests.rs::uneven_margins_are_checked_by_the_room_each_layout_leaves",
+    "crates/print/src/tests.rs::poster_cut_marks_stay_inside_the_printers_margins",
     "crates/automation/tests/it/automation.rs::print_margins_through_tools",
     "crates/print/src/tests.rs::ppd_imageable_areas_give_the_printers_margins",
     "crates/print/src/tests.rs::printer_margins_are_read_from_the_queue_ppd",
