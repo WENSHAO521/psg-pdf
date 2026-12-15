@@ -365,3 +365,5 @@ brand lockup	Pagewise	Pagewise
 	Open, organize and publish your PDFs.	Mở, sắp xếp và xuất bản PDF của bạn.
 	Drop a PDF here, or	Thả PDF vào đây, hoặc
 	Open file…	Mở tệp…
+	Content on sheet {list} reaches past the edges this printer can print and may be cut off. Fit or Shrink oversized pages keeps it inside.	Nội dung trên tờ {list} vượt quá vùng mà máy in này có thể in và có thể bị cắt mất. Chọn “Vừa khớp” hoặc “Thu nhỏ các trang quá khổ” để giữ nội dung bên trong.
+	Content on sheets {list} reaches past the edges this printer can print and may be cut off. Fit or Shrink oversized pages keeps it inside.	Nội dung trên các tờ {list} vượt quá vùng mà máy in này có thể in và có thể bị cắt mất. Chọn “Vừa khớp” hoặc “Thu nhỏ các trang quá khổ” để giữ nội dung bên trong.

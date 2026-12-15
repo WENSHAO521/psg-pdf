@@ -2189,3 +2189,77 @@ fn each_printer_keeps_what_it_last_printed_with_across_a_restart() {
     open(&mut gone);
     assert_eq!(setup(&gone), office);
 }
+
+/// Round 03-c3: the Print dialog lays pages out inside the picked printer's own margins, as its
+/// driver reports them per paper, and says which sheets would be cut off at Actual size.
+#[test]
+fn the_print_dialog_keeps_inside_the_printers_margins_and_warns_of_cut_off_content() {
+    use pdfcraft_engine::print::{Margins, SizeMode, spool};
+    use std::sync::Arc;
+
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1000.0)).build_eframe(|_cc| {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        let bytes = app.session.create_blank(612.0, 792.0, 2).unwrap();
+        app.open_bytes("letter.pdf", None, bytes.as_ref().clone()).unwrap();
+        app
+    });
+    h.run_steps(4);
+    h.state_mut().printer_source =
+        Some(Arc::new(|| vec![spool::Printer { name: "Office".into(), default: true, two_sided: None, description: String::new() }]));
+    h.state_mut().printer_papers_source = Some(Arc::new(|_| vec![("US Letter".into(), (612.0, 792.0))]));
+    h.state_mut().default_paper_source = Some(Arc::new(|_| Some(("US Letter".into(), (612.0, 792.0)))));
+    let letter = Margins::new(12.0, 30.0, 12.0, 12.0).unwrap();
+    // The driver lists a borderless Letter first, under names the dialog's own "US Letter" does
+    // not match: the job goes as `Letter`, so the dialog keeps to that paper's margins.
+    h.state_mut().printer_margins_source = Some(Arc::new(move |_| {
+        vec![
+            spool::PaperMargins {
+                name: "Borderless Letter".into(),
+                keyword: "Letter.Fullbleed".into(),
+                size: (612.0, 792.0),
+                margins: Margins::uniform(0.0),
+            },
+            spool::PaperMargins { name: "Letter".into(), keyword: "Letter".into(), size: (612.0, 792.0), margins: letter },
+        ]
+    }));
+
+    assert!(h.state_mut().execute("print.dialog"));
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while (h.state().print_draft.printers_loading || h.state().print_draft.papers_loading.is_some()) && std::time::Instant::now() < deadline {
+        h.run_steps(1);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    h.run_steps(4);
+    assert_eq!(h.state().print_draft.printer.as_deref(), Some("Office"));
+    assert_eq!(h.state().print_draft.paper_name(), "US Letter");
+    assert_eq!(h.state().print_draft.media(), "Letter");
+    assert_eq!(h.state().print_draft.margins(), Some(letter), "the driver's margins for the Letter paper the job goes to");
+
+    // Actual size puts a Letter page edge to edge on Letter paper: past the printer's margins.
+    h.state_mut().print_draft.size = SizeMode::Actual;
+    h.run_steps(3);
+    h.get_by_label_contains("Content on sheets 1, 2 reaches past the edges this printer can print");
+
+    // Fit keeps each page inside them, and the warning goes.
+    h.state_mut().print_draft.size = SizeMode::Fit;
+    h.run_steps(3);
+    assert!(h.query_by_label_contains("reaches past the edges this printer can print").is_none());
+    let settings = h.state().print_draft.settings(2, &[]).unwrap();
+    assert_eq!(settings.margins, Some(letter));
+    let sheets = pdfcraft_engine::print::layout(&[(612.0, 792.0); 2], &settings).unwrap();
+    let b = sheets[0].placed[0].matrix.bbox(sheets[0].placed[0].clip);
+    assert!(b[0] >= 11.99 && b[1] >= 29.99 && b[2] <= 600.01 && b[3] <= 780.01, "{b:?}");
+
+    // A paper picked under the driver's own name goes under its keyword, with its own margins.
+    let draft = &mut h.state_mut().print_draft;
+    draft.papers.push(("Borderless Letter".into(), (612.0, 792.0)));
+    draft.paper = draft.paper_index("Borderless Letter").unwrap();
+    assert_eq!(draft.media(), "Letter.Fullbleed");
+    assert_eq!(draft.margins(), Some(Margins::uniform(0.0)));
+    assert!(draft.job("doc").options.contains(&("media".to_string(), "Letter.Fullbleed".to_string())));
+
+    // Save as PDF has no printer, so no printer's margins.
+    h.state_mut().print_draft.printer = None;
+    assert_eq!(h.state().print_draft.margins(), None);
+}

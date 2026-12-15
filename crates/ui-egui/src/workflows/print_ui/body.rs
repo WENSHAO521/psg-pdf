@@ -207,6 +207,11 @@ pub(crate) fn body(
     let too_much_creep = d.handling == Handling::Booklet && d.creep > 0.0 && matches!(laid, Some(Err(_)));
     let sheets = laid.and_then(Result::ok).unwrap_or_default();
     d.sheet = d.sheet.min(sheets.len().saturating_sub(1));
+    // Sheets with content where the picked printer cannot print (its driver's own margins).
+    let cut_off: Vec<usize> = match &settings {
+        Ok(s) if s.margins.is_some() => sheets.iter().enumerate().filter(|(_, sh)| print::beyond_printable_area(sh, s)).map(|(i, _)| i + 1).collect(),
+        _ => Vec::new(),
+    };
     // Cap the settings+preview area to the screen's available height (#4252, #5317):
     // on a short screen, or with the driver's own Properties… panel expanded below, this row can
     // otherwise grow taller than the display and push the Print/Cancel buttons off both edges.
@@ -735,6 +740,20 @@ pub(crate) fn body(
                     d.sheet += 1;
                 }
             });
+            if !cut_off.is_empty() {
+                let which = cut_off.iter().take(5).map(|n| n.to_string()).collect::<Vec<_>>().join(", ");
+                let which = if cut_off.len() > 5 { format!("{which}…") } else { which };
+                let warning = if cut_off.len() == 1 {
+                    tl!("Content on sheet {list} reaches past the edges this printer can print and may be cut off. Fit or Shrink oversized pages keeps it inside.")
+                } else {
+                    tl!("Content on sheets {list} reaches past the edges this printer can print and may be cut off. Fit or Shrink oversized pages keeps it inside.")
+                };
+                ui.label(
+                    egui::RichText::new(crate::i18n::fmt(warning, &[("list", &which)]))
+                    .small()
+                    .color(t.warning),
+                );
+            }
             if let Some(s) = sheets.get(d.sheet) {
                 ui.label(egui::RichText::new(d.units.size(s.size.0, s.size.1)).small().color(t.text_muted));
                 if d.handling == Handling::Size

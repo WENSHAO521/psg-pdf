@@ -426,3 +426,5 @@ brand lockup	Pagewise	Pagewise 页衡
 	Open, organize and publish your PDFs.	打开、整理、发布你的 PDF。
 	Drop a PDF here, or	将 PDF 拖到这里，或
 	Open file…	打开文件…
+	Content on sheet {list} reaches past the edges this printer can print and may be cut off. Fit or Shrink oversized pages keeps it inside.	第 {list} 张纸上的内容超出了这台打印机能打印的范围，可能会被裁掉。选择“适合”或“缩小过大的页面”可将其保持在范围内。
+	Content on sheets {list} reaches past the edges this printer can print and may be cut off. Fit or Shrink oversized pages keeps it inside.	第 {list} 张纸上的内容超出了这台打印机能打印的范围，可能会被裁掉。选择“适合”或“缩小过大的页面”可将其保持在范围内。
