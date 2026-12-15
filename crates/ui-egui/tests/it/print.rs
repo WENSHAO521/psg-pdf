@@ -2210,8 +2210,19 @@ fn the_print_dialog_keeps_inside_the_printers_margins_and_warns_of_cut_off_conte
     h.state_mut().printer_papers_source = Some(Arc::new(|_| vec![("US Letter".into(), (612.0, 792.0))]));
     h.state_mut().default_paper_source = Some(Arc::new(|_| Some(("US Letter".into(), (612.0, 792.0)))));
     let letter = Margins::new(12.0, 30.0, 12.0, 12.0).unwrap();
-    h.state_mut().printer_margins_source =
-        Some(Arc::new(move |_| vec![spool::PaperMargins { name: "US Letter".into(), size: (612.0, 792.0), margins: letter }]));
+    // The driver lists a borderless Letter first, under names the dialog's own "US Letter" does
+    // not match: the job goes as `Letter`, so the dialog keeps to that paper's margins.
+    h.state_mut().printer_margins_source = Some(Arc::new(move |_| {
+        vec![
+            spool::PaperMargins {
+                name: "Borderless Letter".into(),
+                keyword: "Letter.Fullbleed".into(),
+                size: (612.0, 792.0),
+                margins: Margins::uniform(0.0),
+            },
+            spool::PaperMargins { name: "Letter".into(), keyword: "Letter".into(), size: (612.0, 792.0), margins: letter },
+        ]
+    }));
 
     assert!(h.state_mut().execute("print.dialog"));
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
@@ -2221,7 +2232,9 @@ fn the_print_dialog_keeps_inside_the_printers_margins_and_warns_of_cut_off_conte
     }
     h.run_steps(4);
     assert_eq!(h.state().print_draft.printer.as_deref(), Some("Office"));
-    assert_eq!(h.state().print_draft.margins(), Some(letter), "the driver's margins for the Letter paper picked");
+    assert_eq!(h.state().print_draft.paper_name(), "US Letter");
+    assert_eq!(h.state().print_draft.media(), "Letter");
+    assert_eq!(h.state().print_draft.margins(), Some(letter), "the driver's margins for the Letter paper the job goes to");
 
     // Actual size puts a Letter page edge to edge on Letter paper: past the printer's margins.
     h.state_mut().print_draft.size = SizeMode::Actual;
@@ -2237,6 +2250,14 @@ fn the_print_dialog_keeps_inside_the_printers_margins_and_warns_of_cut_off_conte
     let sheets = pdfcraft_engine::print::layout(&[(612.0, 792.0); 2], &settings).unwrap();
     let b = sheets[0].placed[0].matrix.bbox(sheets[0].placed[0].clip);
     assert!(b[0] >= 11.99 && b[1] >= 29.99 && b[2] <= 600.01 && b[3] <= 780.01, "{b:?}");
+
+    // A paper picked under the driver's own name goes under its keyword, with its own margins.
+    let draft = &mut h.state_mut().print_draft;
+    draft.papers.push(("Borderless Letter".into(), (612.0, 792.0)));
+    draft.paper = draft.paper_index("Borderless Letter").unwrap();
+    assert_eq!(draft.media(), "Letter.Fullbleed");
+    assert_eq!(draft.margins(), Some(Margins::uniform(0.0)));
+    assert!(draft.job("doc").options.contains(&("media".to_string(), "Letter.Fullbleed".to_string())));
 
     // Save as PDF has no printer, so no printer's margins.
     h.state_mut().print_draft.printer = None;

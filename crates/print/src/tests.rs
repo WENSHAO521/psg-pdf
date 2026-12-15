@@ -2309,19 +2309,41 @@ fn every_papers_margins_are_read_once_and_picked_by_name_then_size() {
         vec![("US Letter", (612.0, 792.0)), ("US Letter Borderless", (612.0, 792.0))],
         "A4 has no ImageableArea, so no margins"
     );
+    assert_eq!(papers.iter().map(|p| p.keyword.as_str()).collect::<Vec<_>>(), vec!["Letter", "Letter.Fullbleed"]);
     let letter = Margins::new(12.0, 30.0, 12.0, 12.0);
-    assert_eq!(spool::paper_margins(&papers, Some("US Letter Borderless"), (612.0, 792.0)), Some(Margins::uniform(0.0)));
+    // Picked by the media the job sends, as `with_ppd_media` picks the paper it submits.
+    assert_eq!(spool::paper_margins(&papers, Some("Letter.Fullbleed"), (612.0, 792.0)), Some(Margins::uniform(0.0)), "by keyword");
+    assert_eq!(spool::paper_margins(&papers, Some("US Letter Borderless"), (612.0, 792.0)), Some(Margins::uniform(0.0)), "by name");
+    assert_eq!(spool::paper_margins(&papers, Some("Letter"), (612.0, 792.0)), letter, "by keyword");
     assert_eq!(spool::paper_margins(&papers, None, (612.0, 792.0)), letter, "by size: the first");
-    assert_eq!(spool::paper_margins(&papers, Some("Letter"), (612.0, 792.0)), letter, "a name the driver lacks: by size");
-    assert_eq!(spool::paper_margins(&papers, Some("US Letter Borderless"), (595.0, 842.0)), None, "a name of another size is not believed");
+    assert_eq!(spool::paper_margins(&papers, Some("Custom.612x792"), (612.0, 792.0)), letter, "a custom size: by size");
+    assert_eq!(spool::paper_margins(&papers, Some("Letter.Fullbleed"), (595.0, 842.0)), None, "a paper of another size is not believed");
     assert_eq!(spool::paper_margins(&papers, None, (792.0, 612.0)), letter, "a job on Letter turned: the paper's own, held portrait");
+    // A driver that lists the borderless paper first: a job sent as plain `Letter` (the dialog's
+    // own "US Letter", which the driver does not name) goes to `Letter`, so it has Letter's edges,
+    // not the borderless paper's that a lookup by size alone would find first.
+    let borderless_first: Vec<_> = papers.iter().rev().cloned().collect();
+    assert_eq!(spool::paper_margins(&borderless_first, Some("Letter"), (612.0, 792.0)), letter);
+    assert_eq!(spool::paper_margins(&borderless_first, Some("US Letter"), (612.0, 792.0)), letter, "a name the driver lacks: by its size");
+    assert_eq!(spool::paper_margins(&borderless_first, None, (612.0, 792.0)), Some(Margins::uniform(0.0)), "no media: the first");
     // As for a job sent from automation: a paper a few points off its standard size, and one fed
     // landscape, whose margins are given for it held portrait.
     let more = [
-        spool::PaperMargins { name: "4 x 6 in".into(), size: (289.13, 430.87), margins: Margins::new(6.0, 24.0, 6.0, 6.0).unwrap() },
-        spool::PaperMargins { name: "2.25 x 1.25 in".into(), size: (162.0, 90.0), margins: Margins::new(4.0, 20.0, 4.0, 6.0).unwrap() },
+        spool::PaperMargins {
+            name: "4 x 6 in".into(),
+            keyword: "w289h431".into(),
+            size: (289.13, 430.87),
+            margins: Margins::new(6.0, 24.0, 6.0, 6.0).unwrap(),
+        },
+        spool::PaperMargins {
+            name: "2.25 x 1.25 in".into(),
+            keyword: "w162h90".into(),
+            size: (162.0, 90.0),
+            margins: Margins::new(4.0, 20.0, 4.0, 6.0).unwrap(),
+        },
     ];
     assert_eq!(spool::paper_margins(&more, None, (288.0, 432.0)), Margins::new(6.0, 24.0, 6.0, 6.0));
+    assert_eq!(spool::paper_margins(&more, Some("na_index-4x6_4x6in"), (288.0, 432.0)), Margins::new(6.0, 24.0, 6.0, 6.0), "a standard name");
     assert_eq!(spool::paper_margins(&more, Some("2.25 x 1.25 in"), (90.0, 162.0)), Margins::new(20.0, 4.0, 20.0, 4.0));
     assert!(spool::printer_paper_margins_in("Missing", &dir).is_empty());
     std::fs::remove_dir_all(dir).unwrap();
