@@ -538,8 +538,8 @@ pub fn printer_papers(printer: &str) -> Vec<Paper> {
 fn cups_paper_info(printer: &str) -> (Vec<Paper>, Option<Paper>) {
     #[cfg(all(unix, not(target_arch = "wasm32")))]
     {
-        // The destination's own paper choice (`lpoptions -p queue/instance`), when it has one.
-        let chosen = printer_options(printer).into_iter().find(|o| o.key == "PageSize").map(|o| o.default);
+        // The destination's own paper choice (`lpoptions -p queue/instance -l`), when it has one.
+        let chosen = destination_paper_within(printer, std::process::Command::new("lpoptions"), LPOPTIONS_LIMIT);
         cups_paper_info_in(printer, std::path::Path::new("/etc/cups/ppd"), chosen.as_deref())
     }
     #[cfg(not(all(unix, not(target_arch = "wasm32"))))]
@@ -547,6 +547,16 @@ fn cups_paper_info(printer: &str) -> (Vec<Paper>, Option<Paper>) {
         let _ = printer;
         (Vec::new(), None)
     }
+}
+
+/// The destination's current `PageSize` choice, from `lpoptions -p NAME -l` run as `lpoptions`
+/// within `limit`: the queue's or instance's default with the user's own. Read here, not from
+/// [`printer_options`], which leaves out the options the dialog handles itself, paper among them.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+pub(crate) fn destination_paper_within(printer: &str, mut lpoptions: std::process::Command, limit: std::time::Duration) -> Option<String> {
+    queue_of(printer)?;
+    let out = output_within(lpoptions.args(["-p", printer, "-l"]), limit).ok()?;
+    parse_lpoptions(&String::from_utf8_lossy(&out)).into_iter().find(|(key, _)| key == "PageSize").map(|(_, choice)| choice)
 }
 
 /// [`cups_paper_info`] with the PPD directory and the destination's `PageSize` choice supplied,

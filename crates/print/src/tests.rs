@@ -1078,6 +1078,17 @@ mod cups_options {
     #[test]
     fn printer_papers_follow_the_destination_and_keep_the_drivers_keyword() {
         let dir = folder();
+        // The destination's paper is read from `lpoptions -l` itself: the option list the
+        // dialog shows leaves PageSize out, since the dialog picks paper on its own.
+        let listing = "PageSize/Media Size: Letter *A4 w288h432\nInputSlot/Paper tray: *Auto Tray2\n";
+        assert_eq!(spool::destination_paper_within("Label/office", command(&dir, listing), LIMIT).as_deref(), Some("A4"));
+        assert_eq!(std::fs::read_to_string(dir.join("args")).unwrap(), "-p\nLabel/office\n-l");
+        assert_eq!(spool::destination_paper_within("Label", command(&dir, "InputSlot: *Auto"), LIMIT), None, "no paper choice listed");
+        assert_eq!(spool::destination_paper_within("../Label", command(&dir, listing), LIMIT), None, "not a plain destination name");
+        assert!(
+            spool::printer_options_via_within("Label", &dir, command(&dir, listing), LIMIT, "en").iter().all(|o| o.key != "PageSize"),
+            "which the option list would have missed"
+        );
         std::fs::write(dir.join("Label.ppd"), super::LABEL_PPD).unwrap();
         let (_, default) = spool::cups_paper_info_in("Label/office", &dir, Some("Letter"));
         assert_eq!(default, Some(("US Letter".to_string(), (612.0, 792.0))), "the instance's own paper");
