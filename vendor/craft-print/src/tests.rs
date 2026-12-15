@@ -168,12 +168,15 @@ fn print_jobs_reach_lp_on_stdin_never_through_a_shared_temp_folder() {
 fn a_job_cancels_until_it_starts_reaching_the_spooler() {
     // Pending: cancelling wins, and the job refuses to start sending; cancelling again agrees.
     let pending = Cancel::new();
+    assert!(!pending.is_cancelled() && !pending.is_sending(), "a new job waits");
     assert!(pending.cancel(), "a pending job is never sent");
+    assert!(pending.is_cancelled() && !pending.is_sending());
     assert_eq!(pending.start_sending(), Err(Error::Spool(CANCELLED_MESSAGE.into())));
     assert!(pending.cancel(), "still cancelled");
     // Sending: too late to cancel; a job sent as several copies keeps sending.
     let sending = Cancel::new();
     assert_eq!(sending.start_sending(), Ok(()));
+    assert!(sending.is_sending() && !sending.is_cancelled());
     assert!(!sending.cancel(), "a job being sent completes; the system's queue cancels it");
     assert_eq!(sending.start_sending(), Ok(()), "the next copy of the same job");
     // A clone is the same token: the UI keeps one while the worker submits with the other.

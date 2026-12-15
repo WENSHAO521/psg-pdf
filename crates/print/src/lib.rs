@@ -22,6 +22,8 @@ use pdfcraft_cos::{DecodeBudget, Dict, Document, ObjRef, Object, SaveOptions, St
 
 pub mod colour;
 mod font_names;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod jobs;
 pub mod range;
 pub mod spool;
 #[cfg(test)]

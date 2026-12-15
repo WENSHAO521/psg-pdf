@@ -109,7 +109,28 @@ pub struct Automation {
     /// How `ai_ask` reaches an AI provider. None by default: this crate and `pdfcraft-cli` open
     /// no sockets (`cargo xtask netcheck`), so only a host that hands one over can send.
     ai_transport: Option<Arc<psg_ai::net::Transport>>,
+    /// Print jobs sent by `doc_print`, for `print_job_status` and `print_job_cancel`.
+    #[cfg(not(target_arch = "wasm32"))]
+    print_jobs: printing::BackgroundPrints,
+    /// What `doc_print` sends jobs to: the system spooler unless a host or test stands in.
+    #[cfg(not(target_arch = "wasm32"))]
+    print_spooler: Option<PrintSpooler>,
 }
+
+/// Stands in for the system spooler (`with_print_spooler`): takes the spooled PDF and job, is
+/// told sheets as they go, and must not send a job whose token was cancelled. Returns the
+/// spooler's answer.
+#[cfg(not(target_arch = "wasm32"))]
+pub type PrintSpooler = Arc<
+    dyn Fn(
+            &[u8],
+            &pdfcraft_engine::print::spool::Job,
+            &mut dyn FnMut(usize, usize),
+            &pdfcraft_engine::print::spool::Cancel,
+        ) -> std::result::Result<String, String>
+        + Send
+        + Sync,
+>;
 
 impl Default for Automation {
     fn default() -> Self {
@@ -131,7 +152,18 @@ impl Automation {
             next_ocr_review: 0,
             objects_clipboard: None,
             ai_transport: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            print_jobs: printing::BackgroundPrints::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            print_spooler: None,
         }
+    }
+
+    /// Send `doc_print`'s jobs to `spooler` instead of the system's print spooler.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn with_print_spooler(mut self, spooler: PrintSpooler) -> Self {
+        self.print_spooler = Some(spooler);
+        self
     }
 
     /// Let `ai_ask` send requests through `transport` (the host's HTTP client). Without one,

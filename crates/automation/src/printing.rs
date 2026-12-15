@@ -410,17 +410,172 @@ impl Automation {
             }
             (None, Some(printer)) => {
                 let actual_printer = resolved_printer.as_deref().unwrap_or(printer);
-                let mut job = spool_job(a, actual_printer, self.doc(a)?.name.clone(), duplex, media.as_deref(), settings.raster.as_ref(), &laid_out)?;
-                // A GDI (v3) driver gets transparent sheets flattened (#6155, #5838, #5940); XPS
-                // (v4) drivers print them as they are.
-                let flatten = job.printer.as_deref().is_some_and(spool::gdi_driver);
-                let bytes = pdfcraft_engine::spooler::spooler_copy(bytes, &mut job, flatten);
-                out["job"] = json!(spool::submit(&bytes, &job).map_err(|e| failed(e.to_string()))?);
+                let job = spool_job(a, actual_printer, self.doc(a)?.name.clone(), duplex, media.as_deref(), settings.raster.as_ref(), &laid_out)?;
+                let background = a.opt_bool("background")?.unwrap_or(false);
+                self.send_print_job(actual_printer, bytes, job, background, &mut out)?;
             }
             _ => return Err(bad("pass either path (save the print-ready PDF) or printer (a name from printers, or \"default\")")),
         }
         Ok(out)
     }
+}
+
+impl Automation {
+    /// Send a print-ready PDF to `printer` as a print job. In the background the job's number
+    /// and state go in `out` at once; otherwise the call waits for the spooler's answer, which
+    /// goes in `out["job"]` as before, with the job's number and state beside it.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn send_print_job(&mut self, printer: &str, bytes: Vec<u8>, mut job: spool::Job, background: bool, out: &mut Value) -> Result<()> {
+        use pdfcraft_engine::print::jobs::JobState;
+        let spooler = self.print_spooler.clone();
+        let title = job.title.clone();
+        let id = self.print_jobs.start(
+            printer,
+            &title,
+            Box::new(move |progress, cancel| {
+                // A GDI (v3) driver gets transparent sheets flattened (#6155, #5838, #5940); XPS
+                // (v4) drivers print them as they are.
+                let flatten = job.printer.as_deref().is_some_and(spool::gdi_driver);
+                let bytes = pdfcraft_engine::spooler::spooler_copy(bytes, &mut job, flatten);
+                match &spooler {
+                    Some(submit) => submit(&bytes, &job, progress, cancel),
+                    None => spool::submit_cancellable(&bytes, &job, progress, cancel).map_err(|e| e.to_string()),
+                }
+            }),
+            || {},
+        );
+        if background {
+            let status = self.print_jobs.status(id).ok_or_else(|| failed("the print job was lost"))?;
+            out["print_job"] = job_json(&status);
+            return Ok(());
+        }
+        // Longer than the spooler is given (`lp` stops at 5 minutes): a Windows driver that holds
+        // the job longer leaves it running, and the answer says where it stands.
+        let status = self.print_jobs.wait(id, SYNC_PRINT_WAIT).ok_or_else(|| failed("the print job was lost"))?;
+        match &status.state {
+            JobState::Submitted(answer) => out["job"] = json!(answer),
+            JobState::Failed(error) => return Err(failed(error.clone())),
+            JobState::Cancelled => return Err(failed("the print job was cancelled before anything was sent to the printer")),
+            JobState::Queued | JobState::Sending(_) => {}
+        }
+        out["print_job"] = job_json(&status);
+        Ok(())
+    }
+
+    /// A browser has no spooler: the job is refused as before.
+    #[cfg(target_arch = "wasm32")]
+    fn send_print_job(&mut self, _printer: &str, bytes: Vec<u8>, job: spool::Job, _background: bool, out: &mut Value) -> Result<()> {
+        out["job"] = json!(spool::submit(&bytes, &job).map_err(|e| failed(e.to_string()))?);
+        Ok(())
+    }
+
+    /// `print_job_status`: one job by number, or every job this session knows.
+    pub(crate) fn print_job_status(&mut self, a: &Args) -> Result<Value> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            match a.opt_int("job")? {
+                Some(id) => {
+                    let status = u64::try_from(id).ok().and_then(|id| self.print_jobs.status(id)).ok_or_else(|| bad(format!("no print job {id}")))?;
+                    Ok(job_json(&status))
+                }
+                None => {
+                    let jobs: Vec<Value> = self.print_jobs.list().iter().map(job_json).collect();
+                    Ok(json!({ "count": jobs.len(), "jobs": jobs }))
+                }
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = a;
+            Err(bad("print jobs need the desktop app"))
+        }
+    }
+
+    /// `print_job_cancel`: stop a job that has not started reaching the print queue.
+    pub(crate) fn print_job_cancel(&mut self, a: &Args) -> Result<Value> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            use pdfcraft_engine::print::jobs::CancelOutcome;
+            let asked = a.int("job")?;
+            let id = u64::try_from(asked).map_err(|_| bad(format!("no print job {asked}")))?;
+            let outcome = match self.print_jobs.cancel(id) {
+                CancelOutcome::Cancelled => "cancelled",
+                CancelOutcome::TooLate => "too_late",
+                CancelOutcome::Unknown => return Err(bad(format!("no print job {id}"))),
+            };
+            let mut out = self.print_jobs.status(id).map(|s| job_json(&s)).unwrap_or_else(|| json!({ "id": id }));
+            out["outcome"] = json!(outcome);
+            if outcome == "too_late" {
+                out["advice"] = json!("the job had already reached the print queue or finished; cancel it from the printer's queue");
+            }
+            Ok(out)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = a;
+            Err(bad("print jobs need the desktop app"))
+        }
+    }
+}
+
+/// The session's print jobs. A session that ends (a CLI script's last step, an MCP client that
+/// goes) waits for its background jobs first, up to [`SYNC_PRINT_WAIT`], so a job is not cut
+/// off half-way to the spooler when the process exits.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Default)]
+pub(crate) struct BackgroundPrints(pdfcraft_engine::print::jobs::PrintJobs);
+
+#[cfg(not(target_arch = "wasm32"))]
+impl std::ops::Deref for BackgroundPrints {
+    type Target = pdfcraft_engine::print::jobs::PrintJobs;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl std::ops::DerefMut for BackgroundPrints {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Drop for BackgroundPrints {
+    fn drop(&mut self) {
+        self.0.wait_all(SYNC_PRINT_WAIT);
+    }
+}
+
+/// How long a `doc_print` that doesn't run in the background waits for the spooler's answer.
+#[cfg(not(target_arch = "wasm32"))]
+const SYNC_PRINT_WAIT: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// A print job as the tools report it. `submitted` is the print queue's acceptance, never a
+/// printed page.
+#[cfg(not(target_arch = "wasm32"))]
+fn job_json(status: &pdfcraft_engine::print::jobs::JobStatus) -> Value {
+    use pdfcraft_engine::print::jobs::JobState;
+    let mut out = json!({
+        "id": status.id,
+        "printer": status.printer,
+        "title": status.title,
+        "state": status.state.name(),
+        "finished": status.finished,
+    });
+    match &status.state {
+        JobState::Sending(Some((sent, sheets))) => {
+            out["sent"] = json!(sent);
+            out["sheets"] = json!(sheets);
+        }
+        JobState::Submitted(answer) => {
+            out["spooler"] = json!(answer);
+            out["note"] = json!("the system's print queue accepted the job; whether it printed is for the printer's queue to say");
+        }
+        JobState::Failed(error) => out["error"] = json!(error),
+        JobState::Queued | JobState::Sending(None) | JobState::Cancelled => {}
+    }
+    out
 }
 
 /// "WxH" with a unit (in, mm, cm or pt) as a portrait paper size in points; each side 1 to 200

@@ -6398,6 +6398,129 @@ fn structure_tags_are_listed_a_page_at_a_time() {
     }
 }
 
+/// A stand-in spooler that waits for a go-ahead before each step, and records what it sent.
+/// Like the real spooler it sends nothing for a job whose token was cancelled.
+fn gated_spooler(sheets: usize) -> (pdfcraft_automation::PrintSpooler, std::sync::mpsc::Sender<()>, std::sync::Arc<std::sync::Mutex<Vec<usize>>>) {
+    let (go, wait) = std::sync::mpsc::channel::<()>();
+    let wait = std::sync::Mutex::new(wait);
+    let sent = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let record = std::sync::Arc::clone(&sent);
+    let spooler: pdfcraft_automation::PrintSpooler = std::sync::Arc::new(move |pdf, _job, progress, cancel| {
+        let wait = wait.lock().unwrap();
+        let _ = wait.recv();
+        if cancel.is_cancelled() {
+            return Err("the print job was cancelled before anything was sent to the printer".into());
+        }
+        record.lock().unwrap().push(pdf.len());
+        for sheet in 1..=sheets {
+            progress(sheet, sheets);
+            let _ = wait.recv();
+        }
+        Ok("request id is Office-7 (1 file(s))".into())
+    });
+    (spooler, go, sent)
+}
+
+/// Waits until `job` is finished, by its status.
+fn finished_job(a: &mut Automation, job: u64) -> Value {
+    for _ in 0..1000 {
+        let status = ok(a, "print_job_status", json!({ "job": job }));
+        if status["finished"] == json!(true) {
+            return status;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("print job {job} never finished");
+}
+
+/// Round 03-d: a background print job is queued, can be looked up and cancelled before it
+/// reaches the spooler, and then never reaches it.
+#[test]
+fn a_background_print_job_cancels_before_it_reaches_the_spooler() {
+    let dir = workdir("print-job-cancel");
+    let (spooler, go, sent) = gated_spooler(0);
+    let mut a = auto(&dir).with_print_spooler(spooler);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office", "background": true }));
+    let job = r["print_job"]["id"].as_u64().expect("the job's id");
+    assert_eq!((r["print_job"]["state"].as_str(), r["print_job"]["printer"].as_str()), (Some("queued"), Some("Office")), "{r}");
+    assert!(r.get("job").is_none(), "no spooler answer yet: {r}");
+    let listed = ok(&mut a, "print_job_status", json!({}));
+    assert_eq!(listed["count"].as_u64(), Some(1));
+
+    let c = ok(&mut a, "print_job_cancel", json!({ "job": job }));
+    assert_eq!((c["outcome"].as_str(), c["state"].as_str()), (Some("cancelled"), Some("cancelled")), "{c}");
+    go.send(()).unwrap();
+    let done = finished_job(&mut a, job);
+    assert_eq!(done["state"].as_str(), Some("cancelled"), "{done}");
+    assert!(sent.lock().unwrap().is_empty(), "nothing reached the spooler");
+
+    assert!(matches!(a.call("print_job_cancel", &json!({ "job": 99 })), Err(ToolError::InvalidArgs(m)) if m.contains("no print job")));
+    assert!(matches!(a.call("print_job_status", &json!({ "job": 99 })), Err(ToolError::InvalidArgs(_))));
+    assert!(matches!(a.call("print_job_cancel", &json!({})), Err(ToolError::InvalidArgs(_))));
+}
+
+/// Round 03-d: a session that ends (a CLI script's last step) waits for its background print
+/// jobs, so the process does not exit with a job half-way to the spooler.
+#[test]
+fn an_ending_session_waits_for_its_background_print_jobs() {
+    let dir = workdir("print-job-drain");
+    let (spooler, go, sent) = gated_spooler(0);
+    let mut a = auto(&dir).with_print_spooler(spooler);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office", "background": true }));
+    let later = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let _ = go.send(());
+    });
+    drop(a);
+    assert_eq!(sent.lock().unwrap().len(), 1, "the job reached the spooler before the session ended");
+    later.join().unwrap();
+}
+
+/// Round 03-d: a job whose sheets are reaching the spooler is too late to cancel, reports its
+/// sheets, and ends submitted, which the tools never call printed. Without background,
+/// doc_print waits for the spooler's answer as before.
+#[test]
+fn a_print_job_being_sent_completes_and_reports_submitted_not_printed() {
+    let dir = workdir("print-job-sending");
+    let (spooler, go, sent) = gated_spooler(2);
+    let mut a = auto(&dir).with_print_spooler(spooler);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let job = ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office", "background": true }))["print_job"]["id"].as_u64().unwrap();
+    go.send(()).unwrap();
+    let mut status = json!(null);
+    for _ in 0..1000 {
+        status = ok(&mut a, "print_job_status", json!({ "job": job }));
+        if status["state"] == json!("sending") {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!((status["state"].as_str(), status["sent"].as_u64(), status["sheets"].as_u64()), (Some("sending"), Some(1), Some(2)), "{status}");
+    let c = ok(&mut a, "print_job_cancel", json!({ "job": job }));
+    assert_eq!(c["outcome"].as_str(), Some("too_late"), "{c}");
+    assert!(c["advice"].as_str().is_some_and(|s| s.contains("printer's queue")));
+    go.send(()).unwrap();
+    go.send(()).unwrap();
+    let done = finished_job(&mut a, job);
+    assert_eq!((done["state"].as_str(), done["spooler"].as_str()), (Some("submitted"), Some("request id is Office-7 (1 file(s))")), "{done}");
+    assert!(done["note"].as_str().is_some_and(|n| n.contains("whether it printed")), "submitted is not printed: {done}");
+    assert_eq!(sent.lock().unwrap().len(), 1);
+
+    // Waiting, as doc_print did before: the spooler's answer, with the job beside it.
+    let waiting = std::thread::spawn(move || {
+        for _ in 0..3 {
+            let _ = go.send(());
+        }
+    });
+    let r = ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office" }));
+    waiting.join().unwrap();
+    assert_eq!(r["job"].as_str(), Some("request id is Office-7 (1 file(s))"), "{r}");
+    assert_eq!(r["print_job"]["state"].as_str(), Some("submitted"), "{r}");
+    assert_eq!(ok(&mut a, "print_job_status", json!({}))["count"].as_u64(), Some(2));
+}
+
 #[test]
 fn printing_through_tools() {
     let dir = workdir("print");

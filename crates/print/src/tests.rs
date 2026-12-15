@@ -2432,3 +2432,108 @@ fn a_print_job_cancelled_before_it_is_sent_never_reaches_the_spooler() {
     let sent = spool::submit_cancellable(b"%PDF-1.7", &job, &mut |_, _| {}, &worker);
     assert_eq!(sent.map_err(|e| e.to_string()), Err("the print job was cancelled before anything was sent to the printer".to_string()));
 }
+
+/// A job whose work waits for `go` before it reports, as preparing the print-ready PDF or a
+/// driver call does.
+#[cfg(not(target_arch = "wasm32"))]
+fn gated(
+    then: impl FnOnce(&mut dyn FnMut(usize, usize), &spool::Cancel) -> Result<String, String> + Send + 'static,
+) -> (crate::jobs::JobWork, std::sync::mpsc::Sender<()>) {
+    let (go, wait) = std::sync::mpsc::channel::<()>();
+    let work: crate::jobs::JobWork = Box::new(move |progress, cancel| {
+        let _ = wait.recv();
+        then(progress, cancel)
+    });
+    (work, go)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+const JOB_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn a_queued_print_job_cancels_and_never_reaches_the_spooler() {
+    use crate::jobs::{CancelOutcome, JobState, PrintJobs};
+    let mut jobs = PrintJobs::new();
+    let (work, go) = gated(|progress, cancel| {
+        let job = Job { printer: Some("pdfcraft-no-such-printer".into()), ..Job::default() };
+        spool::submit_cancellable(b"%PDF-1.7", &job, progress, cancel).map_err(|e| e.to_string())
+    });
+    let id = jobs.start("Office", "Report", work, || {});
+    let status = jobs.status(id).expect("the job is known");
+    assert_eq!((status.state.name(), status.finished, status.printer.as_str(), status.title.as_str()), ("queued", false, "Office", "Report"));
+    assert_eq!(jobs.cancel(id), CancelOutcome::Cancelled);
+    assert_eq!(jobs.status(id).map(|s| (s.state, s.finished)), Some((JobState::Cancelled, false)), "cancelled while its work ends");
+    assert_eq!(jobs.cancel(id), CancelOutcome::Cancelled, "a second cancel agrees");
+    let _ = go.send(());
+    let done = jobs.wait(id, JOB_WAIT).expect("the job is known");
+    assert_eq!((done.state, done.finished), (JobState::Cancelled, true), "the spooler was never asked: the job stops with the cancellation");
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn a_print_job_reaching_the_spooler_is_too_late_to_cancel_and_ends_submitted_not_printed() {
+    use crate::jobs::{CancelOutcome, JobState, PrintJobs};
+    let mut jobs = PrintJobs::new();
+    let (sheet, sent) = std::sync::mpsc::channel::<()>();
+    let (go, wait) = std::sync::mpsc::channel::<()>();
+    let work: crate::jobs::JobWork = Box::new(move |progress, _cancel| {
+        progress(1, 3);
+        let _ = sheet.send(());
+        let _ = wait.recv();
+        Ok("request id is Office-42 (1 file(s))".into())
+    });
+    let id = jobs.start("Office", "Report", work, || {});
+    sent.recv_timeout(JOB_WAIT).expect("the first sheet went");
+    assert_eq!(jobs.status(id).map(|s| s.state), Some(JobState::Sending(Some((1, 3)))));
+    assert_eq!(jobs.first_running().map(|s| s.id), Some(id));
+    assert_eq!(jobs.cancel(id), CancelOutcome::TooLate, "sheets are already with the spooler");
+    let _ = go.send(());
+    let done = jobs.wait(id, JOB_WAIT).expect("the job is known");
+    assert_eq!(done.state, JobState::Submitted("request id is Office-42 (1 file(s))".into()));
+    assert_eq!(done.state.name(), "submitted", "the queue has it, which is not a printed page");
+    assert!(done.finished);
+    assert_eq!(jobs.cancel(id), CancelOutcome::TooLate, "a finished job is not stopped");
+    assert_eq!(jobs.first_running(), None);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn a_print_job_that_fails_or_dies_says_so_and_finishes() {
+    use crate::jobs::{CancelOutcome, JobState, PrintJobs};
+    let mut jobs = PrintJobs::new();
+    let refused = jobs.start("Office", "A", Box::new(|_, _| Err("lp: The printer or class does not exist.".into())), || {});
+    let died = jobs.start("Office", "B", Box::new(|_, _| panic!("a worker that dies")), || {});
+    assert_eq!(
+        jobs.wait(refused, JOB_WAIT).map(|s| (s.state, s.finished)),
+        Some((JobState::Failed("lp: The printer or class does not exist.".into()), true))
+    );
+    assert_eq!(
+        jobs.wait(died, JOB_WAIT).map(|s| (s.state, s.finished)),
+        Some((JobState::Failed("the print job stopped unexpectedly".into()), true)),
+        "a job whose work panics does not show as running for good"
+    );
+    // The window reports each finished job once, and then forgets it.
+    let taken: Vec<_> = jobs.take_finished().into_iter().map(|s| s.title).collect();
+    assert_eq!(taken, ["A", "B"]);
+    assert!(jobs.take_finished().is_empty());
+    assert_eq!(jobs.status(refused), None);
+    assert_eq!(jobs.cancel(refused), CancelOutcome::Unknown);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn finished_print_jobs_are_kept_up_to_a_limit() {
+    use crate::jobs::{FINISHED_KEPT, PrintJobs};
+    let mut jobs = PrintJobs::new();
+    let mut last = 0;
+    for _ in 0..FINISHED_KEPT + 8 {
+        last = jobs.start("Office", "Report", Box::new(|_, _| Ok(String::new())), || {});
+        assert!(jobs.wait(last, JOB_WAIT).is_some_and(|s| s.finished));
+    }
+    // The next start forgets the oldest finished jobs beyond the limit; the newest stay.
+    let next = jobs.start("Office", "Report", Box::new(|_, _| Ok(String::new())), || {});
+    assert!(jobs.list().len() <= FINISHED_KEPT + 1, "{} jobs kept", jobs.list().len());
+    assert!(jobs.status(last).is_some() && jobs.status(next).is_some());
+    assert_eq!(jobs.status(1), None, "the first job is forgotten");
+}
