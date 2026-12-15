@@ -424,3 +424,5 @@ brand lockup	Pagewise	Pagewise
 	Open, organize and publish your PDFs.	PDF を開き、整理し、公開する。
 	Drop a PDF here, or	ここに PDF をドロップ、または
 	Open file…	ファイルを開く…
+	Content on sheet {list} reaches past the edges this printer can print and may be cut off. Fit or Shrink oversized pages keeps it inside.	用紙 {list} の内容がこのプリンターで印刷できる範囲を超えており、切れる可能性があります。「合わせる」または「大きいページを縮小」を選ぶと範囲内に収まります。
+	Content on sheets {list} reaches past the edges this printer can print and may be cut off. Fit or Shrink oversized pages keeps it inside.	用紙 {list} の内容がこのプリンターで印刷できる範囲を超えており、切れる可能性があります。「合わせる」または「大きいページを縮小」を選ぶと範囲内に収まります。
