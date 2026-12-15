@@ -6429,6 +6429,52 @@ fn printing_through_tools() {
     assert!(matches!(a.call("doc_print", &json!({ "doc": doc, "pages": "99", "path": "x.pdf" })), Err(ToolError::InvalidArgs(_))));
 }
 
+/// Round 03-c: a printer's own margins can be given to `doc_print`; pages laid out where they
+/// will not print are named, and margins that are not four sides in points are refused.
+#[test]
+fn print_margins_through_tools() {
+    let dir = workdir("print-margins");
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let margins = json!({ "left": 12, "bottom": 30, "right": 12, "top": 12 });
+
+    let r = ok(&mut a, "doc_print", json!({ "doc": doc, "pages": "1", "margins": margins, "path": "fit.pdf" }));
+    assert_eq!(r["sheets"].as_u64(), Some(1));
+    assert!(r.get("beyond_printable_area").is_none(), "Fit keeps inside the margins: {r}");
+
+    // At 100% on paper far smaller than the page, the page runs past the edge of the sheet.
+    let r = ok(
+        &mut a,
+        "doc_print",
+        json!({ "doc": doc, "pages": "1", "layout": "actual", "paper": "100x100", "margins": margins, "path": "actual.pdf" }),
+    );
+    assert_eq!(r["beyond_printable_area"], json!([1]), "{r}");
+
+    for bad in [
+        json!({ "left": 12, "bottom": 30, "right": 12 }),
+        json!({ "left": -1, "bottom": 0, "right": 0, "top": 0 }),
+        json!({ "left": 200, "bottom": 0, "right": 0, "top": 0 }),
+        json!({ "left": 1, "bottom": 1, "right": 1, "top": 1, "gutter": 1 }),
+        json!(12),
+    ] {
+        assert!(
+            matches!(
+                a.call("doc_print", &json!({ "doc": doc, "margins": bad, "path": "x.pdf" })),
+                Err(ToolError::InvalidArgs(m)) if m.contains("margins")
+            ),
+            "{bad}"
+        );
+    }
+    // Margins that leave no room on the paper are refused rather than printed off the sheet.
+    assert!(matches!(
+        a.call(
+            "doc_print",
+            &json!({ "doc": doc, "paper": "200x200", "margins": { "left": 100, "bottom": 0, "right": 100, "top": 0 }, "path": "x.pdf" })
+        ),
+        Err(ToolError::InvalidArgs(_))
+    ));
+}
+
 #[test]
 fn printer_papers_through_tools() {
     let dir = workdir("printer-papers");

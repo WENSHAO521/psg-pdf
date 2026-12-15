@@ -199,6 +199,11 @@ fn size_modes() {
 }
 
 #[test]
+fn size_layout_rejects_non_finite_page_dimensions() {
+    assert!(layout(&[(f64::NAN, 200.0)], &settings(vec![0], Layout::Size(SizeMode::Actual))).is_err());
+}
+
+#[test]
 fn multiple_pages_per_sheet() {
     let sizes = vec![(200.0, 300.0); 5];
     let sheets = layout(&sizes, &settings((0..5).collect(), Layout::multiple(4))).unwrap();
@@ -801,6 +806,137 @@ fn a_job_that_names_its_orientation_keeps_it() {
     }
 }
 
+/// A label printer's PPD: `*PageSize` labels, `*PaperDimension` sizes, and the lines that
+/// must not become papers (custom placeholders, repeats, translations, nonsense, malformed).
+const LABEL_PPD: &str = "*PPD-Adobe: \"4.3\"\n\
+*OpenUI *PageSize/Media Size: PickOne\n\
+*DefaultPageSize: w288h432\n\
+*PageSize Letter/US Letter: \"<</PageSize[612 792]>>setpagedevice\"\n\
+*PageSize w288h432/4 x 6 in: \"\"\n\
+*PageSize Env10/#10 Envelope: \"\"\n\
+*PageSize Wide/Wide: \"\"\n\
+*PageSize Custom.WIDTHxHEIGHT/Custom: \"\"\n\
+*fr.PageSize Letter/Lettre US: \"\"\n\
+*CloseUI: *PageSize\n\
+*PaperDimension Letter: \"612.0000 792.0000\"\r\n\
+*PaperDimension w288h432: \"288 432\"\n\
+*PaperDimension Env10/Envelope #10: \"297 684\"\n\
+*PaperDimension Wide: \"1224 792\"\n\
+*PaperDimension Custom: \"0 0\"\n\
+*PaperDimension Letter: \"1 1\"\n\
+*fr.PaperDimension Letter/Lettre: \"612 792\"\n\
+*PaperDimension Huge: \"20000 300\"\n\
+*PaperDimension Tiny: \"0.5 300\"\n\
+*PaperDimension Broken: \"abc 300\"\n\
+*PaperDimension Short: \"300\"\n\
+*PaperDimension NoColon \"1 2\"\n\
+*PaperDimension Bad/Key: \"300 300\"\n\
+*PaperDimension Two Words: \"300 300\"\n\
+*PaperDimension media=x: \"300 300\"\n\
+*PaperDimension Quo\"te: \"300 300\"\n\
+*PaperDimension a,b: \"300 300\"\n";
+
+#[test]
+fn ppd_papers_come_from_the_ppd() {
+    let papers = spool::parse_ppd_papers(LABEL_PPD);
+    let listed: Vec<(&str, &str, (f64, f64))> = papers.iter().map(|p| (p.key.as_str(), p.label.as_str(), p.size)).collect();
+    assert_eq!(
+        listed,
+        [
+            ("Letter", "US Letter", (612.0, 792.0)),
+            ("w288h432", "4 x 6 in", (288.0, 432.0)),
+            ("Env10", "Envelope #10", (297.0, 684.0)),
+            ("Wide", "Wide", (1224.0, 792.0)),
+            ("Bad", "Key", (300.0, 300.0)),
+        ],
+        "a *PageSize label names a size, its own label wins, sizes stay as the driver feeds them; placeholders, repeats, translations, impossible sizes, malformed lines and keywords that would break a CUPS option (a space, `=`, a quote, a comma) are left out"
+    );
+    assert_eq!(papers.iter().map(|p| p.default).collect::<Vec<_>>(), [false, true, false, false, false], "the *DefaultPageSize one is the default");
+    let key = |size| spool::ppd_paper_of_size(&papers, size).map(|p| p.key.as_str());
+    assert_eq!(key((432.0, 288.0)), Some("w288h432"), "the other way round too");
+    assert_eq!(key((612.4, 792.4)), Some("Letter"), "within half a point");
+    assert_eq!(key((613.0, 792.0)), None);
+    assert_eq!(key((f64::NAN, 792.0)), None);
+    // A label fed either way is different stock: the exact way round wins when both exist.
+    let labels = spool::parse_ppd_papers("*PaperDimension w90h162/1.25x2.25: \"90 162\"\n*PaperDimension w162h90/2.25x1.25: \"162 90\"\n");
+    let key = |size| spool::ppd_paper_of_size(&labels, size).map(|p| p.key.as_str());
+    assert_eq!((key((162.0, 90.0)), key((90.0, 162.0))), (Some("w162h90"), Some("w90h162")));
+    assert!(spool::parse_ppd_papers("").is_empty());
+    assert!(spool::parse_ppd_papers("*PaperDimension").is_empty());
+    let many: String = (0..500).map(|i| format!("*PaperDimension P{i}: \"100 200\"\n")).collect();
+    assert_eq!(spool::parse_ppd_papers(&many).len(), 400, "capped");
+}
+
+/// A CUPS job on one of the PPD's papers, as the Print dialog and `doc_print` name it (by its
+/// label, or as custom points of its size), is fed it under the PPD's keyword; anything else
+/// goes as it is.
+#[test]
+fn a_job_on_a_ppd_paper_names_the_ppd_keyword() {
+    let papers = |printer: &str| if printer == "Label" { spool::parse_ppd_papers(LABEL_PPD) } else { Vec::new() };
+    let media = |printer: Option<&str>, options: &[(&str, &str)]| {
+        let job = Job {
+            printer: printer.map(Into::into),
+            options: options.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+            ..Job::default()
+        };
+        spool::with_ppd_media(&job, papers).options.into_iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>()
+    };
+    assert_eq!(media(Some("Label"), &[("media", "Custom.288x432")]), ["media=w288h432"], "custom points of a PPD size");
+    assert_eq!(media(Some("Label"), &[("media", "Custom.432x288")]), ["media=w288h432"], "turned");
+    assert_eq!(media(Some("Label"), &[("media", "Custom.162x90")]), ["media=Custom.162x90"], "a size the PPD lacks");
+    assert_eq!(media(Some("Label"), &[("media", "Envelope #10")]), ["media=Env10"], "by label");
+    assert_eq!(media(Some("Label"), &[("media", "Wide")]), ["media=Wide"], "a keyword it has");
+    assert_eq!(media(Some("Label"), &[("media", "na_letter_8.5x11in")]), ["media=Letter"], "a PWG name of a PPD size");
+    assert_eq!(media(Some("Label"), &[("media", "iso_a4_210x297mm")]), ["media=iso_a4_210x297mm"], "a PWG name the PPD lacks");
+    assert_eq!(media(Some("Label"), &[("InputSlot", "Tray2")]), ["InputSlot=Tray2"], "no media");
+    assert_eq!(media(None, &[("media", "Custom.288x432")]), ["media=Custom.288x432"], "the default destination");
+    assert_eq!(media(Some("Office"), &[("media", "Custom.288x432")]), ["media=Custom.288x432"], "a queue without the PPD");
+    // The last `media` is the one CUPS uses, so that is the one named.
+    assert_eq!(media(Some("Label"), &[("media", "Letter"), ("MEDIA", "Custom.288x432")]), ["media=Letter", "MEDIA=w288h432"]);
+}
+
+/// A driver that measures its label stock in millimetres, under keywords of its own.
+const METRIC_LABEL_PPD: &str = "*PPD-Adobe: \"4.3\"\n\
+*PageSize 102x152/4\" x 6\": \"\"\n\
+*PageSize 57x32/57 x 32 mm: \"\"\n\
+*PageSize 58x32/58 x 32 mm: \"\"\n\
+*PaperDimension 102x152: \"289.13 430.87\"\n\
+*PaperDimension 57x32: \"161.57 90.71\"\n\
+*PaperDimension 58x32: \"164.41 90.71\"\n";
+
+#[test]
+fn a_job_on_a_standard_size_names_the_ppd_keyword_of_that_size() {
+    let media = |value: &str| {
+        let job = Job { printer: Some("Label".into()), options: vec![("media".into(), value.into())], ..Job::default() };
+        let job = spool::with_ppd_media(&job, |_| spool::parse_ppd_papers(METRIC_LABEL_PPD));
+        job.options.into_iter().map(|(_, v)| v).collect::<Vec<_>>()
+    };
+    let label = cups_media(LABEL_PAPER).unwrap_or_default();
+    assert_eq!(media(label), ["102x152"], "PdfCraft's 4 × 6 in label on the driver's 102 × 152 mm stock");
+    assert_eq!(media("na_index-4x6_4x6in"), ["102x152"], "a PWG name in inches");
+    assert_eq!(media("oe_4x6-label_4x6in"), ["102x152"]);
+    assert_eq!(media("w432h288"), ["102x152"], "turned");
+    assert_eq!(media("w162h90"), ["57x32"], "the nearest of two sizes in reach");
+    assert_eq!(media("om_small-label_57x32mm"), ["57x32"], "a PWG name in millimetres");
+    assert_eq!(media("w288h440"), ["w288h440"], "more than 5 pt off");
+    assert_eq!(media("Custom.288x432"), ["Custom.288x432"], "custom points match within half a point or not at all");
+    for name in ["w288", "wxh432", "w-288h432", "na_x_4x6", "na_x_axbin", "x_4x6in", "winfhinf"] {
+        assert_eq!(media(name), [name], "{name} names no size");
+    }
+}
+
+#[test]
+fn nominal_media_sizes() {
+    assert_eq!(spool::nominal_media_size("Letter"), Some((612.0, 792.0)));
+    assert_eq!(spool::nominal_media_size("a4"), Some((595.28, 841.89)), "cups_media's names, in any case");
+    assert_eq!(spool::nominal_media_size("w288h432"), Some((288.0, 432.0)));
+    assert_eq!(spool::nominal_media_size("na_index-4x6_4x6in"), Some((288.0, 432.0)));
+    let a6 = spool::nominal_media_size("iso_a6_105x148mm").unwrap_or_default();
+    assert!((a6.0 - 297.64).abs() < 0.01 && (a6.1 - 419.53).abs() < 0.01, "{a6:?}");
+    assert_eq!(spool::nominal_media_size("Roll80mm"), None);
+    assert_eq!(spool::nominal_media_size("w0h432"), None);
+}
+
 #[cfg(all(unix, not(target_arch = "wasm32")))]
 mod cups_options {
     use crate::spool;
@@ -914,6 +1050,71 @@ mod cups_options {
         }
         let job = spool::Job { printer: Some("Office/duplex".into()), ..Default::default() };
         assert_eq!(&spool::lp_args(&job)[..2], ["-d", "Office/duplex"]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// `printer_papers` and `printer_default_paper` on CUPS: the queue's PPD papers by label and
+    /// its `*DefaultPageSize`, instances sharing their queue's PPD; nothing for a queue without
+    /// one or a destination that isn't a plain name.
+    #[test]
+    fn printer_papers_are_read_from_the_queue_ppd() {
+        let dir = folder();
+        std::fs::write(dir.join("Label.ppd"), super::LABEL_PPD).unwrap();
+        for destination in ["Label", "Label/draft"] {
+            let (papers, default) = spool::cups_paper_info_in(destination, &dir, None);
+            let names: Vec<&str> = papers.iter().map(|(name, _)| name.as_str()).collect();
+            assert_eq!(names, ["US Letter", "4 x 6 in", "Envelope #10", "Wide", "Key"], "{destination}");
+            assert_eq!(default, Some(("4 x 6 in".to_string(), (288.0, 432.0))), "{destination}");
+        }
+        for destination in ["Missing", "../Label", "Label/a/b", "Label\\draft", "", ".", "-Label"] {
+            assert_eq!(spool::cups_paper_info_in(destination, &dir, None), (Vec::new(), None), "{destination:?}");
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Codex review on #95: the paper a queue or instance is set to wins over the PPD's own
+    /// default, papers layout cannot use are not offered, and a paper the driver lists twice
+    /// at one size keeps its own keyword.
+    #[test]
+    fn printer_papers_follow_the_destination_and_keep_the_drivers_keyword() {
+        let dir = folder();
+        // The destination's paper is read from `lpoptions -l` itself: the option list the
+        // dialog shows leaves PageSize out, since the dialog picks paper on its own.
+        let listing = "PageSize/Media Size: Letter *A4 w288h432\nInputSlot/Paper tray: *Auto Tray2\n";
+        assert_eq!(spool::destination_paper_within("Label/office", command(&dir, listing), LIMIT).as_deref(), Some("A4"));
+        assert_eq!(std::fs::read_to_string(dir.join("args")).unwrap(), "-p\nLabel/office\n-l");
+        assert_eq!(spool::destination_paper_within("Label", command(&dir, "InputSlot: *Auto"), LIMIT), None, "no paper choice listed");
+        assert_eq!(spool::destination_paper_within("../Label", command(&dir, listing), LIMIT), None, "not a plain destination name");
+        assert!(
+            spool::printer_options_via_within("Label", &dir, command(&dir, listing), LIMIT, "en").iter().all(|o| o.key != "PageSize"),
+            "which the option list would have missed"
+        );
+        std::fs::write(dir.join("Label.ppd"), super::LABEL_PPD).unwrap();
+        let (_, default) = spool::cups_paper_info_in("Label/office", &dir, Some("Letter"));
+        assert_eq!(default, Some(("US Letter".to_string(), (612.0, 792.0))), "the instance's own paper");
+        let (_, default) = spool::cups_paper_info_in("Label", &dir, Some("NotInThePpd"));
+        assert_eq!(default, Some(("4 x 6 in".to_string(), (288.0, 432.0))), "an unknown choice falls back to *DefaultPageSize");
+
+        let small = "*PPD-Adobe: \"4.3\"\n*DefaultPageSize: w36h90\n\
+*PageSize w36h90/0.5 x 1.25 in: \"\"\n*PageSize Letter/US Letter: \"\"\n*PageSize Letter.Fullbleed/US Letter Borderless: \"\"\n\
+*PaperDimension w36h90: \"36 90\"\n*PaperDimension Letter: \"612 792\"\n*PaperDimension Letter.Fullbleed: \"612 792\"\n";
+        std::fs::write(dir.join("Tiny.ppd"), small).unwrap();
+        let (papers, default) = spool::cups_paper_info_in("Tiny", &dir, None);
+        let names: Vec<&str> = papers.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(names, ["US Letter", "US Letter Borderless"], "a side under one inch is not offered");
+        assert_eq!(default, None, "nor chosen as the default, which layout would refuse");
+        for (name, size) in &papers {
+            let settings = crate::Settings { pages: vec![0], paper: *size, ..Default::default() };
+            assert!(crate::layout(&[(612.0, 792.0)], &settings).is_ok(), "{name}");
+        }
+
+        assert_eq!(spool::printer_paper_keyword_in("Tiny", "US Letter Borderless", &dir).as_deref(), Some("Letter.Fullbleed"));
+        assert_eq!(spool::printer_paper_keyword_in("Tiny/draft", "US Letter", &dir).as_deref(), Some("Letter"));
+        assert_eq!(spool::printer_paper_keyword_in("Tiny", "A4", &dir), None);
+        // The job keeps that keyword: it is the PPD's own, so it is not rebuilt from the size.
+        let job = spool::Job { printer: Some("Tiny".into()), options: vec![("media".into(), "Letter.Fullbleed".into())], ..Default::default() };
+        let papers = spool::parse_ppd_papers(small);
+        assert_eq!(spool::with_ppd_media(&job, |_| papers).options, [("media".to_string(), "Letter.Fullbleed".to_string())]);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -1912,4 +2113,309 @@ fn texts_read_up_answers_many_pages_from_one_walk() {
     assert_eq!(up.len(), all.len());
     assert!(up.iter().all(|u| !u), "upright text, and no page 3000");
     assert_eq!(up[1], text_reads_up(&doc, 1));
+}
+
+/// Every placement's content box on `sheet`, in sheet space.
+fn content_boxes(sheet: &Sheet) -> Vec<[f64; 4]> {
+    sheet.placed.iter().map(|pl| pl.matrix.bbox(pl.clip)).collect()
+}
+
+/// Whether box `b` lies inside `r`, give or take a hundredth of a point.
+fn inside_rect(b: [f64; 4], r: [f64; 4]) -> bool {
+    b[0] >= r[0] - 0.01 && b[1] >= r[1] - 0.01 && b[2] <= r[2] + 0.01 && b[3] <= r[3] + 0.01
+}
+
+/// P1 (Round 00 audit): with the driver's margins, Fit, Multiple and Booklet keep inside them
+/// rather than inside an assumed 18 pt, and use the room a narrow margin leaves.
+#[test]
+fn layouts_keep_inside_the_printers_own_margins() {
+    // A printer with a slightly wider bottom edge and narrow sides on US Letter.
+    let m = Margins::new(9.0, 20.0, 9.0, 9.0).unwrap();
+    let with = |pages: Vec<usize>, layout: Layout| Settings { margins: Some(m), ..settings(pages, layout) };
+    let page = [(612.0, 792.0)];
+
+    // Fit: inside the printable rectangle, larger than with the assumed margin, centred in it.
+    let fit = layout(&page, &with(vec![0], Layout::Size(SizeMode::Fit))).unwrap();
+    let b = content_boxes(&fit[0])[0];
+    assert!(inside_rect(b, [9.0, 20.0, 603.0, 783.0]), "{b:?}");
+    let assumed = layout(&page, &settings(vec![0], Layout::Size(SizeMode::Fit))).unwrap();
+    assert!(fit[0].placed[0].matrix.0[0] > assumed[0].placed[0].matrix.0[0], "narrow side margins give a larger page");
+    assert!(close((b[1] - 20.0) - (783.0 - b[3]), 0.0), "centred between the bottom and top margins: {b:?}");
+
+    // Multiple: every cell inside, the grid filling the printable width.
+    let sheets = layout(&[(612.0, 792.0); 4], &with((0..4).collect(), Layout::multiple(4))).unwrap();
+    for b in content_boxes(&sheets[0]) {
+        assert!(inside_rect(b, [9.0, 20.0, 603.0, 783.0]), "{b:?}");
+    }
+
+    // Booklet: a landscape sheet, so each side takes the wider edge it could land on (20 pt);
+    // the fold stays in the middle.
+    let booklet = layout(
+        &[(612.0, 792.0); 4],
+        &with((0..4).collect(), Layout::Booklet { subset: BookletSubset::BothSides, binding: Binding::Left, creep: 0.0 }),
+    )
+    .unwrap();
+    for sheet in &booklet {
+        assert_eq!(sheet.size, (792.0, 612.0));
+        for b in content_boxes(sheet) {
+            assert!(inside_rect(b, [20.0, 9.0, 772.0, 603.0]), "{b:?}");
+            assert!(b[2] <= 396.01 || b[0] >= 395.99, "no page crosses the fold: {b:?}");
+        }
+    }
+
+    // Poster: tiles keep 18 pt for the cut marks inside the driver's widest margin.
+    let poster = layout(&page, &with(vec![0], Layout::Poster { scale: 200.0, overlap: 18.0, cut_marks: true })).unwrap();
+    for sheet in &poster {
+        for b in content_boxes(sheet) {
+            assert!(inside_rect(b, [20.0, 20.0, sheet.size.0 - 20.0, sheet.size.1 - 20.0]), "{b:?}");
+        }
+    }
+
+    // Without margins nothing moves: the assumed 18 pt on every side.
+    let b = content_boxes(&assumed[0])[0];
+    assert!(inside_rect(b, [18.0, 18.0, 594.0, 774.0]) && (close(b[0], 18.0) || close(b[1], 18.0)), "{b:?}");
+}
+
+/// Margins that differ side to side are checked by what each layout leaves: a portrait sheet
+/// uses them as they are, so only their sums must fit; a turned sheet takes the wider of each
+/// pair, so it needs twice that.
+#[test]
+fn uneven_margins_are_checked_by_the_room_each_layout_leaves() {
+    let m = Margins::new(40.0, 0.0, 5.0, 0.0).unwrap();
+    let narrow = |layout: Layout, orientation| Settings { paper: (72.0, 144.0), orientation, margins: Some(m), ..settings(vec![0], layout) };
+    // 72 pt wide less 45 pt of margins leaves 27 pt: Fit and Multiple use it.
+    for l in [Layout::Size(SizeMode::Fit), Layout::Size(SizeMode::Shrink), Layout::multiple(1)] {
+        let s = narrow(l, Orientation::Portrait);
+        let sheets = layout(&[(100.0, 200.0)], &s).unwrap_or_else(|e| panic!("{l:?}: {e:?}"));
+        assert!(inside_rect(content_boxes(&sheets[0])[0], [40.0, 0.0, 67.0, 144.0]), "{l:?}");
+    }
+    // Turned, each 72 pt end takes the wider side margin, 40 pt, on both ends: no room.
+    let turned = narrow(Layout::Size(SizeMode::Fit), Orientation::Landscape);
+    assert!(matches!(layout(&[(200.0, 100.0)], &turned), Err(PrintError::Invalid(_))));
+    // Sums past the paper are refused for every layout.
+    let s = Settings { paper: (72.0, 144.0), margins: Margins::new(40.0, 0.0, 32.0, 0.0), ..settings(vec![0], Layout::Size(SizeMode::Fit)) };
+    assert!(matches!(layout(&[(100.0, 200.0)], &s), Err(PrintError::Invalid(_))));
+}
+
+/// A poster's cut marks are printed where the printer can mark: past its driver's margins, not
+/// in them.
+#[test]
+fn poster_cut_marks_stay_inside_the_printers_margins() {
+    let m = Margins::uniform(36.0);
+    let s = Settings { margins: Some(m), ..settings(vec![0], Layout::Poster { scale: 200.0, overlap: 18.0, cut_marks: true }) };
+    let sheets = layout(&[(612.0, 792.0)], &s).unwrap();
+    assert!(sheets.len() > 1);
+    for sheet in &sheets {
+        assert!(!sheet.lines.is_empty());
+        for l in &sheet.lines {
+            for (x, y) in [(l[0], l[1]), (l[2], l[3])] {
+                assert!(x >= 35.99 && y >= 35.99 && x <= sheet.size.0 - 35.99 && y <= sheet.size.1 - 35.99, "{l:?} on {:?}", sheet.size);
+            }
+        }
+        assert!(!beyond_printable_area(sheet, &s));
+    }
+    // Without the driver's margins, and without marks, tiles keep the 18 pt they always had.
+    for s in [
+        settings(vec![0], Layout::Poster { scale: 200.0, overlap: 18.0, cut_marks: true }),
+        Settings { margins: Some(Margins::uniform(0.0)), ..settings(vec![0], Layout::Poster { scale: 200.0, overlap: 18.0, cut_marks: false }) },
+    ] {
+        let b = content_boxes(&layout(&[(612.0, 792.0)], &s).unwrap()[0])[0];
+        assert!(close(b[0], 18.0) && close(b[3], 774.0), "{b:?}");
+    }
+}
+
+/// A landscape sheet is turned onto the portrait paper either way, so each of its sides keeps the
+/// larger of the two paper edges it could land on.
+#[test]
+fn a_turned_sheet_keeps_the_larger_margin_of_each_pair() {
+    let m = Margins::new(5.0, 30.0, 12.0, 10.0).unwrap();
+    let s = Settings { margins: Some(m), ..settings(vec![0], Layout::Size(SizeMode::Fit)) };
+    let sheets = layout(&[(900.0, 300.0)], &s).unwrap();
+    assert_eq!(sheets[0].size, (792.0, 612.0));
+    let b = content_boxes(&sheets[0])[0];
+    // Sides: max(bottom, top) = 30; ends: max(left, right) = 12.
+    assert!(inside_rect(b, [30.0, 12.0, 762.0, 600.0]), "{b:?}");
+}
+
+#[test]
+fn margins_from_drivers_are_checked() {
+    assert_eq!(Margins::new(0.0, 0.0, 0.0, 0.0), Some(Margins::uniform(0.0)), "borderless");
+    for bad in [f64::NAN, f64::INFINITY, -1.0, MAX_MARGIN + 1.0] {
+        assert_eq!(Margins::new(bad, 0.0, 0.0, 0.0), None, "{bad}");
+        assert_eq!(Margins::new(0.0, 0.0, 0.0, bad), None, "{bad}");
+    }
+    // PPD *ImageableArea on Letter: "18 36 594 774".
+    assert_eq!(Margins::from_imageable((612.0, 792.0), [18.0, 36.0, 594.0, 774.0]), Margins::new(18.0, 36.0, 18.0, 18.0));
+    assert_eq!(Margins::from_imageable((612.0, 792.0), [594.0, 36.0, 18.0, 774.0]), None, "corners swapped");
+    assert_eq!(Margins::from_imageable((612.0, 792.0), [-5.0, 0.0, 612.0, 792.0]), None, "outside the paper");
+    assert_eq!(Margins::from_imageable((612.0, 792.0), [0.0, 0.0, 400.0, 792.0]), None, "a margin past MAX_MARGIN");
+    // A caller's own values are checked by layout too, and margins that leave no room are refused.
+    for m in [Margins { left: f64::NAN, ..Margins::uniform(0.0) }, Margins::uniform(-3.0), Margins::uniform(MAX_MARGIN)] {
+        let s = Settings { paper: (200.0, 250.0), margins: Some(m), ..settings(vec![0], Layout::Size(SizeMode::Fit)) };
+        assert!(matches!(layout(&[(100.0, 100.0)], &s), Err(PrintError::Invalid(_))), "{m:?}");
+    }
+}
+
+/// P2 (Round 00 audit): Actual size and custom scales can put a page where it will not print.
+/// Sheets that do are reported: past the paper's edge always, into the driver's margins when
+/// they are known. Fit never is.
+#[test]
+fn sheets_beyond_the_printable_area_are_reported() {
+    let letter = [(612.0, 792.0)];
+    let a3 = [(841.89, 1190.55)];
+    let m = Margins::uniform(12.0);
+    let actual = |sizes: &[(f64, f64)], margins| {
+        let s = Settings { margins, ..settings(vec![0], Layout::Size(SizeMode::Actual)) };
+        let sheets = layout(sizes, &s).unwrap();
+        beyond_printable_area(&sheets[0], &s)
+    };
+    assert!(!actual(&letter, None), "a Letter page on Letter fills the paper and no more");
+    assert!(actual(&letter, Some(m)), "but runs into the driver's 12 pt edges");
+    assert!(actual(&a3, None), "an A3 page at 100% on Letter is cut off at the paper's edge");
+    for margins in [None, Some(m)] {
+        let s = Settings { margins, ..settings(vec![0], Layout::Size(SizeMode::Fit)) };
+        let sheets = layout(&a3, &s).unwrap();
+        assert!(!beyond_printable_area(&sheets[0], &s), "Fit stays inside: {margins:?}");
+    }
+    let s = Settings { margins: Some(m), ..settings(vec![0], Layout::Size(SizeMode::Custom(50.0))) };
+    assert!(!beyond_printable_area(&layout(&letter, &s).unwrap()[0], &s), "half size is well inside");
+}
+
+/// Round 03-c2: a PPD's `*ImageableArea` gives the printer's margins for each of its papers, by
+/// the job's keyword where it names one, else by size; a paper fed the other way round keeps the
+/// wider edge of each pair; nonsense areas give none.
+#[test]
+fn ppd_imageable_areas_give_the_printers_margins() {
+    let ppd = "*PPD-Adobe: \"4.3\"\n\
+*PaperDimension Letter/US Letter: \"612 792\"\n\
+*PaperDimension Letter.Fullbleed/US Letter Borderless: \"612 792\"\n\
+*PaperDimension A4: \"595 842\"\n\
+*PaperDimension Legal: \"612 1008\"\n\
+*PaperDimension w288h432: \"288 432\"\n\
+*ImageableArea Letter/US Letter: \"18 36 594 774\"\n\
+*ImageableArea Letter.Fullbleed/US Letter Borderless: \"0 0 612 792\"\n\
+*ImageableArea A4: \"12.00 12.00 583.00 830.00\"\r\n\
+*ImageableArea A4: \"0 0 595 842\"\n\
+*ImageableArea Legal: \"18 36 594\"\n\
+*ImageableArea w288h432: \"400 0 288 432\"\n";
+    let papers = spool::parse_ppd_papers(ppd);
+    let m = |media: Option<&str>, paper| spool::ppd_margins(&papers, media, paper);
+    assert_eq!(m(None, (612.0, 792.0)), Margins::new(18.0, 36.0, 18.0, 18.0), "by size: the first paper of it");
+    assert_eq!(m(Some("Letter.Fullbleed"), (612.0, 792.0)), Some(Margins::uniform(0.0)), "by the job's keyword");
+    assert_eq!(m(Some("US Letter Borderless"), (612.0, 792.0)), Some(Margins::uniform(0.0)), "or its label");
+    assert_eq!(m(Some("Letter.Fullbleed"), (595.0, 842.0)), Margins::new(12.0, 12.0, 12.0, 12.0), "a keyword of another size is not believed");
+    assert_eq!(m(None, (842.0, 595.0)), Margins::new(12.0, 12.0, 12.0, 12.0), "the first ImageableArea for a keyword, turned");
+    assert_eq!(m(None, (792.0, 612.0)), Margins::new(18.0, 36.0, 18.0, 18.0), "a job on Letter turned: the paper's own, held portrait");
+    assert_eq!(m(None, (612.0, 1008.0)), None, "a malformed area");
+    assert_eq!(m(None, (288.0, 432.0)), None, "an area past the paper");
+    assert_eq!(m(None, (500.0, 500.0)), None, "a size the PPD lacks");
+}
+
+/// The margins come from the paper a job is submitted on, and are given for that paper held
+/// portrait whichever way the driver feeds it.
+#[test]
+fn ppd_margins_follow_the_submitted_paper_held_portrait() {
+    let ppd = "*PPD-Adobe: \"4.3\"\n\
+*PaperDimension w162h90/2.25 x 1.25 in: \"162 90\"\n\
+*ImageableArea w162h90/2.25 x 1.25 in: \"4 20 158 86\"\n\
+*PaperDimension w289h431/4 x 6 in: \"289.13 430.87\"\n\
+*ImageableArea w289h431/4 x 6 in: \"6 24 283.13 424.87\"\n";
+    let papers = spool::parse_ppd_papers(ppd);
+    // A label fed landscape: its 20 pt bottom edge is a side of the portrait paper, and the
+    // turned sheet layout gives it back as the bottom.
+    let label = spool::ppd_margins(&papers, Some("w162h90"), (162.0, 90.0)).unwrap();
+    assert_eq!(Some(label), Margins::new(20.0, 4.0, 20.0, 4.0));
+    let s = Settings { paper: (90.0, 162.0), margins: Some(label), ..settings(vec![0], Layout::Size(SizeMode::Fit)) };
+    let sheets = layout(&[(162.0, 90.0)], &s).unwrap();
+    assert_eq!(sheets[0].size, (162.0, 90.0));
+    let b = sheets[0].placed[0].matrix.bbox(sheets[0].placed[0].clip);
+    assert!(b[1] >= 19.99 && b[3] <= 70.01 && b[0] >= 3.99 && b[2] <= 158.01, "{b:?}");
+    // A metric 4 x 6 in stock, which a job on the standard size is submitted on, gives its own.
+    let six = Margins::new(6.0, 24.0, 6.0, 6.0);
+    assert_eq!(spool::ppd_margins(&papers, None, (288.0, 432.0)), six, "by size, a few points off");
+    assert_eq!(spool::ppd_margins(&papers, Some("na_index-4x6_4x6in"), (288.0, 432.0)), six, "by standard name");
+    assert_eq!(spool::ppd_margins(&papers, Some("w289h431"), (288.0, 432.0)), six, "by keyword");
+}
+
+/// The driver's margins reach a layout: Fit on that printer keeps inside them.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+#[test]
+fn printer_margins_are_read_from_the_queue_ppd() {
+    let dir = std::env::temp_dir().join(format!("pdfcraft-print-margins-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("Office.ppd"), "*PPD-Adobe: \"4.3\"\n*PaperDimension Letter: \"612 792\"\n*ImageableArea Letter: \"12 30 600 780\"\n")
+        .unwrap();
+    let m = spool::printer_margins_in("Office/draft", Some("Letter"), (612.0, 792.0), &dir);
+    assert_eq!(m, Margins::new(12.0, 30.0, 12.0, 12.0));
+    assert_eq!(spool::printer_margins_in("Missing", None, (612.0, 792.0), &dir), None);
+    assert_eq!(spool::printer_margins_in("../Office", None, (612.0, 792.0), &dir), None, "not a plain queue name");
+    let settings = Settings { margins: m, ..settings(vec![0], Layout::Size(SizeMode::Fit)) };
+    let sheets = layout(&[(612.0, 792.0)], &settings).unwrap();
+    assert!(!beyond_printable_area(&sheets[0], &settings));
+    let b = sheets[0].placed[0].matrix.bbox(sheets[0].placed[0].clip);
+    assert!(b[0] >= 11.99 && b[1] >= 29.99 && b[2] <= 600.01 && b[3] <= 780.01, "{b:?}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// A dialog reads every paper's margins once and follows the paper picked: by name, then by
+/// size, the same way round before turned.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+#[test]
+fn every_papers_margins_are_read_once_and_picked_by_name_then_size() {
+    let dir = std::env::temp_dir().join(format!("pdfcraft-print-paper-margins-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Office.ppd"),
+        "*PPD-Adobe: \"4.3\"\n\
+*PaperDimension Letter/US Letter: \"612 792\"\n\
+*PaperDimension Letter.Fullbleed/US Letter Borderless: \"612 792\"\n\
+*PaperDimension A4: \"595 842\"\n\
+*ImageableArea Letter/US Letter: \"12 30 600 780\"\n\
+*ImageableArea Letter.Fullbleed/US Letter Borderless: \"0 0 612 792\"\n",
+    )
+    .unwrap();
+    let papers = spool::printer_paper_margins_in("Office", &dir);
+    assert_eq!(
+        papers.iter().map(|p| (p.name.as_str(), p.size)).collect::<Vec<_>>(),
+        vec![("US Letter", (612.0, 792.0)), ("US Letter Borderless", (612.0, 792.0))],
+        "A4 has no ImageableArea, so no margins"
+    );
+    assert_eq!(papers.iter().map(|p| p.keyword.as_str()).collect::<Vec<_>>(), vec!["Letter", "Letter.Fullbleed"]);
+    let letter = Margins::new(12.0, 30.0, 12.0, 12.0);
+    // Picked by the media the job sends, as `with_ppd_media` picks the paper it submits.
+    assert_eq!(spool::paper_margins(&papers, Some("Letter.Fullbleed"), (612.0, 792.0)), Some(Margins::uniform(0.0)), "by keyword");
+    assert_eq!(spool::paper_margins(&papers, Some("US Letter Borderless"), (612.0, 792.0)), Some(Margins::uniform(0.0)), "by name");
+    assert_eq!(spool::paper_margins(&papers, Some("Letter"), (612.0, 792.0)), letter, "by keyword");
+    assert_eq!(spool::paper_margins(&papers, None, (612.0, 792.0)), letter, "by size: the first");
+    assert_eq!(spool::paper_margins(&papers, Some("Custom.612x792"), (612.0, 792.0)), letter, "a custom size: by size");
+    assert_eq!(spool::paper_margins(&papers, Some("Letter.Fullbleed"), (595.0, 842.0)), None, "a paper of another size is not believed");
+    assert_eq!(spool::paper_margins(&papers, None, (792.0, 612.0)), letter, "a job on Letter turned: the paper's own, held portrait");
+    // A driver that lists the borderless paper first: a job sent as plain `Letter` (the dialog's
+    // own "US Letter", which the driver does not name) goes to `Letter`, so it has Letter's edges,
+    // not the borderless paper's that a lookup by size alone would find first.
+    let borderless_first: Vec<_> = papers.iter().rev().cloned().collect();
+    assert_eq!(spool::paper_margins(&borderless_first, Some("Letter"), (612.0, 792.0)), letter);
+    assert_eq!(spool::paper_margins(&borderless_first, Some("US Letter"), (612.0, 792.0)), letter, "a name the driver lacks: by its size");
+    assert_eq!(spool::paper_margins(&borderless_first, None, (612.0, 792.0)), Some(Margins::uniform(0.0)), "no media: the first");
+    // As for a job sent from automation: a paper a few points off its standard size, and one fed
+    // landscape, whose margins are given for it held portrait.
+    let more = [
+        spool::PaperMargins {
+            name: "4 x 6 in".into(),
+            keyword: "w289h431".into(),
+            size: (289.13, 430.87),
+            margins: Margins::new(6.0, 24.0, 6.0, 6.0).unwrap(),
+        },
+        spool::PaperMargins {
+            name: "2.25 x 1.25 in".into(),
+            keyword: "w162h90".into(),
+            size: (162.0, 90.0),
+            margins: Margins::new(4.0, 20.0, 4.0, 6.0).unwrap(),
+        },
+    ];
+    assert_eq!(spool::paper_margins(&more, None, (288.0, 432.0)), Margins::new(6.0, 24.0, 6.0, 6.0));
+    assert_eq!(spool::paper_margins(&more, Some("na_index-4x6_4x6in"), (288.0, 432.0)), Margins::new(6.0, 24.0, 6.0, 6.0), "a standard name");
+    assert_eq!(spool::paper_margins(&more, Some("2.25 x 1.25 in"), (90.0, 162.0)), Margins::new(20.0, 4.0, 20.0, 4.0));
+    assert!(spool::printer_paper_margins_in("Missing", &dir).is_empty());
+    std::fs::remove_dir_all(dir).unwrap();
 }

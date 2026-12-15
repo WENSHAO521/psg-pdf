@@ -183,6 +183,48 @@ pub struct Settings {
     /// page in `pages`, in that page's display space (points, origin at the bottom-left of the
     /// page as shown, y up), sized like a page of its own by a [`Layout::Size`] choice.
     pub area: Option<[f64; 4]>,
+    /// The edges of the paper the printer cannot print on, as its driver reports them. `None`
+    /// when they are not known: Fit, Multiple and Booklet then keep [`crate::MARGIN`] clear on
+    /// every side, and nothing is reported as cut off by them.
+    pub margins: Option<Margins>,
+}
+
+/// The unprintable edges of a sheet, in points from each edge of the paper held portrait (as
+/// drivers report them: PPD `*ImageableArea`, Windows `PageImageableSize`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Margins {
+    pub left: f64,
+    pub bottom: f64,
+    pub right: f64,
+    pub top: f64,
+}
+
+/// The widest unprintable edge [`Margins::new`] takes, in points (2 inches). Drivers report a
+/// fraction of an inch; more is a misread value, not a printer.
+pub const MAX_MARGIN: f64 = 144.0;
+
+impl Margins {
+    /// The same margin on every side.
+    pub const fn uniform(m: f64) -> Margins {
+        Margins { left: m, bottom: m, right: m, top: m }
+    }
+
+    /// Margins from untrusted values: each finite and from 0 to [`MAX_MARGIN`], else `None`.
+    pub fn new(left: f64, bottom: f64, right: f64, top: f64) -> Option<Margins> {
+        let ok = |v: f64| v.is_finite() && (0.0..=MAX_MARGIN).contains(&v);
+        (ok(left) && ok(bottom) && ok(right) && ok(top)).then_some(Margins { left, bottom, right, top })
+    }
+
+    /// The margins of a paper of `paper` points whose printable rectangle is `imageable`
+    /// (`[llx, lly, urx, ury]`, the PPD `*ImageableArea` form), or `None` when that rectangle is
+    /// not inside the paper or leaves a margin past [`MAX_MARGIN`].
+    pub fn from_imageable(paper: (f64, f64), imageable: [f64; 4]) -> Option<Margins> {
+        let [x0, y0, x1, y1] = imageable;
+        if !(x0 < x1 && y0 < y1) {
+            return None;
+        }
+        Margins::new(x0, y0, paper.0 - x1, paper.1 - y1)
+    }
 }
 
 /// How pages are rendered when printing as image.
@@ -228,6 +270,7 @@ impl Default for Settings {
             raster: None,
             crops: Vec::new(),
             area: None,
+            margins: None,
         }
     }
 }

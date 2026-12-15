@@ -51,6 +51,10 @@ pub type DefaultPaperSource = std::sync::Arc<dyn Fn(&str) -> Option<(String, (f6
 /// unless a test stands in.
 pub type PrinterPapersSource = std::sync::Arc<dyn Fn(&str) -> Vec<spool::Paper> + Send + Sync>;
 
+/// Where a printer's unprintable margins per paper come from: the driver (a CUPS PPD's
+/// `*ImageableArea`) unless a test stands in.
+pub type PrinterMarginsSource = std::sync::Arc<dyn Fn(&str) -> Vec<spool::PaperMargins> + Send + Sync>;
+
 /// What takes a print job in place of the system spooler: a test's stand-in, which gets the
 /// print-ready PDF and the job and answers as the spooler would. Called off the GUI thread.
 pub type Spooler = std::sync::Arc<dyn Fn(&[u8], &spool::Job) -> Result<String, String> + Send + Sync>;
@@ -73,7 +77,7 @@ pub fn system_two_sided() -> TwoSidedSource {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-type PaperInfo = (Vec<spool::Paper>, Option<spool::Paper>);
+type PaperInfo = (Vec<spool::Paper>, Option<spool::Paper>, Vec<spool::PaperMargins>);
 #[cfg(not(target_arch = "wasm32"))]
 type PendingPaperInfo = (String, std::sync::mpsc::Receiver<PaperInfo>);
 
@@ -366,9 +370,10 @@ impl PdfCraftApp {
     /// A read already under way for the same printer is left to finish.
     #[cfg(not(target_arch = "wasm32"))]
     fn read_papers_in_background(&mut self, printer: String) {
-        if let Some((papers, default_paper)) = self.print_tasks.papers_cache.get(&printer).cloned() {
+        if let Some((papers, default_paper, margins)) = self.print_tasks.papers_cache.get(&printer).cloned() {
             let d = &mut self.print_draft;
             if d.printer.as_deref() == Some(printer.as_str()) {
+                d.printer_margins = Some((printer.clone(), margins));
                 d.apply_printer_papers(papers);
                 if !d.paper_overridden {
                     d.apply_default_paper(default_paper);
@@ -381,13 +386,14 @@ impl PdfCraftApp {
         }
         let papers_source = self.printer_papers_source.clone();
         let default_source = self.default_paper_source.clone();
+        let margins_source = self.printer_margins_source.clone();
         let (tx, rx) = std::sync::mpsc::channel();
         let wake = WakeOnExit(self.ctx.clone());
         let name = printer.clone();
         let spawned = std::thread::Builder::new().name("printer papers".into()).spawn(move || {
             let _wake = wake;
             let tx = tx;
-            let info = match (&papers_source, &default_source) {
+            let (papers, def) = match (&papers_source, &default_source) {
                 (None, None) => spool::printer_paper_info(&name),
                 (papers_s, def_s) => {
                     let papers = match papers_s {
@@ -401,7 +407,15 @@ impl PdfCraftApp {
                     (papers, def)
                 }
             };
-            let _ = tx.send(info);
+            // The driver's margins for each paper, read with the papers so picking another
+            // paper asks the driver nothing. A test that stands in for the papers gets none
+            // unless it stands in for the margins too.
+            let margins = match (&margins_source, &papers_source, &default_source) {
+                (Some(s), _, _) => s(&name),
+                (None, None, None) => spool::printer_paper_margins(&name),
+                _ => Vec::new(),
+            };
+            let _ = tx.send((papers, def, margins));
         });
         match spawned {
             Ok(_) => self.print_tasks.papers.push((printer, rx)),
@@ -416,15 +430,16 @@ impl PdfCraftApp {
 
     /// The papers and default paper read for `printer` arrived, or the read died.
     #[cfg(not(target_arch = "wasm32"))]
-    fn receive_papers(&mut self, printer: String, papers: Vec<spool::Paper>, default_paper: Option<spool::Paper>) {
-        if !papers.is_empty() || default_paper.is_some() {
-            self.print_tasks.papers_cache.insert(printer.clone(), (papers.clone(), default_paper.clone()));
+    fn receive_papers(&mut self, printer: String, (papers, default_paper, margins): PaperInfo) {
+        if !papers.is_empty() || default_paper.is_some() || !margins.is_empty() {
+            self.print_tasks.papers_cache.insert(printer.clone(), (papers.clone(), default_paper.clone(), margins.clone()));
         }
         let d = &mut self.print_draft;
         if d.papers_loading.as_deref() == Some(printer.as_str()) {
             d.papers_loading = None;
         }
         if d.printer.as_deref() == Some(printer.as_str()) {
+            d.printer_margins = Some((printer.clone(), margins));
             if !papers.is_empty() {
                 d.apply_printer_papers(papers);
             }
@@ -445,18 +460,18 @@ impl PdfCraftApp {
             }
             let mut arrived_papers = Vec::new();
             self.print_tasks.papers.retain(|(printer, rx)| match rx.try_recv() {
-                Ok((papers, def)) => {
-                    arrived_papers.push((printer.clone(), papers, def));
+                Ok(info) => {
+                    arrived_papers.push((printer.clone(), info));
                     false
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => true,
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    arrived_papers.push((printer.clone(), Vec::new(), None));
+                    arrived_papers.push((printer.clone(), (Vec::new(), None, Vec::new())));
                     false
                 }
             });
-            for (printer, papers, def) in arrived_papers {
-                self.receive_papers(printer, papers, def);
+            for (printer, info) in arrived_papers {
+                self.receive_papers(printer, info);
             }
             if let Some(printer) = self.print_draft.read_options_for.take() {
                 self.read_options_in_background(printer);

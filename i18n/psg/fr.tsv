@@ -284,3 +284,5 @@ brand lockup	Pagewise	Pagewise
 	Open, organize and publish your PDFs.	Ouvrez, organisez et publiez vos PDF.
 	Drop a PDF here, or	Déposez un PDF ici, ou
 	Open file…	Ouvrir un fichier…
+	Content on sheet {list} reaches past the edges this printer can print and may be cut off. Fit or Shrink oversized pages keeps it inside.	Le contenu de la feuille {list} dépasse la zone que cette imprimante peut imprimer et risque d’être coupé. « Ajuster » ou « Réduire les pages trop grandes » le garde à l’intérieur.
+	Content on sheets {list} reaches past the edges this printer can print and may be cut off. Fit or Shrink oversized pages keeps it inside.	Le contenu des feuilles {list} dépasse la zone que cette imprimante peut imprimer et risque d’être coupé. « Ajuster » ou « Réduire les pages trop grandes » le garde à l’intérieur.
