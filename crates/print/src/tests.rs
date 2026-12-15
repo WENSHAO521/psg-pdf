@@ -2523,6 +2523,77 @@ fn a_print_job_that_fails_or_dies_says_so_and_finishes() {
 
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
+fn a_print_job_the_driver_never_answers_is_stopped_after_the_limit_and_never_sent() {
+    use crate::jobs::{CancelOutcome, JobState, PrintJobs};
+    const LIMIT: std::time::Duration = std::time::Duration::from_millis(50);
+    let mut jobs = PrintJobs::with_driver_limit(LIMIT);
+    // Waiting on a driver that doesn't answer (a sleeping printer): the clock runs, and the
+    // driver answers only after the limit. Its submission then finds the job cancelled.
+    let (asking, asked) = std::sync::mpsc::channel::<()>();
+    let (ended, end) = std::sync::mpsc::channel::<Result<String, String>>();
+    let (work, answer) = {
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let work: crate::jobs::JobWork = Box::new(move |progress, cancel| {
+            cancel.start_waiting();
+            let _ = asking.send(());
+            let _ = wait.recv();
+            let job = Job { printer: Some("pdfcraft-no-such-printer".into()), ..Job::default() };
+            let result = spool::submit_cancellable(b"%PDF-1.7", &job, progress, cancel).map_err(|e| e.to_string());
+            let _ = ended.send(result.clone());
+            result
+        });
+        (work, go)
+    };
+    let id = jobs.start("Office", "Report", work, || {});
+    asked.recv_timeout(JOB_WAIT).expect("the job asked the driver");
+    std::thread::sleep(LIMIT * 3);
+    let message = "the printer's driver did not answer within 1 minute, so the job was stopped and nothing was sent; check that the printer is on and awake, then print again";
+    let stopped = jobs.status(id).expect("the job is known");
+    assert_eq!((stopped.state, stopped.finished), (JobState::Failed(message.into()), true), "the card and the tools stop waiting");
+    assert_eq!(jobs.first_running(), None);
+    assert_eq!(jobs.cancel(id), CancelOutcome::Cancelled, "it will never be sent");
+    // The driver answers at last: the job is not sent, and the reason stands.
+    let _ = answer.send(());
+    assert_eq!(
+        end.recv_timeout(JOB_WAIT).expect("the work ended"),
+        Err("the print job was cancelled before anything was sent to the printer".to_string())
+    );
+    assert_eq!(jobs.status(id).map(|s| s.state), Some(JobState::Failed(message.into())));
+    let taken: Vec<_> = jobs.take_finished().into_iter().map(|s| s.state.name()).collect();
+    assert_eq!(taken, ["failed"]);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn only_a_job_waiting_on_the_driver_is_stopped_by_the_limit() {
+    use crate::jobs::{JobState, PrintJobs};
+    const LIMIT: std::time::Duration = std::time::Duration::from_millis(50);
+    let mut jobs = PrintJobs::with_driver_limit(LIMIT);
+    // Preparing the print-ready PDF (no driver asked yet) can take long for a large document.
+    let (preparing, prepared) = gated(|_, _| Ok("prepared".into()));
+    // Sheets already with the spooler: the job completes as usual, however slowly.
+    let (sheet, sent) = std::sync::mpsc::channel::<()>();
+    let (go, wait) = std::sync::mpsc::channel::<()>();
+    let sending: crate::jobs::JobWork = Box::new(move |progress, cancel| {
+        cancel.start_waiting();
+        progress(1, 2);
+        let _ = sheet.send(());
+        let _ = wait.recv();
+        Ok("spooled 2 sheet(s)".into())
+    });
+    let first = jobs.start("Office", "A", preparing, || {});
+    let second = jobs.start("Office", "B", sending, || {});
+    sent.recv_timeout(JOB_WAIT).expect("the first sheet went");
+    std::thread::sleep(LIMIT * 3);
+    assert_eq!(jobs.status(first).map(|s| (s.state, s.finished)), Some((JobState::Queued, false)));
+    assert_eq!(jobs.status(second).map(|s| (s.state, s.finished)), Some((JobState::Sending(Some((1, 2))), false)));
+    let _ = (prepared.send(()), go.send(()));
+    assert_eq!(jobs.wait(first, JOB_WAIT).map(|s| s.state), Some(JobState::Submitted("prepared".into())));
+    assert_eq!(jobs.wait(second, JOB_WAIT).map(|s| s.state), Some(JobState::Submitted("spooled 2 sheet(s)".into())));
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
 fn finished_print_jobs_are_kept_up_to_a_limit() {
     use crate::jobs::{FINISHED_KEPT, PrintJobs};
     let mut jobs = PrintJobs::new();

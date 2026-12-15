@@ -741,7 +741,7 @@ pub fn parse_windows_printers(out: &str) -> Vec<Printer> {
 /// printer in power save can hold that query for a long time; a driver call can't be
 /// interrupted, but a job cancelled meanwhile is never sent when the call returns.
 #[derive(Clone, Debug, Default)]
-pub struct Cancel(std::sync::Arc<std::sync::atomic::AtomicU8>);
+pub struct Cancel(std::sync::Arc<std::sync::atomic::AtomicU8>, std::sync::Arc<std::sync::OnceLock<std::time::Instant>>);
 
 const PENDING: u8 = 0;
 const CANCELLED: u8 = 1;
@@ -772,6 +772,19 @@ impl Cancel {
     /// Whether the job has started reaching the spooler: too late to cancel it here.
     pub fn is_sending(&self) -> bool {
         self.0.load(std::sync::atomic::Ordering::Acquire) == SENDING
+    }
+
+    /// Start the job's wait for the spooler and the printer's driver, once: the submission
+    /// functions call this when they begin, and a caller can call it earlier to count from then.
+    pub fn start_waiting(&self) {
+        let _ = self.1.set(std::time::Instant::now());
+    }
+
+    /// When the job began to wait for the spooler and the printer's driver ([`Cancel::start_waiting`]),
+    /// if it has. A driver call can't be interrupted, so a caller that gives up on a job waiting
+    /// too long cancels it: it is then never sent, whenever the driver answers.
+    pub fn waiting_since(&self) -> Option<std::time::Instant> {
+        self.1.get().copied()
     }
 
     /// The last point before anything reaches the spooler: the job is being sent from here on,
@@ -811,6 +824,7 @@ pub fn submit_with_progress(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usiz
 /// PrintTicket provider, on macOS and Linux before `lp` starts. A cancelled job returns an error
 /// and nothing is sent.
 pub fn submit_cancellable(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usize, usize), cancel: &Cancel) -> Result<String, Error> {
+    cancel.start_waiting();
     #[cfg(all(unix, not(target_arch = "wasm32")))]
     {
         let _ = progress;

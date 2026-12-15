@@ -187,6 +187,26 @@ fn a_job_cancels_until_it_starts_reaching_the_spooler() {
 }
 
 #[test]
+fn a_job_says_when_it_began_waiting_for_the_spooler() {
+    // Submitting starts the clock, so a caller can give up on a driver that never answers; a
+    // clock already started keeps its first time.
+    let cancel = Cancel::new();
+    assert_eq!(cancel.waiting_since(), None, "a new job has not begun waiting");
+    assert!(cancel.cancel());
+    let before = std::time::Instant::now();
+    let sent = spool::submit_cancellable(b"%PDF-1.7 cancelled", &Job::default(), &mut |_, _| {}, &cancel);
+    assert!(sent.is_err(), "a cancelled job is never sent");
+    let since = cancel.waiting_since().expect("submitting starts the clock");
+    assert!(since >= before);
+    cancel.start_waiting();
+    assert_eq!(cancel.waiting_since(), Some(since), "the first time stands");
+    // A clone shares the clock.
+    let early = Cancel::new();
+    early.clone().start_waiting();
+    assert!(early.waiting_since().is_some());
+}
+
+#[test]
 fn a_cancelled_job_never_starts_lp() {
     // Cancelled before it was sent (as the UI does while a job waits): `lp` never starts, so
     // nothing reaches the spooler, and the caller learns why. The spooler given can't be started,

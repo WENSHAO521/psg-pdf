@@ -15,6 +15,13 @@ pub type JobId = u64;
 /// How many finished jobs are kept for a later status question; older ones are forgotten.
 pub const FINISHED_KEPT: usize = 32;
 
+/// How long a job may wait for the system's print queue and the printer's driver before it is
+/// stopped. On Windows a networked printer asleep in power save, or a driver that has hung, can
+/// hold the driver's answer for good, and a driver call can't be interrupted: the job is
+/// cancelled instead, so it is never sent whenever the driver answers, and it fails with a
+/// message that says so. The same limit `lp` has on macOS and Linux.
+pub const DRIVER_LIMIT: std::time::Duration = std::time::Duration::from_secs(300);
+
 /// Where a print job stands.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum JobState {
@@ -75,6 +82,17 @@ pub enum CancelOutcome {
 struct Shared {
     sent: Option<(usize, usize)>,
     result: Option<Result<String, String>>,
+    /// Stopped by [`PrintJobs`] for waiting too long on the driver, not cancelled by anyone.
+    timed_out: bool,
+}
+
+/// Why a job that waited `limit` for the driver was stopped.
+fn driver_timeout_message(limit: std::time::Duration) -> String {
+    let minutes = limit.as_secs().div_ceil(60).max(1);
+    let wait = if minutes == 1 { "1 minute".to_string() } else { format!("{minutes} minutes") };
+    format!(
+        "the printer's driver did not answer within {wait}, so the job was stopped and nothing was sent; check that the printer is on and awake, then print again"
+    )
 }
 
 struct Entry {
@@ -86,14 +104,21 @@ struct Entry {
 }
 
 impl Entry {
-    fn status(&self) -> JobStatus {
+    /// The job as it stands, first stopping it if it has waited for the driver past `limit`.
+    fn status(&self, limit: std::time::Duration) -> JobStatus {
         // A worker that panicked while holding the lock has nothing more to say: what it said
         // stands.
-        let shared = self.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut shared = self.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let waited_too_long = self.cancel.waiting_since().is_some_and(|since| since.elapsed() >= limit);
+        // Only a job still waiting: one being sent completes as usual, and `cancel` refuses it.
+        if shared.result.is_none() && shared.sent.is_none() && waited_too_long && self.cancel.cancel() {
+            shared.result = Some(Err(driver_timeout_message(limit)));
+            shared.timed_out = true;
+        }
         let finished = shared.result.is_some();
         let state = match &shared.result {
             Some(Ok(answer)) => JobState::Submitted(answer.clone()),
-            Some(Err(_)) | None if self.cancel.is_cancelled() => JobState::Cancelled,
+            Some(Err(_)) | None if self.cancel.is_cancelled() && !shared.timed_out => JobState::Cancelled,
             Some(Err(error)) => JobState::Failed(error.clone()),
             None if self.cancel.is_sending() || shared.sent.is_some() => JobState::Sending(shared.sent),
             None => JobState::Queued,
@@ -107,10 +132,17 @@ impl Entry {
 pub type JobWork = Box<dyn FnOnce(&mut dyn FnMut(usize, usize), &Cancel) -> Result<String, String> + Send>;
 
 /// Print jobs run on their own threads, oldest first.
-#[derive(Default)]
 pub struct PrintJobs {
     next: JobId,
     jobs: Vec<Entry>,
+    /// [`DRIVER_LIMIT`], or the limit a test sets.
+    driver_limit: std::time::Duration,
+}
+
+impl Default for PrintJobs {
+    fn default() -> Self {
+        Self { next: 0, jobs: Vec::new(), driver_limit: DRIVER_LIMIT }
+    }
 }
 
 /// Records the job's end even if its work panics, so the job never shows as running for good.
@@ -134,6 +166,12 @@ impl Drop for Ending {
 impl PrintJobs {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Jobs that may wait `limit` for the driver instead of [`DRIVER_LIMIT`]. The limit is
+    /// checked whenever a job's status is read, as the progress card and the status tools do.
+    pub fn with_driver_limit(limit: std::time::Duration) -> Self {
+        Self { driver_limit: limit, ..Self::default() }
     }
 
     /// Start a job to `printer` titled `title` on its own thread. `changed` runs after each
@@ -167,24 +205,26 @@ impl PrintJobs {
 
     /// The job's status, if it is known.
     pub fn status(&self, id: JobId) -> Option<JobStatus> {
-        self.jobs.iter().find(|j| j.id == id).map(Entry::status)
+        self.jobs.iter().find(|j| j.id == id).map(|j| j.status(self.driver_limit))
     }
 
     /// Every known job, oldest first.
     pub fn list(&self) -> Vec<JobStatus> {
-        self.jobs.iter().map(Entry::status).collect()
+        self.jobs.iter().map(|j| j.status(self.driver_limit)).collect()
     }
 
     /// The oldest job whose work has not ended.
     pub fn first_running(&self) -> Option<JobStatus> {
-        self.jobs.iter().map(Entry::status).find(|s| !s.finished)
+        self.jobs.iter().map(|j| j.status(self.driver_limit)).find(|s| !s.finished)
     }
 
     /// Stop the job unless it has started reaching the print queue.
     pub fn cancel(&mut self, id: JobId) -> CancelOutcome {
         let Some(job) = self.jobs.iter().find(|j| j.id == id) else { return CancelOutcome::Unknown };
-        let status = job.status();
-        if matches!(status.state, JobState::Cancelled) {
+        let status = job.status(self.driver_limit);
+        // Stopped for waiting too long on the driver: it will never be sent either.
+        let timed_out = job.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner).timed_out;
+        if matches!(status.state, JobState::Cancelled) || timed_out {
             return CancelOutcome::Cancelled;
         }
         // Sheets reported sent are with the print queue, whatever the token says.
@@ -198,8 +238,9 @@ impl PrintJobs {
     /// Status questions about a taken job are no longer answered.
     pub fn take_finished(&mut self) -> Vec<JobStatus> {
         let mut taken = Vec::new();
+        let limit = self.driver_limit;
         self.jobs.retain(|j| {
-            let status = j.status();
+            let status = j.status(limit);
             if status.finished {
                 taken.push(status);
                 false
