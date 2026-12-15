@@ -25,6 +25,10 @@ opens Windows printer preferences and submits jobs with copies, collation, duple
   `with_wait_limit` stops a job still waiting past the limit, whether or not anyone looks: once
   the driver answers it is never sent, and it fails with `wait_limit_message`. A job the user
   cancelled stays cancelled.
+- **Reading a job back (PSG patch):** `request_id` finds the queue's name for a job in `lp`'s
+  answer (in any wording), and `queued_job` reads that job back from CUPS with `lpstat`: waiting,
+  held, printing, finished there (with CUPS's reasons) or no longer listed, each look limited to
+  15 seconds. None of these says that paper came out. Windows can't be read back yet.
 - **macOS paper tray:** a job whose options name no `InputSlot` also sends `AP_D_InputSlot=`,
   the system Print dialog's Paper Feed: Auto Select. Without it CUPS uses the PPD's default
   tray, and a printer whose default tray is empty holds the job while CUPS reports it completed

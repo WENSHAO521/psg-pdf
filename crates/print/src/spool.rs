@@ -2,8 +2,9 @@
 //! stay in PdfCraft; these adapters retain the application's print-error surface.
 
 pub use craft_print::{
-    AUTO_SELECT, Cancel, Duplex, HANDLED_OPTIONS, HAS_PRINTER_PREFERENCES, Job, Printer, PrinterOption, Scaling, apply_queue_defaults, lp_args,
-    lpstat_command, parse_lpoptions, parse_lpstat, parse_lpstat_e, parse_ppd, parse_windows_printers, ppd_text, printers_parsed, wait_limit_message,
+    AUTO_SELECT, Cancel, Duplex, HANDLED_OPTIONS, HAS_PRINTER_PREFERENCES, Job, Printer, PrinterOption, QueueState, QueuedJob, Scaling,
+    apply_queue_defaults, lp_args, lpstat_command, parse_lpoptions, parse_lpstat, parse_lpstat_e, parse_lpstat_jobs, parse_ppd,
+    parse_windows_printers, ppd_text, printers_parsed, request_id, wait_limit_message,
 };
 
 #[cfg(any(windows, test))]
@@ -469,6 +470,13 @@ pub fn submit_cancellable(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usize,
     let job = resolved.as_ref();
     let pdf = spooled_pdf(pdf, crate::font_names::RENAME_FOR_SPOOLER);
     craft_print::submit_cancellable(&pdf, &spooled(job), progress, cancel).map_err(|e| crate::PrintError::Spool(e.to_string()))
+}
+
+/// Read the job the system's print queue named `id` ([`request_id`] of the spooler's answer) back
+/// from that queue: waiting, held, printing, or finished there. CUPS only for now; none of these
+/// says that paper came out of the printer.
+pub fn queued_job(id: &str) -> Result<QueuedJob, crate::PrintError> {
+    craft_print::queued_job(id).map_err(|e| crate::PrintError::Spool(e.to_string()))
 }
 
 /// The PDF as the system spooler takes it: with `rename` (Windows), its embedded TrueType and

@@ -473,13 +473,20 @@ impl Automation {
     pub(crate) fn print_job_status(&mut self, a: &Args) -> Result<Value> {
         #[cfg(not(target_arch = "wasm32"))]
         {
+            let read_back = |status: &pdfcraft_engine::print::jobs::JobStatus| {
+                let mut out = job_json(status);
+                if let Some(queue) = self.queue_json(status) {
+                    out["queue"] = queue;
+                }
+                out
+            };
             match a.opt_int("job")? {
                 Some(id) => {
                     let status = u64::try_from(id).ok().and_then(|id| self.print_jobs.status(id)).ok_or_else(|| bad(format!("no print job {id}")))?;
-                    Ok(job_json(&status))
+                    Ok(read_back(&status))
                 }
                 None => {
-                    let jobs: Vec<Value> = self.print_jobs.list().iter().map(job_json).collect();
+                    let jobs: Vec<Value> = self.print_jobs.list().iter().map(read_back).collect();
                     Ok(json!({ "count": jobs.len(), "jobs": jobs }))
                 }
             }
@@ -550,6 +557,37 @@ impl Drop for BackgroundPrints {
 /// How long a `doc_print` that doesn't run in the background waits for the spooler's answer.
 #[cfg(not(target_arch = "wasm32"))]
 const SYNC_PRINT_WAIT: std::time::Duration = std::time::Duration::from_secs(600);
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Automation {
+    /// A submitted job as the system's print queue tells it now, when the queue named the job
+    /// (CUPS): its state there, message and reasons, or why it couldn't be read.
+    fn queue_json(&self, status: &pdfcraft_engine::print::jobs::JobStatus) -> Option<Value> {
+        use pdfcraft_engine::print::jobs::JobState;
+        let JobState::Submitted(answer) = &status.state else { return None };
+        let printer = Some(status.printer.as_str()).filter(|p| !p.is_empty());
+        let id = spool::request_id(answer, printer).or_else(|| spool::request_id(answer, None))?;
+        let read = match &self.print_queue {
+            Some(queue) => queue(&id),
+            None => spool::queued_job(&id).map_err(|e| e.to_string()),
+        };
+        Some(match read {
+            Ok(job) => {
+                let note = match job.state {
+                    spool::QueueState::Waiting | spool::QueueState::Held | spool::QueueState::Printing => {
+                        "still in the system's print queue; the printer's own queue can cancel it"
+                    }
+                    spool::QueueState::Finished => {
+                        "the print queue has finished with the job; its reasons can say it was cancelled or stopped, and whether paper came out only the printer shows"
+                    }
+                    spool::QueueState::NotListed => "the print queue no longer lists the job (its history may have been cleared)",
+                };
+                json!({ "id": job.id, "state": job.state.name(), "message": job.message, "reasons": job.reasons, "note": note })
+            }
+            Err(error) => json!({ "id": id, "error": error }),
+        })
+    }
+}
 
 /// A print job as the tools report it. `submitted` is the print queue's acceptance, never a
 /// printed page.
