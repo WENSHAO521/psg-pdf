@@ -1134,6 +1134,44 @@ mod tests {
         assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("the print job stopped unexpectedly"));
     }
 
+    /// A printer's driver that never answers (a networked printer asleep, a hung driver) doesn't
+    /// hold the progress card for good: past the limit the job is stopped, nothing is sent, and
+    /// the notice says what happened and what to check.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_print_job_the_driver_never_answers_ends_with_a_notice_after_the_limit() {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        app.print_tasks.jobs = print::jobs::PrintJobs::with_driver_limit(std::time::Duration::from_millis(50));
+        let (asking, asked) = std::sync::mpsc::channel::<()>();
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let work: print::jobs::JobWork = Box::new(move |_, cancel| {
+            cancel.start_waiting();
+            let _ = asking.send(());
+            let _ = wait.recv();
+            if cancel.is_cancelled() { Err("the print job was cancelled before anything was sent to the printer".into()) } else { Ok(String::new()) }
+        });
+        let id = app.print_tasks.jobs.start("Office", "a.pdf", work, || {});
+        asked.recv_timeout(STEP).unwrap();
+        app.poll_print();
+        assert!(app.print_card_shown());
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        app.poll_print();
+        assert!(app.progress_notice.is_none() && app.print_tasks.jobs.list().is_empty(), "the card goes");
+        assert_eq!(
+            app.toast.as_ref().map(|t| t.0.as_str()),
+            Some(
+                "the printer's driver did not answer within 1 minute, so the job was stopped and nothing was sent; check that the printer is on and awake, then print again"
+            )
+        );
+        // The driver answers at last: nothing more is reported.
+        app.toast = None;
+        go.send(()).unwrap();
+        let _ = app.print_tasks.jobs.wait(id, STEP);
+        app.poll_print();
+        assert!(app.toast.is_none());
+    }
+
     /// Cancel on a print job's progress card stops a job that hasn't reached the spooler: the
     /// job is cancelled, the card says so and offers Cancel no more, and the job's end reads as
     /// the cancellation the user asked for, not as a failure. Once sheets are on their way the

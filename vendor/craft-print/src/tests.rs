@@ -187,6 +187,64 @@ fn a_job_cancels_until_it_starts_reaching_the_spooler() {
 }
 
 #[test]
+fn a_job_says_when_it_began_waiting_for_the_spooler() {
+    // Submitting starts the clock, so a caller can give up on a driver that never answers; a
+    // clock already started keeps its first time.
+    let cancel = Cancel::new();
+    assert_eq!(cancel.waiting_since(), None, "a new job has not begun waiting");
+    assert!(cancel.cancel());
+    let before = std::time::Instant::now();
+    let sent = spool::submit_cancellable(b"%PDF-1.7 cancelled", &Job::default(), &mut |_, _| {}, &cancel);
+    assert!(sent.is_err(), "a cancelled job is never sent");
+    let since = cancel.waiting_since().expect("submitting starts the clock");
+    assert!(since >= before);
+    cancel.start_waiting();
+    assert_eq!(cancel.waiting_since(), Some(since), "the first time stands");
+    // A clone shares the clock.
+    let early = Cancel::new();
+    early.clone().start_waiting();
+    assert!(early.waiting_since().is_some());
+}
+
+#[test]
+fn a_job_past_its_wait_limit_is_never_sent_and_a_cancelled_one_stays_cancelled() {
+    let limit = std::time::Duration::ZERO;
+    let message = Err(Error::Spool(wait_limit_message(limit)));
+    // Past the limit when the driver answers, though no one looked: refused, never sent.
+    let late = Cancel::with_wait_limit(limit);
+    late.start_waiting();
+    assert_eq!(late.start_sending(), message);
+    assert!(late.is_timed_out() && !late.is_cancelled() && !late.is_sending());
+    assert!(late.cancel(), "it will never be sent");
+    assert!(late.is_timed_out(), "and the reason stays");
+    // Looked at past the limit: stopped at once.
+    let looked = Cancel::with_wait_limit(limit);
+    looked.start_waiting();
+    assert!(looked.expire());
+    assert_eq!(looked.start_sending(), message);
+    // Cancelled by the user first: stays cancelled.
+    let cancelled = Cancel::with_wait_limit(limit);
+    cancelled.start_waiting();
+    assert!(cancelled.cancel());
+    assert!(!cancelled.expire());
+    assert_eq!(cancelled.start_sending(), Err(Error::Spool(CANCELLED_MESSAGE.into())));
+    // Already sending, or never started waiting, or no limit: left alone.
+    let sending = Cancel::with_wait_limit(limit);
+    assert_eq!(sending.start_sending(), Ok(()));
+    sending.start_waiting();
+    assert!(!sending.expire());
+    assert_eq!(sending.start_sending(), Ok(()), "the next copy of the same job");
+    assert!(!Cancel::with_wait_limit(limit).expire(), "not waiting yet");
+    let unlimited = Cancel::new();
+    unlimited.start_waiting();
+    assert!(!unlimited.expire());
+    assert_eq!(
+        wait_limit_message(std::time::Duration::from_secs(300)).split(';').next(),
+        Some("the printer's driver did not answer within 5 minutes, so the job was stopped and nothing was sent")
+    );
+}
+
+#[test]
 fn a_cancelled_job_never_starts_lp() {
     // Cancelled before it was sent (as the UI does while a job waits): `lp` never starts, so
     // nothing reaches the spooler, and the caller learns why. The spooler given can't be started,

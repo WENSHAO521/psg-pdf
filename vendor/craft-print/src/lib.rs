@@ -741,16 +741,34 @@ pub fn parse_windows_printers(out: &str) -> Vec<Printer> {
 /// printer in power save can hold that query for a long time; a driver call can't be
 /// interrupted, but a job cancelled meanwhile is never sent when the call returns.
 #[derive(Clone, Debug, Default)]
-pub struct Cancel(std::sync::Arc<std::sync::atomic::AtomicU8>);
+pub struct Cancel(std::sync::Arc<std::sync::atomic::AtomicU8>, std::sync::Arc<std::sync::OnceLock<std::time::Instant>>, Option<std::time::Duration>);
 
 const PENDING: u8 = 0;
 const CANCELLED: u8 = 1;
 const SENDING: u8 = 2;
+const TIMED_OUT: u8 = 3;
 const CANCELLED_MESSAGE: &str = "the print job was cancelled before anything was sent to the printer";
+
+/// Why a job that waited `limit` for the spooler and the printer's driver was stopped.
+pub fn wait_limit_message(limit: std::time::Duration) -> String {
+    let minutes = limit.as_secs().div_ceil(60).max(1);
+    let wait = if minutes == 1 { "1 minute".to_string() } else { format!("{minutes} minutes") };
+    format!(
+        "the printer's driver did not answer within {wait}, so the job was stopped and nothing was sent; check that the printer is on and awake, then print again"
+    )
+}
 
 impl Cancel {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// A token whose job may wait `limit` for the spooler and the printer's driver
+    /// ([`Cancel::start_waiting`]). A job still waiting then is stopped, whether or not anyone
+    /// looks ([`Cancel::expire`]): once the driver answers it is never sent, and its submission
+    /// fails with [`wait_limit_message`].
+    pub fn with_wait_limit(limit: std::time::Duration) -> Self {
+        Self(Default::default(), Default::default(), Some(limit))
     }
 
     /// Cancels the job unless it has started reaching the spooler. `true`: it will never be sent
@@ -760,7 +778,7 @@ impl Cancel {
         use std::sync::atomic::Ordering::{AcqRel, Acquire};
         match self.0.compare_exchange(PENDING, CANCELLED, AcqRel, Acquire) {
             Ok(_) => true,
-            Err(state) => state == CANCELLED,
+            Err(state) => state == CANCELLED || state == TIMED_OUT,
         }
     }
 
@@ -774,12 +792,50 @@ impl Cancel {
         self.0.load(std::sync::atomic::Ordering::Acquire) == SENDING
     }
 
+    /// Whether the job was stopped for waiting past its limit ([`Cancel::with_wait_limit`]): it
+    /// is never sent. A job someone cancelled first stays cancelled.
+    pub fn is_timed_out(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Acquire) == TIMED_OUT
+    }
+
+    /// Start the job's wait for the spooler and the printer's driver, once: the submission
+    /// functions call this when they begin, and a caller can call it earlier to count from then
+    /// (before its own driver questions, or a lock that another job's driver call holds). Not in
+    /// a browser, which has neither a spooler nor a clock to count with.
+    pub fn start_waiting(&self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = self.1.set(std::time::Instant::now());
+    }
+
+    /// When the job began to wait for the spooler and the printer's driver ([`Cancel::start_waiting`]),
+    /// if it has. A driver call can't be interrupted, so a caller that gives up on a job waiting
+    /// too long cancels it: it is then never sent, whenever the driver answers.
+    pub fn waiting_since(&self) -> Option<std::time::Instant> {
+        self.1.get().copied()
+    }
+
+    /// Stop the job if it is still waiting past its limit; `true` when it is stopped for that,
+    /// now or before. A job cancelled, or already being sent, is left as it is.
+    pub fn expire(&self) -> bool {
+        use std::sync::atomic::Ordering::{AcqRel, Acquire};
+        let waited_too_long = match (self.2, self.waiting_since()) {
+            (Some(limit), Some(since)) => since.elapsed() >= limit,
+            _ => false,
+        };
+        if waited_too_long {
+            let _ = self.0.compare_exchange(PENDING, TIMED_OUT, AcqRel, Acquire);
+        }
+        self.is_timed_out()
+    }
+
     /// The last point before anything reaches the spooler: the job is being sent from here on,
-    /// unless it was cancelled.
+    /// unless it was cancelled or has waited past its limit.
     pub(crate) fn start_sending(&self) -> Result<(), Error> {
         use std::sync::atomic::Ordering::{AcqRel, Acquire};
+        self.expire();
         match self.0.compare_exchange(PENDING, SENDING, AcqRel, Acquire) {
             Ok(_) | Err(SENDING) => Ok(()),
+            Err(TIMED_OUT) => Err(Error::Spool(wait_limit_message(self.2.unwrap_or_default()))),
             Err(_) => Err(Error::Spool(CANCELLED_MESSAGE.into())),
         }
     }
@@ -811,6 +867,7 @@ pub fn submit_with_progress(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usiz
 /// PrintTicket provider, on macOS and Linux before `lp` starts. A cancelled job returns an error
 /// and nothing is sent.
 pub fn submit_cancellable(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usize, usize), cancel: &Cancel) -> Result<String, Error> {
+    cancel.start_waiting();
     #[cfg(all(unix, not(target_arch = "wasm32")))]
     {
         let _ = progress;

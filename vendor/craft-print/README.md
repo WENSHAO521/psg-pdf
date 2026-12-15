@@ -20,7 +20,11 @@ opens Windows printer preferences and submits jobs with copies, collation, duple
   again: a scheduler that has stopped answering no longer holds the caller for good.
 - **Job state (PSG patch):** a `Cancel` token also says whether its job was cancelled
   (`is_cancelled`) or has started reaching the spooler (`is_sending`), so a caller can tell a
-  job still waiting from one on its way without a second record of its own.
+  job still waiting from one on its way without a second record of its own. It also says when
+  the job began waiting for the spooler and the printer's driver (`waiting_since`). A token made
+  `with_wait_limit` stops a job still waiting past the limit, whether or not anyone looks: once
+  the driver answers it is never sent, and it fails with `wait_limit_message`. A job the user
+  cancelled stays cancelled.
 - **macOS paper tray:** a job whose options name no `InputSlot` also sends `AP_D_InputSlot=`,
   the system Print dialog's Paper Feed: Auto Select. Without it CUPS uses the PPD's default
   tray, and a printer whose default tray is empty holds the job while CUPS reports it completed

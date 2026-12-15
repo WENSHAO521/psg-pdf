@@ -901,7 +901,7 @@ pub fn tools() -> Vec<ToolDef> {
         t(
             "print_job_status",
             "Print job status",
-            "Where doc_print's print jobs stand, by job id (from doc_print's print_job) or all jobs of this session: state queued (being prepared, or waiting on the printer's driver; print_job_cancel stops it), sending (reaching the system's print queue; sent and sheets on Windows), submitted (the print queue accepted it, with the spooler's answer; this is not proof that it printed), failed (with error) or cancelled (nothing was sent); finished once the state no longer changes. The last 32 finished jobs are kept.",
+            "Where doc_print's print jobs stand, by job id (from doc_print's print_job) or all jobs of this session: state queued (being prepared, or waiting on the printer's driver; print_job_cancel stops it, and a driver that hasn't answered in 5 minutes fails the job without sending it), sending (reaching the system's print queue; sent and sheets on Windows), submitted (the print queue accepted it, with the spooler's answer; this is not proof that it printed), failed (with error) or cancelled (nothing was sent); finished once the state no longer changes. The last 32 finished jobs are kept.",
         )
         .ro()
         .with(schema(json!({ "job": { "type": "integer", "minimum": 1 } }), &[])),
