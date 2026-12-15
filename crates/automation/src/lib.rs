@@ -115,7 +115,16 @@ pub struct Automation {
     /// What `doc_print` sends jobs to: the system spooler unless a host or test stands in.
     #[cfg(not(target_arch = "wasm32"))]
     print_spooler: Option<PrintSpooler>,
+    /// Where `print_job_status` reads submitted jobs back from: the system's print queue unless a
+    /// host or test stands in.
+    #[cfg(not(target_arch = "wasm32"))]
+    print_queue: Option<PrintQueue>,
 }
+
+/// Stands in for the system's print queue (`with_print_queue`): given the queue's name for a job,
+/// says where it stands there.
+#[cfg(not(target_arch = "wasm32"))]
+pub type PrintQueue = Arc<dyn Fn(&str) -> std::result::Result<pdfcraft_engine::print::spool::QueuedJob, String> + Send + Sync>;
 
 /// Stands in for the system spooler (`with_print_spooler`): takes the spooled PDF and job, is
 /// told sheets as they go, and must not send a job whose token was cancelled. Returns the
@@ -156,6 +165,8 @@ impl Automation {
             print_jobs: printing::BackgroundPrints::default(),
             #[cfg(not(target_arch = "wasm32"))]
             print_spooler: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            print_queue: None,
         }
     }
 
@@ -163,6 +174,13 @@ impl Automation {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn with_print_spooler(mut self, spooler: PrintSpooler) -> Self {
         self.print_spooler = Some(spooler);
+        self
+    }
+
+    /// Read `doc_print`'s submitted jobs back from `queue` instead of the system's print queue.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn with_print_queue(mut self, queue: PrintQueue) -> Self {
+        self.print_queue = Some(queue);
         self
     }
 

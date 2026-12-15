@@ -6521,6 +6521,57 @@ fn a_print_job_being_sent_completes_and_reports_submitted_not_printed() {
     assert_eq!(ok(&mut a, "print_job_status", json!({}))["count"].as_u64(), Some(2));
 }
 
+/// Round 03-d: a submitted job is read back from the system's print queue by the name the
+/// queue gave it, each time its status is asked: printing, then finished there with the queue's
+/// reason. A queue that can't be read says so beside the job's own state.
+#[test]
+fn a_submitted_print_job_is_read_back_from_the_system_queue() {
+    use pdfcraft_engine::print::spool::{QueueState, QueuedJob};
+    let dir = workdir("print-job-queue");
+    let (spooler, go, _sent) = gated_spooler(0);
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let record = std::sync::Arc::clone(&asked);
+    let queue: pdfcraft_automation::PrintQueue = std::sync::Arc::new(move |id: &str| {
+        let mut asked = record.lock().unwrap();
+        asked.push(id.to_string());
+        match asked.len() {
+            1 => {
+                Ok(QueuedJob { id: id.into(), state: QueueState::Printing, message: "printing page 1".into(), reasons: vec!["job-printing".into()] })
+            }
+            2 => Ok(QueuedJob { id: id.into(), state: QueueState::Finished, message: String::new(), reasons: vec!["job-canceled-by-user".into()] }),
+            _ => Err("the print queue could not be read: timed out".into()),
+        }
+    });
+    let mut a = auto(&dir).with_print_spooler(spooler).with_print_queue(queue);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let job = ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office", "background": true }))["print_job"]["id"].as_u64().unwrap();
+    let queued = ok(&mut a, "print_job_status", json!({ "job": job }));
+    assert!(queued.get("queue").is_none(), "nothing to read back before the queue has the job: {queued}");
+    go.send(()).unwrap();
+    let done = finished_job(&mut a, job);
+    assert_eq!(done["state"].as_str(), Some("submitted"));
+    let printing = &done["queue"];
+    assert_eq!(
+        (printing["id"].as_str(), printing["state"].as_str(), printing["message"].as_str()),
+        (Some("Office-7"), Some("printing"), Some("printing page 1")),
+        "{done}"
+    );
+    let later = ok(&mut a, "print_job_status", json!({ "job": job }));
+    assert_eq!(
+        (later["queue"]["state"].as_str(), later["queue"]["reasons"][0].as_str()),
+        (Some("finished"), Some("job-canceled-by-user")),
+        "{later}"
+    );
+    assert!(later["queue"]["note"].as_str().is_some_and(|n| n.contains("only the printer shows")), "finished is not printed: {later}");
+    let unread = &ok(&mut a, "print_job_status", json!({}))["jobs"][0];
+    assert_eq!(
+        (unread["state"].as_str(), unread["queue"]["error"].as_str()),
+        (Some("submitted"), Some("the print queue could not be read: timed out")),
+        "{unread}"
+    );
+    assert_eq!(*asked.lock().unwrap(), ["Office-7", "Office-7", "Office-7"]);
+}
+
 #[test]
 fn printing_through_tools() {
     let dir = workdir("print");

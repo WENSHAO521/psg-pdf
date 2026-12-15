@@ -525,6 +525,12 @@ const OUTPUT_CAP: u64 = 4 << 20;
 /// connected. The exit status is not checked, as `Command::output` leaves it to the caller.
 #[cfg(all(unix, not(target_arch = "wasm32")))]
 fn output_within(command: &mut std::process::Command, limit: std::time::Duration) -> std::io::Result<Vec<u8>> {
+    run_within(command, limit).map(|(_, out)| out)
+}
+
+/// [`output_within`], with whether the command exited successfully.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+fn run_within(command: &mut std::process::Command, limit: std::time::Duration) -> std::io::Result<(bool, Vec<u8>)> {
     use std::io::Read as _;
     use std::process::Stdio;
     let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
@@ -557,11 +563,11 @@ fn output_within(command: &mut std::process::Command, limit: std::time::Duration
     let deadline = std::time::Instant::now() + limit;
     loop {
         match child.try_wait() {
-            Ok(Some(_)) => {
+            Ok(Some(status)) => {
                 // A moment's grace, so output written just before an exit at the deadline counts.
                 let left = deadline.saturating_duration_since(std::time::Instant::now()).max(std::time::Duration::from_millis(100));
                 return match rx.recv_timeout(left) {
-                    Ok(read) => read,
+                    Ok(read) => read.map(|out| (status.success(), out)),
                     Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Err(timed_out()),
                     Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Err(std::io::Error::other("the command's output was lost")),
                 };
@@ -579,6 +585,169 @@ fn output_within(command: &mut std::process::Command, limit: std::time::Duration
     }
 }
 
+/// Where a job stands in the system's print queue (CUPS), as the queue tells it. Read back after
+/// the queue accepted the job: none of these says that paper came out of the printer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum QueueState {
+    /// Waiting its turn in the queue (a paused or busy printer keeps it here).
+    Waiting,
+    /// Held in the queue until someone releases it (a hold time, authentication, an operator).
+    Held,
+    /// Being sent to the printer now.
+    Printing,
+    /// The queue has finished with it: sent to the printer, or cancelled or stopped there.
+    /// [`QueuedJob::reasons`] can say which; CUPS does not always.
+    Finished,
+    /// The queue no longer lists it: its history was cleared, or the job was never there.
+    NotListed,
+}
+
+impl QueueState {
+    /// The state's name for tools and logs.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Waiting => "waiting",
+            Self::Held => "held",
+            Self::Printing => "printing",
+            Self::Finished => "finished",
+            Self::NotListed => "not_listed",
+        }
+    }
+}
+
+/// A job as the system's print queue reports it ([`queued_job`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QueuedJob {
+    /// The queue's own name for the job, such as `Office-42`.
+    pub id: String,
+    pub state: QueueState,
+    /// The queue's latest message about the job (`printing page 1`), often empty.
+    pub message: String,
+    /// The queue's reasons for the job's state, as IPP keywords (`job-printing`,
+    /// `job-canceled-by-user`, `job-hold-until-specified`).
+    pub reasons: Vec<String>,
+}
+
+/// The longest message kept from the queue, in characters.
+const MAX_QUEUE_MESSAGE: usize = 256;
+/// The most reasons kept for one job.
+const MAX_QUEUE_REASONS: usize = 16;
+
+/// The job's name in the queue from the answer `lp` gave when it took the job: `Office-42` from
+/// `request id is Office-42 (1 file(s))`. `printer` is the queue the job went to, when the job
+/// named one; the answer's wording may be translated, so the name is found by its form
+/// (`<queue>-<number>`), not by the words around it.
+pub fn request_id(answer: &str, printer: Option<&str>) -> Option<String> {
+    let digits = |rest: &str| rest.bytes().take_while(u8::is_ascii_digit).count();
+    match printer {
+        // The queue's own name, then `-` and the job's number, wherever the words put it.
+        Some(queue) if !queue.is_empty() => {
+            let prefix = format!("{queue}-");
+            answer.match_indices(&prefix).find_map(|(at, _)| {
+                let before = answer.get(..at).and_then(|b| b.chars().next_back());
+                let rest = answer.get(at + prefix.len()..)?;
+                let n = digits(rest);
+                let after = rest.get(n..).and_then(|a| a.chars().next());
+                let bounded = |c: Option<char>| c.is_none_or(|c| !(c.is_alphanumeric() || "-_.@".contains(c)));
+                (n > 0 && bounded(before) && bounded(after)).then(|| format!("{prefix}{}", rest.get(..n).unwrap_or_default()))
+            })
+        }
+        // No queue named: the first word of that form, in ASCII queue-name characters.
+        _ => answer
+            .split(|c: char| !(c.is_ascii_alphanumeric() || "-_.@".contains(c)))
+            .find(|w| w.rsplit_once('-').is_some_and(|(queue, number)| !queue.is_empty() && !number.is_empty() && digits(number) == number.len()))
+            .map(str::to_string),
+    }
+}
+
+/// Parse `lpstat -l -o` output: each job's name, latest message and reasons (its `Status:` and
+/// `Alerts:` lines), in the order listed.
+pub fn parse_lpstat_jobs(out: &str) -> Vec<(String, String, Vec<String>)> {
+    let mut jobs: Vec<(String, String, Vec<String>)> = Vec::new();
+    for line in out.lines() {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        if !line.starts_with(char::is_whitespace) {
+            if let Some(id) = line.split_whitespace().next() {
+                jobs.push((id.to_string(), String::new(), Vec::new()));
+            }
+            continue;
+        }
+        let Some(job) = jobs.last_mut() else { continue };
+        let detail = line.trim_start();
+        if let Some(message) = detail.strip_prefix("Status:") {
+            job.1 = message.trim().chars().take(MAX_QUEUE_MESSAGE).collect();
+        } else if let Some(reasons) = detail.strip_prefix("Alerts:") {
+            job.2 = reasons.split_whitespace().filter(|r| *r != "none").take(MAX_QUEUE_REASONS).map(str::to_string).collect();
+        }
+    }
+    jobs
+}
+
+/// The job's state from the listing it was found in (`finished`: the completed jobs) and its
+/// reasons.
+fn queue_state(finished: bool, reasons: &[String]) -> QueueState {
+    if finished {
+        QueueState::Finished
+    } else if reasons.iter().any(|r| r == "job-printing") {
+        QueueState::Printing
+    } else if reasons.iter().any(|r| r.contains("hold") || r.contains("held")) {
+        QueueState::Held
+    } else {
+        QueueState::Waiting
+    }
+}
+
+/// How long each look at the queue may take: it reads the scheduler's own records.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+const QUEUED_JOB_LIMIT: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// Read the job named `id` ([`request_id`]) back from the system's print queue: whether it is
+/// still waiting, held or printing there, or the queue has finished with it. On CUPS this asks
+/// `lpstat` for the queue's jobs not yet completed, then its completed ones; each look may take
+/// [`QUEUED_JOB_LIMIT`]. Windows' queue can't be read back yet.
+pub fn queued_job(id: &str) -> Result<QueuedJob, Error> {
+    #[cfg(all(unix, not(target_arch = "wasm32")))]
+    {
+        let queue = id.rsplit_once('-').map_or(id, |(queue, _)| queue);
+        queued_job_via(
+            id,
+            &mut lpstat_with(&["-W", "not-completed", "-l", "-o", queue]),
+            &mut lpstat_with(&["-W", "completed", "-l", "-o", queue]),
+            QUEUED_JOB_LIMIT,
+        )
+    }
+    #[cfg(not(all(unix, not(target_arch = "wasm32"))))]
+    {
+        let _ = id;
+        Err(Error::Spool("the print queue can't be read back on this platform yet".into()))
+    }
+}
+
+/// [`queued_job`] with the two `lpstat` commands and their limit supplied, so tests can stand in
+/// for them.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+fn queued_job_via(
+    id: &str,
+    not_completed: &mut std::process::Command,
+    completed: &mut std::process::Command,
+    limit: std::time::Duration,
+) -> Result<QueuedJob, Error> {
+    let unread = |e: std::io::Error| Error::Spool(format!("the print queue could not be read: {e}"));
+    for (finished, command) in [(false, not_completed), (true, completed)] {
+        let (answered, out) = run_within(command, limit).map_err(unread)?;
+        let jobs = parse_lpstat_jobs(&String::from_utf8_lossy(&out));
+        if let Some((_, message, reasons)) = jobs.into_iter().find(|(job, _, _)| job == id) {
+            return Ok(QueuedJob { id: id.to_string(), state: queue_state(finished, &reasons), message, reasons });
+        }
+        // A listing that failed (an unknown queue, a scheduler that isn't running) says nothing
+        // about the job: it is not read as an empty queue.
+        if !answered {
+            return Err(Error::Spool("the print queue could not be read: lpstat reported an error".into()));
+        }
+    }
+    Ok(QueuedJob { id: id.to_string(), state: QueueState::NotListed, message: String::new(), reasons: Vec::new() })
+}
+
 #[cfg(all(test, unix, not(target_arch = "wasm32")))]
 mod lpstat_limits {
     use super::*;
@@ -589,6 +758,74 @@ mod lpstat_limits {
         let mut c = Command::new("sh");
         c.args(["-c", script]);
         c
+    }
+
+    /// `lpstat -W … -l -o Office` as CUPS 2.4 prints it, taken from a real scheduler: a job
+    /// printing, one held, one waiting; and the completed ones.
+    const NOT_COMPLETED: &str = "Office-5                root              1024   Tue Dec 15 20:50:01 2026\n\tStatus: printing page 1\n\tAlerts: job-printing\n\tqueued for Office\nOffice-3                root              1024   Tue Dec 15 20:49:40 2026\n\tAlerts: job-hold-until-specified\n\tqueued for Office\nOffice-7                root              1024   Tue Dec 15 20:52:00 2026\n\tAlerts: none\n\tqueued for Office\n";
+    const COMPLETED: &str = "Office-6                root              1024   Tue Dec 15 20:50:29 2026\n\tStatus: \n\tAlerts: job-canceled-by-user\n\tqueued for Office\nOffice-1                root              1024   Tue Dec 15 20:49:40 2026\n\tStatus: \n\tAlerts: processing-to-stop-point\n\tqueued for Office\n";
+
+    fn printed(text: &str) -> Command {
+        let mut c = sh("printf '%s' \"$LISTING\"");
+        c.env("LISTING", text);
+        c
+    }
+
+    #[test]
+    fn a_job_is_read_back_from_the_queue_by_its_name() {
+        let read = |id: &str| queued_job_via(id, &mut printed(NOT_COMPLETED), &mut printed(COMPLETED), Duration::from_secs(10));
+        let printing = read("Office-5").unwrap();
+        assert_eq!(
+            (printing.state, printing.message.as_str(), printing.reasons.clone()),
+            (QueueState::Printing, "printing page 1", vec!["job-printing".to_string()])
+        );
+        assert_eq!(read("Office-3").map(|j| j.state), Ok(QueueState::Held));
+        let waiting = read("Office-7").unwrap();
+        assert_eq!((waiting.state, waiting.reasons.len()), (QueueState::Waiting, 0), "\"none\" is no reason");
+        // Completed: finished, with CUPS's reason when it gives one; never "printed".
+        let cancelled = read("Office-6").unwrap();
+        assert_eq!((cancelled.state, cancelled.reasons.clone()), (QueueState::Finished, vec!["job-canceled-by-user".to_string()]));
+        assert_eq!(read("Office-1").map(|j| j.state), Ok(QueueState::Finished));
+        assert_eq!(read("Office-99").map(|j| j.state), Ok(QueueState::NotListed), "history cleared");
+        // A name that only starts like another job's is not that job.
+        assert_eq!(read("Office-").map(|j| j.state), Ok(QueueState::NotListed));
+    }
+
+    #[test]
+    fn a_listing_that_fails_is_an_error_not_an_empty_queue() {
+        // As CUPS answers for a queue it doesn't know: an error on stderr, exit status 1, no listing.
+        let failing = || sh("echo 'lpstat: Invalid destination name in list \"Office\".' >&2; exit 1");
+        let read = queued_job_via("Office-5", &mut failing(), &mut printed(COMPLETED), Duration::from_secs(10));
+        assert!(read.is_err_and(|e| e.to_string().contains("the print queue could not be read")));
+        // The completed listing failing too, after the job wasn't among those still in the queue.
+        let read = queued_job_via("Office-6", &mut printed(NOT_COMPLETED), &mut failing(), Duration::from_secs(10));
+        assert!(read.is_err_and(|e| e.to_string().contains("the print queue could not be read")));
+        // A job found in a listing is still read, and a job in neither listing is not listed.
+        let found = queued_job_via("Office-6", &mut printed(NOT_COMPLETED), &mut printed(COMPLETED), Duration::from_secs(10));
+        assert_eq!(found.map(|j| j.state), Ok(QueueState::Finished));
+    }
+
+    #[test]
+    fn a_queue_that_never_answers_is_an_error_in_time() {
+        let started = Instant::now();
+        let read = queued_job_via("Office-5", &mut sh("sleep 30"), &mut printed(COMPLETED), Duration::from_millis(300));
+        assert!(read.is_err_and(|e| e.to_string().contains("the print queue could not be read")));
+        assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
+    }
+
+    #[test]
+    fn the_job_name_comes_from_lps_answer_in_any_wording() {
+        assert_eq!(request_id("request id is Office-42 (1 file(s))", Some("Office")), Some("Office-42".into()));
+        assert_eq!(request_id("request id is Office-42 (1 file(s))", None), Some("Office-42".into()));
+        assert_eq!(request_id("要求 ID 為 Front_Desk.2F-7（1 個檔案）", Some("Front_Desk.2F")), Some("Front_Desk.2F-7".into()), "translated");
+        assert_eq!(request_id("request id is Lobby-42 (1 file(s))", Some("Office")), None, "another queue's job is not this one");
+        assert_eq!(request_id("spooled 3 sheet(s)", None), None, "Windows names no job");
+        assert_eq!(request_id("", None), None);
+        // Messages and reasons are capped, CRLF is dropped, lines before any job are ignored.
+        let long = format!("\tStatus: stray\nA-1 x\r\n\tStatus: {}\r\n\tAlerts: {}\r\n", "m".repeat(1000), "r ".repeat(100));
+        let jobs = parse_lpstat_jobs(&long);
+        assert_eq!(jobs.len(), 1);
+        assert_eq!((jobs[0].1.chars().count(), jobs[0].2.len()), (MAX_QUEUE_MESSAGE, MAX_QUEUE_REASONS));
     }
 
     /// storytold/pdfcraft#6761: a scheduler that never answers gives an empty list in time.
