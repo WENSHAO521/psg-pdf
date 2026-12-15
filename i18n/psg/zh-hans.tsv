@@ -428,3 +428,6 @@ brand lockup	Pagewise	Pagewise 页衡
 	Open file…	打开文件…
 	Content on sheet {list} reaches past the edges this printer can print and may be cut off. Fit or Shrink oversized pages keeps it inside.	第 {list} 张纸上的内容超出了这台打印机能打印的范围，可能会被裁掉。选择“适合”或“缩小过大的页面”可将其保持在范围内。
 	Content on sheets {list} reaches past the edges this printer can print and may be cut off. Fit or Shrink oversized pages keeps it inside.	第 {list} 张纸上的内容超出了这台打印机能打印的范围，可能会被裁掉。选择“适合”或“缩小过大的页面”可将其保持在范围内。
+	Print to {printer} cancelled. Nothing was sent.	已取消打印到{printer}，未发送任何内容。
+	Cancelling the print to {printer}…	正在取消打印到{printer}…
+	The job is already on its way to {printer}. Cancel it from the printer's queue.	该作业已在发送到{printer}的途中。请在打印机的队列中取消它。

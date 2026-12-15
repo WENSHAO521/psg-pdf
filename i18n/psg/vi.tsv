@@ -367,3 +367,6 @@ brand lockup	Pagewise	Pagewise
 	Open file…	Mở tệp…
 	Content on sheet {list} reaches past the edges this printer can print and may be cut off. Fit or Shrink oversized pages keeps it inside.	Nội dung trên tờ {list} vượt quá vùng mà máy in này có thể in và có thể bị cắt mất. Chọn “Vừa khớp” hoặc “Thu nhỏ các trang quá khổ” để giữ nội dung bên trong.
 	Content on sheets {list} reaches past the edges this printer can print and may be cut off. Fit or Shrink oversized pages keeps it inside.	Nội dung trên các tờ {list} vượt quá vùng mà máy in này có thể in và có thể bị cắt mất. Chọn “Vừa khớp” hoặc “Thu nhỏ các trang quá khổ” để giữ nội dung bên trong.
+	Print to {printer} cancelled. Nothing was sent.	Đã hủy in tới {printer}. Không có gì được gửi.
+	Cancelling the print to {printer}…	Đang hủy in tới {printer}…
+	The job is already on its way to {printer}. Cancel it from the printer's queue.	Lệnh in đã đang được gửi tới {printer}. Hãy hủy nó trong hàng đợi của máy in.
