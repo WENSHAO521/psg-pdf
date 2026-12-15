@@ -1177,8 +1177,79 @@ fn every_paper_reaches_the_spooler_by_a_name_of_its_size() {
             ("US #10 Envelope (4.125 x 9.5 in)", "Env10"),
             ("Folio (8.5 x 13 in)", "na_foolscap_8.5x13in"),
             ("F4 (210 x 330 mm)", "om_folio_210x330mm"),
+            ("A7", "iso_a7_74x105mm"),
+            ("A8", "iso_a8_52x74mm"),
+            ("A9", "iso_a9_37x52mm"),
+            ("A10", "iso_a10_26x37mm"),
+            ("ISO B0 (1000 x 1414 mm)", "iso_b0_1000x1414mm"),
+            ("ISO B1 (707 x 1000 mm)", "iso_b1_707x1000mm"),
+            ("ISO B2 (500 x 707 mm)", "iso_b2_500x707mm"),
+            ("ISO B3 (353 x 500 mm)", "iso_b3_353x500mm"),
+            ("ISO B4 (250 x 353 mm)", "iso_b4_250x353mm"),
+            ("ISO B5 (176 x 250 mm)", "iso_b5_176x250mm"),
+            ("ISO B6 (125 x 176 mm)", "iso_b6_125x176mm"),
+            ("ISO B7 (88 x 125 mm)", "iso_b7_88x125mm"),
+            ("ISO B8 (62 x 88 mm)", "iso_b8_62x88mm"),
+            ("ISO B9 (44 x 62 mm)", "iso_b9_44x62mm"),
+            ("ISO B10 (31 x 44 mm)", "iso_b10_31x44mm"),
+            ("JIS B4 (257 x 364 mm)", "jis_b4_257x364mm"),
+            ("JIS B5 (182 x 257 mm)", "jis_b5_182x257mm"),
+            ("JIS B6 (128 x 182 mm)", "jis_b6_128x182mm"),
+            ("C4 Envelope (229 x 324 mm)", "iso_c4_229x324mm"),
+            ("C5 Envelope (162 x 229 mm)", "iso_c5_162x229mm"),
+            ("C6 Envelope (114 x 162 mm)", "iso_c6_114x162mm"),
+            ("DL Envelope (110 x 220 mm)", "iso_dl_110x220mm"),
+            ("Postcard (Hagaki, 100 x 148 mm)", "jpn_hagaki_100x148mm"),
+            ("Photo 10 x 15 cm", "om_small-photo_100x150mm"),
+            ("Photo L (3.5 x 5 in)", "oe_photo-l_3.5x5in"),
+            ("Photo 8 x 10 in", "na_govt-letter_8x10in"),
         ]
     );
+}
+
+/// The rest of ISO 216 A, the ISO B series, JIS B4 to B6, the C and DL envelopes, the Japanese
+/// postcard and three photo sizes are offered. ISO B5 and JIS B5 are different sheets and stay
+/// apart: each matches only its own size and is fed by the PWG name of that size.
+#[test]
+fn iso_and_jis_b_envelope_and_photo_sizes_are_offered_and_kept_apart() {
+    let mm = |w: f64, h: f64| (w * 72.0 / 25.4, h * 72.0 / 25.4);
+    for (name, want) in [
+        ("A7", mm(74.0, 105.0)),
+        ("A10", mm(26.0, 37.0)),
+        ("ISO B0 (1000 x 1414 mm)", mm(1000.0, 1414.0)),
+        ("ISO B5 (176 x 250 mm)", mm(176.0, 250.0)),
+        ("ISO B10 (31 x 44 mm)", mm(31.0, 44.0)),
+        ("JIS B4 (257 x 364 mm)", mm(257.0, 364.0)),
+        ("JIS B5 (182 x 257 mm)", mm(182.0, 257.0)),
+        ("C5 Envelope (162 x 229 mm)", mm(162.0, 229.0)),
+        ("DL Envelope (110 x 220 mm)", mm(110.0, 220.0)),
+        ("Postcard (Hagaki, 100 x 148 mm)", mm(100.0, 148.0)),
+        ("Photo 10 x 15 cm", mm(100.0, 150.0)),
+        ("Photo L (3.5 x 5 in)", (252.0, 360.0)),
+        ("Photo 8 x 10 in", (576.0, 720.0)),
+    ] {
+        let index = PAPERS.iter().position(|(n, _)| *n == name).unwrap_or_else(|| panic!("{name} is offered"));
+        let size = PAPERS[index].1;
+        assert!((size.0 - want.0).abs() < 0.01 && (size.1 - want.1).abs() < 0.01, "{name}: {size:?} is not {want:?}");
+        // A page of this size, either way round, is recognised as this sheet and no other.
+        assert_eq!(matching_paper(size), Some(index), "{name}");
+        assert_eq!(matching_paper((size.1, size.0)), Some(index), "{name} turned");
+    }
+    let iso_b5 = PAPERS.iter().position(|(n, _)| n.starts_with("ISO B5 ")).unwrap();
+    let jis_b5 = PAPERS.iter().position(|(n, _)| n.starts_with("JIS B5 ")).unwrap();
+    assert_ne!(iso_b5, jis_b5);
+    assert_eq!((cups_media(iso_b5), cups_media(jis_b5)), (Some("iso_b5_176x250mm"), Some("jis_b5_182x257mm")));
+    assert_eq!(paper_media(None, PAPERS[jis_b5].1), "jis_b5_182x257mm");
+    assert_eq!(paper_media(None, PAPERS[iso_b5].1), "iso_b5_176x250mm");
+    // No two offered sheets are close enough for one to be taken for the other.
+    for (i, (a, sa)) in PAPERS.iter().enumerate() {
+        for (b, sb) in &PAPERS[i + 1..] {
+            let (sa, sb) = ((sa.0.min(sa.1), sa.0.max(sa.1)), (sb.0.min(sb.1), sb.0.max(sb.1)));
+            assert!((sa.0 - sb.0).abs() > 0.5 || (sa.1 - sb.1).abs() > 0.5, "{a} and {b} are the same sheet");
+        }
+    }
+    // The label keeps its place, so a saved index and LABEL_PAPER still point at it.
+    assert_eq!(PAPERS[LABEL_PAPER].0, "4 x 6 in label (101.6 x 152.4 mm)");
 }
 
 #[test]
