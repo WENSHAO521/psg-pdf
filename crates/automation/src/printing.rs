@@ -77,7 +77,8 @@ fn resolve_paper(name: Option<&str>, printer: Option<&str>) -> Result<((f64, f64
         if let Some(printer_name) = printer {
             let driver_papers = spool::printer_papers(printer_name);
             if let Some((name, size)) = driver_papers.iter().find(|(n, _)| n.eq_ignore_ascii_case(p)) {
-                return Ok((*size, Some(print::paper_media(Some(name), *size))));
+                let media = spool::printer_paper_keyword(printer_name, name).unwrap_or_else(|| print::paper_media(Some(name), *size));
+                return Ok((*size, Some(media)));
             }
         }
         // 3. Match custom dimensions ("<w>x<h>").
@@ -98,7 +99,8 @@ fn resolve_paper(name: Option<&str>, printer: Option<&str>) -> Result<((f64, f64
     if let Some(printer_name) = printer
         && let Some((name, size)) = spool::printer_default_paper(printer_name)
     {
-        return Ok((size, Some(print::paper_media(Some(&name), size))));
+        let media = spool::printer_paper_keyword(printer_name, &name).unwrap_or_else(|| print::paper_media(Some(&name), size));
+        return Ok((size, Some(media)));
     }
 
     let (name, size) = PAPERS[0];

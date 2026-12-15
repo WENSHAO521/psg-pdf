@@ -1061,14 +1061,49 @@ mod cups_options {
         let dir = folder();
         std::fs::write(dir.join("Label.ppd"), super::LABEL_PPD).unwrap();
         for destination in ["Label", "Label/draft"] {
-            let (papers, default) = spool::cups_paper_info_in(destination, &dir);
+            let (papers, default) = spool::cups_paper_info_in(destination, &dir, None);
             let names: Vec<&str> = papers.iter().map(|(name, _)| name.as_str()).collect();
             assert_eq!(names, ["US Letter", "4 x 6 in", "Envelope #10", "Wide", "Key"], "{destination}");
             assert_eq!(default, Some(("4 x 6 in".to_string(), (288.0, 432.0))), "{destination}");
         }
         for destination in ["Missing", "../Label", "Label/a/b", "Label\\draft", "", ".", "-Label"] {
-            assert_eq!(spool::cups_paper_info_in(destination, &dir), (Vec::new(), None), "{destination:?}");
+            assert_eq!(spool::cups_paper_info_in(destination, &dir, None), (Vec::new(), None), "{destination:?}");
         }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Codex review on #95: the paper a queue or instance is set to wins over the PPD's own
+    /// default, papers layout cannot use are not offered, and a paper the driver lists twice
+    /// at one size keeps its own keyword.
+    #[test]
+    fn printer_papers_follow_the_destination_and_keep_the_drivers_keyword() {
+        let dir = folder();
+        std::fs::write(dir.join("Label.ppd"), super::LABEL_PPD).unwrap();
+        let (_, default) = spool::cups_paper_info_in("Label/office", &dir, Some("Letter"));
+        assert_eq!(default, Some(("US Letter".to_string(), (612.0, 792.0))), "the instance's own paper");
+        let (_, default) = spool::cups_paper_info_in("Label", &dir, Some("NotInThePpd"));
+        assert_eq!(default, Some(("4 x 6 in".to_string(), (288.0, 432.0))), "an unknown choice falls back to *DefaultPageSize");
+
+        let small = "*PPD-Adobe: \"4.3\"\n*DefaultPageSize: w36h90\n\
+*PageSize w36h90/0.5 x 1.25 in: \"\"\n*PageSize Letter/US Letter: \"\"\n*PageSize Letter.Fullbleed/US Letter Borderless: \"\"\n\
+*PaperDimension w36h90: \"36 90\"\n*PaperDimension Letter: \"612 792\"\n*PaperDimension Letter.Fullbleed: \"612 792\"\n";
+        std::fs::write(dir.join("Tiny.ppd"), small).unwrap();
+        let (papers, default) = spool::cups_paper_info_in("Tiny", &dir, None);
+        let names: Vec<&str> = papers.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(names, ["US Letter", "US Letter Borderless"], "a side under one inch is not offered");
+        assert_eq!(default, None, "nor chosen as the default, which layout would refuse");
+        for (name, size) in &papers {
+            let settings = crate::Settings { pages: vec![0], paper: *size, ..Default::default() };
+            assert!(crate::layout(&[(612.0, 792.0)], &settings).is_ok(), "{name}");
+        }
+
+        assert_eq!(spool::printer_paper_keyword_in("Tiny", "US Letter Borderless", &dir).as_deref(), Some("Letter.Fullbleed"));
+        assert_eq!(spool::printer_paper_keyword_in("Tiny/draft", "US Letter", &dir).as_deref(), Some("Letter"));
+        assert_eq!(spool::printer_paper_keyword_in("Tiny", "A4", &dir), None);
+        // The job keeps that keyword: it is the PPD's own, so it is not rebuilt from the size.
+        let job = spool::Job { printer: Some("Tiny".into()), options: vec![("media".into(), "Letter.Fullbleed".into())], ..Default::default() };
+        let papers = spool::parse_ppd_papers(small);
+        assert_eq!(spool::with_ppd_media(&job, |_| papers).options, [("media".to_string(), "Letter.Fullbleed".to_string())]);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

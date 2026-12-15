@@ -538,7 +538,9 @@ pub fn printer_papers(printer: &str) -> Vec<Paper> {
 fn cups_paper_info(printer: &str) -> (Vec<Paper>, Option<Paper>) {
     #[cfg(all(unix, not(target_arch = "wasm32")))]
     {
-        cups_paper_info_in(printer, std::path::Path::new("/etc/cups/ppd"))
+        // The destination's own paper choice (`lpoptions -p queue/instance`), when it has one.
+        let chosen = printer_options(printer).into_iter().find(|o| o.key == "PageSize").map(|o| o.default);
+        cups_paper_info_in(printer, std::path::Path::new("/etc/cups/ppd"), chosen.as_deref())
     }
     #[cfg(not(all(unix, not(target_arch = "wasm32"))))]
     {
@@ -547,12 +549,39 @@ fn cups_paper_info(printer: &str) -> (Vec<Paper>, Option<Paper>) {
     }
 }
 
-/// [`cups_paper_info`] with the PPD directory supplied, so tests need no system queue.
+/// [`cups_paper_info`] with the PPD directory and the destination's `PageSize` choice supplied,
+/// so tests need no system queue. Papers with a side under one inch are left out, since layout
+/// refuses them; the destination's choice is the default when the PPD offers it, else the PPD's
+/// `*DefaultPageSize`.
 #[cfg(all(unix, not(target_arch = "wasm32")))]
-pub(crate) fn cups_paper_info_in(printer: &str, ppd_dir: &std::path::Path) -> (Vec<Paper>, Option<Paper>) {
-    let papers = ppd_papers_in(printer, ppd_dir);
-    let default = papers.iter().find(|p| p.default).map(|p| (p.label.clone(), p.size));
+pub(crate) fn cups_paper_info_in(printer: &str, ppd_dir: &std::path::Path, chosen: Option<&str>) -> (Vec<Paper>, Option<Paper>) {
+    let min = crate::sheets::MIN_PAPER_SIDE;
+    let papers: Vec<PpdPaper> = ppd_papers_in(printer, ppd_dir).into_iter().filter(|p| p.size.0 >= min && p.size.1 >= min).collect();
+    let default =
+        chosen.and_then(|key| papers.iter().find(|p| p.key == key)).or_else(|| papers.iter().find(|p| p.default)).map(|p| (p.label.clone(), p.size));
     (papers.into_iter().map(|p| (p.label, p.size)).collect(), default)
+}
+
+/// The driver's own keyword for one of [`printer_papers`]' names, so a job asks for exactly that
+/// paper: a PPD can list two papers of one size (`Letter` and `Letter.Fullbleed`), which a name
+/// rebuilt from the size could not tell apart. `None` where the driver picks paper by size
+/// (Windows), on the web, and for a name the driver does not list.
+pub fn printer_paper_keyword(printer: &str, name: &str) -> Option<String> {
+    #[cfg(all(unix, not(target_arch = "wasm32")))]
+    {
+        printer_paper_keyword_in(printer, name, std::path::Path::new("/etc/cups/ppd"))
+    }
+    #[cfg(not(all(unix, not(target_arch = "wasm32"))))]
+    {
+        let _ = (printer, name);
+        None
+    }
+}
+
+/// [`printer_paper_keyword`] with the PPD directory supplied.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+pub(crate) fn printer_paper_keyword_in(printer: &str, name: &str, ppd_dir: &std::path::Path) -> Option<String> {
+    ppd_papers_in(printer, ppd_dir).into_iter().find(|p| p.label == name).map(|p| p.key)
 }
 
 /// A paper of a PPD: one `*PaperDimension` entry.

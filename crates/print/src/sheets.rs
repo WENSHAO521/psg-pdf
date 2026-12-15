@@ -241,6 +241,9 @@ fn layout_size(sizes: &[(f64, f64)], pages: &[usize], settings: &Settings, mode:
     Ok(sheets)
 }
 
+/// The smallest paper side [`layout`] lays out on, in points (one inch).
+pub(crate) const MIN_PAPER_SIDE: f64 = 72.0;
+
 /// Lay out the sheets for `settings` given each source page's display size.
 pub fn layout(sizes: &[(f64, f64)], settings: &Settings) -> Result<Vec<Sheet>, PrintError> {
     let pages: Vec<usize> = settings.pages.iter().copied().filter(|p| *p < sizes.len()).collect();
@@ -248,7 +251,7 @@ pub fn layout(sizes: &[(f64, f64)], settings: &Settings) -> Result<Vec<Sheet>, P
         return Err(PrintError::NoPages);
     }
     let paper = settings.paper;
-    if !(paper.0 >= 72.0 && paper.1 >= 72.0 && paper.0.is_finite() && paper.1.is_finite()) {
+    if !(paper.0 >= MIN_PAPER_SIDE && paper.1 >= MIN_PAPER_SIDE && paper.0.is_finite() && paper.1.is_finite()) {
         return Err(PrintError::Invalid("invalid paper size".into()));
     }
     let area = selected_area(sizes, &pages, settings)?;
