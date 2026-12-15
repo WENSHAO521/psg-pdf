@@ -1,0 +1,442 @@
+//! Every registered command, chosen from a menu, the palette, a toolbar or a shortcut, in the states
+//! a user can be in when they choose it: it must never stop with an internal error, neither when it
+//! runs nor in the frames that draw what it opened, nor when that is closed again.
+//!
+//! The guards in `execute` and `frame_guard` keep a panic from ending the app, but the user still
+//! sees "That didn't work: an internal error stopped it" and loses the dialog they were in. This
+//! sweep finds those paths, so each one is fixed at its cause.
+
+use std::cell::RefCell;
+use std::sync::Once;
+
+use egui::Key;
+use egui_kittest::Harness;
+use pdfcraft_engine::commands::COMMANDS;
+use pdfcraft_ui_egui::PdfCraftApp;
+
+use crate::support::fixtures::pdf_pages;
+
+thread_local! {
+    /// Panics raised on this test's thread, caught or not, with where they happened.
+    static PANICS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+fn record_panics() {
+    static HOOK: Once = Once::new();
+    HOOK.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            let at = info.location().map(|l| format!("{}:{}", l.file(), l.line())).unwrap_or_default();
+            let what = info
+                .payload()
+                .downcast_ref::<&str>()
+                .map(|s| (*s).to_string())
+                .or_else(|| info.payload().downcast_ref::<String>().cloned())
+                .unwrap_or_default();
+            PANICS.with(|p| p.borrow_mut().push(format!("{what} at {at}")));
+            previous(info);
+        }));
+    });
+}
+
+fn take_panics() -> Vec<String> {
+    PANICS.with(|p| std::mem::take(&mut *p.borrow_mut()))
+}
+
+/// What is open when the command is chosen.
+#[derive(Clone, Copy, Debug)]
+enum State {
+    /// Home, nothing open.
+    NoDocument,
+    /// One three-page document with an edit to undo.
+    OneDocument,
+    /// Two documents, the second active.
+    TwoDocuments,
+}
+
+fn harness(state: State) -> Harness<'static, PdfCraftApp> {
+    let dir = std::env::temp_dir().join(format!("pdfcraft-click-sweep-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = dir.join("out.pdf").to_string_lossy().into_owned();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        match state {
+            State::NoDocument => {}
+            State::OneDocument => {
+                app.open_bytes("doc.pdf", None, pdf_pages(3)).unwrap();
+                app.apply_edit(pdfcraft_engine::Edit::RotatePages { pages: vec![0], degrees: 90 });
+            }
+            State::TwoDocuments => {
+                app.open_bytes("a.pdf", None, pdf_pages(2)).unwrap();
+                app.open_bytes("b.pdf", None, pdf_pages(3)).unwrap();
+            }
+        }
+        // A command that asks for a file gets a cancelled picker; one that saves writes here.
+        app.pick_override = Some(Vec::new());
+        app.save_override = Some(out.clone());
+        app
+    });
+    h.run_steps(3);
+    h
+}
+
+/// Commands this sweep leaves out, each with why.
+const SKIP: &[(&str, &str)] = &[
+    // Reads the system clipboard, which a headless test has none of.
+    ("create.clipboard", "system clipboard"),
+];
+
+/// The toast the user sees, if it reports an internal error.
+fn internal_error(h: &Harness<'static, PdfCraftApp>) -> Option<String> {
+    h.state().toast.as_ref().map(|t| t.0.clone()).filter(|t| t.contains("internal error"))
+}
+
+/// Run `id` in `state`, draw what it opened, then close it with Escape: what went wrong, if anything.
+fn sweep_one(id: &str, state: State) -> Option<String> {
+    let mut h = harness(state);
+    take_panics();
+    h.state_mut().execute(id);
+    let mut seen = internal_error(&h);
+    for _ in 0..4 {
+        if seen.is_some() {
+            break;
+        }
+        h.step();
+        seen = internal_error(&h);
+    }
+    if seen.is_none() {
+        h.key_press(Key::Escape);
+        h.run_steps(2);
+        seen = internal_error(&h);
+    }
+    let panics = take_panics();
+    match (seen, panics.is_empty()) {
+        (None, true) => None,
+        (toast, _) => Some(format!("{id} in {state:?}: {} | panics: {}", toast.unwrap_or_default(), panics.join(" ; "))),
+    }
+}
+
+#[test]
+fn no_command_stops_with_an_internal_error_in_any_state() {
+    record_panics();
+    let mut failures = Vec::new();
+    for spec in COMMANDS {
+        if SKIP.iter().any(|(id, _)| *id == spec.id) {
+            continue;
+        }
+        for state in [State::NoDocument, State::OneDocument, State::TwoDocuments] {
+            if let Some(f) = sweep_one(spec.id, state) {
+                failures.push(f);
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{} command runs stopped with an internal error:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// A command that opens a dialog, then the document closes under it (Close file from the menu bar,
+/// which stays reachable): the dialog must not act on, or draw from, a tab that is gone.
+#[test]
+fn closing_the_document_under_an_open_dialog_is_not_an_internal_error() {
+    record_panics();
+    let mut failures = Vec::new();
+    for spec in COMMANDS {
+        if SKIP.iter().any(|(id, _)| *id == spec.id) || spec.id.starts_with("file.close") {
+            continue;
+        }
+        let mut h = harness(State::TwoDocuments);
+        take_panics();
+        h.state_mut().execute(spec.id);
+        h.run_steps(2);
+        if h.state().dialog.is_none() {
+            continue;
+        }
+        // Close the tab the dialog was opened for, as a background close (a file deleted on disk,
+        // a script) would, then keep drawing.
+        h.state_mut().execute("file.close");
+        h.run_steps(3);
+        let seen = internal_error(&h);
+        let panics = take_panics();
+        if seen.is_some() || !panics.is_empty() {
+            failures.push(format!("{}: {} | panics: {}", spec.id, seen.unwrap_or_default(), panics.join(" ; ")));
+        }
+    }
+    assert!(failures.is_empty(), "{} dialogs failed after their document closed:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// Roles a person clicks.
+fn clickable(role: egui::accesskit::Role) -> bool {
+    use egui::accesskit::Role;
+    matches!(role, Role::Button | Role::CheckBox | Role::RadioButton | Role::ComboBox | Role::Link | Role::MenuItem | Role::Tab | Role::Switch)
+}
+
+/// Controls this sweep doesn't press, by the start of their label: they hand the job to the
+/// world outside the test (a printer, the network, an installer), which a sweep must not do.
+const NOT_PRESSED: &[&str] = &["Print", "Send to printer", "Check for updates", "Download", "Install", "Restart", "Quit", "Exit"];
+
+/// The controls a person can press in the window as `setup` leaves it: role, label, and which of
+/// the controls with that role and label it is.
+fn controls(h: &Harness<'static, PdfCraftApp>) -> Vec<(egui::accesskit::Role, String, usize)> {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let mut seen: Vec<(egui::accesskit::Role, String, usize)> = Vec::new();
+    for node in h.query_all_by(|n| clickable(n.role()) && !n.is_disabled()) {
+        let ak = node.accesskit_node();
+        let (role, label) = (ak.role(), ak.label().unwrap_or_default());
+        if label.is_empty() || NOT_PRESSED.iter().any(|p| label.starts_with(p)) {
+            continue;
+        }
+        let nth = seen.iter().filter(|(r, l, _)| *r == role && *l == label).count();
+        seen.push((role, label, nth));
+    }
+    seen
+}
+
+/// Press each control `setup` leaves showing, each in a fresh window, and draw what follows.
+fn press_every_control(name: &str, setup: &dyn Fn() -> Option<Harness<'static, PdfCraftApp>>) -> Vec<String> {
+    press_new_controls(name, &[], setup)
+}
+
+/// [`press_every_control`], leaving out the controls in `already`: those a test pressed in the
+/// window `setup` started from.
+fn press_new_controls(
+    name: &str,
+    already: &[(egui::accesskit::Role, String, usize)],
+    setup: &dyn Fn() -> Option<Harness<'static, PdfCraftApp>>,
+) -> Vec<String> {
+    use egui_kittest::kittest::Queryable;
+    let Some(h) = setup() else { return Vec::new() };
+    let mut targets = controls(&h);
+    targets.retain(|t| !already.contains(t));
+    drop(h);
+    let mut failures = Vec::new();
+    for (role, label, nth) in targets {
+        let Some(mut h) = setup() else { continue };
+        take_panics();
+        let Some(node) = h.query_all_by(|n| n.role() == role && n.label().as_deref() == Some(label.as_str()) && !n.is_disabled()).nth(nth) else {
+            continue;
+        };
+        node.click();
+        let mut seen = None;
+        for _ in 0..4 {
+            h.step();
+            seen = internal_error(&h);
+            if seen.is_some() {
+                break;
+            }
+        }
+        if seen.is_none() {
+            h.key_press(Key::Escape);
+            h.run_steps(2);
+            seen = internal_error(&h);
+        }
+        let panics = take_panics();
+        if seen.is_some() || !panics.is_empty() {
+            failures.push(format!("{name}: {role:?} {label:?} #{nth}: {} | panics: {}", seen.unwrap_or_default(), panics.join(" ; ")));
+        }
+    }
+    failures
+}
+
+/// The workspaces of the mode bar, by their labels.
+const WORKSPACES: &[&str] = &["Read", "All tools", "Edit", "Organize", "Convert", "E-Sign", "Protect", "Publish"];
+
+#[test]
+fn no_control_in_home_or_a_workspace_stops_with_an_internal_error() {
+    use egui_kittest::kittest::Queryable;
+    record_panics();
+    let mut failures = press_every_control("Home", &|| Some(harness(State::NoDocument)));
+    for workspace in WORKSPACES {
+        failures.extend(press_every_control(workspace, &|| {
+            let mut h = harness(State::OneDocument);
+            let pill = h.query_all_by(|n| n.role() == egui::accesskit::Role::Button && n.label().as_deref() == Some(*workspace)).next()?;
+            pill.click();
+            h.run_steps(3);
+            Some(h)
+        }));
+    }
+    assert!(failures.is_empty(), "{} presses stopped with an internal error:\n{}", failures.len(), failures.join("\n"));
+}
+
+#[test]
+fn no_control_in_any_dialog_stops_with_an_internal_error() {
+    record_panics();
+    let mut failures = Vec::new();
+    for spec in COMMANDS {
+        if SKIP.iter().any(|(id, _)| *id == spec.id) {
+            continue;
+        }
+        let setup = || {
+            let mut h = harness(State::OneDocument);
+            h.state_mut().execute(spec.id);
+            h.run_steps(3);
+            h.state().dialog.is_some().then_some(h)
+        };
+        failures.extend(press_every_control(spec.id, &setup));
+    }
+    assert!(failures.is_empty(), "{} presses in dialogs stopped with an internal error:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// A document and a picture on disk, for the commands that ask for files.
+fn files_to_pick() -> (String, String) {
+    let dir = std::env::temp_dir().join(format!("pdfcraft-click-sweep-in-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let pdf = dir.join("picked.pdf");
+    std::fs::write(&pdf, pdf_pages(2)).unwrap();
+    let png = dir.join("picked.png");
+    image::RgbImage::from_pixel(40, 30, image::Rgb([200, 60, 40])).save(&png).unwrap();
+    (pdf.to_string_lossy().into_owned(), png.to_string_lossy().into_owned())
+}
+
+/// The commands that ask for files (or a folder) through a picker.
+const PICKERS: &[&str] = &[
+    "file.open",
+    "file.pin_folder",
+    "page.combine",
+    "page.insert",
+    "page.replace",
+    "file.save_as",
+    "create.file",
+    "create.images",
+    "create.multiple",
+    "create.multiple_separate",
+    "a11y.report",
+    "ocr.recognize_batch",
+    "form.merge_data",
+    "export.docx",
+    "export.pptx",
+    "export.html",
+    "export.rtf",
+    "measure.export",
+];
+
+/// The commands that ask for files, given a real document and a real picture rather than a
+/// cancelled picker: what they open must draw, and every control in it must work.
+#[test]
+fn commands_given_files_and_their_dialogs_do_not_stop_with_an_internal_error() {
+    record_panics();
+    for id in PICKERS {
+        assert!(COMMANDS.iter().any(|s| s.id == *id), "{id} is still a command");
+    }
+    let (pdf, png) = files_to_pick();
+    let mut failures = Vec::new();
+    for spec in COMMANDS.iter().filter(|s| PICKERS.contains(&s.id)) {
+        for (kind, file) in [("pdf", &pdf), ("png", &png)] {
+            for state in [State::NoDocument, State::OneDocument] {
+                let name = format!("{} given a {kind} in {state:?}", spec.id);
+                let setup = || {
+                    let mut h = harness(state);
+                    h.state_mut().pick_override = Some(vec![file.clone()]);
+                    let before = h.state().views.len();
+                    take_panics();
+                    h.state_mut().execute(spec.id);
+                    h.run_steps(4);
+                    // Only the commands that took the file, opened something or asked something.
+                    let used = h.state().dialog.is_some() || h.state().views.len() != before;
+                    used.then_some(h)
+                };
+                // The command itself, then each control in what it opened.
+                if let Some(h) = setup() {
+                    let panics = take_panics();
+                    if let Some(toast) = internal_error(&h).or_else(|| (!panics.is_empty()).then(|| panics.join(" ; "))) {
+                        failures.push(format!("{name}: {toast}"));
+                        continue;
+                    }
+                    if h.state().dialog.is_some() {
+                        drop(h);
+                        failures.extend(press_every_control(&name, &setup));
+                    }
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{} file commands stopped with an internal error:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// Each tool of All tools opens its panel; every control in that panel must work too.
+#[test]
+fn no_control_in_any_tool_panel_stops_with_an_internal_error() {
+    use egui_kittest::kittest::Queryable;
+    record_panics();
+    let all_tools = || {
+        let mut h = harness(State::OneDocument);
+        let pill = h.query_all_by(|n| n.role() == egui::accesskit::Role::Button && n.label().as_deref() == Some("All tools")).next()?;
+        pill.click();
+        h.run_steps(3);
+        Some(h)
+    };
+    let Some(h) = all_tools() else { panic!("the mode bar has All tools") };
+    let base = controls(&h);
+    drop(h);
+    let mut failures = Vec::new();
+    for (role, label, nth) in base.clone() {
+        let open_tool = || {
+            let mut h = all_tools()?;
+            let node = h.query_all_by(|n| n.role() == role && n.label().as_deref() == Some(label.as_str()) && !n.is_disabled()).nth(nth)?;
+            node.click();
+            h.run_steps(3);
+            Some(h)
+        };
+        failures.extend(press_new_controls(&format!("All tools > {label}"), &base, &open_tool));
+    }
+    assert!(failures.is_empty(), "{} presses in tool panels stopped with an internal error:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// A document whose security allows printing alone: no permissions password is entered, so
+/// nothing in it may change.
+fn print_only() -> Vec<u8> {
+    let mut doc = pdfcraft_cos::Document::open(std::sync::Arc::new(pdf_pages(3))).unwrap();
+    doc.set_encryption(&pdfcraft_cos::NewEncryption {
+        algorithm: pdfcraft_cos::Algorithm::Aes256,
+        user_password: "",
+        owner_password: "owner",
+        permissions: 0b0100,
+        encrypt_metadata: true,
+        seed: [5; 32],
+    })
+    .unwrap();
+    pdfcraft_cos::write_full(&doc, &Default::default()).unwrap()
+}
+
+/// Menus, shortcuts, the palette and toolbars all go through one gate, so a command the
+/// document's security forbids must not change it by any of them, nor by the dialog it opens and
+/// its default button (Enter).
+#[test]
+fn no_command_changes_a_document_whose_security_forbids_it() {
+    record_panics();
+    let bytes = print_only();
+    let mut failures = Vec::new();
+    for spec in COMMANDS {
+        if SKIP.iter().any(|(id, _)| *id == spec.id) {
+            continue;
+        }
+        let bytes = bytes.clone();
+        let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
+            let mut app = PdfCraftApp::new();
+            app.set_option("language", "en").unwrap();
+            app.open_bytes("restricted.pdf", None, bytes.clone()).unwrap();
+            app.pick_override = Some(Vec::new());
+            app
+        });
+        h.run_steps(3);
+        let id = h.state().views[0].id;
+        // Unsaved changes, not the edit generation: viewing choices such as Hide all comments
+        // redraw the pages through it without changing the file.
+        let generation = |h: &Harness<'static, PdfCraftApp>| h.state().session.get(id).map(|d| d.dirty);
+        let before = generation(&h);
+        take_panics();
+        h.state_mut().execute(spec.id);
+        h.run_steps(3);
+        h.key_press(Key::Enter);
+        h.run_steps(3);
+        let after = generation(&h);
+        let error = internal_error(&h);
+        let panics = take_panics();
+        if after != before && after.is_some() {
+            failures.push(format!("{}: changed the document ({before:?} -> {after:?})", spec.id));
+        }
+        if error.is_some() || !panics.is_empty() {
+            failures.push(format!("{}: {} | panics: {}", spec.id, error.unwrap_or_default(), panics.join(" ; ")));
+        }
+    }
+    assert!(failures.is_empty(), "{} commands got past the document's security:\n{}", failures.len(), failures.join("\n"));
+}
