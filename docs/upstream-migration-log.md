@@ -64,6 +64,7 @@ with the UI and CI phases.
 |---|---|---|---|
 | #7031 `72c607fc4` | Ken Mantle | An RGB colour in an isolated DeviceCMYK group blends in CMYK, as its ink | in beta (#24) |
 | #6853 `d749fd806` | Ken Mantle | App-managed print colour: printed pictures converted into a printer's RGB or grey ICC profile; `print_color_profiles` | ported: #74 (adds `craft-cms`, two CC0 profiles recorded as bundled assets and mapped to `licenses/CC0-1.0.txt`) |
+| #2672 `e317ccae4`, as revised on upstream main `e56494bf` | MaxFairwinds; later upstream revisions | CUPS: the printer's own papers and default paper read from the queue's PPD; a job on one of them, or on a standard size the PPD lists, names the PPD's media keyword; a non-finite or non-positive page size is refused when laying out | in review (Round 03-a; PSG keeps its `PSG-PDF` job-owner fallback) |
 
 ## Fixes listed on 2026-11-20 (after upstream `efd26556`)
 

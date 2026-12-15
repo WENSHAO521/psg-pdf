@@ -252,7 +252,11 @@ fn selected_area(sizes: &[(f64, f64)], pages: &[usize], settings: &Settings) -> 
 fn layout_size(sizes: &[(f64, f64)], pages: &[usize], settings: &Settings, mode: SizeMode, area: Option<[f64; 4]>) -> Result<Vec<Sheet>, PrintError> {
     let mut sheets = Vec::new();
     for &p in pages {
-        let d = area.map_or(sizes[p], |a| (a[2] - a[0], a[3] - a[1]));
+        let page_size = sizes[p];
+        if !(page_size.0.is_finite() && page_size.1.is_finite() && page_size.0 > 0.0 && page_size.1 > 0.0) {
+            return Err(PrintError::Invalid("invalid page size".into()));
+        }
+        let d = area.map_or(page_size, |a| (a[2] - a[0], a[3] - a[1]));
         let size = oriented(settings.paper, settings.orientation, d.0 > d.1);
         let inside = printable(size, sheet_margins(settings, size));
         let fit = fit_scale(d, (inside[2] - inside[0], inside[3] - inside[1]));
@@ -276,6 +280,9 @@ fn layout_size(sizes: &[(f64, f64)], pages: &[usize], settings: &Settings, mode:
     Ok(sheets)
 }
 
+/// The smallest paper side [`layout`] lays out on, in points (one inch).
+pub(crate) const MIN_PAPER_SIDE: f64 = 72.0;
+
 /// Lay out the sheets for `settings` given each source page's display size.
 pub fn layout(sizes: &[(f64, f64)], settings: &Settings) -> Result<Vec<Sheet>, PrintError> {
     let pages: Vec<usize> = settings.pages.iter().copied().filter(|p| *p < sizes.len()).collect();
@@ -283,7 +290,7 @@ pub fn layout(sizes: &[(f64, f64)], settings: &Settings) -> Result<Vec<Sheet>, P
         return Err(PrintError::NoPages);
     }
     let paper = settings.paper;
-    if !(paper.0 >= 72.0 && paper.1 >= 72.0 && paper.0.is_finite() && paper.1.is_finite()) {
+    if !(paper.0 >= MIN_PAPER_SIDE && paper.1 >= MIN_PAPER_SIDE && paper.0.is_finite() && paper.1.is_finite()) {
         return Err(PrintError::Invalid("invalid paper size".into()));
     }
     if let Some(m) = settings.margins {
