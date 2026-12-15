@@ -853,19 +853,99 @@ pub fn from_images(images: &[(String, Vec<u8>)]) -> Result<Document, CreateError
 
 /// Create image pages with embedded resolution or a fixed dpi (72 gives one point per pixel).
 pub fn from_images_with_resolution(images: &[(String, Vec<u8>)], resolution: ImageResolution) -> Result<Document, CreateError> {
-    if let ImageResolution::Dpi(dpi) = resolution
-        && (!dpi.is_finite() || !(1.0..=1200.0).contains(&dpi))
-    {
-        return Err(CreateError::Invalid("image DPI must be finite and between 1 and 1200".into()));
-    }
     if images.is_empty() {
         return Err(CreateError::Invalid("no images".into()));
     }
-    let mut doc = Document::new_empty();
-    let mut tree = Pages::of(&doc)?;
-    let mut profiles = Vec::new();
-    for img in images.iter().map(|(name, bytes)| embed(name, bytes, usize::MAX)).collect::<Result<Vec<_>, _>>()?.into_iter().flatten() {
-        let dpi = match resolution {
+    let mut pages = ImagePages::new(resolution)?;
+    for (name, bytes) in images {
+        pages.add_file(name, bytes)?;
+    }
+    pages.finish()
+}
+
+/// A document of image pages built one image at a time, so that only the image being added is
+/// ever decoded: [`from_images_with_resolution`] for a run of images too long to hold decoded
+/// together, such as every page of a print as image. Each page is the size of its image at the
+/// resolution given, and the document's title is the first image's name.
+pub struct ImagePages {
+    doc: Document,
+    tree: Pages,
+    profiles: Vec<(Vec<u8>, ObjRef)>,
+    resolution: ImageResolution,
+    title: Option<String>,
+    pages: usize,
+    stored: usize,
+}
+
+impl ImagePages {
+    /// An empty document; `resolution` as in [`from_images_with_resolution`].
+    pub fn new(resolution: ImageResolution) -> Result<Self, CreateError> {
+        if let ImageResolution::Dpi(dpi) = resolution
+            && (!dpi.is_finite() || !(1.0..=1200.0).contains(&dpi))
+        {
+            return Err(CreateError::Invalid("image DPI must be finite and between 1 and 1200".into()));
+        }
+        let doc = Document::new_empty();
+        let tree = Pages::of(&doc)?;
+        Ok(Self { doc, tree, profiles: Vec::new(), resolution, title: None, pages: 0, stored: 0 })
+    }
+
+    /// A page for each image in the file `bytes` (each page of a TIFF).
+    pub fn add_file(&mut self, name: &str, bytes: &[u8]) -> Result<(), CreateError> {
+        let images = embed(name, bytes, usize::MAX)?;
+        self.title.get_or_insert_with(|| name.to_string());
+        for img in images {
+            self.place(img);
+        }
+        Ok(())
+    }
+
+    /// A page for an opaque picture of `w × h` pixels, `rgb` being its eight-bit red, green and
+    /// blue samples row by row: the page an opaque RGB PNG of the same pixels makes, without the
+    /// PNG.
+    pub fn add_rgb(&mut self, name: &str, (w, h): (u32, u32), rgb: Vec<u8>) -> Result<(), CreateError> {
+        let expected = (w as usize).checked_mul(h as usize).and_then(|n| n.checked_mul(3));
+        if w == 0 || h == 0 || expected != Some(rgb.len()) {
+            return Err(CreateError::Image(name.into(), "the picture's samples do not match its size".into()));
+        }
+        let mut d = Dict::new();
+        d.set(b"ColorSpace".to_vec(), Object::name("DeviceRGB"));
+        d.set(b"BitsPerComponent".to_vec(), Object::Int(8));
+        self.title.get_or_insert_with(|| name.to_string());
+        self.place(Embedded { dict: d, data: rgb, filtered: false, smask: None, icc: None, px: (w, h), dpi: (72.0, 72.0) });
+        Ok(())
+    }
+
+    /// Bytes the images added so far take in the document as stored (compressed), soft masks
+    /// included: what the finished document holds of them.
+    pub fn stored_bytes(&self) -> usize {
+        self.stored
+    }
+
+    /// Pages added so far.
+    pub fn len(&self) -> usize {
+        self.pages
+    }
+
+    /// Whether no page has been added.
+    pub fn is_empty(&self) -> bool {
+        self.pages == 0
+    }
+
+    /// The finished document; an error when no image was added.
+    pub fn finish(mut self) -> Result<Document, CreateError> {
+        if self.pages == 0 {
+            return Err(CreateError::Invalid("no images".into()));
+        }
+        self.tree.finish(&mut self.doc)?;
+        if let Some(name) = self.title {
+            set_title(&mut self.doc, name.rsplit_once('.').map_or(name.as_str(), |(s, _)| s));
+        }
+        Ok(self.doc)
+    }
+
+    fn place(&mut self, img: Embedded) {
+        let dpi = match self.resolution {
             ImageResolution::Embedded => img.dpi,
             ImageResolution::Dpi(dpi) => (dpi, dpi),
         };
@@ -874,19 +954,30 @@ pub fn from_images_with_resolution(images: &[(String, Vec<u8>)], resolution: Ima
         let k = (MAX_SIDE / w.max(h)).min(1.0);
         w *= k;
         h *= k;
-        let xr = add_image(&mut doc, img, &mut profiles);
+        let xr = add_image(&mut self.doc, img, &mut self.profiles);
+        self.stored = self.stored.saturating_add(stored_len(&self.doc, xr));
         let mut xobj = Dict::new();
         xobj.set(b"Im0".to_vec(), Object::Ref(xr));
         let mut res = Dict::new();
         res.set(b"XObject".to_vec(), Object::Dict(xobj));
         let content = format!("q {w:.3} 0 0 {h:.3} 0 0 cm /Im0 Do Q\n").into_bytes();
-        tree.add(&mut doc, w, h, res, Some(content));
+        self.tree.add(&mut self.doc, w, h, res, Some(content));
+        self.pages += 1;
     }
-    tree.finish(&mut doc)?;
-    if let Some((name, _)) = images.first() {
-        set_title(&mut doc, name.rsplit_once('.').map_or(name.as_str(), |(s, _)| s));
-    }
-    Ok(doc)
+}
+
+/// The stored length of the image stream `r` and of its soft mask.
+fn stored_len(doc: &Document, r: ObjRef) -> usize {
+    let image = doc.get(r);
+    let Object::Stream(s) = &*image else { return 0 };
+    let mask = match s.dict.get(b"SMask") {
+        Some(Object::Ref(m)) => match &*doc.get(*m) {
+            Object::Stream(m) => m.raw.len(),
+            _ => 0,
+        },
+        _ => 0,
+    };
+    s.raw.len().saturating_add(mask)
 }
 
 // ── text ────────────────────────────────────────────────────────────────────────────────────

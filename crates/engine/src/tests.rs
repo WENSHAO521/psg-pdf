@@ -14694,3 +14694,43 @@ fn calculate_now_simple_calculation_reads_formatted_values_and_groups_as_the_nat
     assert!(out.console.iter().any(|line| line == "3244.75"), "calculateNow agrees with the native path: {out:?}");
     assert_eq!(total(&s), ["3244.75"]);
 }
+
+/// Two pages of different sizes, each a filled square in a different colour.
+fn two_sizes_pdf() -> Vec<u8> {
+    let (a, b) = ("1 0 0 rg 10 10 80 80 re f", "0 0 1 rg 10 10 80 80 re f");
+    format!(
+        "%PDF-1.7\n\
+         1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n\
+         2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >> endobj\n\
+         3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 100 400] /Contents 5 0 R >> endobj\n\
+         4 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 6 0 R >> endobj\n\
+         5 0 obj << /Length {} >> stream\n{a}\nendstream endobj\n\
+         6 0 obj << /Length {} >> stream\n{b}\nendstream endobj\n\
+         trailer << /Root 1 0 R >>\n%%EOF",
+        a.len(),
+        b.len()
+    )
+    .into_bytes()
+}
+
+/// Print as image puts each page in the picture document as it is drawn, at the source's size,
+/// and stops with a plain reason, not by running out of memory, once the pictures pass the limit.
+#[test]
+fn print_as_image_keeps_each_pages_size_and_stops_at_its_memory_limit() {
+    let mut s = Session::new();
+    let id = s.open("two.pdf", None, Arc::new(two_sizes_pdf()), None).unwrap();
+    let raster = pdfcraft_print::Raster { dpi: 150.0, grayscale: false, colour: None };
+    let pictures = crate::print_raster::rasterize(s.get(id).unwrap(), &[1, 0], &raster, pdfcraft_print::Content::Document).unwrap();
+    let out = s.open("pictures.pdf", None, Arc::new(pictures), None).unwrap();
+    let sizes: Vec<(f32, f32)> = s.get(out).unwrap().info.pages.iter().map(|p| (p.width, p.height)).collect();
+    assert_eq!(sizes.len(), 2);
+    // Within a pixel at 150 dpi (0.48 pt): a page is a whole number of pixels.
+    for (got, want) in sizes.iter().zip([(300.0, 200.0), (100.0, 400.0)]) {
+        assert!((got.0 - want.0).abs() < 0.5 && (got.1 - want.1).abs() < 0.5, "{got:?} for {want:?}");
+    }
+    // A limit the first picture already passes: nothing comes back but the reason.
+    let stopped = crate::print_raster::rasterize_within(s.get(id).unwrap(), &[0, 1], &raster, pdfcraft_print::Content::Document, 64);
+    assert_eq!(stopped, Err(crate::print_raster::over_limit_message(64, 150.0)));
+    let message = crate::print_raster::over_limit_message(crate::print_raster::RASTER_MEMORY_LIMIT, 600.0);
+    assert!(message.contains("600 dpi") && message.contains("1024 MB") && message.contains("nothing was printed"), "{message}");
+}
