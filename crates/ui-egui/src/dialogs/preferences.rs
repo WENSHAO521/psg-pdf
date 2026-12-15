@@ -218,12 +218,64 @@ pub(crate) fn preferences_nav(ui: &mut egui::Ui, t: &Tokens) {
         crate::icons::paint(ui, icon_rect, icon, 16.0, glyph);
         ui.painter().text(pos2(icon_rect.right() + 10.0, rect.center().y), egui::Align2::LEFT_CENTER, title, font, text);
         if theme::hand(resp).clicked() {
+            let now = ui.input(|i| i.time);
             ui.data_mut(|d| {
                 d.insert_temp(target_id, i);
                 d.insert_temp(current_id, i);
+                d.insert_temp(nav_pin_id(), NavPin { since: now, offset: None });
             });
         }
     }
+}
+
+/// A row of the side list the person clicked, kept marked until they scroll the settings
+/// themselves. The last cards are shorter than the scroll, so a click cannot bring them to its
+/// top, and marking whichever card is at the top would move the mark back to an earlier one.
+#[derive(Clone, Copy, Debug)]
+struct NavPin {
+    /// When the row was clicked, in egui's seconds.
+    since: f64,
+    /// The scroll offset once the scroll the click started has finished.
+    offset: Option<f32>,
+}
+
+/// The egui id holding the [`NavPin`], if any.
+fn nav_pin_id() -> egui::Id {
+    egui::Id::unique("pdfcraft_pref_nav_pin")
+}
+
+/// How long the scroll a side-list click starts may move before the offset counts as the
+/// person's own (the dialog animates it for 0.25 s).
+const NAV_SCROLL_SETTLE: f64 = 0.4;
+
+/// Whether a side-list click still decides the marked row this frame: until the scroll it
+/// started has finished and the person then scrolls (wheel, scroll bar, keys or a search).
+fn nav_pinned(ui: &mut egui::Ui, offset: f32) -> bool {
+    let Some(mut pin) = ui.data(|d| d.get_temp::<NavPin>(nav_pin_id())) else { return false };
+    let now = ui.input(|i| i.time);
+    let wheel = ui.rect_contains_pointer(ui.clip_rect()) && ui.input(|i| i.smooth_scroll_delta() != egui::Vec2::ZERO);
+    let keep = match pin.offset {
+        _ if wheel => false,
+        Some(settled) => (settled - offset).abs() < 0.5,
+        None => {
+            if now - pin.since >= NAV_SCROLL_SETTLE {
+                pin.offset = Some(offset);
+            }
+            true
+        }
+    };
+    ui.data_mut(|d| {
+        if keep {
+            d.insert_temp(nav_pin_id(), pin);
+        } else {
+            d.remove::<NavPin>(nav_pin_id());
+        }
+    });
+    if keep && pin.offset.is_none() {
+        // Come back once the scroll has settled, to take its offset.
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+    }
+    keep
 }
 
 /// Folds a character for case-insensitive search, folding dotted/dotless i variants
@@ -567,6 +619,8 @@ pub(crate) fn preferences_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
     let target_id = egui::Id::unique("pdfcraft_pref_nav_target");
     ctx.nav_target = ui.data_mut(|d| d.remove_temp::<usize>(target_id));
     let asked = ctx.nav_target;
+    // How far the settings are scrolled: the content starts above the visible part by that much.
+    let pinned = nav_pinned(ui, ui.clip_rect().top() - ui.max_rect().top());
 
     // Card 1: General & Interface
     let title1 = tl!("General & Interface");
@@ -616,8 +670,10 @@ pub(crate) fn preferences_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
     });
     ui.add_space(12.0);
 
-    // The side list marks the card in view, except on the frame a click scrolls to another.
+    // The side list marks the card in view, except on the frame a click scrolls to another and
+    // while that click's row stays marked.
     if asked.is_none()
+        && !pinned
         && let Some(current) = ctx.nav_current
     {
         let current_id = egui::Id::unique("pdfcraft_pref_nav_current");

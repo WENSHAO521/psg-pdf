@@ -279,3 +279,67 @@ fn the_side_list_goes_to_a_section() {
         .expect("the Documents and view card");
     assert!((title.top() - first.top()).abs() < 60.0, "the Documents and view card {title:?} is at the top, by {first:?}");
 }
+
+/// Every row of the side list shows its own section when clicked, the last ones included: the
+/// clicked row stays marked and its card is in view. The last cards are shorter than the scroll,
+/// so a click cannot bring them to its top; before the fix the mark then jumped back to the card
+/// that was at the top ("Comment"), and in a window tall enough to show every card no click
+/// moved the mark at all.
+#[test]
+fn every_row_of_the_side_list_shows_its_section() {
+    use egui_kittest::kittest::NodeT;
+    for height in [700.0, 900.0, 1100.0, 2600.0] {
+        let mut h = harness(height);
+        let rows: Vec<String> = ["General & Interface", "Appearance", "Documents and view", "Comment", "Fill & Sign", "JavaScript", "AI assistant"]
+            .map(String::from)
+            .to_vec();
+        let top = h.get_by(|n| n.role() == egui::accesskit::Role::Button && n.label().as_deref() == Some(rows[0].as_str())).rect().top();
+        for title in &rows {
+            // The side list's rows are the buttons that say whether they are the one marked.
+            h.get_by(|n| n.role() == egui::accesskit::Role::Button && n.toggled().is_some() && n.label().as_deref() == Some(title.as_str())).click();
+            h.run_steps(30);
+            let marked: Vec<String> = h
+                .query_all_by(|n| n.role() == egui::accesskit::Role::Button && n.toggled() == Some(egui::accesskit::Toggled::True))
+                .filter_map(|n| n.accesskit_node().label())
+                .filter(|l| rows.contains(l))
+                .collect();
+            assert_eq!(marked, vec![title.clone()], "{height}: clicking {title} marks it");
+            let card = h
+                .query_all_by(|n| n.role() != egui::accesskit::Role::Button && n.value().as_deref() == Some(title.as_str()))
+                .map(|n| n.rect())
+                .min_by(|a, b| a.top().total_cmp(&b.top()))
+                .unwrap_or_else(|| panic!("{height}: the {title} card"));
+            // A card with room to scroll to the top goes there; the last ones stop where the
+            // scroll ends, in full view above OK.
+            let ok = h.get_by_label("OK").rect();
+            assert!(
+                card.top() >= top - 10.0 && card.bottom() <= ok.top(),
+                "{height}: the {title} card {card:?} is in view, below {top} and above OK {ok:?}"
+            );
+        }
+    }
+}
+
+/// A clicked row stays marked only until the person scrolls the settings themselves: then the
+/// row of the card at the top is marked again.
+#[test]
+fn scrolling_after_a_click_marks_the_card_in_view_again() {
+    let mut h = harness(700.0);
+    let marked = |h: &Harness<'static, PdfCraftApp>| -> Vec<String> {
+        use egui_kittest::kittest::NodeT;
+        h.query_all_by(|n| n.role() == egui::accesskit::Role::Button && n.toggled() == Some(egui::accesskit::Toggled::True))
+            .filter_map(|n| n.accesskit_node().label())
+            .filter(|l| ["General & Interface", "AI assistant"].contains(&l.as_str()))
+            .collect()
+    };
+    h.get_by(|n| n.role() == egui::accesskit::Role::Button && n.toggled().is_some() && n.label().as_deref() == Some("AI assistant")).click();
+    h.run_steps(30);
+    assert_eq!(marked(&h), vec!["AI assistant".to_owned()]);
+    // Scroll back to the first card, as the scroll bar or keys would.
+    h.query_all_by(|n| n.role() != egui::accesskit::Role::Button && n.value().as_deref() == Some("General & Interface"))
+        .min_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
+        .expect("the first card")
+        .scroll_to_me();
+    h.run_steps(30);
+    assert_eq!(marked(&h), vec!["General & Interface".to_owned()]);
+}
