@@ -111,7 +111,7 @@ pub struct Automation {
     ai_transport: Option<Arc<psg_ai::net::Transport>>,
     /// Print jobs sent by `doc_print`, for `print_job_status` and `print_job_cancel`.
     #[cfg(not(target_arch = "wasm32"))]
-    print_jobs: pdfcraft_engine::print::jobs::PrintJobs,
+    print_jobs: printing::BackgroundPrints,
     /// What `doc_print` sends jobs to: the system spooler unless a host or test stands in.
     #[cfg(not(target_arch = "wasm32"))]
     print_spooler: Option<PrintSpooler>,
@@ -153,7 +153,7 @@ impl Automation {
             objects_clipboard: None,
             ai_transport: None,
             #[cfg(not(target_arch = "wasm32"))]
-            print_jobs: pdfcraft_engine::print::jobs::PrintJobs::new(),
+            print_jobs: printing::BackgroundPrints::default(),
             #[cfg(not(target_arch = "wasm32"))]
             print_spooler: None,
         }

@@ -145,7 +145,7 @@ impl PrintJobs {
         let shared = Arc::new(Mutex::new(Shared::default()));
         let changed = Arc::new(changed);
         let worker = (cancel.clone(), Arc::clone(&shared), Arc::clone(&changed));
-        std::thread::spawn(move || {
+        let spawned = std::thread::Builder::new().name(format!("print job {id}")).spawn(move || {
             let (cancel, shared, changed) = worker;
             let told = Arc::clone(&changed);
             let mut ending = Ending(Arc::clone(&shared), Some(Box::new(move || told())));
@@ -156,6 +156,10 @@ impl PrintJobs {
             let result = work(&mut progress, &cancel);
             ending.end(result);
         });
+        // A system out of threads fails the job here rather than the caller.
+        if let Err(e) = spawned {
+            shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner).result = Some(Err(format!("the print job could not start: {e}")));
+        }
         self.jobs.push(Entry { id, printer: printer.to_string(), title: title.to_string(), cancel, shared });
         self.forget_old();
         id
@@ -204,6 +208,20 @@ impl PrintJobs {
             }
         });
         taken
+    }
+
+    /// Wait up to `limit` for every running job to finish; `true` when none is still running.
+    pub fn wait_all(&self, limit: std::time::Duration) -> bool {
+        let deadline = std::time::Instant::now() + limit;
+        loop {
+            if self.first_running().is_none() {
+                return true;
+            }
+            if std::time::Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
     }
 
     /// Wait up to `limit` for the job to finish, and return its status then.

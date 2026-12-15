@@ -99,6 +99,9 @@ pub(crate) struct PrintTasks {
     /// card is the print job's only while it still shows exactly this.
     #[cfg(not(target_arch = "wasm32"))]
     card: Option<crate::widgets::ProgressNotice>,
+    /// The job that card shows, so its Cancel reaches that job even if it ends meanwhile.
+    #[cfg(not(target_arch = "wasm32"))]
+    card_job: Option<print::jobs::JobId>,
     /// The driver options being read, per printer (`read_options_in_background`).
     #[cfg(not(target_arch = "wasm32"))]
     options: Vec<(String, std::sync::mpsc::Receiver<Vec<spool::PrinterOption>>)>,
@@ -543,6 +546,7 @@ impl PdfCraftApp {
                 self.progress_notice = None;
             }
             self.print_tasks.card = None;
+            self.print_tasks.card_job = None;
             return;
         };
         if self.progress_notice.is_some() && !self.print_card_shown() {
@@ -567,6 +571,7 @@ impl PdfCraftApp {
         let cancellable = !matches!(job.state, JobState::Cancelled) && !self.print_tasks.too_late.contains(&job.id);
         let card = crate::widgets::ProgressNotice { label, fraction, cancellable };
         self.print_tasks.card = Some(card.clone());
+        self.print_tasks.card_job = Some(job.id);
         self.progress_notice = Some(card);
         // The bar's sweep keeps moving between sheets.
         if let Some(ctx) = &self.ctx {
@@ -589,8 +594,9 @@ impl PdfCraftApp {
         if !self.print_card_shown() {
             return;
         }
-        let Some(job) = self.print_tasks.jobs.first_running() else { return };
-        if matches!(job.state, print::jobs::JobState::Cancelled) || self.print_tasks.too_late.contains(&job.id) {
+        // The job the card shows, not whichever runs first now: it may have ended since.
+        let Some(job) = self.print_tasks.card_job.and_then(|id| self.print_tasks.jobs.status(id)) else { return };
+        if job.finished || matches!(job.state, print::jobs::JobState::Cancelled) || self.print_tasks.too_late.contains(&job.id) {
             return;
         }
         match self.print_tasks.jobs.cancel(job.id) {
@@ -1173,6 +1179,23 @@ mod tests {
         app.poll_print();
         assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("Sent to Office"));
         assert!(app.print_tasks.too_late.is_empty(), "forgotten with its job");
+
+        // Two jobs: the first one's card is showing when it ends. Cancel on that card does not
+        // reach the second job, which has not been shown yet.
+        let (first, go_first, _ran) = stepped(Vec::new(), Ok(String::new()));
+        let (second, go_second, _ran2) = stepped(Vec::new(), Ok(String::new()));
+        let first = app.print_tasks.jobs.start("Office", "a.pdf", first, || {});
+        let second = app.print_tasks.jobs.start("Lobby", "b.pdf", second, || {});
+        app.poll_print();
+        assert_eq!(app.progress_notice.as_ref().map(|p| p.label.as_str()), Some("Getting the print to Office ready…"));
+        go_first.send(()).unwrap();
+        app.print_tasks.jobs.wait(first, STEP);
+        app.cancel_print();
+        assert_eq!(app.print_tasks.jobs.status(second).map(|s| s.state), Some(JobState::Queued), "the shown card's Cancel is not the next job's");
+        go_second.send(()).unwrap();
+        app.print_tasks.jobs.wait(second, STEP);
+        app.poll_print();
+        assert!(app.progress_notice.is_none() && app.print_tasks.jobs.list().is_empty());
 
         // Another long job that replaces the print card owns it, and its Cancel: the print job
         // carries on, and takes the card back only once the other job's card has gone.

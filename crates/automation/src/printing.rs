@@ -518,6 +518,35 @@ impl Automation {
     }
 }
 
+/// The session's print jobs. A session that ends (a CLI script's last step, an MCP client that
+/// goes) waits for its background jobs first, up to [`SYNC_PRINT_WAIT`], so a job is not cut
+/// off half-way to the spooler when the process exits.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Default)]
+pub(crate) struct BackgroundPrints(pdfcraft_engine::print::jobs::PrintJobs);
+
+#[cfg(not(target_arch = "wasm32"))]
+impl std::ops::Deref for BackgroundPrints {
+    type Target = pdfcraft_engine::print::jobs::PrintJobs;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl std::ops::DerefMut for BackgroundPrints {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Drop for BackgroundPrints {
+    fn drop(&mut self) {
+        self.0.wait_all(SYNC_PRINT_WAIT);
+    }
+}
+
 /// How long a `doc_print` that doesn't run in the background waits for the spooler's answer.
 #[cfg(not(target_arch = "wasm32"))]
 const SYNC_PRINT_WAIT: std::time::Duration = std::time::Duration::from_secs(600);

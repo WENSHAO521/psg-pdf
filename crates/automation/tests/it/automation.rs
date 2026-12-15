@@ -6460,6 +6460,24 @@ fn a_background_print_job_cancels_before_it_reaches_the_spooler() {
     assert!(matches!(a.call("print_job_cancel", &json!({})), Err(ToolError::InvalidArgs(_))));
 }
 
+/// Round 03-d: a session that ends (a CLI script's last step) waits for its background print
+/// jobs, so the process does not exit with a job half-way to the spooler.
+#[test]
+fn an_ending_session_waits_for_its_background_print_jobs() {
+    let dir = workdir("print-job-drain");
+    let (spooler, go, sent) = gated_spooler(0);
+    let mut a = auto(&dir).with_print_spooler(spooler);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office", "background": true }));
+    let later = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let _ = go.send(());
+    });
+    drop(a);
+    assert_eq!(sent.lock().unwrap().len(), 1, "the job reached the spooler before the session ended");
+    later.join().unwrap();
+}
+
 /// Round 03-d: a job whose sheets are reaching the spooler is too late to cancel, reports its
 /// sheets, and ends submitted, which the tools never call printed. Without background,
 /// doc_print waits for the spooler's answer as before.
