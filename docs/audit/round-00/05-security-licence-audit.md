@@ -63,7 +63,7 @@ These come from reading the code, not from a penetration test.
 | Area | Observation |
 |---|---|
 | Hostile PDFs | Workspace forbids `unsafe`; panicking shortcuts are denied by clippy; page rendering runs under `catch_unwind`; the renderer and parsers carry allocation and recursion limits. Five `unimplemented!` sites remain in vendored hayro/vello code. |
-| Automation / MCP | Opt-in only; `--automation-read-root` and `--automation-write-root` required (AGENTS.md rule 18); control channel on loopback with a per-launch token in an owner-only file. |
+| Automation / MCP | Opt-in only; control channel on loopback with a per-launch token in an owner-only file. AGENTS.md rule 18 says `mcp` MUST refuse to start without `--automation-read-root` and `--automation-write-root`, but the code does not enforce it: `AutomationRoots::new` returns no roots when both are omitted (`crates/automation/src/file_access.rs:70`) and `mcp` then serves without confinement (`apps/pdfcraft-cli/src/run.rs:164`). Tracked as D10. |
 | AI keys | Stored in the system keychain; errors that echo a key are scrubbed (#79). Consent is asked before text leaves the computer (`translate/src/tests.rs`). |
 | OCR models | Hash checked when fetched, **not** when loaded by the desktop app (`crates/ocr/src/ocrs.rs:140`), including a model found through `$PDFCRAFT_MODELS`. |
 | Updates | The vendored craft-update verifies an Ed25519 signature over `SHA256SUMS.txt` (PSG patch). |

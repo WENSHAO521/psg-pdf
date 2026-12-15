@@ -47,6 +47,7 @@ The table below is the analysis these choices came from.
 | PR | Content | Debt |
 |---|---|---|
 | 02-a | Bump `rsa` to 0.10.0 and `tokio` to ≥ 1.53.3; drop the dead chrono ignore | D1, D2, D3 |
+| 02-f | `mcp` refuses to start without both automation roots, as AGENTS.md rule 18 requires | D10 |
 | 02-b | Fix the `webpki-root-certs` reason in `deny.toml` | D4 |
 | 02-c | Refresh the layer table names | H2 |
 | 02-d | craft-libs to one rev (with A1) | D7, E2 |
