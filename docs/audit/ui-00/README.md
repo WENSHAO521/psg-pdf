@@ -20,7 +20,7 @@ Released / Blocked. A risk that was not reproduced is never listed as a confirme
 
 ## Summary
 
-1. **Click errors.** About 4,500 presses across every command, workspace, dialog, tool panel
+1. **Click errors.** More than 5,000 presses across every command, workspace, dialog, tool panel
    and file-picking command, in three document states, produced no internal error and no
    panic on Linux without a GPU. The user-reported click error is therefore not reproduced
    yet; it needs the function, platform and message text (UI-008).

@@ -19,14 +19,16 @@ or a printer. `create.clipboard` is skipped because it needs the system clipboar
 
 ## What was pressed
 
+Counts marked "not counted" were not logged on the final run.
+
 | Test | Scope | Presses | Internal errors |
 |---|---|---|---|
 | Every command | 226 commands × no document, one edited document, two documents | 678 | 0 |
-| Close under a dialog | every command that opens a dialog, then File › Close | ~55 | 0 |
-| Home and workspaces | every enabled control on Home and in the 8 workspaces | ~300 | 0 |
+| Close under a dialog | every command that opens a dialog, then File › Close | one per dialog | 0 |
+| Home and workspaces | every enabled control on Home and in the 8 workspaces | not counted | 0 |
 | Dialogs | every enabled control in each of ~54 dialogs | ~3,700 | 0 |
-| Tool panels | 61 tools in All tools, and every control each panel adds | ~650 | 0 |
-| Commands that pick files | 18 commands given a real PDF and PNG, with and without a document, then their dialogs | ~400 | 0 |
+| Tool panels | 61 tools in All tools, and every control each panel adds | 61 + ~650 | 0 |
+| Commands that pick files | 18 commands given a real PDF and PNG, with and without a document, then their dialogs | not counted | 0 |
 | Restricted document | 226 commands, then Enter, on a print-only encrypted document | 226 | 0, and no change |
 
 Run time: about 4 minutes on Linux, no GPU, `cargo test -p pdfcraft-ui-egui --test it click_sweep::`.
