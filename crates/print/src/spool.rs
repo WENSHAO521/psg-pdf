@@ -538,8 +538,8 @@ pub fn printer_papers(printer: &str) -> Vec<Paper> {
 fn cups_paper_info(printer: &str) -> (Vec<Paper>, Option<Paper>) {
     #[cfg(all(unix, not(target_arch = "wasm32")))]
     {
-        // The destination's own paper choice (`lpoptions -p queue/instance`), when it has one.
-        let chosen = printer_options(printer).into_iter().find(|o| o.key == "PageSize").map(|o| o.default);
+        // The destination's own paper choice (`lpoptions -p queue/instance -l`), when it has one.
+        let chosen = destination_paper_within(printer, std::process::Command::new("lpoptions"), LPOPTIONS_LIMIT);
         cups_paper_info_in(printer, std::path::Path::new("/etc/cups/ppd"), chosen.as_deref())
     }
     #[cfg(not(all(unix, not(target_arch = "wasm32"))))]
@@ -547,6 +547,16 @@ fn cups_paper_info(printer: &str) -> (Vec<Paper>, Option<Paper>) {
         let _ = printer;
         (Vec::new(), None)
     }
+}
+
+/// The destination's current `PageSize` choice, from `lpoptions -p NAME -l` run as `lpoptions`
+/// within `limit`: the queue's or instance's default with the user's own. Read here, not from
+/// [`printer_options`], which leaves out the options the dialog handles itself, paper among them.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+pub(crate) fn destination_paper_within(printer: &str, mut lpoptions: std::process::Command, limit: std::time::Duration) -> Option<String> {
+    queue_of(printer)?;
+    let out = output_within(lpoptions.args(["-p", printer, "-l"]), limit).ok()?;
+    parse_lpoptions(&String::from_utf8_lossy(&out)).into_iter().find(|(key, _)| key == "PageSize").map(|(_, choice)| choice)
 }
 
 /// [`cups_paper_info`] with the PPD directory and the destination's `PageSize` choice supplied,
@@ -562,12 +572,13 @@ pub(crate) fn cups_paper_info_in(printer: &str, ppd_dir: &std::path::Path, chose
     (papers.into_iter().map(|p| (p.label, p.size)).collect(), default)
 }
 
-/// The printer's unprintable margins on a paper of `paper` points (portrait or landscape as the
-/// job lays it out), from the driver: on CUPS the PPD's `*ImageableArea` for that paper, chosen
-/// by `media` (a PPD keyword or label) when it names one of that size, else by size. A paper the
-/// driver feeds the other way round gets, on each side, the larger of the two edges it could
-/// land on. `None` where the driver says nothing (Windows, where the driver shrinks to its own
-/// printable area at print time; the web; a PPD without `*ImageableArea`).
+/// The printer's unprintable margins for a job on a paper of `paper` points sent as `media`,
+/// from the driver: on CUPS the PPD's `*ImageableArea` of the paper the job goes to (as
+/// [`with_ppd_media`] picks it: by keyword, label or standard name, else by size within a few
+/// points). Given for the paper held portrait, as [`crate::Settings`] takes them; a paper the
+/// driver feeds landscape gets, on each side, the larger of the two edges it could be. `None`
+/// where the driver says nothing (Windows, where the driver shrinks to its own printable area at
+/// print time; the web; a PPD without `*ImageableArea`).
 pub fn printer_margins(printer: &str, media: Option<&str>, paper: (f64, f64)) -> Option<crate::Margins> {
     #[cfg(all(unix, not(target_arch = "wasm32")))]
     {
@@ -587,29 +598,34 @@ pub(crate) fn printer_margins_in(printer: &str, media: Option<&str>, paper: (f64
     ppd_margins(&papers, media, paper)
 }
 
-/// The margins of the paper of `papers` that `media` names, or that has `paper`'s size.
+/// The margins of the paper of `papers` that a job on `paper` with `media` goes to, found as
+/// [`with_ppd_media`] finds the paper it submits: the paper `media` names by keyword, label or
+/// standard name when it is that size (within [`NOMINAL_SIZE_EPSILON`]), else the paper of that
+/// size, else the nearest within the same tolerance. Given as for the paper held portrait
+/// ([`portrait_margins`]).
 #[cfg(any(test, all(unix, not(target_arch = "wasm32"))))]
 pub(crate) fn ppd_margins(papers: &[PpdPaper], media: Option<&str>, paper: (f64, f64)) -> Option<crate::Margins> {
-    let named = media.and_then(|m| papers.iter().find(|p| (p.key == m || p.label == m) && same_paper(p.size, paper)));
-    let chosen = named.or_else(|| ppd_paper_of_size(papers, paper))?;
-    margins_as_laid(chosen.size, crate::Margins::from_imageable(chosen.size, chosen.imageable?)?, paper)
+    let fits = |p: &&PpdPaper| ppd_paper_near_size(std::slice::from_ref(*p), paper).is_some();
+    let named = media.and_then(|m| {
+        papers
+            .iter()
+            .find(|p| p.key == m)
+            .or_else(|| papers.iter().find(|p| p.label == m))
+            .or_else(|| ppd_paper_near_size(papers, nominal_media_size(m)?))
+    });
+    let chosen = named.filter(fits).or_else(|| ppd_paper_of_size(papers, paper)).or_else(|| ppd_paper_near_size(papers, paper))?;
+    portrait_margins(chosen.size, crate::Margins::from_imageable(chosen.size, chosen.imageable?)?)
 }
 
-/// Whether two sizes are one paper, either way round (half a point allows for rounding).
-fn same_paper(a: (f64, f64), b: (f64, f64)) -> bool {
-    let close = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() <= 0.5 && (a.1 - b.1).abs() <= 0.5;
-    close(a, b) || close(a, (b.1, b.0))
-}
-
-/// Margins `m` of a paper fed as `fed`, for a job laid out on `paper`: as they are when the job
-/// is the same way round, else the larger of each pair of edges, since the driver may turn the
-/// sheet either way.
-fn margins_as_laid(fed: (f64, f64), m: crate::Margins, paper: (f64, f64)) -> Option<crate::Margins> {
-    if (fed.0 - paper.0).abs() <= 0.5 && (fed.1 - paper.1).abs() <= 0.5 {
+/// Margins `m` of a paper fed as `fed`, given as for that paper held portrait, which is how
+/// [`crate::Settings`] takes them. A paper fed landscape (a wide label) is turned to portrait,
+/// and which way is not known, so each side takes the larger of the two edges it could be.
+pub(crate) fn portrait_margins(fed: (f64, f64), m: crate::Margins) -> Option<crate::Margins> {
+    if fed.0 <= fed.1 {
         Some(m)
     } else {
-        let (ends, sides) = (m.bottom.max(m.top), m.left.max(m.right));
-        crate::Margins::new(ends, sides, ends, sides)
+        let (sides, ends) = (m.bottom.max(m.top), m.left.max(m.right));
+        crate::Margins::new(sides, ends, sides, ends)
     }
 }
 
@@ -650,16 +666,27 @@ pub(crate) fn printer_paper_margins_in(printer: &str, ppd_dir: &std::path::Path)
         .collect()
 }
 
-/// The margins of `papers` for a job on `paper` points: those of the paper `name` names when it
-/// has that size, else of the first paper of that size, fed the same way round first. A paper
-/// fed the other way round gets the larger of each pair of edges, as in [`printer_margins`].
+/// The margins of `papers` for a job on `paper` points, found as [`printer_margins`] finds them:
+/// those of the paper `name` names when it is that size (within [`NOMINAL_SIZE_EPSILON`]), else
+/// of the paper of that size, else of the nearest within the same tolerance; on a tie the one
+/// fed that way round, then the first. Given for the paper held portrait.
 pub fn paper_margins(papers: &[PaperMargins], name: Option<&str>, paper: (f64, f64)) -> Option<crate::Margins> {
-    let same_way = |p: &&PaperMargins| (p.size.0 - paper.0).abs() <= 0.5 && (p.size.1 - paper.1).abs() <= 0.5;
+    // How far a paper is from the job's, fed as is (0) or turned (1), when within the tolerance.
+    let off = |p: &PaperMargins, limit: f64| {
+        let d = |(w, h): (f64, f64)| {
+            let (dw, dh) = ((p.size.0 - w).abs(), (p.size.1 - h).abs());
+            (dw <= limit && dh <= limit).then_some(dw + dh)
+        };
+        d(paper).map(|o| (o, 0)).into_iter().chain(d((paper.1, paper.0)).map(|o| (o, 1))).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+    };
+    let nearest = |limit: f64| {
+        papers.iter().filter_map(|p| Some((off(p, limit)?, p))).min_by(|a, b| a.0.0.total_cmp(&b.0.0).then(a.0.1.cmp(&b.0.1))).map(|(_, p)| p)
+    };
     let chosen = name
-        .and_then(|n| papers.iter().find(|p| p.name == n && same_paper(p.size, paper)))
-        .or_else(|| papers.iter().find(same_way))
-        .or_else(|| papers.iter().find(|p| same_paper(p.size, paper)))?;
-    margins_as_laid(chosen.size, chosen.margins, paper)
+        .and_then(|n| papers.iter().find(|p| p.name == n && off(p, NOMINAL_SIZE_EPSILON).is_some()))
+        .or_else(|| nearest(0.5))
+        .or_else(|| nearest(NOMINAL_SIZE_EPSILON))?;
+    portrait_margins(chosen.size, chosen.margins)
 }
 
 /// The driver's own keyword for one of [`printer_papers`]' names, so a job asks for exactly that
@@ -798,7 +825,6 @@ pub(crate) fn ppd_paper_of_size(papers: &[PpdPaper], (w, h): (f64, f64)) -> Opti
 /// paper: Adobe's 5 points, which CUPS also uses to find the PPD size for a media name. A driver
 /// may measure a stock in millimetres (a "4 × 6 in" label of 102 × 152 mm is 1.1 pt off), and
 /// neighbouring label sizes differ by more.
-#[cfg(any(test, all(unix, not(target_arch = "wasm32"))))]
 const NOMINAL_SIZE_EPSILON: f64 = 5.0;
 
 /// The paper of `papers` nearest a nominal size, within [`NOMINAL_SIZE_EPSILON`] a side, fed

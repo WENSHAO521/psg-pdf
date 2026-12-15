@@ -259,6 +259,9 @@ fn layout_size(sizes: &[(f64, f64)], pages: &[usize], settings: &Settings, mode:
         let d = area.map_or(page_size, |a| (a[2] - a[0], a[3] - a[1]));
         let size = oriented(settings.paper, settings.orientation, d.0 > d.1);
         let inside = printable(size, sheet_margins(settings, size));
+        if !(inside[2] > inside[0] && inside[3] > inside[1]) {
+            return Err(PrintError::Invalid("the printer's margins leave no room on the paper".into()));
+        }
         let fit = fit_scale(d, (inside[2] - inside[0], inside[3] - inside[1]));
         let s = match mode {
             SizeMode::Fit => fit,
@@ -294,9 +297,11 @@ pub fn layout(sizes: &[(f64, f64)], settings: &Settings) -> Result<Vec<Sheet>, P
         return Err(PrintError::Invalid("invalid paper size".into()));
     }
     if let Some(m) = settings.margins {
-        // The fields are public, so a caller's values are checked here too.
+        // The fields are public, so a caller's values are checked here too. The margins are the
+        // paper's held portrait, so the opposite pairs must leave room across it; layouts that
+        // turn the sheet or keep it symmetrical check their own, wider, needs below.
         let (w, h) = (paper.0.min(paper.1), paper.0.max(paper.1));
-        if Margins::new(m.left, m.bottom, m.right, m.top).is_none() || w <= 2.0 * m.left.max(m.right) || h <= 2.0 * m.bottom.max(m.top) {
+        if Margins::new(m.left, m.bottom, m.right, m.top).is_none() || w <= m.left + m.right || h <= m.bottom + m.top {
             return Err(PrintError::Invalid("the printer's margins leave no room on the paper".into()));
         }
     }
@@ -447,10 +452,12 @@ pub fn layout(sizes: &[(f64, f64)], settings: &Settings) -> Result<Vec<Sheet>, P
             for &p in &pages {
                 let d = sizes[p];
                 let size = oriented(paper, settings.orientation, d.0 > d.1);
-                // The cut marks sit in the margin, so a tile keeps at least MARGIN clear, and the
-                // driver's widest margin when that is more.
+                // A tile keeps at least MARGIN clear, and the driver's widest margin when that is
+                // more. Cut marks need MARGIN of their own where the printer can mark, so with
+                // them the tile stays MARGIN inside the driver's widest margin.
                 let m = sheet_margins(settings, size);
-                let margin = MARGIN.max(m.left).max(m.bottom).max(m.right).max(m.top);
+                let edge = settings.margins.map_or(0.0, |_| m.left.max(m.bottom).max(m.right).max(m.top));
+                let margin = if cut_marks { edge + MARGIN } else { MARGIN.max(edge) };
                 // Each tile shows `step` of the scaled page plus `overlap` shared with the next.
                 let (tw, th) = (size.0 - 2.0 * margin, size.1 - 2.0 * margin);
                 if overlap * 2.0 >= tw.min(th) {
@@ -478,8 +485,8 @@ pub fn layout(sizes: &[(f64, f64)], settings: &Settings) -> Result<Vec<Sheet>, P
                             for (x, y) in [(x0, y0), (x1, y0), (x0, y1), (x1, y1)] {
                                 let dx = if x == x0 { -1.0 } else { 1.0 };
                                 let dy = if y == y0 { -1.0 } else { 1.0 };
-                                sheet.lines.push([x + dx * 2.0, y, x + dx * (margin - 2.0), y]);
-                                sheet.lines.push([x, y + dy * 2.0, x, y + dy * (margin - 2.0)]);
+                                sheet.lines.push([x + dx * 2.0, y, x + dx * (MARGIN - 2.0), y]);
+                                sheet.lines.push([x, y + dy * 2.0, x, y + dy * (MARGIN - 2.0)]);
                             }
                         }
                         sheets.push(sheet);
