@@ -9,11 +9,24 @@ Order of work agreed in the plan: Round 00 → printing (03, 04, 05) with the co
 dependencies they need → the rest. Branding (Round 01) runs alongside and never blocks
 printing or core work.
 
-## Decisions that need the owner
+## Decisions
 
-These stop work only on the items that depend on them. Everything else goes ahead.
+On 2026-12-15 the owner handed the technical choices below to the development lead. They are
+decided as follows and each gets a short ADR in `docs/adr/` when its first PR is opened. Merging
+any PR, any release and any change to update channels still wait for the owner (B2).
 
-| # | Decision | Kind | Options | Recommendation | Blocks |
+| # | Decided |
+|---|---|
+| A1 | Move to upstream's craft-libs hayro (one craft-libs rev, with D7), only after a render-diff run on the test corpus shows no regressions; until then the vendored copy stays. |
+| A2 | `model` becomes the one object model; lopdf and the second parser are retired crate by crate, each step its own PR. |
+| A3 | Keep `lp`/`lpstat`/`lpoptions` through craft-print; no libcups binding. |
+| A4 | Extend craft-cms (pure Rust, MIT OR Apache-2.0, already used by app-managed colour) for CMYK output; no lcms2 binding unless craft-cms cannot do it, which would come back as a new ADR. |
+| B1 | The interface already says Pagewise. Round 01 completes the rights-holder text (Panorama Scholarly Group) and keeps every identity key in `packaging/products.toml` unchanged. |
+| B3 | PSG keeps its own tag format so the updater is untouched; upstream tags are never pushed to the PSG repository (fetch them under a separate ref namespace when needed). |
+
+The table below is the analysis these choices came from.
+
+| # | Question | Kind | Options | Recommendation | Blocks |
 |---|---|---|---|---|---|
 | A1 | How to take upstream's patched hayro | ADR | (a) keep the vendored copy and port fixes by hand; (b) move to upstream's craft-libs rev that now carries hayro (`9888a585`), dropping `vendor/hayro*` | (b), in one PR with D7, after a render-diff run on the test corpus | Round 02 parser work, E2, part of E4 |
 | A2 | One PDF object model | ADR | (a) keep cos + hayro-syntax + lopdf; (b) make `model` the one model and retire lopdf step by step | (b), crate by crate, never as one PR | E1, E3 |
