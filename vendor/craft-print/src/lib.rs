@@ -525,6 +525,12 @@ const OUTPUT_CAP: u64 = 4 << 20;
 /// connected. The exit status is not checked, as `Command::output` leaves it to the caller.
 #[cfg(all(unix, not(target_arch = "wasm32")))]
 fn output_within(command: &mut std::process::Command, limit: std::time::Duration) -> std::io::Result<Vec<u8>> {
+    run_within(command, limit).map(|(_, out)| out)
+}
+
+/// [`output_within`], with whether the command exited successfully.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+fn run_within(command: &mut std::process::Command, limit: std::time::Duration) -> std::io::Result<(bool, Vec<u8>)> {
     use std::io::Read as _;
     use std::process::Stdio;
     let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
@@ -557,11 +563,11 @@ fn output_within(command: &mut std::process::Command, limit: std::time::Duration
     let deadline = std::time::Instant::now() + limit;
     loop {
         match child.try_wait() {
-            Ok(Some(_)) => {
+            Ok(Some(status)) => {
                 // A moment's grace, so output written just before an exit at the deadline counts.
                 let left = deadline.saturating_duration_since(std::time::Instant::now()).max(std::time::Duration::from_millis(100));
                 return match rx.recv_timeout(left) {
-                    Ok(read) => read,
+                    Ok(read) => read.map(|out| (status.success(), out)),
                     Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Err(timed_out()),
                     Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Err(std::io::Error::other("the command's output was lost")),
                 };
@@ -728,10 +734,15 @@ fn queued_job_via(
 ) -> Result<QueuedJob, Error> {
     let unread = |e: std::io::Error| Error::Spool(format!("the print queue could not be read: {e}"));
     for (finished, command) in [(false, not_completed), (true, completed)] {
-        let out = output_within(command, limit).map_err(unread)?;
+        let (answered, out) = run_within(command, limit).map_err(unread)?;
         let jobs = parse_lpstat_jobs(&String::from_utf8_lossy(&out));
         if let Some((_, message, reasons)) = jobs.into_iter().find(|(job, _, _)| job == id) {
             return Ok(QueuedJob { id: id.to_string(), state: queue_state(finished, &reasons), message, reasons });
+        }
+        // A listing that failed (an unknown queue, a scheduler that isn't running) says nothing
+        // about the job: it is not read as an empty queue.
+        if !answered {
+            return Err(Error::Spool("the print queue could not be read: lpstat reported an error".into()));
         }
     }
     Ok(QueuedJob { id: id.to_string(), state: QueueState::NotListed, message: String::new(), reasons: Vec::new() })
@@ -778,6 +789,20 @@ mod lpstat_limits {
         assert_eq!(read("Office-99").map(|j| j.state), Ok(QueueState::NotListed), "history cleared");
         // A name that only starts like another job's is not that job.
         assert_eq!(read("Office-").map(|j| j.state), Ok(QueueState::NotListed));
+    }
+
+    #[test]
+    fn a_listing_that_fails_is_an_error_not_an_empty_queue() {
+        // As CUPS answers for a queue it doesn't know: an error on stderr, exit status 1, no listing.
+        let failing = || sh("echo 'lpstat: Invalid destination name in list \"Office\".' >&2; exit 1");
+        let read = queued_job_via("Office-5", &mut failing(), &mut printed(COMPLETED), Duration::from_secs(10));
+        assert!(read.is_err_and(|e| e.to_string().contains("the print queue could not be read")));
+        // The completed listing failing too, after the job wasn't among those still in the queue.
+        let read = queued_job_via("Office-6", &mut printed(NOT_COMPLETED), &mut failing(), Duration::from_secs(10));
+        assert!(read.is_err_and(|e| e.to_string().contains("the print queue could not be read")));
+        // A job found in a listing is still read, and a job in neither listing is not listed.
+        let found = queued_job_via("Office-6", &mut printed(NOT_COMPLETED), &mut printed(COMPLETED), Duration::from_secs(10));
+        assert_eq!(found.map(|j| j.state), Ok(QueueState::Finished));
     }
 
     #[test]
