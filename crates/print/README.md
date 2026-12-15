@@ -122,7 +122,10 @@ grayscale.
 ## Architectural sheets and scale
 
 The Paper menu and `doc_print` share Letter, Legal, Tabloid, A3/A4/A5/A6 plus
-ARCH A/B/C/D/E1/E, ANSI C/D/E and ISO A0/A1/A2. ARCH D is 24 × 36 inches;
+ARCH A/B/C/D/E1/E, ANSI C/D/E and ISO A0/A1/A2, then A7–A10, ISO B0–B10, JIS B4–B6, the
+C4/C5/C6/DL envelopes, the Japanese postcard (Hagaki) and 10 × 15 cm, L (3.5 × 5 in) and
+8 × 10 in photo paper. ISO B5 (176 × 250 mm) and JIS B5 (182 × 257 mm) are different sheets;
+each is named with its series and sent to the printer by its own PWG 5101.1 media name. ARCH D is 24 × 36 inches;
 ANSI D is 22 × 34 inches. Dimensions follow the [HP DesignJet paper-size table](https://support.hp.com/hr-en/document/bpp01676).
 Automation accepts short names such as `"ARCH D"` (case-insensitive) or the full menu label.
 For example, `doc_print` with `paper: "ARCH D"`, `layout: "actual"`,

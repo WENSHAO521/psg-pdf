@@ -530,6 +530,10 @@ mod tests {
         // Short forms find the same paper.
         assert_eq!(job(json!({}), Some("letter")).options, [media("Letter")]);
         assert_eq!(job(json!({}), Some("ARCH D")).options, [media("na_arch-d_24x36in")]);
+        // ISO and JIS B5 are different sheets, each found by its short name.
+        assert_eq!(job(json!({}), Some("JIS B5")).options, [media("jis_b5_182x257mm")]);
+        assert_eq!(job(json!({}), Some("iso b5")).options, [media("iso_b5_176x250mm")]);
+        assert_eq!(job(json!({}), Some("DL Envelope")).options, [media("iso_dl_110x220mm")]);
         // Non-preset dimensions and driver papers carry their media selection.
         assert_eq!(job(json!({}), Some("300x500")).options, [media("Custom.300x500")]);
         assert_eq!(job(json!({}), Some("300 x 500 pt")).options, [media("Custom.300x500")]);
