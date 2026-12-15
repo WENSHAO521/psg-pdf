@@ -51,7 +51,7 @@ problem; **S2** blocks planned features; **S3** maintenance cost.
 | D7 | Five craft-libs revisions plus a vendored sixth | `Cargo.toml` | S2 | 02 |
 | D8 | OCR models are hash-checked when fetched but not when the desktop app loads them | `crates/ocr/src/ocrs.rs:140` | S1 | 08 |
 | D9 | Timestamps and LTV are library-only; no TSA client | `crates/sign/src/timestamp.rs:94` | S2 | 12 |
-| D10 | `pdfcraft-cli mcp` starts without `--automation-read-root`/`--automation-write-root` and then has no file confinement, against AGENTS.md rule 18 (MUST) | `apps/pdfcraft-cli/src/run.rs:164`, `crates/automation/src/file_access.rs:70` | S1 | 02 (own PR) |
+| D10 | `pdfcraft-cli mcp` starts without `--automation-read-root`/`--automation-write-root` and then has no file confinement, against AGENTS.md rule 18 (MUST). The code, `docs/mcp.md` ("Without either flag nothing changes") and the test `no_flags_means_no_confinement` all pin today's behaviour, and upstream main (e56494bf) is the same, so this is a rule-versus-design mismatch rather than a slip | `apps/pdfcraft-cli/src/run.rs:164`, `crates/automation/src/file_access.rs:70`, `apps/pdfcraft-cli/tests/it/automation_roots.rs:106` | S1 | 02-f |
 
 ## Text, CJK and publishing
 
