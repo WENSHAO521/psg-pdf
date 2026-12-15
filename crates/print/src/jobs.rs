@@ -102,8 +102,9 @@ impl Entry {
         // stands.
         let mut shared = self.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         // A job past the limit has nothing more to wait for here, though its driver call may
-        // still be ending: it is finished, and never sent.
-        if shared.sent.is_none() && self.cancel.expire() {
+        // still be ending: it is finished, and never sent. A job whose work already ended (the
+        // driver answered, if only to refuse it) keeps its own outcome.
+        if shared.result.is_none() && shared.sent.is_none() && self.cancel.expire() {
             shared.result.get_or_insert_with(|| Err(spool::wait_limit_message(limit)));
         }
         let finished = shared.result.is_some();

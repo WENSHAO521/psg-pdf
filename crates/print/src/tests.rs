@@ -2626,6 +2626,26 @@ fn a_cancelled_job_stays_cancelled_past_the_limit() {
 
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
+fn a_job_the_driver_already_refused_keeps_its_own_error_past_the_limit() {
+    use crate::jobs::{JobState, PrintJobs};
+    const LIMIT: std::time::Duration = std::time::Duration::from_millis(50);
+    let mut jobs = PrintJobs::with_driver_limit(LIMIT);
+    // The driver answers at once, refusing the job, before anything is sent.
+    let work: crate::jobs::JobWork = Box::new(|_, cancel| {
+        cancel.start_waiting();
+        Err("the driver refused these print options".into())
+    });
+    let id = jobs.start("Office", "Report", work, || {});
+    let refused = Some((JobState::Failed("the driver refused these print options".into()), true));
+    assert_eq!(jobs.wait(id, JOB_WAIT).map(|s| (s.state, s.finished)), refused);
+    // Read again long after the limit: the driver did answer, and its answer stands.
+    std::thread::sleep(LIMIT * 3);
+    assert_eq!(jobs.status(id).map(|s| (s.state, s.finished)), refused);
+    assert_eq!(jobs.list().into_iter().map(|s| (s.state, s.finished)).next(), refused);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
 fn only_a_job_waiting_on_the_driver_is_stopped_by_the_limit() {
     use crate::jobs::{JobState, PrintJobs};
     const LIMIT: std::time::Duration = std::time::Duration::from_millis(50);
