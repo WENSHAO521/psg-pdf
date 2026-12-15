@@ -57,10 +57,10 @@ The table below is the analysis these choices came from.
 
 | PR | Content | Debt | Status |
 |---|---|---|---|
-| 03-a | Driver papers and default paper from the CUPS queue's PPD; jobs name the PPD keyword; reject non-finite page sizes (port of upstream storytold/pdfcraft) | P3 | In Review: #95 |
-| 03-b | Paper catalogue: A7–A10, ISO B0–B10, JIS B4/B5 (kept apart from ISO B5), C5/C6/DL envelopes, photo sizes; a unit type (pt/mm/in) | P9 | Planned |
-| 03-c | Real printable area: read the imageable area (PPD `*ImageableArea`, Windows device caps) and use it in place of the fixed 18 pt margin; warn when Actual size clips | P1, P2 | Planned |
-| 03-d | `lp` timeout and wiring the existing cancel; a job object with states (queued, sending, sent, failed, cancelled) | P4, P5, P6 | Planned |
+| 03-a | Driver papers and default paper from the CUPS queue's PPD; jobs name the PPD keyword; reject non-finite page sizes (port of upstream storytold/pdfcraft) | P3 | Merged: #95 |
+| 03-b | Paper catalogue: A7–A10, ISO B0–B10, JIS B4/B5 (kept apart from ISO B5), C5/C6/DL envelopes, photo sizes; a unit type (pt/mm/in) | P9 | Merged: #97 (unit type not yet) |
+| 03-c | Real printable area: read the imageable area (PPD `*ImageableArea`, Windows device caps) and use it in place of the fixed 18 pt margin; warn when Actual size clips | P1, P2 | Merged: #99, #100, #101 (Windows device caps not yet) |
+| 03-d | `lp` timeout and wiring the existing cancel; a job object with states (queued, sending, sent, failed, cancelled) | P4, P5, P6 | In Review: #103 (`lp` limit and Cancel; Windows limit and job states next) |
 | 03-e | Build the print-ready PDF off the GUI thread; cap print-as-image memory | P7, P8 | Planned |
 | 03-f | Margins, offsets and bleed in `Settings` | P10 | Planned |
 | 03-g | Windows: one paper and orientation per sheet, or say so in the docs | P11 | Planned |
