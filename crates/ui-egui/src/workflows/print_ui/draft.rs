@@ -114,6 +114,9 @@ pub struct PrintDraft {
     pub papers_loading: Option<String>,
     /// A printer change requested reading papers; the app starts the read on the next frame.
     pub read_papers_for: Option<String>,
+    /// The unprintable margins of each paper, as read for this printer with its papers. Layouts
+    /// keep inside them while it is the printer picked ([`PrintDraft::margins`]).
+    pub printer_margins: Option<(String, Vec<spool::PaperMargins>)>,
     /// Whether each printer's driver takes two-sided settings, as read in the background for
     /// the printer picked (see [`TwoSidedSource`](super::TwoSidedSource)); `None` when it couldn't be read.
     pub two_sided: std::collections::BTreeMap<String, Option<bool>>,
@@ -178,6 +181,7 @@ impl Default for PrintDraft {
             driver_options_loading: None,
             read_options_for: None,
             papers_loading: None,
+            printer_margins: None,
             read_papers_for: None,
             two_sided: Default::default(),
             setups: Vec::new(),
@@ -434,6 +438,18 @@ impl PrintDraft {
         printers.iter().find(|p| p.name == *last)
     }
 
+    /// The picked printer's unprintable margins on the chosen paper, when its driver reported
+    /// them; `None` otherwise (no printer, Save as PDF, a driver that says nothing), and the
+    /// layout then uses the whole sheet as before.
+    pub fn margins(&self) -> Option<print::Margins> {
+        let (printer, papers) = self.printer_margins.as_ref()?;
+        if self.printer.as_deref() != Some(printer.as_str()) {
+            return None;
+        }
+        let name = (!self.paper_is_custom()).then(|| self.paper_name());
+        spool::paper_margins(papers, name.as_deref(), self.paper_size())
+    }
+
     /// The engine settings for this draft (page count and labels from the document).
     pub fn settings(&self, count: usize, labels: &[String]) -> Result<print::Settings, String> {
         let size = Layout::Size(match self.size {
@@ -457,7 +473,7 @@ impl PrintDraft {
                 raster,
                 crops: Vec::new(),
                 area: Some(area),
-                margins: None,
+                margins: self.margins(),
             });
         }
         if self.cut_and_stack() && matches!(self.chosen_duplex(), Some(spool::Duplex::LongEdge | spool::Duplex::ShortEdge)) {
@@ -505,7 +521,7 @@ impl PrintDraft {
             raster: self.raster(),
             crops: self.crops.clone(),
             area: None,
-            margins: None,
+            margins: self.margins(),
         })
     }
 

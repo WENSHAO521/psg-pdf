@@ -590,17 +590,76 @@ pub(crate) fn printer_margins_in(printer: &str, media: Option<&str>, paper: (f64
 /// The margins of the paper of `papers` that `media` names, or that has `paper`'s size.
 #[cfg(any(test, all(unix, not(target_arch = "wasm32"))))]
 pub(crate) fn ppd_margins(papers: &[PpdPaper], media: Option<&str>, paper: (f64, f64)) -> Option<crate::Margins> {
-    let close = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() <= 0.5 && (a.1 - b.1).abs() <= 0.5;
-    let named =
-        media.and_then(|m| papers.iter().find(|p| (p.key == m || p.label == m) && (close(p.size, paper) || close(p.size, (paper.1, paper.0)))));
+    let named = media.and_then(|m| papers.iter().find(|p| (p.key == m || p.label == m) && same_paper(p.size, paper)));
     let chosen = named.or_else(|| ppd_paper_of_size(papers, paper))?;
-    let m = crate::Margins::from_imageable(chosen.size, chosen.imageable?)?;
-    if close(chosen.size, paper) {
+    margins_as_laid(chosen.size, crate::Margins::from_imageable(chosen.size, chosen.imageable?)?, paper)
+}
+
+/// Whether two sizes are one paper, either way round (half a point allows for rounding).
+fn same_paper(a: (f64, f64), b: (f64, f64)) -> bool {
+    let close = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() <= 0.5 && (a.1 - b.1).abs() <= 0.5;
+    close(a, b) || close(a, (b.1, b.0))
+}
+
+/// Margins `m` of a paper fed as `fed`, for a job laid out on `paper`: as they are when the job
+/// is the same way round, else the larger of each pair of edges, since the driver may turn the
+/// sheet either way.
+fn margins_as_laid(fed: (f64, f64), m: crate::Margins, paper: (f64, f64)) -> Option<crate::Margins> {
+    if (fed.0 - paper.0).abs() <= 0.5 && (fed.1 - paper.1).abs() <= 0.5 {
         Some(m)
     } else {
         let (ends, sides) = (m.bottom.max(m.top), m.left.max(m.right));
         crate::Margins::new(ends, sides, ends, sides)
     }
+}
+
+/// One of a printer's papers, by the name [`printer_papers`] gives it, with the unprintable
+/// edges its driver reports for it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PaperMargins {
+    pub name: String,
+    /// Width and height in points as the driver feeds it.
+    pub size: (f64, f64),
+    pub margins: crate::Margins,
+}
+
+/// The margins of every paper the printer's driver reports them for, read once, so a dialog
+/// can follow the paper picked without asking the driver again ([`paper_margins`] picks one).
+/// Empty where the driver says nothing, as for [`printer_margins`].
+pub fn printer_paper_margins(printer: &str) -> Vec<PaperMargins> {
+    #[cfg(all(unix, not(target_arch = "wasm32")))]
+    {
+        printer_paper_margins_in(printer, std::path::Path::new("/etc/cups/ppd"))
+    }
+    #[cfg(not(all(unix, not(target_arch = "wasm32"))))]
+    {
+        let _ = printer;
+        Vec::new()
+    }
+}
+
+/// [`printer_paper_margins`] with the PPD directory supplied.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+pub(crate) fn printer_paper_margins_in(printer: &str, ppd_dir: &std::path::Path) -> Vec<PaperMargins> {
+    ppd_papers_in(printer, ppd_dir)
+        .into_iter()
+        .filter_map(|p| {
+            let margins = crate::Margins::from_imageable(p.size, p.imageable?)?;
+            Some(PaperMargins { name: p.label, size: p.size, margins })
+        })
+        .collect()
+}
+
+/// The margins of `papers` for a job on `paper` points: those of the paper `name` names when it
+/// has that size, else of the first paper of that size, fed the same way round first. A paper
+/// fed the other way round gets the larger of each pair of edges, as in [`printer_margins`].
+pub fn paper_margins(papers: &[PaperMargins], name: Option<&str>, paper: (f64, f64)) -> Option<crate::Margins> {
+    let same_way = |p: &&PaperMargins| (p.size.0 - paper.0).abs() <= 0.5 && (p.size.1 - paper.1).abs() <= 0.5;
+    let chosen = name
+        .and_then(|n| papers.iter().find(|p| p.name == n && same_paper(p.size, paper)))
+        .or_else(|| papers.iter().find(same_way))
+        .or_else(|| papers.iter().find(|p| same_paper(p.size, paper)))?;
+    margins_as_laid(chosen.size, chosen.margins, paper)
 }
 
 /// The driver's own keyword for one of [`printer_papers`]' names, so a job asks for exactly that
