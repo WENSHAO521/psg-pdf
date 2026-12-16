@@ -9,22 +9,30 @@
 use pdfcraft_cos::{SaveOptions, write_incremental};
 use pdfcraft_create::{ImagePages, ImageResolution};
 use pdfcraft_print::{Content, Raster};
-use pdfcraft_render::{PRINT_TAG, PageRenderer, RenderRequest};
+use pdfcraft_render::{Layer, PRINT_TAG, PageRenderer, RenderRequest};
 
-use crate::{Document, guard, print_layer_states};
+use crate::export::ExportSource;
+use crate::{guard, print_layer_states};
 
-/// `doc`'s pages `pages` (0-based, each once, in the order given) as an image-only PDF, one
+/// The pages `pages` of `src`, with `layers` as they are shown, (0-based, each once, in the order given) as an image-only PDF, one
 /// page per entry, the size of the source page as displayed, drawing what `content` prints.
 /// Pages too large for the renderer at `raster.dpi` render at the largest resolution it allows.
-pub fn rasterize(doc: &Document, pages: &[usize], raster: &Raster, content: Content) -> Result<Vec<u8>, String> {
-    rasterize_within(doc, pages, raster, content, RASTER_MEMORY_LIMIT)
+pub fn rasterize(src: &ExportSource, layers: &[Layer], pages: &[usize], raster: &Raster, content: Content) -> Result<Vec<u8>, String> {
+    rasterize_within(src, layers, pages, raster, content, RASTER_MEMORY_LIMIT, &|| false)
 }
 
 /// [`rasterize`], stopping with [`over_limit_message`] once the pictures take more than `limit`
-/// bytes.
-pub(crate) fn rasterize_within(doc: &Document, pages: &[usize], raster: &Raster, content: Content, limit: usize) -> Result<Vec<u8>, String> {
+/// bytes, and with [`crate::PRINT_STOPPED`] before the next page once `stopped` says so.
+pub(crate) fn rasterize_within(
+    src: &ExportSource,
+    layers: &[Layer],
+    pages: &[usize],
+    raster: &Raster,
+    content: Content,
+    limit: usize,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Vec<u8>, String> {
     let dpi = raster.dpi.clamp(72.0, 600.0);
-    let src = doc.export_source();
     let mut config = src.config.clone();
     // The copy below holds only what prints, so the viewer's own comment hiding plays no part.
     config.hide_comments = false;
@@ -35,7 +43,7 @@ pub(crate) fn rasterize_within(doc: &Document, pages: &[usize], raster: &Raster,
         let mut cos = pdfcraft_cos::Document::open_with_password(src.bytes.clone(), config.password.as_deref()).map_err(|e| e.to_string())?;
         pdfcraft_print::keep_printed(&mut cos, content);
         // The layers as the vector print sets them: as shown, then the Print event's auto state.
-        let layers = print_layer_states(&cos, &doc.info.layers);
+        let layers = print_layer_states(&cos, layers);
         Ok((write_incremental(&cos, &SaveOptions::default()).map_err(|e| e.to_string())?, layers))
     })??;
     if let Some(layers) = layers {
@@ -53,6 +61,9 @@ pub(crate) fn rasterize_within(doc: &Document, pages: &[usize], raster: &Raster,
     let mut out = ImagePages::new(ImageResolution::Dpi(used.unwrap_or(dpi))).map_err(|e| e.to_string())?;
     let mut renderer = PageRenderer::new(std::sync::Arc::new(printed), config);
     for &page in pages {
+        if stopped() {
+            return Err(crate::PRINT_STOPPED.into());
+        }
         let (w, h) = src.sizes.get(page).copied().ok_or_else(|| format!("page {} does not exist", page + 1))?;
         let scale = pdfcraft_render::effective_scale(w, h, (dpi / 72.0) as f32);
         let r = renderer.render(RenderRequest { page, scale, tag: PRINT_TAG, ..Default::default() });

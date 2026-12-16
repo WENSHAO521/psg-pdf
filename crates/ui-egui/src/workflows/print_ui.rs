@@ -685,8 +685,11 @@ impl PdfCraftApp {
             }
         };
         let name = doc.name.clone();
-        let bytes = match self.session.print_pdf(id, &settings) {
-            Ok(b) => b,
+        let sizes: Vec<(f64, f64)> = doc.info.pages.iter().map(|p| (f64::from(p.width), f64::from(p.height))).collect();
+        // What the print reads is taken now; the print-ready PDF is built from it later, on the
+        // print job's own thread when it goes to a printer.
+        let source = match self.session.print_source(id, &settings) {
+            Ok(s) => s,
             Err(e) => {
                 self.notify_error(e);
                 return false;
@@ -695,27 +698,33 @@ impl PdfCraftApp {
         let to_printer = self.print_draft.printer.is_some();
         let sent = match self.print_draft.printer.clone() {
             #[cfg(target_arch = "wasm32")]
-            Some(printer) if printer == crate::web_print::BROWSER_PRINTER => {
-                let sizes: Vec<(f64, f64)> = doc.info.pages.iter().map(|p| (f64::from(p.width), f64::from(p.height))).collect();
-                match print::layout(&sizes, &settings) {
-                    Ok(sheets) => self.print_in_browser(name, bytes, sheets.iter().map(|s| s.size).collect()),
-                    Err(e) => {
-                        self.notify_error(e);
-                        false
-                    }
+            Some(printer) if printer == crate::web_print::BROWSER_PRINTER => match (source.build(), print::layout(&sizes, &settings)) {
+                (Ok(bytes), Ok(sheets)) => self.print_in_browser(name, bytes, sheets.iter().map(|s| s.size).collect()),
+                (Err(e), _) => {
+                    self.notify_error(e);
+                    false
                 }
-            }
+                (_, Err(e)) => {
+                    self.notify_error(e);
+                    false
+                }
+            },
             Some(printer) => {
                 let mut job = self.print_draft.job(&name);
                 // CUPS is told which way the sheets run (#2713), unless a driver choice already
                 // says; Windows' print ticket already is.
-                let sizes: Vec<(f64, f64)> = doc.info.pages.iter().map(|p| (f64::from(p.width), f64::from(p.height))).collect();
                 if let Ok(sheets) = print::layout(&sizes, &settings) {
                     print::add_cups_orientation(&mut job.options, &sheets);
                 }
-                self.send_to_printer(printer, bytes, job)
+                self.send_to_printer(printer, source, job)
             }
-            None => self.save_print_pdf(&name, bytes),
+            None => match source.build() {
+                Ok(bytes) => self.save_print_pdf(&name, bytes),
+                Err(e) => {
+                    self.notify_error(e);
+                    false
+                }
+            },
         };
         // What this printer printed with is what it starts with next time (#2001).
         if sent && to_printer {
@@ -724,16 +733,24 @@ impl PdfCraftApp {
         sent
     }
 
-    /// Spool a job off the UI thread: on Windows every sheet is rendered at the printer's
-    /// resolution first, which can take minutes for a long document. The dialog closes at once,
-    /// the progress card counts the sheets as they reach the spooler, and the spooler's answer
-    /// arrives as a notice.
+    /// Build and spool a job off the UI thread: the print-ready PDF is built from `source` there
+    /// (pages printed as images are drawn one by one, which can take minutes for a long
+    /// document), and on Windows every sheet is then rendered at the printer's resolution. The
+    /// dialog closes at once, the progress card says the print is getting ready and then counts
+    /// the sheets as they reach the spooler, and the spooler's answer arrives as a notice. Cancel
+    /// stops it until it starts reaching the spooler.
     #[cfg(not(target_arch = "wasm32"))]
-    fn send_to_printer(&mut self, printer: String, bytes: Vec<u8>, mut job: spool::Job) -> bool {
+    fn send_to_printer(&mut self, printer: String, source: pdfcraft_engine::PrintSource, mut job: spool::Job) -> bool {
         let ctx = self.ctx.clone();
         let spooler = self.spooler.clone();
         let title = job.title.clone();
         let work: print::jobs::JobWork = Box::new(move |progress, cancel| {
+            // Cancelled while it is being built: the build stops at the next page, and nothing
+            // goes to the printer.
+            let bytes = source.build_unless(&|| cancel.is_cancelled()).map_err(|e| e.to_string())?;
+            if cancel.is_cancelled() {
+                return Err(BUILD_CANCELLED.into());
+            }
             // On Windows grayscale makes the pages grey (#5806) and large pictures become tiles
             // (#5131): work on the whole file, kept off the UI thread with the rest.
             // A GDI (v3) driver gets transparent sheets flattened (#6155, #5838, #5940); XPS (v4)
@@ -756,8 +773,8 @@ impl PdfCraftApp {
 
     /// A browser has no spooler: `submit` answers at once.
     #[cfg(target_arch = "wasm32")]
-    fn send_to_printer(&mut self, printer: String, bytes: Vec<u8>, job: spool::Job) -> bool {
-        let result = spool::submit(&bytes, &job).map_err(|e| e.to_string());
+    fn send_to_printer(&mut self, printer: String, source: pdfcraft_engine::PrintSource, job: spool::Job) -> bool {
+        let result = source.build().map_err(|e| e.to_string()).and_then(|bytes| spool::submit(&bytes, &job).map_err(|e| e.to_string()));
         let ok = result.is_ok();
         self.report_print_job(&printer, result);
         ok
@@ -877,6 +894,11 @@ impl PdfCraftApp {
         }
     }
 }
+
+/// A job cancelled while its print-ready PDF was being built. The job reads as cancelled, so
+/// this is never shown.
+#[cfg(not(target_arch = "wasm32"))]
+const BUILD_CANCELLED: &str = "the print job was cancelled before anything was sent to the printer";
 
 /// The longest side, in pixels, of one page's print-preview raster (also kept within the GPU's
 /// `max_texture_side`): an Actual-size print of a large page would otherwise ask for a raster
@@ -1255,6 +1277,37 @@ mod tests {
         app.print_tasks.jobs.wait(id, STEP);
         app.poll_print();
         assert!(app.progress_notice.is_none());
+    }
+
+    /// The print-ready PDF is built on the print job's own thread, not in the window: Print
+    /// returns at once, the card says the print is getting ready, and Cancel then stops the
+    /// build between pages, so nothing reaches the printer.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_print_is_built_away_from_the_window_and_cancel_stops_it_before_the_printer() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        let long = pdfcraft_engine::Session::new().create_blank(595.0, 842.0, 20).unwrap();
+        app.open_bytes("long.pdf", None, long.to_vec()).unwrap();
+        let sent = std::sync::Arc::new(AtomicUsize::new(0));
+        let counted = std::sync::Arc::clone(&sent);
+        app.spooler = Some(std::sync::Arc::new(move |_: &[u8], _: &spool::Job| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            Ok(String::new())
+        }));
+        app.print_draft.printer = Some("Office".into());
+        app.print_draft.as_image = true;
+        app.print_draft.dpi = 300.0;
+        assert!(app.print_now());
+        app.poll_print();
+        assert_eq!(app.progress_notice.as_ref().map(|p| p.label.as_str()), Some("Getting the print to Office ready…"));
+        app.cancel_print();
+        let id = app.print_tasks.jobs.list().first().map(|j| j.id).unwrap();
+        app.print_tasks.jobs.wait(id, STEP);
+        app.poll_print();
+        assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("Print to Office cancelled. Nothing was sent."));
+        assert_eq!(sent.load(Ordering::SeqCst), 0, "nothing reached the printer");
     }
 
     /// Issue #1308: Current page is the page on screen, even when a later page is labelled with

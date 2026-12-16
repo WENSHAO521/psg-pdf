@@ -47,6 +47,8 @@ mod outline_export;
 mod page_filter;
 mod pictures;
 pub mod print_raster;
+mod print_source;
+pub use print_source::{PRINT_STOPPED, PrintSource};
 pub mod printcheck;
 mod protection;
 mod rich_copy;
