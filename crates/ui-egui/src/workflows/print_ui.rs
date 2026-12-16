@@ -25,9 +25,7 @@ const PREVIEW_W: f32 = 320.0;
 const PREVIEW_H: f32 = 380.0;
 const PREVIEW_INSET: f32 = 12.0;
 pub(crate) const PREVIEW_BOX: (f32, f32) = (PREVIEW_W - 2.0 * PREVIEW_INSET, PREVIEW_H - 2.0 * PREVIEW_INSET);
-/// Label printing reads the printed area of at most this many pages (each is a quick render on
-/// the UI thread); further pages print whole.
-pub(crate) const LABEL_CROP_PAGES: usize = 50;
+use pdfcraft_engine::LABEL_CROP_PAGES;
 /// Two-sided reads running at once. A driver Windows can't reach holds its read for about 48 s,
 /// so picking printer after printer could otherwise start a thread for each; past this, the
 /// printer picked is asked once a read finishes.
@@ -269,34 +267,7 @@ impl PdfCraftApp {
         if self.print_draft.crop_pages.as_ref() == Some(&pages) {
             return;
         }
-        let up = self.session.print_text_up(id, &pages);
-        let config = pdfcraft_render::RenderConfig { password: doc.password.as_deref().map(std::sync::Arc::from), ..Default::default() };
-        let mut r = pdfcraft_render::PageRenderer::new(doc.bytes.clone(), config);
-        self.print_draft.crops = doc
-            .info
-            .pages
-            .iter()
-            .enumerate()
-            .map(|(page, p)| {
-                let (w, h) = (f64::from(p.width), f64::from(p.height));
-                if pages.binary_search(&page).is_err() || w <= 0.0 || h <= 0.0 {
-                    return None;
-                }
-                let out = r.render(pdfcraft_render::RenderRequest {
-                    page,
-                    kind: pdfcraft_render::RequestKind::Pixels,
-                    tile: None,
-                    scale: (1000.0 / w.max(h) as f32).clamp(0.1, 4.0),
-                    tag: 0,
-                    preview: false,
-                });
-                let [u0, v0, u1, v1] = crate::zoom_snap::ink_bounds(out.width as usize, out.height as usize, &out.rgba)?;
-                // Image rows run down from the top; display space runs up. Half a millimetre of slack.
-                let pad = 1.5;
-                let rect = [f64::from(u0) * w - pad, (1.0 - f64::from(v1)) * h - pad, f64::from(u1) * w + pad, (1.0 - f64::from(v0)) * h + pad];
-                Some(print::Crop { rect, text_up: up.get(page).copied().unwrap_or(false) })
-            })
-            .collect();
+        self.print_draft.crops = self.session.print_label_crops(id, &pages);
         self.print_draft.crop_pages = Some(pages);
     }
 
