@@ -13426,7 +13426,14 @@ fn buttons_and_combs_left_to_the_viewer_are_displayed() {
     assert_eq!(count(&shown, (95, 84, 97, 106), &blue), 0, "no line inside a cell");
     // Print as Image: the page as a picture, at 72 dpi so it is the size of the page here.
     let raster = pdfcraft_print::Raster { dpi: 72.0, grayscale: false, colour: None };
-    let pictures = crate::print_raster::rasterize(s.get(id).unwrap(), &[0], &raster, pdfcraft_print::Content::Document).unwrap();
+    let pictures = crate::print_raster::rasterize(
+        &s.get(id).unwrap().export_source(),
+        &s.get(id).unwrap().info.layers,
+        &[0],
+        &raster,
+        pdfcraft_print::Content::Document,
+    )
+    .unwrap();
     let printed = render(Arc::new(pictures));
     assert!(count(&printed, (24, 154, 56, 186), &red) > 60, "the check box prints");
     assert!(count(&printed, (104, 154, 216, 186), &grey) > 1000, "and the push button");
@@ -13596,7 +13603,14 @@ fn need_appearances_buttons_are_displayed_from_their_captions() {
     let id = s.open("form.pdf", None, Arc::new(pdf(true)), None).unwrap();
     let shown = render(s.get(id).unwrap().display.clone());
     let raster = pdfcraft_print::Raster { dpi: 72.0, grayscale: false, colour: None };
-    let pictures = crate::print_raster::rasterize(s.get(id).unwrap(), &[0], &raster, pdfcraft_print::Content::Document).unwrap();
+    let pictures = crate::print_raster::rasterize(
+        &s.get(id).unwrap().export_source(),
+        &s.get(id).unwrap().info.layers,
+        &[0],
+        &raster,
+        pdfcraft_print::Content::Document,
+    )
+    .unwrap();
     let printed = render(Arc::new(pictures));
     for (page, how) in [(&shown, "shown"), (&printed, "printed")] {
         let (check, check_corner) = (ink(page, inside(20, 100)), ink(page, top_left(20, 100)));
@@ -14720,7 +14734,14 @@ fn print_as_image_keeps_each_pages_size_and_stops_at_its_memory_limit() {
     let mut s = Session::new();
     let id = s.open("two.pdf", None, Arc::new(two_sizes_pdf()), None).unwrap();
     let raster = pdfcraft_print::Raster { dpi: 150.0, grayscale: false, colour: None };
-    let pictures = crate::print_raster::rasterize(s.get(id).unwrap(), &[1, 0], &raster, pdfcraft_print::Content::Document).unwrap();
+    let pictures = crate::print_raster::rasterize(
+        &s.get(id).unwrap().export_source(),
+        &s.get(id).unwrap().info.layers,
+        &[1, 0],
+        &raster,
+        pdfcraft_print::Content::Document,
+    )
+    .unwrap();
     let out = s.open("pictures.pdf", None, Arc::new(pictures), None).unwrap();
     let sizes: Vec<(f32, f32)> = s.get(out).unwrap().info.pages.iter().map(|p| (p.width, p.height)).collect();
     assert_eq!(sizes.len(), 2);
@@ -14729,8 +14750,54 @@ fn print_as_image_keeps_each_pages_size_and_stops_at_its_memory_limit() {
         assert!((got.0 - want.0).abs() < 0.5 && (got.1 - want.1).abs() < 0.5, "{got:?} for {want:?}");
     }
     // A limit the first picture already passes: nothing comes back but the reason.
-    let stopped = crate::print_raster::rasterize_within(s.get(id).unwrap(), &[0, 1], &raster, pdfcraft_print::Content::Document, 64);
+    let stopped = crate::print_raster::rasterize_within(
+        &s.get(id).unwrap().export_source(),
+        &s.get(id).unwrap().info.layers,
+        &[0, 1],
+        &raster,
+        pdfcraft_print::Content::Document,
+        64,
+        &|| false,
+    );
     assert_eq!(stopped, Err(crate::print_raster::over_limit_message(64, 150.0)));
     let message = crate::print_raster::over_limit_message(crate::print_raster::RASTER_MEMORY_LIMIT, 600.0);
     assert!(message.contains("600 dpi") && message.contains("1024 MB") && message.contains("nothing was printed"), "{message}");
+}
+
+#[test]
+fn a_print_taken_from_the_session_builds_on_another_thread_after_its_document_closes() {
+    let raster = Some(print::Raster { dpi: 72.0, grayscale: false, colour: None });
+    for settings in
+        [print::Settings { pages: vec![0, 1], ..Default::default() }, print::Settings { pages: vec![1, 0, 1], raster, ..Default::default() }]
+    {
+        let mut s = Session::new();
+        let id = s.open("sizes.pdf", None, Arc::new(two_sizes_pdf()), None).unwrap();
+        let expected = s.print_pdf(id, &settings).unwrap();
+        let source = s.print_source(id, &settings).unwrap();
+        s.close(id);
+        let built = std::thread::spawn(move || source.build()).join().unwrap().unwrap();
+        assert_eq!(built, expected, "as image: {}", settings.raster.is_some());
+    }
+}
+
+/// A print cancelled while it is being built stops there: before it starts, and between the
+/// pages it prints as images, not after drawing them all.
+#[test]
+fn a_print_being_built_stops_when_asked() {
+    let stopped = Err(EditError::Print(crate::PRINT_STOPPED.into()));
+    let mut s = Session::new();
+    let id = s.open("sizes.pdf", None, Arc::new(two_sizes_pdf()), None).unwrap();
+    let vectors = print::Settings { pages: vec![0, 1], ..Default::default() };
+    assert_eq!(s.print_source(id, &vectors).unwrap().build_unless(&|| true), stopped);
+    let raster = Some(print::Raster { dpi: 72.0, grayscale: false, colour: None });
+    let pictures = print::Settings { pages: vec![0, 1], raster, ..Default::default() };
+    let asked = std::cell::Cell::new(0);
+    // Asked before the build, then before each page: the second page is never drawn.
+    let second_page = || {
+        asked.set(asked.get() + 1);
+        asked.get() > 2
+    };
+    assert_eq!(s.print_source(id, &pictures).unwrap().build_unless(&second_page), stopped);
+    assert_eq!(asked.get(), 3);
+    assert!(s.print_source(id, &pictures).unwrap().build_unless(&|| false).is_ok());
 }
