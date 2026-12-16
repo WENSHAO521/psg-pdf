@@ -49,6 +49,8 @@ mod pictures;
 pub mod print_raster;
 mod print_source;
 pub use print_source::{PRINT_STOPPED, PrintSource};
+/// The most printed pages [`Session::print_label_crops`] reads; the rest print whole.
+pub const LABEL_CROP_PAGES: usize = 50;
 pub mod printcheck;
 mod protection;
 mod rich_copy;

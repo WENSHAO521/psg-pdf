@@ -1,7 +1,7 @@
 use super::{
-    Arc, CombineSource, Combined, DataFormat, DocId, EditError, Hairlines, HairlinesFixed, Hidden, ImageResolution, LOW_RESOLUTION_PRINT_DPI,
-    OptimizeReport, PrintSource, SaveOptions, Session, SourceKind, SplitPart, decode_text, guard, open_source, open_source_with, optimize, print,
-    source_kind, writable, write_full,
+    Arc, CombineSource, Combined, DataFormat, DocId, EditError, Hairlines, HairlinesFixed, Hidden, ImageResolution, LABEL_CROP_PAGES,
+    LOW_RESOLUTION_PRINT_DPI, OptimizeReport, PrintSource, SaveOptions, Session, SourceKind, SplitPart, decode_text, guard, open_source,
+    open_source_with, optimize, print, source_kind, writable, write_full,
 };
 
 impl Session {
@@ -228,6 +228,45 @@ impl Session {
             out[*p] = up;
         }
         out
+    }
+
+    /// Label printing: each printed page's printed area (a quick low-resolution render, as Fit
+    /// Visible does) and which way its text runs, as [`print::Settings::crops`] wants them. Only
+    /// `pages` are read, at most [`LABEL_CROP_PAGES`] of them; every other page, and a page with
+    /// nothing drawn on it, prints whole. One entry per page of the document.
+    pub fn print_label_crops(&self, id: DocId, pages: &[usize]) -> Vec<Option<print::Crop>> {
+        let Some(doc) = self.get(id) else { return Vec::new() };
+        let mut wanted: Vec<usize> = pages.iter().copied().filter(|&p| p < doc.info.pages.len()).collect();
+        wanted.sort_unstable();
+        wanted.dedup();
+        wanted.truncate(LABEL_CROP_PAGES);
+        let up = self.print_text_up(id, &wanted);
+        let config = pdfcraft_render::RenderConfig { password: doc.password.as_deref().map(Arc::from), ..Default::default() };
+        let mut r = pdfcraft_render::PageRenderer::new(doc.bytes.clone(), config);
+        doc.info
+            .pages
+            .iter()
+            .enumerate()
+            .map(|(page, p)| {
+                let (w, h) = (f64::from(p.width), f64::from(p.height));
+                if wanted.binary_search(&page).is_err() || w <= 0.0 || h <= 0.0 {
+                    return None;
+                }
+                let out = r.render(pdfcraft_render::RenderRequest {
+                    page,
+                    kind: pdfcraft_render::RequestKind::Pixels,
+                    tile: None,
+                    scale: (1000.0 / w.max(h) as f32).clamp(0.1, 4.0),
+                    tag: 0,
+                    preview: false,
+                });
+                let [u0, v0, u1, v1] = pdfcraft_render::ink_bounds(out.width as usize, out.height as usize, &out.rgba)?;
+                // Image rows run down from the top; display space runs up. Half a millimetre of slack.
+                let pad = 1.5;
+                let rect = [f64::from(u0) * w - pad, (1.0 - f64::from(v1)) * h - pad, f64::from(u1) * w + pad, (1.0 - f64::from(v0)) * h + pad];
+                Some(print::Crop { rect, text_up: up.get(page).copied().unwrap_or(false) })
+            })
+            .collect()
     }
 
     /// Combine whole files, in order, into new PDF bytes (one bookmark per file).

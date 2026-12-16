@@ -12887,6 +12887,46 @@ fn doc_print_a_selected_area() {
     }
 }
 
+/// Round 03-h (P15): `doc_print` prints shipping labels as the Print dialog does, each page cut
+/// to its printed area on 4 x 6 in label stock, and refuses a binding or flip it would otherwise
+/// ignore or read as left.
+#[test]
+fn doc_print_prints_labels_and_refuses_an_unknown_binding() {
+    let dir = workdir("print-label");
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "doc_print", json!({ "doc": doc, "pages": "1-2", "layout": "label", "path": "labels.pdf" }));
+    assert_eq!((r["sheets"].as_u64(), r["pages"].as_u64()), (Some(2), Some(2)), "one label to a sheet");
+    let out = pdfcraft_cos::Document::open(std::sync::Arc::new(std::fs::read(dir.join("labels.pdf")).unwrap())).unwrap();
+    for page in pdfcraft_model::pages(&out) {
+        let media: Vec<f64> =
+            out.resolve(page.dict.get(b"MediaBox").unwrap()).as_array().unwrap().iter().map(|v| out.resolve(v).as_f64().unwrap()).collect();
+        assert_eq!(media, [0.0, 0.0, 288.0, 432.0], "label stock when no paper is named");
+        let contents = out.resolve(page.dict.get(b"Contents").unwrap());
+        let pdfcraft_cos::Object::Stream(stream) = &*contents else { panic!("sheet content") };
+        let content = String::from_utf8(stream.decoded().unwrap()).unwrap();
+        let tokens: Vec<&str> = content.split_whitespace().collect();
+        let at = tokens.iter().position(|t| *t == "re").expect("the label is cut to its printed area");
+        let rect: Vec<f64> = tokens[at - 4..at].iter().map(|t| t.parse().unwrap()).collect();
+        assert_eq!(&tokens[at + 1..at + 3], ["W", "n"], "the rectangle is the clip: {content}");
+        assert!(rect[2] < 199.0 || rect[3] < 299.0, "the clip is the printed area, not the whole 200 x 300 page: {rect:?}");
+    }
+    let r = ok(&mut a, "doc_print", json!({ "doc": doc, "pages": "1", "layout": "label", "flip": true, "paper": "A6", "path": "a6.pdf" }));
+    assert_eq!(r["sheets"].as_u64(), Some(1));
+    for (args, why) in [
+        (json!({ "doc": doc, "layout": "booklet", "binding": "top", "path": "x.pdf" }), "unknown binding"),
+        (json!({ "doc": doc, "layout": "fit", "binding": "right", "path": "x.pdf" }), "binding needs layout booklet"),
+        (json!({ "doc": doc, "layout": "fit", "flip": true, "path": "x.pdf" }), "flip needs layout label"),
+    ] {
+        match a.call("doc_print", &args) {
+            Err(ToolError::InvalidArgs(m)) => assert!(m.contains(why), "{why}: {m}"),
+            other => panic!("{why}: {other:?}"),
+        }
+    }
+    let r = ok(&mut a, "doc_print", json!({ "doc": doc, "layout": "booklet", "binding": "right", "path": "booklet.pdf" }));
+    assert!(r["sheets"].as_u64().unwrap() > 0);
+}
+
 /// Printer marks through the tools: added around the trim box (the page widened to make room),
 /// removable by kind.
 #[test]

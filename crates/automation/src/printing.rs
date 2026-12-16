@@ -306,9 +306,14 @@ impl Automation {
                     "back" => BookletSubset::BackOnly,
                     s => return Err(bad(format!("unknown booklet_subset {s:?}"))),
                 },
-                binding: if a.opt_str("binding")? == Some("right") { Binding::Right } else { Binding::Left },
+                binding: match a.opt_str("binding")?.unwrap_or("left") {
+                    "left" => Binding::Left,
+                    "right" => Binding::Right,
+                    b => return Err(bad(format!("unknown binding {b:?}"))),
+                },
                 creep: a.opt_num("creep")?.unwrap_or(0.0),
             },
+            "label" => Layout::Label { flip: a.opt_bool("flip")?.unwrap_or(false) },
             "poster" => Layout::Poster {
                 scale: a.opt_num("scale")?.unwrap_or(200.0),
                 overlap: a.opt_num("overlap")?.unwrap_or(18.0),
@@ -327,6 +332,12 @@ impl Automation {
         })?;
         if (a.opt_int("cols")?.is_some() || a.opt_int("rows")?.is_some()) && !matches!(layout, Layout::Multiple { .. }) {
             return Err(bad("cols and rows need layout multiple"));
+        }
+        if a.opt_str("binding")?.is_some() && !matches!(layout, Layout::Booklet { .. }) {
+            return Err(bad("binding needs layout booklet"));
+        }
+        if a.opt_bool("flip")?.is_some() && !matches!(layout, Layout::Label { .. }) {
+            return Err(bad("flip needs layout label"));
         }
         if a.opt_str("order")? == Some("cut-stack") && !matches!(layout, Layout::Multiple { .. }) {
             return Err(bad("cut-stack order needs layout multiple"));
@@ -350,7 +361,12 @@ impl Automation {
                 p.to_string()
             }
         });
-        let (paper, media) = resolve_paper(a.opt_str("paper")?, resolved_printer.as_deref())?;
+        // A label goes on label stock unless the caller names a paper, as the Print dialog does.
+        let paper_name = match (a.opt_str("paper")?, &layout) {
+            (None, Layout::Label { .. }) => Some(PAPERS[print::LABEL_PAPER].0),
+            (name, _) => name,
+        };
+        let (paper, media) = resolve_paper(paper_name, resolved_printer.as_deref())?;
         // Print as image (Acrobat's Advanced Print Setup): pictures at `dpi`, grey when
         // `grayscale` is also asked for.
         // App-managed colour converts those pictures into the printer's profile, so it prints
@@ -386,7 +402,9 @@ impl Automation {
             Some(m) => Some(m),
             None => resolved_printer.as_deref().and_then(|p| spool::printer_margins(p, media.as_deref(), paper)),
         };
-        let settings = print::Settings { pages, paper, orientation, layout, content, raster, crops: Vec::new(), area, margins };
+        // A label is cut to each page's printed area, read as the Print dialog reads it.
+        let crops = if matches!(layout, Layout::Label { .. }) { self.session.print_label_crops(id, &pages) } else { Vec::new() };
+        let settings = print::Settings { pages, paper, orientation, layout, content, raster, crops, area, margins };
         let laid_out = print::layout(&sizes, &settings).map_err(|e| bad(e.to_string()))?;
         let sheets = laid_out.len();
         let bytes = self.session.print_pdf(id, &settings).map_err(failed)?;
