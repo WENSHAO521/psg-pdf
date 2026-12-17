@@ -748,6 +748,119 @@ fn queued_job_via(
     Ok(QueuedJob { id: id.to_string(), state: QueueState::NotListed, message: String::new(), reasons: Vec::new() })
 }
 
+/// Whether a printer's queue takes jobs now, as the system's print queue (CUPS) tells it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PrinterState {
+    /// Ready for the next job.
+    Idle,
+    /// Sending a job to the printer now.
+    Printing,
+    /// Stopped (paused) in the queue: jobs wait there until someone starts the printer again.
+    Stopped,
+}
+
+impl PrinterState {
+    /// The state's name for tools and logs.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Idle => "idle",
+            Self::Printing => "printing",
+            Self::Stopped => "stopped",
+        }
+    }
+}
+
+/// A printer as the system's print queue reports it ([`printer_statuses`]). This is the queue's
+/// view: an idle queue can still lead to a printer that is switched off or out of paper, which
+/// only [`PrinterStatus::reasons`] may say (`offline-report`, `media-empty-error`), and only when
+/// the printer tells CUPS.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PrinterStatus {
+    /// The destination name, as in [`Printer::name`].
+    pub name: String,
+    pub state: PrinterState,
+    /// The queue's latest message about the printer (`Paused`, `printing page 1`, the reason
+    /// someone gave for stopping it), often empty.
+    pub message: String,
+    /// The printer's state reasons, as IPP keywords (`paused`, `offline-report`,
+    /// `media-empty-warning`).
+    pub reasons: Vec<String>,
+}
+
+/// Parse `lpstat -l -p` output: each printer's state, its message (the indented line under its
+/// first line, before the details) and its reasons (its `Alerts:` line). A printer whose first
+/// line reads in no known way is left out rather than guessed at.
+pub fn parse_lpstat_status(out: &str) -> Vec<PrinterStatus> {
+    let mut list: Vec<PrinterStatus> = Vec::new();
+    // Whether the current printer's details have begun: its message comes before them.
+    let mut details = true;
+    for line in out.lines() {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        if let Some(rest) = line.strip_prefix("printer ") {
+            let mut words = rest.split_whitespace();
+            let (name, state) = (words.next(), words.next());
+            let state = match state {
+                Some("is") => Some(PrinterState::Idle),
+                Some("now") => Some(PrinterState::Printing),
+                Some("disabled") => Some(PrinterState::Stopped),
+                _ => None,
+            };
+            details = true;
+            if let (Some(name), Some(state)) = (name, state) {
+                list.push(PrinterStatus { name: name.to_string(), state, message: String::new(), reasons: Vec::new() });
+                details = false;
+            }
+            continue;
+        }
+        if !line.starts_with(char::is_whitespace) {
+            details = true;
+            continue;
+        }
+        let Some(printer) = list.last_mut() else { continue };
+        let detail = line.trim_start();
+        if let Some(reasons) = detail.strip_prefix("Alerts:") {
+            printer.reasons = reasons.split_whitespace().filter(|r| *r != "none").take(MAX_QUEUE_REASONS).map(str::to_string).collect();
+            details = true;
+        } else if detail.starts_with("Form mounted:") || detail.starts_with("Description:") {
+            details = true;
+        } else if !details {
+            printer.message = detail.chars().take(MAX_QUEUE_MESSAGE).collect();
+            details = true;
+        }
+    }
+    list
+}
+
+/// How long the look at the printers' states may take: it reads the scheduler's own records.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+const PRINTER_STATUS_LIMIT: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// Every printer's state as the system's print queue tells it now: idle, printing or stopped,
+/// with the queue's message and reasons. On CUPS this asks `lpstat -l -p`, which may take
+/// [`PRINTER_STATUS_LIMIT`]. Windows' printer states can't be read yet.
+pub fn printer_statuses() -> Result<Vec<PrinterStatus>, Error> {
+    #[cfg(all(unix, not(target_arch = "wasm32")))]
+    {
+        printer_statuses_via(&mut lpstat_with(&["-l", "-p"]), PRINTER_STATUS_LIMIT)
+    }
+    #[cfg(not(all(unix, not(target_arch = "wasm32"))))]
+    {
+        Err(Error::Spool("the printers' states can't be read on this platform yet".into()))
+    }
+}
+
+/// [`printer_statuses`] with the `lpstat` command and its limit supplied, so tests can stand in
+/// for it.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+fn printer_statuses_via(command: &mut std::process::Command, limit: std::time::Duration) -> Result<Vec<PrinterStatus>, Error> {
+    let (answered, out) = run_within(command, limit).map_err(|e| Error::Spool(format!("the printers' states could not be read: {e}")))?;
+    // A listing that failed (a scheduler that isn't running) says nothing about any printer.
+    if !answered {
+        return Err(Error::Spool("the printers' states could not be read: lpstat reported an error".into()));
+    }
+    Ok(parse_lpstat_status(&String::from_utf8_lossy(&out)))
+}
+
 #[cfg(all(test, unix, not(target_arch = "wasm32")))]
 mod lpstat_limits {
     use super::*;
@@ -769,6 +882,39 @@ mod lpstat_limits {
         let mut c = sh("printf '%s' \"$LISTING\"");
         c.env("LISTING", text);
         c
+    }
+
+    /// `lpstat -l -p` as CUPS 2.4 prints it, taken from a real scheduler: a printer stopped with
+    /// a reason, one printing, one idle with an alert, one stopped with none given (cut short
+    /// after their reasons).
+    const PRINTERS: &str = "printer Lab disabled since Thu Dec 17 04:45:11 2026 -\n\tPaper jam in tray 2\n\tForm mounted:\n\tContent types: any\n\tPrinter types: unknown\n\tDescription: Lab\n\tAlerts: paused\n\tLocation: \n\tUsers allowed:\n\t\t(all)\nprinter Slow now printing Slow-9.  enabled since Thu Dec 17 04:45:15 2026\n\tprinting page 1\n\tForm mounted:\n\tDescription: Slow\n\tAlerts: none\nprinter Office is idle.  enabled since Tue Dec 15 20:49:48 2026\n\tForm mounted:\n\tContent types: any\n\tDescription: Office laser\n\tAlerts: media-empty-warning\n\tLocation: \nprinter Old disabled since Thu Dec 17 04:45:16 2026 -\n\tPaused\n\tForm mounted:\n\tDescription: Old\n\tAlerts: paused\n";
+
+    #[test]
+    fn each_printers_state_is_read_from_the_queue() {
+        let read = printer_statuses_via(&mut printed(PRINTERS), Duration::from_secs(10)).unwrap();
+        let got: Vec<_> = read.iter().map(|p| (p.name.as_str(), p.state, p.message.as_str(), p.reasons.join(" "))).collect();
+        assert_eq!(
+            got,
+            vec![
+                ("Lab", PrinterState::Stopped, "Paper jam in tray 2", "paused".to_string()),
+                ("Slow", PrinterState::Printing, "printing page 1", String::new()),
+                ("Office", PrinterState::Idle, "", "media-empty-warning".to_string()),
+                ("Old", PrinterState::Stopped, "Paused", "paused".to_string()),
+            ]
+        );
+        // Without the details (`lpstat -p`) the message is still the line under the first.
+        let short = parse_lpstat_status(
+            "printer Lab disabled since Thu Dec 17 04:45:11 2026 -\n\tPaper jam in tray 2\nprinter Office is idle.  enabled since Tue\n",
+        );
+        assert_eq!(
+            short.iter().map(|p| (p.state, p.message.as_str())).collect::<Vec<_>>(),
+            [(PrinterState::Stopped, "Paper jam in tray 2"), (PrinterState::Idle, "")]
+        );
+        // A first line that reads in no known way is left out, not taken for idle.
+        assert!(parse_lpstat_status("printer Lab est en pause\n\tPaused\n").is_empty());
+        // A scheduler that isn't running is an error, not a list with no printers.
+        let failed = printer_statuses_via(&mut sh("echo 'lpstat: Scheduler is not running.' >&2; exit 1"), Duration::from_secs(10));
+        assert!(matches!(failed, Err(Error::Spool(ref m)) if m.contains("could not be read")), "{failed:?}");
     }
 
     #[test]

@@ -18,7 +18,7 @@ problem; **S2** blocks planned features; **S3** maintenance cost.
 | P8 | Print as image keeps every page's PNG in memory with no total cap | `engine/src/print_raster.rs:40` | S1 | 03 |
 | P9 | Paper catalogue lacks A7–A10, ISO B, JIS B, envelopes, photo sizes; the crate has no unit type | `print/src/settings.rs:236-260` | S2 | 03 |
 | P10 | No margins, offsets or bleed in `Settings` | `settings.rs:166` | S2 | 03 |
-| P11 | Windows prints one paper per job and takes orientation from the first sheet; the crate README says otherwise | `vendor/craft-print/src/windows.rs:247` | S2 | 03 |
+| P11 | Windows prints one paper per job and takes orientation from the first sheet (the crate README now says so; see 03-g) | `vendor/craft-print/src/windows.rs:247` | S2 | 03 |
 | P12 | Printer status (stopped, offline) is not read | `vendor/craft-print/src/lib.rs:122-141` | S3 | 03 |
 | P13 | The preview is not a render of the print-ready PDF, so Comments & Forms and print-as-image don't show in it | `ui-egui/.../print_ui/body.rs:651-750` | S2 | 04 |
 | P14 | App-managed colour is reachable only from automation and refuses CMYK profiles | `print_ui/draft.rs:511`; `print/src/colour.rs:32` | S2 | 04/05 |
