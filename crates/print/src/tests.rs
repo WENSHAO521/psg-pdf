@@ -2319,6 +2319,17 @@ fn an_offset_moves_everything_on_each_sheet() {
     assert!(!beyond_printable_area(&layout(&letter, &actual).unwrap()[0], &actual), "half a point is rounding");
     let actual = Settings { offset: (10.0, 0.0), ..actual };
     assert!(beyond_printable_area(&layout(&letter, &actual).unwrap()[0], &actual), "10 pt to the right is cut off");
+    // A poster's cut marks reach almost to the paper's edge; a small shift takes them past it
+    // while the tiles stay on the sheet, and that is reported too.
+    let poster = Settings { ..settings(vec![0], Layout::Poster { scale: 200.0, overlap: 18.0, cut_marks: true }) };
+    let sheets = layout(&letter, &poster).unwrap();
+    let reach = sheets[0].lines.iter().map(|l| l[0].max(l[2])).fold(0.0, f64::max);
+    let tiles = sheets[0].placed.iter().map(|pl| pl.matrix.bbox(pl.clip)[2]).fold(0.0, f64::max);
+    assert!(!beyond_printable_area(&sheets[0], &poster), "unshifted, the poster's marks are on the paper");
+    let nudge = 612.0 - reach + 1.0;
+    assert!(tiles + nudge < 612.0, "the nudge keeps the tiles on the paper: {tiles} + {nudge}");
+    let poster = Settings { offset: (nudge, 0.0), ..poster };
+    assert!(beyond_printable_area(&layout(&letter, &poster).unwrap()[0], &poster), "the marks are pushed off the paper");
     for offset in [(144.5, 0.0), (0.0, -200.0), (f64::NAN, 0.0), (0.0, f64::INFINITY)] {
         let s = Settings { offset, ..settings(vec![0], Layout::Size(SizeMode::Fit)) };
         assert!(matches!(layout(&letter, &s), Err(PrintError::Invalid(_))), "{offset:?}");

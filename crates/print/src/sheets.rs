@@ -154,10 +154,10 @@ pub fn beyond_printable_area(sheet: &Sheet, settings: &Settings) -> bool {
         None => [0.0, 0.0, sheet.size.0, sheet.size.1],
     };
     // Half a point allows for rounding in page sizes.
-    sheet.placed.iter().any(|pl| {
-        let b = pl.matrix.bbox(pl.clip);
-        b[0] < limit[0] - 0.5 || b[1] < limit[1] - 0.5 || b[2] > limit[2] + 0.5 || b[3] > limit[3] + 0.5
-    })
+    let outside = |b: [f64; 4]| b[0] < limit[0] - 0.5 || b[1] < limit[1] - 0.5 || b[2] > limit[2] + 0.5 || b[3] > limit[3] + 0.5;
+    // Borders and cut marks count too: an offset can move them off the sheet while the pages stay on it.
+    let span = |r: &[f64; 4]| [r[0].min(r[2]), r[1].min(r[3]), r[0].max(r[2]), r[1].max(r[3])];
+    sheet.placed.iter().any(|pl| outside(pl.matrix.bbox(pl.clip))) || sheet.borders.iter().chain(&sheet.lines).any(|r| outside(span(r)))
 }
 
 /// One page as placed on a sheet: the source page, the matrix from its *display space* to the
