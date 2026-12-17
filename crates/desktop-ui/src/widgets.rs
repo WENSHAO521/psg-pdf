@@ -406,3 +406,63 @@ pub fn divider(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
     ui.painter().hline(rect.x_range(), rect.center().y, Stroke::new(1.0, p.divider));
 }
+
+/// The font of a [`pill_button`]'s label. The app lays the label out in this font (with
+/// [`egui::Color32::PLACEHOLDER`] as its colour, so the button picks the colour), in whatever
+/// text direction its language needs, and hands the galley to [`pill_button`].
+pub fn pill_font() -> egui::FontId {
+    fonts::medium(12.5)
+}
+
+/// The font of a [`ghost_button`]'s label, laid out by the app as for [`pill_font`].
+pub fn ghost_font() -> egui::FontId {
+    fonts::medium(13.0)
+}
+
+/// The rounded pill button of dialogs and bars: `primary` fills with the accent (white text),
+/// otherwise a card with a hairline border. `label` is the laid-out label (see [`pill_font`]) and
+/// `name` its text for assistive technology. When `marked` it is the keyboard's choice: it takes
+/// egui focus (so assistive tech follows it) and shows a ring in the accent around the pill.
+pub fn pill_button(ui: &mut Ui, label: std::sync::Arc<egui::Galley>, name: &str, primary: bool, marked: bool) -> Response {
+    let p = Palette::of(ui);
+    let text_color = if primary { p.on_accent } else { p.text };
+    let w = label.size().x;
+    let (rect, resp) = ui.allocate_exact_size(vec2(w + 26.0, 28.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), name));
+    let press = crate::press::Press::track(ui, &resp);
+    let (fill, stroke) = if primary {
+        (press.fill(p.accent, p.accent_text, p.accent.lerp_to_gamma(egui::Color32::BLACK, 0.22)), Stroke::NONE)
+    } else {
+        (press.fill(p.card, p.hover, p.pressed), Stroke::new(1.0, p.border))
+    };
+    ui.painter().rect(rect, CornerRadius::same(14), fill, stroke, StrokeKind::Inside);
+    if marked {
+        resp.request_focus();
+        ui.painter().rect_stroke(rect.expand(2.0), CornerRadius::same(16), Stroke::new(2.0, p.accent), StrokeKind::Outside);
+    }
+    let body = rect.translate(press.offset());
+    ui.painter().galley(body.center() - label.size() / 2.0, label, text_color);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// An icon and a label, transparent until the pointer comes over it, `height` tall. `label` is
+/// the laid-out label (see [`ghost_font`]) and `name` its text for assistive technology; `icon`
+/// paints the app's icon into the 18-point square it is given, in the colour it is given.
+pub fn ghost_button(
+    ui: &mut Ui,
+    label: std::sync::Arc<egui::Galley>,
+    name: &str,
+    height: f32,
+    icon: impl FnOnce(&Ui, egui::Rect, egui::Color32),
+) -> Response {
+    let p = Palette::of(ui);
+    let w = label.size().x;
+    let (rect, resp) = ui.allocate_exact_size(vec2(w + 38.0, height), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), name));
+    let press = crate::press::Press::track(ui, &resp);
+    press.wash(ui, rect, 6, false);
+    let body = rect.translate(press.offset());
+    icon(ui, egui::Rect::from_min_size(body.min + vec2(6.0, (height - 18.0) / 2.0), vec2(18.0, 18.0)), p.icon);
+    ui.painter().galley(body.left_center() + vec2(30.0, -label.size().y / 2.0), label, p.text);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}

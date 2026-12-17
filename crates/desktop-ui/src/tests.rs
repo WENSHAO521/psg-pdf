@@ -4,6 +4,7 @@ use psg_brand::{Product, Tone};
 
 use crate::notice::Notices;
 use crate::palette::Palette;
+use crate::press::Press;
 use crate::{keys, layout, style, widgets};
 
 #[test]
@@ -240,4 +241,75 @@ fn the_interface_face_leads_every_family_when_the_build_has_it() {
         let face = pdfcraft_fonts::psg_ui_font(regular.0, regular.1).map(|f| f.bytes).unwrap_or_default();
         assert!(text.chars().filter(|c| !c.is_whitespace()).all(|c| pdfcraft_fonts::face_has(face, c)), "{lang}: {text}");
     }
+}
+
+/// Lay `text` out for a shared button, as an app does before handing the galley over.
+fn label(ui: &egui::Ui, text: &str, font: egui::FontId) -> std::sync::Arc<egui::Galley> {
+    ui.painter().layout_no_wrap(text.to_owned(), font, egui::Color32::PLACEHOLDER)
+}
+
+#[test]
+fn pill_and_ghost_buttons_name_themselves_hold_their_label_and_click() {
+    let clicks = std::cell::Cell::new([0usize; 2]);
+    let rects = std::cell::Cell::new(None);
+    let mut harness = Harness::new_ui(|ui| {
+        ui.ctx().set_fonts(crate::fonts::definitions([]));
+        style::install(ui.ctx(), Product::Pdf);
+        let pill = label(ui, "Save as PDF", widgets::pill_font());
+        let pill_size = pill.size();
+        let a = widgets::pill_button(ui, pill, "Save as PDF", true, false);
+        let ghost = label(ui, "Open", widgets::ghost_font());
+        let ghost_size = ghost.size();
+        let mut icon_rect = None;
+        let b = widgets::ghost_button(ui, ghost, "Open", 30.0, |_, r, _| icon_rect = Some(r));
+        let mut c = clicks.get();
+        c[0] += usize::from(a.clicked());
+        c[1] += usize::from(b.clicked());
+        clicks.set(c);
+        rects.set(Some((a.rect, pill_size, b.rect, ghost_size, icon_rect)));
+    });
+    harness.run();
+    harness.get_by_label("Save as PDF").click();
+    harness.run();
+    harness.get_by_label("Open").click();
+    harness.run();
+    drop(harness);
+    assert_eq!(clicks.get(), [1, 1], "each button answers its own click");
+    let (pill, pill_label, ghost, ghost_label, icon) = rects.get().expect("drawn");
+    assert!(pill.width() > pill_label.x && pill.height() > pill_label.y, "the pill holds its label");
+    let icon = icon.expect("the ghost button asks for its icon");
+    assert!(ghost.contains_rect(icon), "the icon sits inside the ghost button");
+    assert!(ghost.width() >= icon.width() + ghost_label.x, "the ghost button holds its icon and its label side by side");
+}
+
+#[test]
+fn a_marked_pill_takes_the_keyboard_focus_and_an_unmarked_one_does_not() {
+    let mut harness = Harness::new_ui(|ui| {
+        ui.ctx().set_fonts(crate::fonts::definitions([]));
+        style::install(ui.ctx(), Product::Pdf);
+        let cancel = label(ui, "Cancel", widgets::pill_font());
+        widgets::pill_button(ui, cancel, "Cancel", false, false);
+        let ok = label(ui, "OK", widgets::pill_font());
+        widgets::pill_button(ui, ok, "OK", true, true);
+    });
+    harness.run();
+    harness.run();
+    assert!(harness.get_by_label("OK").is_focused(), "the marked pill is the keyboard's choice");
+    assert!(!harness.get_by_label("Cancel").is_focused());
+}
+
+#[test]
+fn holding_a_control_presses_it_further_than_hovering() {
+    let ctx = egui::Context::default();
+    style::install(&ctx, Product::Pdf);
+    let p = Palette::new(Product::Pdf, false);
+    let (rest, hover, pressed) = (Press { hover: 0.0, down: 0.0 }, Press { hover: 1.0, down: 0.0 }, Press { hover: 1.0, down: 1.0 });
+    assert_eq!(rest.offset(), egui::Vec2::ZERO, "a control at rest sits still");
+    assert!(pressed.offset().y > hover.offset().y, "holding drops the content");
+    assert_eq!(rest.wash_color(&p, false).a(), 0, "no wash at rest");
+    let luma = |c: egui::Color32| u32::from(c.r()) + u32::from(c.g()) + u32::from(c.b());
+    let (h, d) = (hover.wash_color(&p, false), pressed.wash_color(&p, false));
+    assert!(h.a() > 0 && d.a() > 0, "hovering and holding both wash the control");
+    assert!(luma(d) < luma(h), "holding darkens the wash on the light paper");
+    assert_ne!(rest.wash_color(&p, true), rest.wash_color(&p, false), "a selected row keeps a well at rest");
 }
