@@ -349,3 +349,132 @@ fn checkboxes_radios_and_mode_tabs_change_and_report_their_state() {
     assert!(shows("Edit", Toggled::True) && shows("Read", Toggled::False), "the chosen mode tab is marked selected");
     assert!(shows("Collate", Toggled::True), "the checkbox reports it is ticked");
 }
+
+#[test]
+fn mode_pills_take_clicks_name_themselves_and_tint_only_the_current_icon() {
+    let mode = std::cell::Cell::new(0usize);
+    let show_label = std::cell::Cell::new(true);
+    let tints = std::cell::RefCell::new(Vec::new());
+    let widths = std::cell::RefCell::new(Vec::new());
+    let mut harness = Harness::new_ui(|ui| {
+        ui.ctx().set_fonts(crate::fonts::definitions([]));
+        style::install(ui.ctx(), Product::Pdf);
+        ui.ctx().set_theme(egui::Theme::Light);
+        tints.borrow_mut().clear();
+        widths.borrow_mut().clear();
+        let mut current = mode.get();
+        for (i, name) in ["Read", "Organize"].into_iter().enumerate() {
+            let active = current == i;
+            let label = ui.painter().layout_no_wrap(name.to_owned(), widgets::mode_pill_font(active), egui::Color32::PLACEHOLDER);
+            let resp = widgets::mode_pill(ui, label, name, active, show_label.get(), |_, _, tint| tints.borrow_mut().push((active, tint)));
+            widths.borrow_mut().push((active, resp.rect.width(), widgets::mode_pill_width(ui, name, show_label.get())));
+            if resp.clicked() {
+                current = i;
+            }
+        }
+        mode.set(current);
+    });
+    harness.run();
+    harness.get_by_label("Organize").click();
+    harness.run();
+    harness.run();
+    assert_eq!(mode.get(), 1, "a pill takes its click");
+    use egui::accesskit::Toggled;
+    let shows =
+        |h: &Harness<'_>, label: &str, state: Toggled| h.query_by(|n| n.label().as_deref() == Some(label) && n.toggled() == Some(state)).is_some();
+    assert!(shows(&harness, "Organize", Toggled::True) && shows(&harness, "Read", Toggled::False), "the current mode is marked selected");
+    let p = Palette::new(Product::Pdf, false);
+    for &(active, tint) in tints.borrow().iter() {
+        assert_eq!(tint, if active { p.active().1 } else { p.icon }, "only the current mode's icon is in the well's accent");
+    }
+    for &(_, drawn, measured) in widths.borrow().iter() {
+        assert_eq!(drawn, measured, "a pill takes the width the bar measured for it");
+    }
+    let labelled: Vec<f32> = widths.borrow().iter().map(|w| w.1).collect();
+    // A bar too narrow for every name: the pills shrink to their icons and keep their names.
+    show_label.set(false);
+    harness.run();
+    harness.get_by_label("Read").click();
+    harness.run();
+    harness.run();
+    assert_eq!(mode.get(), 0, "an icon-only pill still takes its click, found by its name");
+    for (&(_, icon_only, _), wide) in widths.borrow().iter().zip(labelled) {
+        assert!(icon_only < wide, "an icon-only pill is narrower than a labelled one");
+    }
+}
+
+#[test]
+fn the_current_modes_well_keeps_its_text_and_icon_readable() {
+    // WCAG relative luminance and contrast ratio.
+    fn luminance(c: egui::Color32) -> f64 {
+        let lin = |v: u8| {
+            let v = f64::from(v) / 255.0;
+            if v <= 0.040_45 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
+    }
+    let contrast = |a, b| {
+        let (x, y) = (luminance(a), luminance(b));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    };
+    for dark in [false, true] {
+        let p = Palette::new(Product::Pdf, dark);
+        let (well, icon, text) = p.active();
+        assert!(contrast(text, well) >= 4.5, "dark={dark}: the label on the well");
+        assert!(contrast(icon, well) >= 3.0, "dark={dark}: the icon on the well");
+        assert!(contrast(well, p.chrome) >= 3.0, "dark={dark}: the well stands out from the bar");
+    }
+}
+
+#[test]
+fn icon_pills_and_the_search_box_name_themselves_and_take_clicks() {
+    let clicks = std::cell::Cell::new((0usize, 0usize, 0usize));
+    let tints = std::cell::RefCell::new(Vec::new());
+    let mut harness = Harness::new_ui(|ui| {
+        ui.ctx().set_fonts(crate::fonts::definitions([]));
+        style::install(ui.ctx(), Product::Pdf);
+        ui.ctx().set_theme(egui::Theme::Light);
+        tints.borrow_mut().clear();
+        let (mut combine, mut add, mut search) = clicks.get();
+        if widgets::icon_pill(ui, "Combine", true, |_, _, tint| tints.borrow_mut().push((true, tint))).clicked() {
+            combine += 1;
+        }
+        if widgets::icon_pill(ui, "Add files", false, |_, _, tint| tints.borrow_mut().push((false, tint))).clicked() {
+            add += 1;
+        }
+        let direction = egui::epaint::text::TextDirection::Auto;
+        if widgets::search_box(ui, "Find tools", direction, "Ctrl+K".into(), 240.0, |_, _, _| {}).clicked() {
+            search += 1;
+        }
+        clicks.set((combine, add, search));
+    });
+    harness.run();
+    harness.get_by_label("Combine").click();
+    harness.get_by_label("Add files").click();
+    harness.get_by_label("Find tools").click();
+    harness.run();
+    harness.run();
+    assert_eq!(clicks.get(), (1, 1, 1), "each takes its own click");
+    let p = Palette::new(Product::Pdf, false);
+    for &(primary, tint) in tints.borrow().iter() {
+        assert_eq!(tint, if primary { p.on_accent } else { p.text }, "the icon takes the label's colour");
+    }
+}
+
+#[test]
+fn a_long_search_hint_is_cut_short_before_the_shortcut() {
+    let ctx = egui::Context::default();
+    ctx.set_fonts(crate::fonts::definitions([]));
+    style::install(&ctx, Product::Pdf);
+    let hint = "Find every tool and command in the whole application";
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        widgets::search_box(ui, hint, egui::epaint::text::TextDirection::Auto, "Ctrl+K".into(), 160.0, |_, _, _| {});
+    });
+    output.textures_delta.clear();
+    let texts: Vec<_> =
+        output.shapes.iter().filter_map(|s| if let egui::Shape::Text(t) = &s.shape { Some((s.clip_rect, t.clone())) } else { None }).collect();
+    let (clip, shown) = texts.iter().find(|(_, t)| t.galley.job.text == hint).expect("the hint is drawn");
+    let (_, shortcut) = texts.iter().find(|(_, t)| t.galley.job.text == "Ctrl+K").expect("the shortcut is drawn");
+    assert!(shown.galley.elided, "the hint is elided");
+    assert!(clip.right() < shortcut.pos.x, "the hint stops before the shortcut");
+}

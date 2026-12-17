@@ -182,61 +182,14 @@ pub(crate) fn paint_left(ui: &egui::Ui, pos: egui::Pos2, text: &str, font: egui:
     ui.painter().with_clip_rect(clip).text(pos, Align2::LEFT_CENTER, shown, font, color);
 }
 
-/// A mode-bar tab, its size and height: the design system's shared [`mode_tab`].
-pub use psg_desktop_ui::widgets::{MODE_TAB_HEIGHT, MODE_TAB_SIZE, mode_tab};
+/// A mode-bar tab, and the width and spacing of the mode pills: the design system's shared ones.
+pub use psg_desktop_ui::widgets::{MODE_PILL_GAP, mode_pill_width, mode_tab};
 
-/// The height of [`mode_pill`]'s filled well, inside the mode bar's row.
-pub const MODE_PILL_HEIGHT: f32 = 34.0;
-
-/// Gap between two [`mode_pill`]s.
-pub const MODE_PILL_GAP: f32 = 2.0;
-
-/// One of the mode bar's modes, as a pill with an icon (the Pagewise "paper" frame): the active
-/// mode is filled with ink in the light theme and paper in the dark one, its icon in vermilion,
-/// so the current mode reads at a glance without a second accent colour in the bar. Without
-/// `show_label` (a bar too narrow for every name) the pill is its icon alone, named by its tooltip
-/// and for assistive tech.
+/// One of the mode bar's modes, as a pill with an icon: the design system's shared
+/// [`psg_desktop_ui::widgets::mode_pill`], with the label laid out in the interface's direction.
 pub fn mode_pill(ui: &mut egui::Ui, icon: &str, label: &str, active: bool, show_label: bool) -> Response {
-    let t = Tokens::get(ui.ctx());
-    let font = if active { theme::semibold(MODE_TAB_SIZE) } else { theme::medium(MODE_TAB_SIZE) };
-    let (fill, text, glyph) = if active {
-        let (fill, glyph, text) = theme::active_colors(&t);
-        (fill, text, glyph)
-    } else {
-        (Color32::TRANSPARENT, t.text_muted, t.icon)
-    };
-    let galley = crate::bidi::layout_ui(ui, label.to_owned(), font, text);
-    // Keep in step with `mode_pill_width`.
-    let (rect, resp) = ui.allocate_exact_size(vec2(mode_pill_width(ui, label, show_label), MODE_TAB_HEIGHT), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), active, label));
-    let press = theme::Press::track(ui, &resp);
-    let well = Rect::from_center_size(rect.center(), vec2(rect.width(), MODE_PILL_HEIGHT));
-    if active {
-        ui.painter().rect_filled(well, CornerRadius::same(9), fill);
-    } else {
-        press.wash(ui, well, 9, false);
-    }
-    let body = well.translate(press.offset());
-    if !show_label {
-        crate::icons::paint(ui, Rect::from_center_size(body.center(), egui::Vec2::splat(16.0)), icon, 16.0, glyph);
-        return theme::hand(resp).on_hover_text(label);
-    }
-    let icon_rect = Rect::from_center_size(egui::pos2(body.left() + 14.0 + 8.0, body.center().y), egui::Vec2::splat(16.0));
-    crate::icons::paint(ui, icon_rect, icon, 16.0, glyph);
-    let text_pos = egui::pos2(icon_rect.right() + 7.0, body.center().y - galley.size().y / 2.0);
-    ui.painter().galley(text_pos, galley, text);
-    theme::hand(resp)
-}
-
-/// Width [`mode_pill`] takes for `label`: padding, the icon, the gap and the (semibold) label, or
-/// the padding and the icon alone without `show_label`.
-pub fn mode_pill_width(ui: &egui::Ui, label: &str, show_label: bool) -> f32 {
-    if !show_label {
-        return 14.0 + 16.0 + 14.0;
-    }
-    let t = Tokens::get(ui.ctx());
-    let w = ui.fonts_mut(|f| f.layout_no_wrap(label.to_owned(), theme::semibold(MODE_TAB_SIZE), t.text).size().x);
-    (14.0 + 16.0 + 7.0 + w + 14.0).ceil()
+    let galley = crate::bidi::layout_ui(ui, label.to_owned(), psg_desktop_ui::widgets::mode_pill_font(active), Color32::PLACEHOLDER);
+    psg_desktop_ui::widgets::mode_pill(ui, galley, label, active, show_label, |ui, rect, tint| icons::paint(ui, rect, icon, 16.0, tint))
 }
 
 /// Rounded pill button; `primary` fills with the accent.
@@ -264,33 +217,13 @@ pub fn ghost_button_sized(ui: &mut egui::Ui, icon: &str, label: &str, height: f3
     psg_desktop_ui::widgets::ghost_button(ui, galley, label, height, |ui, rect, tint| icons::paint(ui, rect, icon, 17.0, tint))
 }
 
-/// A search-field lookalike that opens the command palette.
+/// A search-field lookalike that opens the command palette: the design system's shared
+/// [`psg_desktop_ui::widgets::search_box`], showing the palette's shortcut.
 pub fn search_box(ui: &mut egui::Ui, placeholder: &str, width: f32) -> Response {
-    let t = Tokens::get(ui.ctx());
-    let (rect, resp) = ui.allocate_exact_size(vec2(width, 32.0), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), placeholder));
-    let press = theme::Press::track(ui, &resp);
-    let fill = press.fill(t.field, t.hover, t.pressed);
-    let edge = t.border.lerp_to_gamma(t.text_muted, press.hover * 0.35);
-    ui.painter().rect(rect, CornerRadius::same(16), fill, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
-    icons::paint(ui, Rect::from_min_size(rect.min + vec2(10.0, 8.0), vec2(16.0, 16.0)), "search", 15.0, t.text_muted);
     let shortcut = crate::commands::command_shortcut_label(ui.ctx(), "view.palette");
-    let shortcut = ui.painter().layout_no_wrap(shortcut, theme::regular(11.5), t.text_faint);
-    let shortcut_pos = rect.right_center() - vec2(12.0 + shortcut.size().x, shortcut.size().y * 0.5);
-    // Reserve the measured shortcut width in every language; long translations are elided
-    // within the remaining space rather than painted underneath the shortcut.
-    let text_right = (shortcut_pos.x - 10.0).max(rect.left());
-    let text_left = (rect.left() + 34.0).min(text_right);
-    let text_rect = Rect::from_min_max(egui::pos2(text_left, rect.top()), egui::pos2(text_right, rect.bottom()));
-    let mut job = egui::text::LayoutJob::simple_singleline(placeholder.to_owned(), theme::regular(13.0), t.text_faint);
-    job.direction = crate::bidi::ui_direction();
-    job.wrap = egui::text::TextWrapping { max_width: text_rect.width(), max_rows: 1, break_anywhere: true, ..Default::default() };
-    let text = ui.fonts_mut(|f| f.layout_job(job));
-    let elided = text.elided;
-    ui.painter().with_clip_rect(text_rect).galley(egui::pos2(text_left, rect.center().y - text.size().y * 0.5), text, t.text_faint);
-    ui.painter().with_clip_rect(rect).galley(shortcut_pos, shortcut, t.text_faint);
-    let resp = resp.on_hover_cursor(egui::CursorIcon::Text);
-    if elided { resp.on_hover_text(placeholder) } else { resp }
+    psg_desktop_ui::widgets::search_box(ui, placeholder, crate::bidi::ui_direction(), shortcut, width, |ui, rect, tint| {
+        icons::paint(ui, rect, "search", 15.0, tint)
+    })
 }
 
 /// Checkboxes and radio buttons: the design system's shared ones (an outlined rounded square, an
@@ -686,24 +619,10 @@ pub fn split_pill(ui: &mut egui::Ui, icon: &str, label: &str, more: &str) -> (Re
     (theme::hand(main).on_hover_text(label), theme::hand(arrow).on_hover_text(more))
 }
 
-/// A pill button with an icon (primary = filled accent).
+/// A pill button with an icon (primary = filled accent): the design system's shared
+/// [`psg_desktop_ui::widgets::icon_pill`].
 pub fn icon_pill(ui: &mut egui::Ui, icon: &str, label: &str, primary: bool) -> Response {
-    let t = Tokens::get(ui.ctx());
-    let font = theme::medium(12.5);
-    let w = ui.fonts_mut(|f| f.layout_no_wrap(label.to_owned(), font.clone(), t.text).size().x);
-    let (rect, resp) = ui.allocate_exact_size(vec2(w + 46.0, 30.0), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
-    let press = theme::Press::track(ui, &resp);
-    let (fill, stroke, text) = if primary {
-        (press.fill(t.accent, t.accent_text, t.accent.lerp_to_gamma(Color32::BLACK, 0.22)), Stroke::NONE, Color32::WHITE)
-    } else {
-        (press.fill(t.card, t.hover, t.pressed), Stroke::new(1.0, t.border), t.text)
-    };
-    ui.painter().rect(rect, CornerRadius::same(15), fill, stroke, egui::StrokeKind::Inside);
-    let body = rect.translate(press.offset());
-    crate::icons::paint(ui, Rect::from_min_size(body.min + vec2(12.0, 7.0), vec2(16.0, 16.0)), icon, 15.0, text);
-    ui.painter().text(body.left_center() + vec2(34.0, 0.0), Align2::LEFT_CENTER, label, font, text);
-    theme::hand(resp)
+    psg_desktop_ui::widgets::icon_pill(ui, label, primary, |ui, rect, tint| icons::paint(ui, rect, icon, 15.0, tint))
 }
 
 #[cfg(test)]
