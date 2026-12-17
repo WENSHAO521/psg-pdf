@@ -403,7 +403,16 @@ impl Automation {
         };
         // A label is cut to each page's printed area, read as the Print dialog reads it.
         let crops = if matches!(layout, Layout::Label { .. }) { self.session.print_label_crops(id, &pages) } else { Vec::new() };
-        let settings = print::Settings { pages, paper, orientation, layout, content, raster, crops, area, margins };
+        // An image shift: points right and down, as other tools give positions; the print crate
+        // takes it y up.
+        let offset = match a.get("offset") {
+            None | Some(Value::Null) => (0.0, 0.0),
+            Some(v) => match v.as_array().map(|xs| xs.iter().map(Value::as_f64).collect::<Option<Vec<f64>>>()) {
+                Some(Some(xy)) if xy.len() == 2 => (xy[0], -xy[1]),
+                _ => return Err(bad("offset must be [right, down] in points")),
+            },
+        };
+        let settings = print::Settings { pages, paper, orientation, layout, content, raster, crops, area, margins, offset };
         let laid_out = print::layout(&sizes, &settings).map_err(|e| bad(e.to_string()))?;
         let sheets = laid_out.len();
         let bytes = self.session.print_pdf(id, &settings).map_err(failed)?;

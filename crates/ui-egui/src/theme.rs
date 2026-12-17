@@ -104,7 +104,7 @@ impl Tokens {
             warning: p.tone(psg_brand::Tone::Warning).text,
             danger: p.tone(psg_brand::Tone::Danger).text,
             page_shadow: p.shadow,
-            radius: psg_brand::radius::CONTROL,
+            radius: metrics::CONTROL_RADIUS,
         }
     }
 
@@ -460,6 +460,54 @@ pub fn semibold(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("semibold".into()))
 }
 
+/// Every number [`apply`] writes into egui's style, in one place.
+///
+/// Each takes a `psg_brand` token where the paper frame matches one. The rest are this app's own
+/// values, kept as they shipped: they are listed, with why, under "Exceptions" in
+/// `docs/design-system.md`, and `metrics_match_the_tokens` checks that nothing else drifts.
+pub mod metrics {
+    use psg_brand::{radius, space, text};
+
+    /// Dialog and window corners.
+    pub const WINDOW_RADIUS: u8 = radius::DIALOG;
+    /// Menu and popup corners.
+    pub const MENU_RADIUS: u8 = radius::CARD;
+    /// Stock widget corners (buttons, fields, combo boxes).
+    pub const CONTROL_RADIUS: u8 = radius::CONTROL;
+
+    /// Space between widgets, across and down.
+    pub const ITEM_SPACING: [f32; 2] = [space::S, space::S - 2.0];
+    /// Padding inside a stock button. Exception: 5 pt down where the token gives 4, so a 13 pt
+    /// label sits centred in the 28 pt control.
+    pub const BUTTON_PADDING: [f32; 2] = [space::M - 2.0, 5.0];
+    /// Padding inside a menu. Exception: 6 pt, between XS and S, which the menus were laid out to.
+    pub const MENU_MARGIN: i8 = 6;
+
+    /// Scroll bar width where it takes room, and the slim floating one.
+    pub const SCROLL_BAR_WIDTH: f32 = space::S;
+    /// Exception: the floating bar is a 3 pt rule.
+    pub const SCROLL_FLOATING_WIDTH: f32 = 3.0;
+
+    /// Body and button text.
+    pub const BODY: f32 = text::BODY;
+    /// Exception: egui's `Small` is 11 pt (the scale's SMALL is 12): captions under controls.
+    pub const SMALL: f32 = 11.0;
+    /// Exception: egui's `Heading` is 17 pt semibold, between HEADING (15) and TITLE (20): dialog
+    /// titles.
+    pub const HEADING: f32 = 17.0;
+
+    /// Window shadow: offset down, blur, and its black at rest in light and dark. Exception: a
+    /// deeper shadow than the shared palette's, which the paper frame's dialogs float on.
+    pub const WINDOW_SHADOW: ([i8; 2], u8) = ([0, 8], 28);
+    pub const WINDOW_SHADOW_ALPHA: [u8; 2] = [38, 110];
+    /// Popup and menu shadow, as [`WINDOW_SHADOW`].
+    pub const POPUP_SHADOW: ([i8; 2], u8) = ([0, 4], 16);
+    pub const POPUP_SHADOW_ALPHA: [u8; 2] = [30, 90];
+
+    /// Seconds before a tooltip shows.
+    pub const TOOLTIP_DELAY: f32 = 0.35;
+}
+
 /// Install the palette, widget styling, text sizes and right-to-left flag for the chosen theme.
 pub fn apply(ctx: &egui::Context, kind: ThemeKind) {
     // Keep the native window inherited. A concrete egui theme pins macOS's
@@ -483,10 +531,13 @@ pub fn apply(ctx: &egui::Context, kind: ThemeKind) {
     v.override_text_color = Some(t.text);
     v.warn_fg_color = t.warning;
     v.error_fg_color = t.danger;
-    v.window_corner_radius = CornerRadius::same(10);
-    v.menu_corner_radius = CornerRadius::same(8);
-    v.window_shadow = egui::Shadow { offset: [0, 8], blur: 28, spread: 0, color: Color32::from_black_alpha(if t.dark() { 110 } else { 38 }) };
-    v.popup_shadow = egui::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(if t.dark() { 90 } else { 30 }) };
+    v.window_corner_radius = CornerRadius::same(metrics::WINDOW_RADIUS);
+    v.menu_corner_radius = CornerRadius::same(metrics::MENU_RADIUS);
+    let shade = |alpha: [u8; 2]| Color32::from_black_alpha(alpha[usize::from(t.dark())]);
+    let (offset, blur) = metrics::WINDOW_SHADOW;
+    v.window_shadow = egui::Shadow { offset, blur, spread: 0, color: shade(metrics::WINDOW_SHADOW_ALPHA) };
+    let (offset, blur) = metrics::POPUP_SHADOW;
+    v.popup_shadow = egui::Shadow { offset, blur, spread: 0, color: shade(metrics::POPUP_SHADOW_ALPHA) };
     for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
         w.corner_radius = CornerRadius::same(t.radius);
         w.fg_stroke.color = t.text;
@@ -517,12 +568,12 @@ pub fn apply(ctx: &egui::Context, kind: ThemeKind) {
         // RTL languages mirror stock chrome (menus, combo boxes, scroll bars, headers).
         // Labels still get their paragraph direction explicitly from `bidi::ui_direction`.
         s.right_to_left = rtl;
-        s.spacing.item_spacing = egui::vec2(8.0, 6.0);
-        s.spacing.button_padding = egui::vec2(10.0, 5.0);
-        s.spacing.menu_margin = egui::Margin::same(6);
-        s.spacing.scroll.bar_width = 8.0;
+        s.spacing.item_spacing = metrics::ITEM_SPACING.into();
+        s.spacing.button_padding = metrics::BUTTON_PADDING.into();
+        s.spacing.menu_margin = egui::Margin::same(metrics::MENU_MARGIN);
+        s.spacing.scroll.bar_width = metrics::SCROLL_BAR_WIDTH;
         s.spacing.scroll.floating = true;
-        s.spacing.scroll.floating_width = 3.0;
+        s.spacing.scroll.floating_width = metrics::SCROLL_FLOATING_WIDTH;
         s.spacing.scroll.foreground_color = true;
         // A calm handle: half-strength ink at rest over the area (still 3:1 on paper), firmer
         // under the pointer, and no track behind it.
@@ -530,11 +581,11 @@ pub fn apply(ctx: &egui::Context, kind: ThemeKind) {
         s.spacing.scroll.interact_handle_opacity = 0.7;
         s.spacing.scroll.active_background_opacity = 0.0;
         s.spacing.scroll.interact_background_opacity = 0.0;
-        s.text_styles.insert(egui::TextStyle::Body, regular(13.0));
-        s.text_styles.insert(egui::TextStyle::Button, regular(13.0));
-        s.text_styles.insert(egui::TextStyle::Small, regular(11.0));
-        s.text_styles.insert(egui::TextStyle::Heading, semibold(17.0));
-        s.interaction.tooltip_delay = 0.35;
+        s.text_styles.insert(egui::TextStyle::Body, regular(metrics::BODY));
+        s.text_styles.insert(egui::TextStyle::Button, regular(metrics::BODY));
+        s.text_styles.insert(egui::TextStyle::Small, regular(metrics::SMALL));
+        s.text_styles.insert(egui::TextStyle::Heading, semibold(metrics::HEADING));
+        s.interaction.tooltip_delay = metrics::TOOLTIP_DELAY;
     });
     let style = ctx.global_style();
     ctx.set_style_of(egui::Theme::Light, style.clone());

@@ -489,6 +489,7 @@ impl PrintDraft {
                 crops: Vec::new(),
                 area: Some(area),
                 margins: self.margins(),
+                offset: (0.0, 0.0),
             });
         }
         if self.cut_and_stack() && matches!(self.chosen_duplex(), Some(spool::Duplex::LongEdge | spool::Duplex::ShortEdge)) {
@@ -537,6 +538,8 @@ impl PrintDraft {
             crops: self.crops.clone(),
             area: None,
             margins: self.margins(),
+            // The dialog has no image shift yet (Print Center, UI-07); doc_print takes one.
+            offset: (0.0, 0.0),
         })
     }
 

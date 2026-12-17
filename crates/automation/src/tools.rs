@@ -866,6 +866,7 @@ pub fn tools() -> Vec<ToolDef> {
                 "overlap": { "type": "number", "minimum": 0 },
                 "cut_marks": { "type": "boolean" },
                 "flip": { "type": "boolean", "description": "Label: turn each label a further half turn on the sheet." },
+                "offset": { "type": "array", "items": { "type": "number", "minimum": -144, "maximum": 144 }, "minItems": 2, "maxItems": 2, "description": "Image shift: points to move everything printed on each sheet [right, down] (negative: left, up), the same on every sheet, front and back; to line pages up with forms or letterhead already on the paper, or to make up for a printer that prints off centre. At most 144 each way; what it moves past the paper or the printer's margins is reported in beyond_printable_area." },
                 "orientation": { "type": "string", "enum": ["auto", "portrait", "landscape"] },
                 "comments_forms": { "type": "string", "enum": ["document", "document-and-markups", "document-and-stamps", "form-fields-only"] },
                 "paper": { "type": "string", "description": "A paper name (US Letter, A4…) or a size of its own such as 8.5x14in, 210x297mm, 10x15cm or 612x792pt (1 to 200 inches a side)." },

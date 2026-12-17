@@ -187,7 +187,16 @@ pub struct Settings {
     /// when they are not known: Fit, Multiple and Booklet then keep [`crate::MARGIN`] clear on
     /// every side, and nothing is reported as cut off by them.
     pub margins: Option<Margins>,
+    /// Moves everything printed on each sheet by (right, up) points, as a printer's image shift
+    /// does: to line pages up with forms or letterhead already printed on the paper, or to make up
+    /// for a printer that prints off centre. The same on every sheet, front and back; at most
+    /// [`MAX_OFFSET`] each way. Content moved past the paper or into the printer's margins is
+    /// reported as cut off, like any other ([`crate::beyond_printable_area`]).
+    pub offset: (f64, f64),
 }
+
+/// The farthest [`Settings::offset`] moves a sheet's content each way, in points (2 inches).
+pub const MAX_OFFSET: f64 = 144.0;
 
 /// The unprintable edges of a sheet, in points from each edge of the paper held portrait (as
 /// drivers report them: PPD `*ImageableArea`, Windows `PageImageableSize`).
@@ -271,6 +280,7 @@ impl Default for Settings {
             crops: Vec::new(),
             area: None,
             margins: None,
+            offset: (0.0, 0.0),
         }
     }
 }
