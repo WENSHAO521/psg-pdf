@@ -13,8 +13,13 @@ colours) are in [brand.md](brand.md); this page is about the interface.
 | Pagewise | `crates/ui-egui` | Its own detailed egui style (`theme.rs`) written from the same tokens and fonts, and its PDF workspace. |
 | PSG Academic PDF (withdrawn) | `apps/psg-academic-pdf` until v0.20.3 | Used `psg_desktop_ui::style::install` with the academic accent; removed from the workspace ([academic.md](academic.md)). |
 
-Nothing visual is maintained twice: both products take every neutral colour, tone, radius,
-spacing step, font file and size from these two crates. Only the accent differs.
+Every colour Pagewise draws with comes from these crates: `theme::Tokens` is built from
+`psg_desktop_ui::Palette`. Pagewise does not install `psg_desktop_ui::style`, though: it writes its
+own egui style in `theme::apply`, and every number that style uses is in `theme::metrics`, which
+takes the token wherever the paper frame matches one. The values that differ are listed under
+[Exceptions](#exceptions). Pagewise also
+draws most of its controls with its own `widgets.rs` rather than the shared components below; the
+UI/UX programme (`docs/audit/ui-00`) moves them over one at a time.
 
 ## Colour
 
@@ -144,3 +149,23 @@ chrome recedes so the pages are what you see:
 Add it to `crates/desktop-ui`, reading colours only through `Palette` and sizes only from
 `psg_brand`, give it an AccessKit role and label, and add a test in `crates/desktop-ui/src/tests.rs`.
 Then use it from both products where it fits, rather than copying it into one of them.
+
+## Exceptions
+
+Values in Pagewise's egui style (`crates/ui-egui/src/theme.rs`, `metrics`) that are not a token,
+kept as they shipped with the paper frame. Changing one is a design decision: update this table in
+the same change. The tests in `theme/tests.rs` check what the values must keep doing (a body-text
+button fits `size::CONTROL`; dialogs are rounder and float higher than menus), not the values.
+
+| Value | Pagewise | Token | Why |
+|---|---|---|---|
+| Button padding, down | 5 pt | `space::XS` 4 | Centres a 13 pt label in the 28 pt control. |
+| Menu margin | 6 pt | between `XS` 4 and `S` 8 | The menus were laid out to it. |
+| Floating scroll bar | 3 pt | none | A slim rule over the content. |
+| egui `Small` text | 11 pt | `text::SMALL` 12 | Captions under controls. |
+| egui `Heading` text | 17 pt semibold | between `HEADING` 15 and `TITLE` 20 | Dialog titles. |
+| Window shadow | 0, 8 down, 28 blur; black 38 light / 110 dark | `Palette::shadow` (34 / 120) | Dialogs float higher over the paper. |
+| Popup shadow | 0, 4 down, 16 blur; black 30 light / 90 dark | `Palette::shadow` | Menus and popups, a step below dialogs. |
+| Resting and hovered control outline | none | `border` / `accent` in `psg_desktop_ui::style` | The paper frame has no hairlines. |
+| Text selection | `accent_soft` | `selected` in `psg_desktop_ui::style` | Selected text reads as the accent. |
+
