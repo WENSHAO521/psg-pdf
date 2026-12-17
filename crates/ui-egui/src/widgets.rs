@@ -275,29 +275,10 @@ pub fn pill_button(ui: &mut egui::Ui, label: &str, primary: bool) -> Response {
 /// [`pill_button`] that, when `marked`, is the keyboard's choice: it takes egui focus (so
 /// assistive tech follows it) and shows a ring in the accent colour around the pill.
 pub fn pill_button_marked(ui: &mut egui::Ui, label: &str, primary: bool, marked: bool) -> Response {
-    let t = Tokens::get(ui.ctx());
-    let font = theme::medium(12.5);
-    let text_color = if primary { Color32::WHITE } else { t.text };
     // Dialog buttons are translated UI text: an explicit RTL base keeps an Arabic label right
     // to left even when its first strong character is Latin or a placeholder.
-    let label_galley = crate::bidi::layout_ui(ui, label.to_owned(), font, text_color);
-    let w = label_galley.size().x;
-    let (rect, resp) = ui.allocate_exact_size(vec2(w + 26.0, 28.0), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
-    let press = theme::Press::track(ui, &resp);
-    let (fill, stroke) = if primary {
-        (press.fill(t.accent, t.accent_text, t.accent.lerp_to_gamma(Color32::BLACK, 0.22)), Stroke::NONE)
-    } else {
-        (press.fill(t.card, t.hover, t.pressed), Stroke::new(1.0, t.border))
-    };
-    ui.painter().rect(rect, CornerRadius::same(14), fill, stroke, egui::StrokeKind::Inside);
-    if marked {
-        resp.request_focus();
-        ui.painter().rect_stroke(rect.expand(2.0), CornerRadius::same(16), Stroke::new(2.0, t.accent), egui::StrokeKind::Outside);
-    }
-    let body = rect.translate(press.offset());
-    ui.painter().galley(body.center() - label_galley.size() / 2.0, label_galley, text_color);
-    theme::hand(resp)
+    let galley = crate::bidi::layout_ui(ui, label.to_owned(), psg_desktop_ui::widgets::pill_font(), Color32::PLACEHOLDER);
+    psg_desktop_ui::widgets::pill_button(ui, galley, label, primary, marked)
 }
 
 /// Icon + label, transparent until hovered.
@@ -307,18 +288,8 @@ pub fn ghost_button(ui: &mut egui::Ui, icon: &str, label: &str) -> Response {
 
 /// [`ghost_button`] at a given height (the macOS title bar is shorter than the tab strip elsewhere).
 pub fn ghost_button_sized(ui: &mut egui::Ui, icon: &str, label: &str, height: f32) -> Response {
-    let t = Tokens::get(ui.ctx());
-    let font = theme::medium(13.0);
-    let label_galley = crate::bidi::layout_ui(ui, label.to_owned(), font, t.text);
-    let w = label_galley.size().x;
-    let (rect, resp) = ui.allocate_exact_size(vec2(w + 38.0, height), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
-    let press = theme::Press::track(ui, &resp);
-    press.wash(ui, rect, 6, false);
-    let body = rect.translate(press.offset());
-    icons::paint(ui, Rect::from_min_size(body.min + vec2(6.0, (height - 18.0) / 2.0), vec2(18.0, 18.0)), icon, 17.0, t.icon);
-    ui.painter().galley(body.left_center() + vec2(30.0, -label_galley.size().y / 2.0), label_galley, t.text);
-    theme::hand(resp)
+    let galley = crate::bidi::layout_ui(ui, label.to_owned(), psg_desktop_ui::widgets::ghost_font(), Color32::PLACEHOLDER);
+    psg_desktop_ui::widgets::ghost_button(ui, galley, label, height, |ui, rect, tint| icons::paint(ui, rect, icon, 17.0, tint))
 }
 
 /// A search-field lookalike that opens the command palette.

@@ -282,10 +282,10 @@ fn press_darkens_then_sinks() {
     let pressed = Color32::from_rgb(0xE4, 0xE4, 0xE9);
     let idle = Press { hover: 0.0, down: 0.0 };
     assert_eq!(idle.fill(rest, hover, pressed), rest);
-    assert_eq!(idle.offset(), Vec2::ZERO);
+    assert_eq!(idle.offset(), egui::Vec2::ZERO);
     let held = Press { hover: 1.0, down: 1.0 };
     assert_eq!(held.fill(rest, hover, pressed), pressed);
-    assert_eq!(held.offset(), Vec2::new(0.0, 1.0));
+    assert_eq!(held.offset(), egui::Vec2::new(0.0, 1.0));
 }
 
 #[test]

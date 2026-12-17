@@ -10,16 +10,24 @@ colours) are in [brand.md](brand.md); this page is about the interface.
 |---|---|---|
 | Tokens | [`crates/brand`](../crates/brand/src/lib.rs) (`psg-brand`) | Colours of both themes (`surfaces`, `Product::accent`, `Tone`), radii, spacing, type sizes, control and layout sizes, motion. Plain data: no UI dependency, so packaging, the website and tests read it too. |
 | egui implementation | [`crates/desktop-ui`](../crates/desktop-ui/src/lib.rs) (`psg-desktop-ui`) | The egui style of both themes, the shared fonts, and the components. |
-| Pagewise | `crates/ui-egui` | Its own detailed egui style (`theme.rs`) written from the same tokens and fonts, and its PDF workspace. |
+| Pagewise | `crates/ui-egui` | Installs the shared style through `theme::apply`, adds its text direction, and builds its PDF workspace. |
 | PSG Academic PDF (withdrawn) | `apps/psg-academic-pdf` until v0.20.3 | Used `psg_desktop_ui::style::install` with the academic accent; removed from the workspace ([academic.md](academic.md)). |
 
 Every colour Pagewise draws with comes from these crates: `theme::Tokens` is built from
-`psg_desktop_ui::Palette`. Pagewise does not install `psg_desktop_ui::style`, though: it writes its
-own egui style in `theme::apply`, and every number that style uses is in `theme::metrics`, which
-takes the token wherever the paper frame matches one. The values that differ are listed under
-[Exceptions](#exceptions). Pagewise also
-draws most of its controls with its own `widgets.rs` rather than the shared components below; the
-UI/UX programme (`docs/audit/ui-00`) moves them over one at a time.
+`psg_desktop_ui::Palette`. There is one egui style: `psg_desktop_ui::style::apply` writes the paper
+frame for a palette, `style::install` installs it for both themes, and Pagewise's `theme::apply`
+calls it for the chosen theme and adds the interface's text direction. Every number that style
+uses is in `psg_desktop_ui::style::metrics`, which takes the token wherever the paper frame
+matches one; the values that differ are listed under [Exceptions](#exceptions).
+
+The controls are moving into the shared components one kind at a time (the UI/UX programme,
+`docs/audit/ui-00`). Shared so far: `press::Press`, how every custom-drawn control answers the
+pointer (a wash that eases in, a darker wash and a one-pixel drop while held), and the pill and
+ghost buttons (`widgets::pill_button`, `widgets::ghost_button`). An app lays a button's label out
+itself, in the button's font (`pill_font`, `ghost_font`) with `Color32::PLACEHOLDER` as its colour,
+so the label keeps the app's text direction and the button picks the colour. Pagewise's
+`widgets::pill_button` and `widgets::ghost_button` are these, with the label laid out in the
+interface's direction; its other controls are still in its own `widgets.rs`.
 
 ## Colour
 
@@ -139,7 +147,8 @@ chrome recedes so the pages are what you see:
 - **Scale**: everything is sized in logical pixels, so per-monitor DPI and Ctrl/⌘ + / − / 0
   interface zoom scale the whole window.
 - **Keyboard**: every control is reachable with Tab, the focused control shows the accent focus
-  ring, and the main actions have shortcuts.
+  ring (`size::FOCUS_RING`, 2 pt; egui draws a focused or held stock widget with it), and the main
+  actions have shortcuts.
 - **Accessibility**: components report their role, label and selection to AccessKit.
 - **Never fake a feature**: a planned feature may appear only as a disabled control that says it
   is planned, never as a button that does nothing.
@@ -152,12 +161,12 @@ Then use it from both products where it fits, rather than copying it into one of
 
 ## Exceptions
 
-Values in Pagewise's egui style (`crates/ui-egui/src/theme.rs`, `metrics`) that are not a token,
+Values in the shared egui style (`crates/desktop-ui/src/style.rs`, `metrics`) that are not a token,
 kept as they shipped with the paper frame. Changing one is a design decision: update this table in
-the same change. The tests in `theme/tests.rs` check what the values must keep doing (a body-text
+the same change. The tests in `crates/ui-egui/src/theme/tests.rs` check what the values must keep doing (a body-text
 button fits `size::CONTROL`; dialogs are rounder and float higher than menus), not the values.
 
-| Value | Pagewise | Token | Why |
+| Value | Style | Token | Why |
 |---|---|---|---|
 | Button padding, down | 5 pt | `space::XS` 4 | Centres a 13 pt label in the 28 pt control. |
 | Menu margin | 6 pt | between `XS` 4 and `S` 8 | The menus were laid out to it. |
@@ -166,6 +175,6 @@ button fits `size::CONTROL`; dialogs are rounder and float higher than menus), n
 | egui `Heading` text | 17 pt semibold | between `HEADING` 15 and `TITLE` 20 | Dialog titles. |
 | Window shadow | 0, 8 down, 28 blur; black 38 light / 110 dark | `Palette::shadow` (34 / 120) | Dialogs float higher over the paper. |
 | Popup shadow | 0, 4 down, 16 blur; black 30 light / 90 dark | `Palette::shadow` | Menus and popups, a step below dialogs. |
-| Resting and hovered control outline | none | `border` / `accent` in `psg_desktop_ui::style` | The paper frame has no hairlines. |
-| Text selection | `accent_soft` | `selected` in `psg_desktop_ui::style` | Selected text reads as the accent. |
+| Resting and hovered control outline | none | `border` | The paper frame has no hairlines. |
+| Text selection | `accent_soft` | `selected` | Selected text reads as the accent. |
 
