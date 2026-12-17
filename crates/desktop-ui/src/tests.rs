@@ -313,3 +313,39 @@ fn holding_a_control_presses_it_further_than_hovering() {
     assert!(luma(d) < luma(h), "holding darkens the wash on the light paper");
     assert_ne!(rest.wash_color(&p, true), rest.wash_color(&p, false), "a selected row keeps a well at rest");
 }
+
+#[test]
+fn checkboxes_radios_and_mode_tabs_change_and_report_their_state() {
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Paper {
+        A4,
+        Letter,
+    }
+    let state = std::cell::Cell::new((false, Paper::A4, 0usize));
+    let mut harness = Harness::new_ui(|ui| {
+        ui.ctx().set_fonts(crate::fonts::definitions([]));
+        style::install(ui.ctx(), Product::Pdf);
+        let (mut checked, mut paper, mut mode) = state.get();
+        ui.add(widgets::checkbox(&mut checked, "Collate"));
+        widgets::radio_value(ui, &mut paper, Paper::A4, "A4");
+        widgets::radio_value(ui, &mut paper, Paper::Letter, "Letter");
+        for (i, name) in ["Read", "Edit"].into_iter().enumerate() {
+            if widgets::mode_tab(ui, name, mode == i).clicked() {
+                mode = i;
+            }
+        }
+        state.set((checked, paper, mode));
+    });
+    harness.run();
+    harness.get_by_label("Collate").click();
+    harness.get_by_label("Letter").click();
+    harness.get_by_label("Edit").click();
+    harness.run();
+    harness.run();
+    assert_eq!(state.get(), (true, Paper::Letter, 1), "each control takes its click");
+    // Assistive technology hears which one is chosen.
+    use egui::accesskit::Toggled;
+    let shows = |label: &str, state: Toggled| harness.query_by(|n| n.label().as_deref() == Some(label) && n.toggled() == Some(state)).is_some();
+    assert!(shows("Edit", Toggled::True) && shows("Read", Toggled::False), "the chosen mode tab is marked selected");
+    assert!(shows("Collate", Toggled::True), "the checkbox reports it is ticked");
+}

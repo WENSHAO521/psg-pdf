@@ -22,12 +22,15 @@ matches one; the values that differ are listed under [Exceptions](#exceptions).
 
 The controls are moving into the shared components one kind at a time (the UI/UX programme,
 `docs/audit/ui-00`). Shared so far: `press::Press`, how every custom-drawn control answers the
-pointer (a wash that eases in, a darker wash and a one-pixel drop while held), and the pill and
-ghost buttons (`widgets::pill_button`, `widgets::ghost_button`). An app lays a button's label out
+pointer (a wash that eases in, a darker wash and a one-pixel drop while held), the pill and
+ghost buttons (`widgets::pill_button`, `widgets::ghost_button`), the mode-bar tab
+(`widgets::mode_tab`), and the checkbox and radio button (`widgets::checkbox`, `widgets::radio`,
+`widgets::radio_value`; clippy.toml disallows egui's own). An app lays a button's label out
 itself, in the button's font (`pill_font`, `ghost_font`) with `Color32::PLACEHOLDER` as its colour,
 so the label keeps the app's text direction and the button picks the colour. Pagewise's
 `widgets::pill_button` and `widgets::ghost_button` are these, with the label laid out in the
-interface's direction; its other controls are still in its own `widgets.rs`.
+interface's direction, and its tab, checkbox and radio button are the shared ones; its other
+controls (mode pills, the search box, icon pills) are still in its own `widgets.rs`.
 
 ## Colour
 
