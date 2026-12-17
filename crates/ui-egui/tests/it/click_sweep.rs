@@ -61,6 +61,8 @@ fn harness(state: State) -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // Help ▸ Check for updates is one of the commands swept: answer it here, never from the network.
+        app.set_update_source(std::sync::Arc::new(|| Ok(None)));
         match state {
             State::NoDocument => {}
             State::OneDocument => {
