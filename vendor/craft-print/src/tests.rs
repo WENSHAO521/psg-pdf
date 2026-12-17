@@ -206,6 +206,24 @@ fn a_job_says_when_it_began_waiting_for_the_spooler() {
     assert!(early.waiting_since().is_some());
 }
 
+/// A job already stopped when its submission begins is refused for that reason on every
+/// platform, before its PDF is read or its printer looked up: on Windows the PDF used to be read
+/// first, so an unreadable one (or an unknown printer) hid the reason the job was stopped.
+#[test]
+fn a_job_stopped_before_it_is_submitted_says_why_on_every_platform() {
+    let unknown = Job { printer: Some("craft-no-such-printer".into()), ..Job::default() };
+    let cancelled = Cancel::new();
+    assert!(cancelled.cancel());
+    let sent = spool::submit_cancellable(b"not a pdf", &unknown, &mut |_, _| {}, &cancelled);
+    assert_eq!(sent, Err(Error::Spool(CANCELLED_MESSAGE.into())));
+    let limit = std::time::Duration::ZERO;
+    let late = Cancel::with_wait_limit(limit);
+    late.start_waiting();
+    let sent = spool::submit_cancellable(b"not a pdf", &unknown, &mut |_, _| {}, &late);
+    assert_eq!(sent, Err(Error::Spool(wait_limit_message(limit))));
+    assert!(late.is_timed_out() && !late.is_sending());
+}
+
 #[test]
 fn a_job_past_its_wait_limit_is_never_sent_and_a_cancelled_one_stays_cancelled() {
     let limit = std::time::Duration::ZERO;

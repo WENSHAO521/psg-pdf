@@ -1065,6 +1065,18 @@ impl Cancel {
         self.is_timed_out()
     }
 
+    /// Why the job may not go on: it was cancelled, or has waited past its limit. Checked as a
+    /// submission begins, so a job already stopped is refused for that reason before its PDF is
+    /// read or its printer looked up, on every platform alike.
+    fn stopped(&self) -> Option<Error> {
+        self.expire();
+        match self.0.load(std::sync::atomic::Ordering::Acquire) {
+            TIMED_OUT => Some(Error::Spool(wait_limit_message(self.2.unwrap_or_default()))),
+            CANCELLED => Some(Error::Spool(CANCELLED_MESSAGE.into())),
+            _ => None,
+        }
+    }
+
     /// The last point before anything reaches the spooler: the job is being sent from here on,
     /// unless it was cancelled or has waited past its limit.
     pub(crate) fn start_sending(&self) -> Result<(), Error> {
@@ -1105,6 +1117,9 @@ pub fn submit_with_progress(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usiz
 /// and nothing is sent.
 pub fn submit_cancellable(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usize, usize), cancel: &Cancel) -> Result<String, Error> {
     cancel.start_waiting();
+    if let Some(stopped) = cancel.stopped() {
+        return Err(stopped);
+    }
     #[cfg(all(unix, not(target_arch = "wasm32")))]
     {
         let _ = progress;
