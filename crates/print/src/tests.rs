@@ -2281,6 +2281,63 @@ fn sheets_beyond_the_printable_area_are_reported() {
     assert!(!beyond_printable_area(&layout(&letter, &s).unwrap()[0], &s), "half size is well inside");
 }
 
+/// Round 03-f (P10): an image shift moves everything on every sheet by the same amount (pages,
+/// their borders and cut marks), keeps each page's clip in its own space, counts as cut off when it
+/// pushes content past the printable area, and is refused past two inches or when not a number.
+#[test]
+fn an_offset_moves_everything_on_each_sheet() {
+    let letter = [(612.0, 792.0); 4];
+    let shifted = |layout_: Layout, offset| {
+        let plain = settings(vec![0, 1, 2, 3], layout_);
+        let moved = Settings { offset, ..plain.clone() };
+        (layout(&letter, &plain).unwrap(), layout(&letter, &moved).unwrap())
+    };
+    let multiple = Layout::Multiple { cols: 2, rows: 1, per_sheet: 2, order: PageOrder::Horizontal, border: true, auto_rotate: true, custom: false };
+    let poster = Layout::Poster { scale: 200.0, overlap: 18.0, cut_marks: true };
+    for l in [Layout::Size(SizeMode::Fit), multiple, poster] {
+        let (plain, moved) = shifted(l, (9.0, -4.5));
+        assert_eq!(plain.len(), moved.len(), "{l:?}: the same sheets");
+        for (a, b) in plain.iter().zip(&moved) {
+            assert_eq!(a.size, b.size, "{l:?}: the paper doesn't move");
+            for (pa, pb) in a.placed.iter().zip(&b.placed) {
+                assert_eq!(pa.clip, pb.clip, "{l:?}: the clip is in the page's own space");
+                let (ba, bb) = (pa.matrix.bbox(pa.clip), pb.matrix.bbox(pb.clip));
+                for (i, d) in [9.0, -4.5, 9.0, -4.5].into_iter().enumerate() {
+                    assert!((bb[i] - ba[i] - d).abs() < 1e-9, "{l:?}: page moved by {d}: {ba:?} -> {bb:?}");
+                }
+            }
+            for (ra, rb) in a.borders.iter().zip(&b.borders).chain(a.lines.iter().zip(&b.lines)) {
+                assert_eq!(*rb, [ra[0] + 9.0, ra[1] - 4.5, ra[2] + 9.0, ra[3] - 4.5], "{l:?}: borders and cut marks move too");
+            }
+            assert_eq!((a.borders.len(), a.lines.len()), (b.borders.len(), b.lines.len()));
+        }
+    }
+    let (_, moved) = shifted(multiple, (0.0, 0.0));
+    assert!(!moved[0].borders.is_empty(), "the Multiple sheet has borders to move");
+    // A Letter page at 100% on Letter fills the paper; moved, it runs off the edge.
+    let actual = Settings { offset: (0.5, 0.0), ..settings(vec![0], Layout::Size(SizeMode::Actual)) };
+    assert!(!beyond_printable_area(&layout(&letter, &actual).unwrap()[0], &actual), "half a point is rounding");
+    let actual = Settings { offset: (10.0, 0.0), ..actual };
+    assert!(beyond_printable_area(&layout(&letter, &actual).unwrap()[0], &actual), "10 pt to the right is cut off");
+    // A poster's cut marks reach almost to the paper's edge; a small shift takes them past it
+    // while the tiles stay on the sheet, and that is reported too.
+    let poster = Settings { ..settings(vec![0], Layout::Poster { scale: 200.0, overlap: 18.0, cut_marks: true }) };
+    let sheets = layout(&letter, &poster).unwrap();
+    let reach = sheets[0].lines.iter().map(|l| l[0].max(l[2])).fold(0.0, f64::max);
+    let tiles = sheets[0].placed.iter().map(|pl| pl.matrix.bbox(pl.clip)[2]).fold(0.0, f64::max);
+    assert!(!beyond_printable_area(&sheets[0], &poster), "unshifted, the poster's marks are on the paper");
+    let nudge = 612.0 - reach + 1.0;
+    assert!(tiles + nudge < 612.0, "the nudge keeps the tiles on the paper: {tiles} + {nudge}");
+    let poster = Settings { offset: (nudge, 0.0), ..poster };
+    assert!(beyond_printable_area(&layout(&letter, &poster).unwrap()[0], &poster), "the marks are pushed off the paper");
+    for offset in [(144.5, 0.0), (0.0, -200.0), (f64::NAN, 0.0), (0.0, f64::INFINITY)] {
+        let s = Settings { offset, ..settings(vec![0], Layout::Size(SizeMode::Fit)) };
+        assert!(matches!(layout(&letter, &s), Err(PrintError::Invalid(_))), "{offset:?}");
+    }
+    let s = Settings { offset: (-144.0, 144.0), ..settings(vec![0], Layout::Size(SizeMode::Fit)) };
+    assert!(layout(&letter, &s).is_ok(), "two inches each way is allowed");
+}
+
 /// Round 03-c2: a PPD's `*ImageableArea` gives the printer's margins for each of its papers, by
 /// the job's keyword where it names one, else by size; a paper fed the other way round keeps the
 /// wider edge of each pair; nonsense areas give none.
