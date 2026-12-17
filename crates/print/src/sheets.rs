@@ -288,6 +288,21 @@ pub(crate) const MIN_PAPER_SIDE: f64 = 72.0;
 
 /// Lay out the sheets for `settings` given each source page's display size.
 pub fn layout(sizes: &[(f64, f64)], settings: &Settings) -> Result<Vec<Sheet>, PrintError> {
+    let (dx, dy) = settings.offset;
+    if !(dx.is_finite() && dy.is_finite() && dx.abs() <= crate::MAX_OFFSET && dy.abs() <= crate::MAX_OFFSET) {
+        return Err(PrintError::Invalid(format!("the offset must be at most {} points each way", crate::MAX_OFFSET)));
+    }
+    let mut sheets = layout_unshifted(sizes, settings)?;
+    if (dx, dy) != (0.0, 0.0) {
+        for sheet in &mut sheets {
+            shift(sheet, dx, dy);
+        }
+    }
+    Ok(sheets)
+}
+
+/// [`layout`] before [`Settings::offset`] moves it.
+fn layout_unshifted(sizes: &[(f64, f64)], settings: &Settings) -> Result<Vec<Sheet>, PrintError> {
     let pages: Vec<usize> = settings.pages.iter().copied().filter(|p| *p < sizes.len()).collect();
     if pages.is_empty() {
         return Err(PrintError::NoPages);
@@ -496,6 +511,18 @@ pub fn layout(sizes: &[(f64, f64)], settings: &Settings) -> Result<Vec<Sheet>, P
         }
     }
     Ok(sheets)
+}
+
+/// Move everything on `sheet` by (`dx`, `dy`) points: the pages, their borders and cut marks.
+/// The clips are in each page's own display space, so they move with their page.
+fn shift(sheet: &mut Sheet, dx: f64, dy: f64) {
+    let by = Matrix([1.0, 0.0, 0.0, 1.0, dx, dy]);
+    for pl in &mut sheet.placed {
+        pl.matrix = pl.matrix.then(&by);
+    }
+    for r in sheet.borders.iter_mut().chain(sheet.lines.iter_mut()) {
+        *r = [r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy];
+    }
 }
 
 fn layout_labels(sizes: &[(f64, f64)], pages: &[usize], paper: (f64, f64), orientation: Orientation, settings: &Settings, flip: bool) -> Vec<Sheet> {

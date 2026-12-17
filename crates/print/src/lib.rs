@@ -41,8 +41,9 @@ pub use error::{PrintError, WORDINGS, Words, in_english};
 use imposition::{PAGES_LISTED, appearance, appearance_matrix, decoded_contents, page_form, prints};
 pub use imposition::{impose, keep_printed, sheet_pages};
 pub use settings::{
-    Binding, BookletSubset, Content, Crop, LABEL_PAPER, Layout, MAX_GRID, MAX_MARGIN, Margins, Orientation, PAPERS, PageOrder, Raster, Settings,
-    SizeMode, booklet_duplex, booklet_job_duplex, cups_media, custom_media, driver_needs_grayscale, media_option, paper_media, paper_media_option,
+    Binding, BookletSubset, Content, Crop, LABEL_PAPER, Layout, MAX_GRID, MAX_MARGIN, MAX_OFFSET, Margins, Orientation, PAPERS, PageOrder, Raster,
+    Settings, SizeMode, booklet_duplex, booklet_job_duplex, cups_media, custom_media, driver_needs_grayscale, media_option, paper_media,
+    paper_media_option,
 };
 #[cfg(test)]
 use sheets::text_direction;
