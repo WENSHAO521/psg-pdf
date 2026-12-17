@@ -497,6 +497,128 @@ pub fn mode_tab(ui: &mut Ui, label: &str, active: bool) -> Response {
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
+/// The height of a [`mode_pill`]'s filled well, centred in a [`MODE_TAB_HEIGHT`] row.
+pub const MODE_PILL_HEIGHT: f32 = 34.0;
+
+/// The gap between two [`mode_pill`]s in a bar.
+pub const MODE_PILL_GAP: f32 = 2.0;
+
+/// The font of a [`mode_pill`]'s label: semibold for the current mode, medium otherwise. The app
+/// lays the label out in it (with [`egui::Color32::PLACEHOLDER`] as its colour, so the pill picks
+/// the colour), in whatever text direction its language needs.
+pub fn mode_pill_font(active: bool) -> egui::FontId {
+    if active { fonts::semibold(MODE_TAB_SIZE) } else { fonts::medium(MODE_TAB_SIZE) }
+}
+
+/// Width a [`mode_pill`] takes for `label`: padding, the icon, the gap and the (semibold) label,
+/// or the padding and the icon alone without `show_label`. The same for the current mode and the
+/// others, so the bar does not shift when the mode changes.
+pub fn mode_pill_width(ui: &Ui, label: &str, show_label: bool) -> f32 {
+    if !show_label {
+        return 14.0 + 16.0 + 14.0;
+    }
+    let p = Palette::of(ui);
+    let w = ui.fonts_mut(|f| f.layout_no_wrap(label.to_owned(), fonts::semibold(MODE_TAB_SIZE), p.text).size().x);
+    (14.0 + 16.0 + 7.0 + w + 14.0).ceil()
+}
+
+/// One of the mode bar's modes, as a pill with an icon: the current mode sits in the well of
+/// [`Palette::active`], the others are transparent until the pointer comes over them. `label` is
+/// the laid-out label (see [`mode_pill_font`]) and `name` its text, for assistive technology and,
+/// without `show_label` (a bar too narrow for every name), for the tooltip of a pill that is its
+/// icon alone. `icon` paints the app's icon into the 16-point square it is given, in the colour it
+/// is given.
+pub fn mode_pill(
+    ui: &mut Ui,
+    label: std::sync::Arc<egui::Galley>,
+    name: &str,
+    active: bool,
+    show_label: bool,
+    icon: impl FnOnce(&Ui, egui::Rect, egui::Color32),
+) -> Response {
+    let p = Palette::of(ui);
+    let (fill, glyph, text) = if active { p.active() } else { (egui::Color32::TRANSPARENT, p.icon, p.text_muted) };
+    let (rect, resp) = ui.allocate_exact_size(vec2(mode_pill_width(ui, name, show_label), MODE_TAB_HEIGHT), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), active, name));
+    let press = crate::press::Press::track(ui, &resp);
+    let well = egui::Rect::from_center_size(rect.center(), vec2(rect.width(), MODE_PILL_HEIGHT));
+    if active {
+        ui.painter().rect_filled(well, CornerRadius::same(9), fill);
+    } else {
+        press.wash(ui, well, 9, false);
+    }
+    let body = well.translate(press.offset());
+    if !show_label {
+        icon(ui, egui::Rect::from_center_size(body.center(), Vec2::splat(16.0)), glyph);
+        return resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(name);
+    }
+    let icon_rect = egui::Rect::from_center_size(egui::pos2(body.left() + 14.0 + 8.0, body.center().y), Vec2::splat(16.0));
+    icon(ui, icon_rect, glyph);
+    let text_pos = egui::pos2(icon_rect.right() + 7.0, body.center().y - label.size().y / 2.0);
+    ui.painter().galley(text_pos, label, text);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// A search-field lookalike, `width` wide, that opens the app's search (a command palette) when
+/// clicked: a magnifier painted by `icon` into the 16-point square it is given, in the colour it is
+/// given, then `placeholder` laid out in `direction` and elided (with the whole text as a tooltip)
+/// before `shortcut`, the key that opens the search too, so a long translation never runs under it.
+pub fn search_box(
+    ui: &mut Ui,
+    placeholder: &str,
+    direction: egui::epaint::text::TextDirection,
+    shortcut: String,
+    width: f32,
+    icon: impl FnOnce(&Ui, egui::Rect, egui::Color32),
+) -> Response {
+    let p = Palette::of(ui);
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, 32.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), placeholder));
+    let press = crate::press::Press::track(ui, &resp);
+    let fill = press.fill(p.field, p.hover, p.pressed);
+    let edge = p.border.lerp_to_gamma(p.text_muted, press.hover * 0.35);
+    ui.painter().rect(rect, CornerRadius::same(16), fill, Stroke::new(1.0, edge), StrokeKind::Inside);
+    icon(ui, egui::Rect::from_min_size(rect.min + vec2(10.0, 8.0), vec2(16.0, 16.0)), p.text_muted);
+    let shortcut = ui.painter().layout_no_wrap(shortcut, fonts::regular(11.5), p.text_faint);
+    let shortcut_pos = rect.right_center() - vec2(12.0 + shortcut.size().x, shortcut.size().y * 0.5);
+    // Reserve the measured shortcut width in every language; long translations are elided
+    // within the remaining space rather than painted underneath the shortcut.
+    let text_right = (shortcut_pos.x - 10.0).max(rect.left());
+    let text_left = (rect.left() + 34.0).min(text_right);
+    let text_rect = egui::Rect::from_min_max(egui::pos2(text_left, rect.top()), egui::pos2(text_right, rect.bottom()));
+    let mut job = egui::text::LayoutJob::simple_singleline(placeholder.to_owned(), fonts::regular(13.0), p.text_faint);
+    job.direction = direction;
+    job.wrap = egui::text::TextWrapping { max_width: text_rect.width(), max_rows: 1, break_anywhere: true, ..Default::default() };
+    let text = ui.fonts_mut(|f| f.layout_job(job));
+    let elided = text.elided;
+    ui.painter().with_clip_rect(text_rect).galley(egui::pos2(text_left, rect.center().y - text.size().y * 0.5), text, p.text_faint);
+    ui.painter().with_clip_rect(rect).galley(shortcut_pos, shortcut, p.text_faint);
+    let resp = resp.on_hover_cursor(egui::CursorIcon::Text);
+    if elided { resp.on_hover_text(placeholder) } else { resp }
+}
+
+/// A pill button with an icon and a label, 30 tall: `primary` fills with the accent (white text
+/// and icon), otherwise a card with a hairline border. `icon` paints the app's icon into the
+/// 16-point square it is given, in the colour it is given.
+pub fn icon_pill(ui: &mut Ui, label: &str, primary: bool, icon: impl FnOnce(&Ui, egui::Rect, egui::Color32)) -> Response {
+    let p = Palette::of(ui);
+    let font = fonts::medium(12.5);
+    let w = ui.fonts_mut(|f| f.layout_no_wrap(label.to_owned(), font.clone(), p.text).size().x);
+    let (rect, resp) = ui.allocate_exact_size(vec2(w + 46.0, 30.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
+    let press = crate::press::Press::track(ui, &resp);
+    let (fill, stroke, text) = if primary {
+        (press.fill(p.accent, p.accent_text, p.accent.lerp_to_gamma(egui::Color32::BLACK, 0.22)), Stroke::NONE, p.on_accent)
+    } else {
+        (press.fill(p.card, p.hover, p.pressed), Stroke::new(1.0, p.border), p.text)
+    };
+    ui.painter().rect(rect, CornerRadius::same(15), fill, stroke, StrokeKind::Inside);
+    let body = rect.translate(press.offset());
+    icon(ui, egui::Rect::from_min_size(body.min + vec2(12.0, 7.0), vec2(16.0, 16.0)), text);
+    ui.painter().text(body.left_center() + vec2(34.0, 0.0), egui::Align2::LEFT_CENTER, label, font, text);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
 /// Corner radius of a checkbox's box. With the controls' radius (`radius::CONTROL`, 6) egui's
 /// 14 px box is a circle, the shape of a radio button, and a dialog may have both.
 const CHECKBOX_RADIUS: u8 = 3;

@@ -23,14 +23,15 @@ matches one; the values that differ are listed under [Exceptions](#exceptions).
 The controls are moving into the shared components one kind at a time (the UI/UX programme,
 `docs/audit/ui-00`). Shared so far: `press::Press`, how every custom-drawn control answers the
 pointer (a wash that eases in, a darker wash and a one-pixel drop while held), the pill and
-ghost buttons (`widgets::pill_button`, `widgets::ghost_button`), the mode-bar tab
-(`widgets::mode_tab`), and the checkbox and radio button (`widgets::checkbox`, `widgets::radio`,
-`widgets::radio_value`; clippy.toml disallows egui's own). An app lays a button's label out
-itself, in the button's font (`pill_font`, `ghost_font`) with `Color32::PLACEHOLDER` as its colour,
-so the label keeps the app's text direction and the button picks the colour. Pagewise's
-`widgets::pill_button` and `widgets::ghost_button` are these, with the label laid out in the
-interface's direction, and its tab, checkbox and radio button are the shared ones; its other
-controls (mode pills, the search box, icon pills) are still in its own `widgets.rs`.
+ghost buttons (`widgets::pill_button`, `widgets::ghost_button`), the icon pill
+(`widgets::icon_pill`), the mode-bar tab and pill (`widgets::mode_tab`, `widgets::mode_pill`, its
+well in `Palette::active`), the search box that opens the command palette (`widgets::search_box`),
+and the checkbox and radio button (`widgets::checkbox`, `widgets::radio`, `widgets::radio_value`;
+clippy.toml disallows egui's own). An app lays a button's label out itself, in the button's font
+(`pill_font`, `ghost_font`, `mode_pill_font`) with `Color32::PLACEHOLDER` as its colour, so the
+label keeps the app's text direction and the button picks the colour; it paints its own icons
+through the closure a control takes. Pagewise's controls of the same names are these, with the
+label laid out in the interface's direction and its own icon set.
 
 ## Colour
 
@@ -114,7 +115,7 @@ chrome recedes so the pages are what you see:
   in use): the catalogue's per-family hues are not drawn. The All tools list groups tools under
   the workspace they belong to (`tools::TOOL_FAMILIES`: Edit, Convert, Organize, Protect,
   Publish) in 36 pt rows, and View more is a chevron row (`tools::expander_row`).
-- **Selected icon buttons** use the mode pills' treatment (`theme::active_colors`): an ink
+- **Selected icon buttons** use the mode pills' treatment (`Palette::active`, `theme::active_colors` in Pagewise): an ink
   well in the light theme and a paper well in the dark one, with a vermilion glyph. They have no
   coloured wash and no outline, so a selected tool in the quick toolbar, a panel or a dialog
   reads the same as the current mode.
