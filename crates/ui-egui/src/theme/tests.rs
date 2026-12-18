@@ -369,10 +369,38 @@ fn a_body_text_button_fits_the_control_height() {
 fn type_roles_grow_from_badge_to_display() {
     let scale = [size::BADGE, size::CAPTION, size::SMALL, size::BODY, size::HEADING, size::LARGE_HEADING, size::TITLE, size::DISPLAY];
     assert!(scale.windows(2).all(|w| w[0] < w[1]), "{scale:?}");
-    // Body text is the scale's body, and stock egui text takes the same sizes as drawn text.
-    assert_eq!(size::BODY, psg_brand::text::BODY);
-    assert_eq!(size::CAPTION, metrics::SMALL);
-    assert_eq!(size::LARGE_HEADING, metrics::HEADING);
+}
+
+/// Text drawn with egui's own styles (a stock label, a small note, a heading) lays out the same
+/// as text the app draws with the role it stands for, so a stock label beside a drawn one never
+/// looks a size off.
+#[test]
+fn stock_text_lays_out_like_the_role_it_stands_for() {
+    for kind in [ThemeKind::Light, ThemeKind::Dark] {
+        let ctx = egui::Context::default();
+        apply(&ctx, kind);
+        // The first pass installs the fonts that [`apply`] chose; the second lays out with them.
+        ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
+        let mut pairs = Vec::new();
+        ctx.run_ui(egui::RawInput::default(), |ui| {
+            let roles = [
+                (egui::TextStyle::Body, regular(size::BODY)),
+                (egui::TextStyle::Small, regular(size::CAPTION)),
+                (egui::TextStyle::Heading, semibold(size::LARGE_HEADING)),
+            ];
+            for (style, font) in roles {
+                let stock = style.resolve(ui.style());
+                let lay = |f: egui::FontId| ui.painter().layout_no_wrap("Ag 文".into(), f, egui::Color32::PLACEHOLDER).size();
+                pairs.push((style, lay(stock), lay(font)));
+            }
+        })
+        .textures_delta
+        .clear();
+        assert_eq!(pairs.len(), 3, "{kind:?}: the frame laid the text out");
+        for (style, stock, drawn) in pairs {
+            assert_eq!(stock, drawn, "{kind:?}: stock {style:?} text lays out like its role");
+        }
+    }
 }
 
 /// Interface text takes its size from `theme::size` (UI-002): a font built with a number of its
