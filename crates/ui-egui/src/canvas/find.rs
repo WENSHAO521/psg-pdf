@@ -327,7 +327,7 @@ pub(super) fn find_bar(view: &mut DocView, pages: usize, area: Rect, editing: bo
                                 ],
                             )
                         };
-                        ui.label(egui::RichText::new(status).font(theme::regular(12.0)).color(t.text_muted));
+                        ui.label(egui::RichText::new(status).font(theme::regular(crate::theme::size::SMALL)).color(t.text_muted));
                         let tip = crate::commands::key_tip(ui.ctx(), tl!("Previous ({key})"), crate::commands::FIND_PREV);
                         if icons::button(ui, "chevron-up", 26.0, false, &tip).clicked() {
                             step = Some(false);

@@ -311,7 +311,7 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
             return false;
         }
         Dialog::PrintReadiness => {
-            ui.label(egui::RichText::new(tl!("Print readiness")).font(crate::theme::semibold(18.0)));
+            ui.label(egui::RichText::new(tl!("Print readiness")).font(crate::theme::semibold(crate::theme::size::LARGE_HEADING)));
             egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
                 ui.add(egui::Label::new(app.print_readiness_report.as_str()).wrap().selectable(true));
             });
@@ -564,7 +564,7 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
 /// `Dialog::Properties(tab)` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending, tab: PropsTab) -> bool {
     let t = Tokens::get(ui.ctx());
-    ui.label(egui::RichText::new(tl!("Document Properties")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Document Properties")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     ui.horizontal_wrapped(|ui| {
         for (tb, label) in [
@@ -609,7 +609,7 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
             if v.is_empty() {
                 ui.label(egui::RichText::new("—").color(t.text_faint));
             } else {
-                crate::widgets::label_ltr(ui, v, crate::theme::regular(13.0), t.text);
+                crate::widgets::label_ltr(ui, v, crate::theme::regular(crate::theme::size::BODY), t.text);
             }
         });
         ui.end_row();
@@ -649,7 +649,7 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
                 let editable = doc.allows_modification();
                 let pages = i.pages.len();
                 let Some((_, v)) = app.view_draft.as_mut() else { return };
-                ui.label(egui::RichText::new(tl!("Layout and Magnification")).font(theme::semibold(12.5)));
+                ui.label(egui::RichText::new(tl!("Layout and Magnification")).font(theme::semibold(crate::theme::size::BODY)));
                 ui.end_row();
                 let label = ui.label(tl!("Navigation tab"));
                 ui.add_enabled_ui(editable, |ui| {
@@ -736,7 +736,7 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
                     ui.label(crate::i18n::fmt(tl!("of {pages}"), &[("pages", &pages.to_string())]));
                 });
                 ui.end_row();
-                ui.label(egui::RichText::new(tl!("Window Options")).font(theme::semibold(12.5)));
+                ui.label(egui::RichText::new(tl!("Window Options")).font(theme::semibold(crate::theme::size::BODY)));
                 ui.end_row();
                 ui.label("");
                 ui.add_enabled_ui(editable, |ui| {
@@ -752,7 +752,7 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
                     });
                 });
                 ui.end_row();
-                ui.label(egui::RichText::new(tl!("User Interface Options")).font(theme::semibold(12.5)));
+                ui.label(egui::RichText::new(tl!("User Interface Options")).font(theme::semibold(crate::theme::size::BODY)));
                 ui.end_row();
                 ui.label("");
                 ui.add_enabled_ui(editable, |ui| {
@@ -996,7 +996,7 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
 /// `Dialog::Split` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_split(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
     let t = Tokens::get(ui.ctx());
-    ui.label(egui::RichText::new(tl!("Split document")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Split document")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     let Some((vi, id)) = app.active_ids() else { return false };
     let n = app.session.get(id).map(|d| d.info.pages.len()).unwrap_or(0);
@@ -1073,7 +1073,7 @@ fn dialog_replace_pages(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pend
         req.close = true;
         return false;
     };
-    ui.label(egui::RichText::new(tl!("Replace Pages")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Replace Pages")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     d.to = d.to.clamp(1, count);
     d.from = d.from.clamp(1, d.to);
@@ -1142,7 +1142,7 @@ fn dialog_redact_props(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pendi
 /// `Dialog::Extract` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_extract(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
     let (selected, total) = app.active_ids().map_or((Vec::new(), 0), |(i, _)| (app.views[i].target_pages(), app.views[i].page_count()));
-    ui.label(egui::RichText::new(tl!("Extract pages")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Extract pages")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     // Page ranges to take instead of the selection (#3593); the hint is the selection.
     let hint = match crate::combine_ui::range_of(&selected, total) {
@@ -1193,7 +1193,7 @@ fn dialog_rotate_pages(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pendi
     let n = app.active_ids().and_then(|(_, id)| app.session.get(id)).map_or(1, |d| d.info.pages.len());
     let d = &mut app.rotate_draft;
     let mut typing_to = false;
-    ui.label(egui::RichText::new(tl!("Rotate Pages")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Rotate Pages")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     egui::Grid::new("rotate-pages").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
         ui.label(tl!("Direction:"));
@@ -1273,7 +1273,7 @@ fn dialog_duplicate_field(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pe
         req.close = true;
         return false;
     };
-    ui.label(egui::RichText::new(tl!("Duplicate Field")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Duplicate Field")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     ui.label(crate::i18n::fmt(tl!("Duplicate \"{name}\" onto:"), &[("name", &d.name)]));
     widgets::radio_value(ui, &mut d.all, true, tl!("All pages"));
@@ -1326,7 +1326,7 @@ fn dialog_certificate_viewer(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut
 
 /// `Dialog::SummarizeComments` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_summarize_comments(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
-    ui.label(egui::RichText::new(tl!("Summarize Options")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Summarize Options")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     ui.label(tl!("Choose a layout:"));
     let _ = ui.add(widgets::radio(true, tl!("Comments only")));
@@ -1355,7 +1355,7 @@ fn dialog_summarize_comments(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut
 /// `Dialog::LockSignatures` content (#2149). Returns `false` when it has its own buttons and no
 /// footer is wanted.
 fn dialog_lock_signatures(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
-    ui.label(egui::RichText::new(tl!("Lock your signature into the page?")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Lock your signature into the page?")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     ui.label(tl!("A placed signature is a comment until it is locked: anyone with a PDF editor can move or remove it. Locking makes your Fill & Sign text, marks and signatures part of the page."));
     ui.add_space(8.0);
@@ -1380,7 +1380,7 @@ fn dialog_lock_signatures(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pe
 /// `Dialog::Revert` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_revert(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
     let name = app.active_ids().and_then(|(_, id)| app.session.get(id)).map(|d| d.name.clone()).unwrap_or_default();
-    ui.label(egui::RichText::new(tl!("Revert")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Revert")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     ui.label(crate::i18n::fmt(
         tl!("Revert to the previously saved version of “{name}”? Changes since then can't be undone afterwards."),
@@ -1405,7 +1405,7 @@ fn dialog_overwrite_changed(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut 
     let name = app.pending_overwrite.as_ref().and_then(|p| app.session.get(p.id)).map(|d| d.name.clone()).unwrap_or_default();
     #[cfg(target_arch = "wasm32")]
     let name = String::new();
-    ui.label(egui::RichText::new(tl!("Save over the changed file?")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Save over the changed file?")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     ui.label(crate::i18n::fmt(
         tl!("“{name}” changed on disk after it was opened or last saved. Saving now replaces that newer version with this one."),
@@ -1547,7 +1547,7 @@ fn preferences_scroll(ui: &mut egui::Ui, max: f32, add_contents: impl FnOnce(&mu
 fn dialog_number_pages(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
     let t = Tokens::get(ui.ctx());
     use pdfcraft_engine::LabelStyle as L;
-    ui.label(egui::RichText::new(tl!("Number pages")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Number pages")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     let Some((_, id)) = app.active_ids() else { return false };
     let n = app.session.get(id).map(|d| d.info.pages.len()).unwrap_or(1).max(1);
@@ -1609,7 +1609,7 @@ fn dialog_recovery(ui: &mut egui::Ui, app: &mut PdfCraftApp) -> bool {
     let t = Tokens::get(ui.ctx());
     ui.horizontal(|ui| {
         ui.add(crate::icons::image("clock-3", 22.0, t.accent));
-        ui.label(egui::RichText::new(tl!("Recover unsaved documents?")).font(theme::semibold(18.0)));
+        ui.label(egui::RichText::new(tl!("Recover unsaved documents?")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     });
     ui.add_space(6.0);
     ui.label(tl!("Pagewise didn't shut down normally. These documents had changes that were autosaved:"));
@@ -1617,7 +1617,7 @@ fn dialog_recovery(ui: &mut egui::Ui, app: &mut PdfCraftApp) -> bool {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     egui::Grid::new("recoverable").num_columns(2).spacing([18.0, 6.0]).show(ui, |ui| {
         for m in &app.recoverable {
-            ui.label(egui::RichText::new(&m.name).font(theme::medium(13.0)));
+            ui.label(egui::RichText::new(&m.name).font(theme::medium(crate::theme::size::BODY)));
             let mins = now.saturating_sub(m.saved_at) / 60;
             let when = match mins {
                 0 => tl!("just now").to_string(),
@@ -1634,7 +1634,7 @@ fn dialog_recovery(ui: &mut egui::Ui, app: &mut PdfCraftApp) -> bool {
 
 /// `Dialog::Shortcuts` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_shortcuts(ui: &mut egui::Ui) -> bool {
-    ui.label(egui::RichText::new(tl!("Keyboard shortcuts")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Keyboard shortcuts")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     use crate::commands::{
         ACTUAL_SIZE, COPY, FIND_NEXT, FIND_PREV, FIRST_PAGE, FIT_WIDTH, LAST_PAGE, PAGE_LEVEL, PAGE_NEXT, PAGE_PREV, ROTATE_CCW, ROTATE_CW,
@@ -1684,7 +1684,7 @@ fn dialog_shortcuts(ui: &mut egui::Ui) -> bool {
     egui::ScrollArea::vertical().max_height(460.0).show(ui, |ui| {
         egui::Grid::new("keys").num_columns(2).spacing([24.0, 6.0]).show(ui, |ui| {
             for (k, v) in &rows {
-                ui.label(egui::RichText::new(k).font(egui::FontId::monospace(12.5)));
+                ui.label(egui::RichText::new(k).font(egui::FontId::monospace(crate::theme::size::BODY)));
                 ui.label(v);
                 ui.end_row();
             }
@@ -1717,7 +1717,7 @@ fn dialog_about(ui: &mut egui::Ui, req: &mut Pending) -> bool {
                 widgets::psg_mark(ui, 40.0);
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new(crate::brand::lockup()).font(theme::semibold(20.0)));
+                        ui.label(egui::RichText::new(crate::brand::lockup()).font(theme::semibold(crate::theme::size::TITLE)));
                         crate::brand::badge(ui);
                     });
                     ui.label(crate::i18n::fmt(tl!("Version {v}"), &[("v", &crate::brand::display_version())]));
@@ -1747,7 +1747,7 @@ fn dialog_about(ui: &mut egui::Ui, req: &mut Pending) -> bool {
 fn dialog_pin_tool(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
     let t = Tokens::get(ui.ctx());
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new(tl!("Pin tools to Home")).font(theme::semibold(18.0)));
+        ui.label(egui::RichText::new(tl!("Pin tools to Home")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if widgets::ghost_button(ui, "x", tl!("Close")).clicked() {
                 req.close = true;
@@ -1812,11 +1812,11 @@ fn dialog_pin_tool(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) 
             btn_resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, pinned, format!("{tip}: {label}")));
 
             ui.painter().rect(btn_rect, egui::CornerRadius::same(6), btn_fill, btn_stroke, egui::StrokeKind::Inside);
-            ui.painter().text(btn_rect.center(), egui::Align2::CENTER_CENTER, btn_label, theme::medium(12.0), text_color);
+            ui.painter().text(btn_rect.center(), egui::Align2::CENTER_CENTER, btn_label, theme::medium(crate::theme::size::SMALL), text_color);
 
             let max_w = (btn_rect.left() - body.left() - 44.0).max(10.0);
-            widgets::row_text(ui, body.min + egui::vec2(38.0, 6.0), label, theme::semibold(13.5), t.text, max_w);
-            widgets::row_text(ui, body.min + egui::vec2(38.0, 24.0), &blurb, theme::regular(11.0), t.text_muted, max_w);
+            widgets::row_text(ui, body.min + egui::vec2(38.0, 6.0), label, theme::semibold(crate::theme::size::BODY), t.text, max_w);
+            widgets::row_text(ui, body.min + egui::vec2(38.0, 24.0), &blurb, theme::regular(crate::theme::size::CAPTION), t.text_muted, max_w);
 
             if btn_resp.clicked() || resp.clicked() {
                 toggle = Some(g.id);

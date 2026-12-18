@@ -46,7 +46,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
     let current = app.views[i].current;
     let d = &mut app.convert_colours_draft;
     d.for_document(id);
-    ui.label(egui::RichText::new(tl!("Convert colours")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Convert colours")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     widgets::section_title(ui, tl!("Convert to"));
     ui.horizontal(|ui| {

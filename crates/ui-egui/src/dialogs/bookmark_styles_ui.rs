@@ -70,7 +70,7 @@ fn style_label(u: &TextStyleUse) -> String {
 /// The dialog's contents and its buttons. Returns whether it closes; Create makes the
 /// bookmarks and shows them in the Bookmarks panel.
 pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
-    ui.label(egui::RichText::new(tl!("New bookmarks from text styles")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("New bookmarks from text styles")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(6.0);
     let d = &mut app.text_style_draft;
     let id = d.doc;

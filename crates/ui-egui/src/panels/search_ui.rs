@@ -54,7 +54,7 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, view: &mut DocView, pages: us
         let count = if n == 1 { crate::i18n::fmt(tl!("1 instance"), &[]) } else { crate::i18n::fmt(tl!("{n} instances"), &[("n", &n.to_string())]) };
         format!("{count}{more}")
     };
-    ui.label(egui::RichText::new(status).font(theme::semibold(12.5)));
+    ui.label(egui::RichText::new(status).font(theme::semibold(crate::theme::size::BODY)));
     ui.add_space(4.0);
     let mut go = None;
     let mut last_page = None;
@@ -71,14 +71,14 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, view: &mut DocView, pages: us
         let after = text.text_of(range.end.min(n)..(range.end + CONTEXT).min(n));
         let flat = |s: String| s.split_whitespace().collect::<Vec<_>>().join(" ");
         let mut job = LayoutJob::default();
-        let font = FontId::new(12.5, egui::FontFamily::Proportional);
+        let font = FontId::new(crate::theme::size::BODY, egui::FontFamily::Proportional);
         let plain = TextFormat { font_id: font.clone(), color: t.text_muted, ..Default::default() };
         job.append(&format!("…{} ", flat(before)), 0.0, plain.clone());
         job.append(
             &flat(hit),
             0.0,
             TextFormat {
-                font_id: theme::semibold(12.5),
+                font_id: theme::semibold(crate::theme::size::BODY),
                 color: t.text,
                 background: Color32::from_rgba_unmultiplied(255, 214, 0, 90),
                 ..Default::default()

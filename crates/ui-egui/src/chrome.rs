@@ -121,7 +121,8 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 // Reserve the icon buttons, the search and their gaps outside the scrolling tabs.
                 let controls_width = (if search { 4.0 } else { 3.0 }) * button + 58.0 + search_w + window_controls::width(&controls.right);
                 // Open stays in sight after the tabs: its icon, text and padding, and the gaps around it.
-                let open_width = ui.fonts_mut(|f| f.layout_no_wrap(tl!("Open").into(), theme::medium(13.0), t.text).size().x) + 38.0 + 12.0;
+                let open_width =
+                    ui.fonts_mut(|f| f.layout_no_wrap(tl!("Open").into(), theme::medium(crate::theme::size::BODY), t.text).size().x) + 38.0 + 12.0;
                 let mut tabs_width = (ui.available_width() - controls_width - open_width).max(0.0);
                 // Tabs shrink to share the strip (names end in "…") and scroll only once they reach
                 // their narrowest; then arrows either side say so and step through them.
@@ -612,7 +613,7 @@ fn tab_name(name: &str) -> String {
 /// The width a tab takes when nothing has to shrink.
 fn tab_natural_width(ui: &egui::Ui, t: &Tokens, name: &str) -> f32 {
     let label = tab_name(name);
-    ui.fonts_mut(|f| f.layout_no_wrap(label, theme::regular(13.0), t.text).size().x) + TAB_CHROME
+    ui.fonts_mut(|f| f.layout_no_wrap(label, theme::regular(crate::theme::size::BODY), t.text).size().x) + TAB_CHROME
 }
 
 /// The widest any tab may be so that tabs of `natural` widths, `gap` apart, fit in `budget`:
@@ -657,7 +658,7 @@ struct TabSpec<'a> {
 
 fn tab(ui: &mut egui::Ui, spec: TabSpec<'_>, close: &mut Option<usize>) -> egui::Response {
     let TabSpec { id, theme: t, icon, name, file, dirty, active, index, cap, height, draggable } = spec;
-    let font = theme::regular(13.0);
+    let font = theme::regular(crate::theme::size::BODY);
     let mut label = tab_name(name);
     // A shrunk tab shows as much of its name as fits (the tooltip has all of it).
     if let Some(cap) = cap {
@@ -1136,7 +1137,7 @@ fn zoom_field(ui: &mut egui::Ui, t: &Tokens, view: &mut DocView) {
     let edit = egui::TextEdit::singleline(&mut typed)
         .id(id)
         .align(egui::Align2::CENTER_CENTER)
-        .font(theme::medium(12.0))
+        .font(theme::medium(crate::theme::size::SMALL))
         .text_color(t.text)
         .frame(egui::Frame::NONE)
         .margin(RAIL_FIELD_MARGIN);
@@ -1179,7 +1180,7 @@ fn page_field(ui: &mut egui::Ui, t: &Tokens, view: &mut DocView, labels: &[Strin
     let edit = egui::TextEdit::singleline(&mut view.page_input)
         .id(page_input_id)
         .align(egui::Align2::CENTER_CENTER)
-        .font(theme::medium(12.0))
+        .font(theme::medium(crate::theme::size::SMALL))
         .frame(egui::Frame::NONE)
         .margin(RAIL_FIELD_MARGIN);
     let r = rail_field(ui, t, edit)

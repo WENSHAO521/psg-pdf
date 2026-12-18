@@ -244,7 +244,7 @@ fn body(ui: &mut egui::Ui, d: &mut FieldTableDraft, info: &PageInfo, form: &[For
     ui.label(RichText::new(tl!("Field names")).strong());
     // How the names are worked out. Its tokens are the same in every language.
     let hint = tl!("N or {row} is the row number, {col} the column number, {seq} the cell number. With none of them, the row number goes last.");
-    ui.add(egui::Label::new(RichText::new(hint).color(t.text_muted).size(11.0)).wrap());
+    ui.add(egui::Label::new(RichText::new(hint).color(t.text_muted).size(crate::theme::size::CAPTION)).wrap());
     ui.add_space(4.0);
     // The widths shown don't depend on the names being typed below.
     let layout = d.laid(info, form);
@@ -260,7 +260,7 @@ fn body(ui: &mut egui::Ui, d: &mut FieldTableDraft, info: &PageInfo, form: &[For
                 column_label_response = Some(label.id);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let size = width.map_or_else(|| "—".to_owned(), |w| format!("{w:.1} pt · {:.0}%", share * 100.0));
-                    ui.label(RichText::new(size).color(t.text_muted).size(11.0));
+                    ui.label(RichText::new(size).color(t.text_muted).size(crate::theme::size::CAPTION));
                 });
             });
             let full = ui.available_width();
@@ -290,11 +290,11 @@ fn body(ui: &mut egui::Ui, d: &mut FieldTableDraft, info: &PageInfo, form: &[For
         };
         ui.horizontal(|ui| {
             ui.label(RichText::new(i18n::trn(i18n::current(), names.len() as u64, "{n} field", "{n} fields")).color(t.text_muted));
-            ui.add(egui::Label::new(RichText::new(shown).font(theme::medium(12.0))).truncate());
+            ui.add(egui::Label::new(RichText::new(shown).font(theme::medium(crate::theme::size::SMALL))).truncate());
         });
     }
     if let Err(e) = &laid.edit {
-        ui.add(egui::Label::new(RichText::new(e.said(&i18n::words)).color(ERROR_RED).size(11.0)).wrap());
+        ui.add(egui::Label::new(RichText::new(e.said(&i18n::words)).color(ERROR_RED).size(crate::theme::size::CAPTION)).wrap());
     }
 
     ui.add_space(14.0);
@@ -360,7 +360,13 @@ fn column_bar(ui: &mut egui::Ui, d: &mut FieldTableDraft, t: &theme::Tokens) {
         let column = Rect::from_min_max(pos2(left, bar.top()), pos2(right, bar.bottom()));
         painter.rect_filled(column, CornerRadius::ZERO, crate::theme::PAGE_SELECTION.gamma_multiply(if c % 2 == 0 { 0.11 } else { 0.055 }));
         if column.width() > 32.0 {
-            painter.text(column.center(), egui::Align2::CENTER_CENTER, format!("{:.0}%", share * 100.0), theme::medium(11.0), t.text);
+            painter.text(
+                column.center(),
+                egui::Align2::CENTER_CENTER,
+                format!("{:.0}%", share * 100.0),
+                theme::medium(crate::theme::size::CAPTION),
+                t.text,
+            );
         }
         left = right;
     }

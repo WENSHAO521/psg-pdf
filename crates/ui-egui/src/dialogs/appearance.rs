@@ -92,7 +92,7 @@ fn card(ui: &mut egui::Ui, t: &Tokens, title: &str, active: bool, themes: &[(The
             |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
-                    let font = theme::semibold(12.5);
+                    let font = theme::semibold(crate::theme::size::BODY);
                     let ranges = crate::dialogs::preferences::find_match_ranges(title, query);
                     let galley = if ranges.is_empty() {
                         crate::bidi::layout_ui(ui, title.to_owned(), font, t.text)
@@ -142,9 +142,9 @@ pub(crate) fn preferences_section_with_context(
     t: &Tokens,
     ctx: &mut crate::dialogs::preferences::PrefSearchContext,
 ) {
-    ctx.label(ui, tl_ctx!("theme", "Appearance"), theme::semibold(13.0), t.text);
+    ctx.label(ui, tl_ctx!("theme", "Appearance"), theme::semibold(crate::theme::size::BODY), t.text);
     ui.horizontal(|ui| {
-        let label = ctx.label(ui, tl!("Appearance mode"), theme::regular(13.0), t.text);
+        let label = ctx.label(ui, tl!("Appearance mode"), theme::regular(crate::theme::size::BODY), t.text);
         let combo = craft_ui::ComboBox::from_id_salt("appearance-mode").selected_text(tl!(mode_label(app.theme_preference))).show_ui(ui, |ui| {
             for preference in [ThemePreference::System, ThemePreference::Light, ThemePreference::Dark] {
                 if ui.selectable_label(app.theme_preference == preference, tl!(mode_label(preference))).clicked() {

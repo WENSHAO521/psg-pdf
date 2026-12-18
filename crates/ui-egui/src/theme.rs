@@ -396,6 +396,32 @@ pub fn semibold(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("semibold".into()))
 }
 
+/// The interface's type sizes, by role. Text in the interface takes one of these, never a size of
+/// its own; text drawn as a picture of the page (a stamp's face, a mark's preview, a signature)
+/// keeps the page's size. The scale is `psg_brand::text`; `CAPTION`, `LARGE_HEADING` and `BADGE`
+/// are the exceptions listed in docs/design-system.md.
+pub mod size {
+    use psg_brand::text;
+
+    /// The text inside a small badge or tag chip. Exception: below the scale, so the chip stays
+    /// the height of the row it sits in.
+    pub const BADGE: f32 = 10.0;
+    /// Captions, hints and notes under a control, and upper-case section labels (egui's `Small`).
+    pub const CAPTION: f32 = super::metrics::SMALL;
+    /// Secondary text: list details, panel notes.
+    pub const SMALL: f32 = text::SMALL;
+    /// Body text, labels, buttons and list rows.
+    pub const BODY: f32 = text::BODY;
+    /// Panel titles, section headings and card titles.
+    pub const HEADING: f32 = text::HEADING;
+    /// Dialog titles and the home page's section headings (egui's `Heading`).
+    pub const LARGE_HEADING: f32 = super::metrics::HEADING;
+    /// A page's own title, such as Combine files or All tools.
+    pub const TITLE: f32 = text::TITLE;
+    /// The home page's greeting.
+    pub const DISPLAY: f32 = text::DISPLAY;
+}
+
 /// Every number the design system's style writes into egui's, in one place (re-exported from
 /// `psg_desktop_ui::style::metrics`).
 pub use psg_desktop_ui::style::metrics;

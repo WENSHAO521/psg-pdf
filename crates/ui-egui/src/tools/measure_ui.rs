@@ -435,12 +435,18 @@ pub(crate) fn page_input(
                     measure::snap::SnapKind::Intersection => "Intersection",
                     measure::snap::SnapKind::Path => "Path",
                 }),
-                crate::theme::regular(11.0),
+                crate::theme::regular(crate::theme::size::CAPTION),
                 stroke.color,
             );
         }
         if let (Some(p), Some(reading)) = (hover, &state.reading) {
-            ui.painter().text(screen(p) + egui::vec2(12.0, 12.0), egui::Align2::LEFT_TOP, &reading.label, crate::theme::semibold(12.0), stroke.color);
+            ui.painter().text(
+                screen(p) + egui::vec2(12.0, 12.0),
+                egui::Align2::LEFT_TOP,
+                &reading.label,
+                crate::theme::semibold(crate::theme::size::SMALL),
+                stroke.color,
+            );
         }
     }
 }

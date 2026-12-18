@@ -123,10 +123,10 @@ impl Card {
         let max_w = c.width() - 20.0;
         let (font, colour, y) = match &page_label {
             Some(page) => {
-                painter.text(pos2(c.center().x, name_y), Align2::CENTER_CENTER, page, theme::semibold(12.5), t.text);
-                (theme::regular(11.5), t.text_muted, name_y + 17.0)
+                painter.text(pos2(c.center().x, name_y), Align2::CENTER_CENTER, page, theme::semibold(crate::theme::size::BODY), t.text);
+                (theme::regular(crate::theme::size::SMALL), t.text_muted, name_y + 17.0)
             }
-            None => (theme::medium(12.5), t.text, name_y),
+            None => (theme::medium(crate::theme::size::BODY), t.text, name_y),
         };
         let fits = |s: &str| crate::bidi::layout_ltr(ui, s.to_owned(), font.clone(), colour).size().x <= max_w;
         let shown = fit_name(&f.name, fits);
@@ -142,7 +142,7 @@ impl Card {
             None
         };
         if let Some((text, colour)) = note {
-            painter.text(pos2(c.center().x, name_y + 17.0), Align2::CENTER_CENTER, text, theme::regular(11.5), colour);
+            painter.text(pos2(c.center().x, name_y + 17.0), Align2::CENTER_CENTER, text, theme::regular(crate::theme::size::SMALL), colour);
         }
 
         // On hover, the card's own actions along the top of the page (not while a card is
@@ -382,7 +382,7 @@ pub(crate) fn preview(app: &mut PdfCraftApp, ctx: &egui::Context, t: &Tokens) {
     let modal = egui::Modal::new(egui::Id::unique("combine-preview")).show(ctx, |ui| {
         ui.set_width(width);
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(f.name.clone()).font(theme::semibold(15.0)));
+            ui.label(egui::RichText::new(f.name.clone()).font(theme::semibold(crate::theme::size::HEADING)));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if icons::button(ui, "x", 30.0, false, tl!("Close")).clicked() {
                     close = true;
@@ -412,7 +412,7 @@ pub(crate) fn preview(app: &mut PdfCraftApp, ctx: &egui::Context, t: &Tokens) {
                 }
                 Look::Failed(e) => {
                     let text = crate::i18n::fmt(tl!("Preview unavailable: {e}"), &[("e", &e)]);
-                    painter.text(paper.center(), Align2::CENTER_CENTER, text, theme::regular(13.0), ON_PAPER);
+                    painter.text(paper.center(), Align2::CENTER_CENTER, text, theme::regular(crate::theme::size::BODY), ON_PAPER);
                 }
                 Look::Pending(stand_in) => {
                     // A smaller render of this page stands in: the last size shown, or its card's.

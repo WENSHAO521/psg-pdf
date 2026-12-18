@@ -95,7 +95,7 @@ pub(super) fn save_prompt(app: &mut PdfCraftApp, ctx: &egui::Context) {
             let title = ui.add(
                 egui::Label::new(
                     egui::RichText::new(crate::i18n::fmt(tl!("Save changes to “{name}” before closing?"), &[("name", &shown)]))
-                        .font(theme::semibold(16.0)),
+                        .font(theme::semibold(crate::theme::size::LARGE_HEADING)),
                 )
                 .wrap(),
             );
@@ -154,7 +154,7 @@ pub(super) fn link_prompt(app: &mut PdfCraftApp, ctx: &egui::Context) {
         ui.set_width(460.0);
         ui.horizontal(|ui| {
             ui.add(crate::icons::image("external-link", 22.0, t.accent));
-            ui.label(egui::RichText::new(title).font(theme::semibold(16.0)));
+            ui.label(egui::RichText::new(title).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
         });
         ui.add_space(6.0);
         let template = if email {
@@ -168,7 +168,7 @@ pub(super) fn link_prompt(app: &mut PdfCraftApp, ctx: &egui::Context) {
         // lookalike such as `pаypal.com` (Cyrillic `а`) reads as `xn--pypal-4ve.com`. Its Unicode
         // form isn't repeated here: a whole-script lookalike would read as the real site.
         if let Some(host) = pdfcraft_engine::links::display_host(&pending.url) {
-            ui.label(egui::RichText::new(&host.ascii).font(theme::semibold(14.0)));
+            ui.label(egui::RichText::new(&host.ascii).font(theme::semibold(crate::theme::size::HEADING)));
             if host.mixed_scripts {
                 let warning = tl!("This web address mixes letters from different alphabets, a common way to imitate another site's name.");
                 ui.add(egui::Label::new(egui::RichText::new(warning).color(egui::Color32::from_rgb(0xD1, 0x3B, 0x3B))).wrap());
@@ -221,7 +221,7 @@ pub(super) fn full_screen_prompt(app: &mut PdfCraftApp, ctx: &egui::Context) {
         ui.set_width(460.0);
         ui.horizontal(|ui| {
             ui.add(crate::icons::image("maximize", 22.0, t.accent));
-            ui.label(egui::RichText::new(tl!("Open in Full Screen mode?")).font(theme::semibold(16.0)));
+            ui.label(egui::RichText::new(tl!("Open in Full Screen mode?")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
         });
         ui.add_space(6.0);
         ui.add(
@@ -254,14 +254,14 @@ pub(super) fn remote_link_prompt(app: &mut PdfCraftApp, ctx: &egui::Context) {
     let mut choice = None;
     let modal = widgets::show_modal(ctx, "remote_link_prompt", |ui| {
         ui.set_width(460.0);
-        ui.label(egui::RichText::new(tl!("Open this local PDF?")).font(theme::semibold(16.0)));
+        ui.label(egui::RichText::new(tl!("Open this local PDF?")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
         ui.add_space(6.0);
         ui.label(tl!("This document is trying to open a local file:"));
         egui::ScrollArea::vertical().max_height(160.0).show(ui, |ui| {
             // A local path is file/path chrome: left to right, so its final component stays last.
             let mut job = egui::text::LayoutJob::simple(
                 pending.path.to_string_lossy().into_owned(),
-                egui::FontId::monospace(13.0),
+                egui::FontId::monospace(crate::theme::size::BODY),
                 crate::theme::Tokens::get(ui.ctx()).text,
                 ui.available_width().max(0.0),
             );
@@ -311,7 +311,7 @@ fn password_modal(
         ui.set_width(400.0);
         ui.horizontal(|ui| {
             ui.add(crate::icons::image("lock", 22.0, t.accent));
-            ui.label(egui::RichText::new(title).font(theme::semibold(17.0)));
+            ui.label(egui::RichText::new(title).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
         });
         ui.add_space(6.0);
         ui.add(egui::Label::new(message).wrap());

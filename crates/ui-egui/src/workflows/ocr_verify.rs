@@ -1432,7 +1432,7 @@ fn follow_active_document(app: &mut PdfCraftApp) {
 /// A pane's caption; the focused pane's name is underlined (Ctrl+Tab moves the focus).
 fn pane_title(ui: &mut egui::Ui, t: &Tokens, name: &str, focused: bool) {
     ui.add_space(2.0);
-    let font = theme::semibold(11.5);
+    let font = theme::semibold(crate::theme::size::SMALL);
     let w = ui.fonts_mut(|f| f.layout_no_wrap(name.to_owned(), font.clone(), t.text).size().x);
     let (rect, _) = ui.allocate_exact_size(egui::vec2(w, 14.0), egui::Sense::hover());
     ui.painter().text(rect.left_center(), egui::Align2::LEFT_CENTER, name.to_uppercase(), font, t.text_muted);

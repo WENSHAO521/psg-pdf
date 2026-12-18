@@ -112,7 +112,7 @@ fn heading(ui: &mut egui::Ui, t: &Tokens, key: SortKey, sort: Option<(SortKey, b
         ui.painter().rect_filled(rect, CornerRadius::same(4), t.hover);
     }
     let colour = if arrow.is_some() { t.text } else { t.text_muted };
-    let galley = ui.painter().layout_no_wrap(text.to_owned(), theme::medium(12.5), colour);
+    let galley = ui.painter().layout_no_wrap(text.to_owned(), theme::medium(crate::theme::size::BODY), colour);
     let text_pos = egui::pos2(rect.left() + 4.0, rect.center().y - galley.size().y / 2.0);
     let text_w = galley.size().x;
     ui.painter().with_clip_rect(rect).galley(text_pos, galley, colour);
@@ -171,7 +171,7 @@ fn table_body(ui: &mut egui::Ui, context: TableBody<'_>) {
     // The heading being dragged follows the pointer.
     if let (Some(dragged), Some(pos)) = (egui::DragAndDrop::payload::<HeadingDrag>(ui.ctx()), ui.ctx().pointer_latest_pos()) {
         let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("combine-heading-drag")));
-        let galley = painter.layout_no_wrap(dragged.0.label().to_owned(), theme::medium(12.5), t.text);
+        let galley = painter.layout_no_wrap(dragged.0.label().to_owned(), theme::medium(crate::theme::size::BODY), t.text);
         let r = Rect::from_min_size(pos + vec2(10.0, 8.0), galley.size() + vec2(16.0, 8.0));
         painter.rect(r, CornerRadius::same(4), t.card, Stroke::new(1.0, t.accent), egui::StrokeKind::Inside);
         painter.galley(r.min + vec2(8.0, 4.0), galley, t.text);
@@ -228,7 +228,7 @@ fn table_body(ui: &mut egui::Ui, context: TableBody<'_>) {
                             SortKey::Name => {
                                 ui.add(icons::image("file-text", 16.0, t.icon));
                                 // A file name is file/path chrome: explicitly LTR, extension last.
-                                crate::widgets::label_ltr_truncated(ui, f.name.clone(), theme::regular(13.0), t.text);
+                                crate::widgets::label_ltr_truncated(ui, f.name.clone(), theme::regular(crate::theme::size::BODY), t.text);
                             }
                             // The range field and how many pages it takes.
                             SortKey::Pages => {

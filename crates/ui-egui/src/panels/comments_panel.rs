@@ -270,7 +270,7 @@ pub(crate) fn show(
             if g.is_some() && g != group {
                 ui.add_space(6.0);
                 let title = g.clone().unwrap_or_default();
-                ui.label(egui::RichText::new(tl!(&title)).font(theme::semibold(12.5)).color(t.text_muted));
+                ui.label(egui::RichText::new(tl!(&title)).font(theme::semibold(crate::theme::size::BODY)).color(t.text_muted));
                 group = g;
             }
         } else if a.page != page {
@@ -330,7 +330,7 @@ fn page_header(ui: &mut egui::Ui, t: &Tokens, info: &DocInfo, page: usize, n: us
             let label = ui.add(
                 egui::Label::new(
                     egui::RichText::new(crate::i18n::fmt(tl!("Page {label}"), &[("label", info.pages.get(page).map_or("?", |p| p.label.as_str()))]))
-                        .font(theme::semibold(12.5))
+                        .font(theme::semibold(crate::theme::size::BODY))
                         .color(t.text_muted),
                 )
                 .sense(Sense::click()),
@@ -441,9 +441,9 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
                 above = avatar(ui, t, Some(subtype_icon(&a.subtype)), None, color);
                 // The catalogue and author names stay logical: egui lays out RTL text itself.
                 let author = a.author.as_deref().map_or_else(|| tl!("Unknown author"), |name| name);
-                ui.label(egui::RichText::new(author).font(theme::semibold(12.5)).color(t.text));
+                ui.label(egui::RichText::new(author).font(theme::semibold(crate::theme::size::BODY)).color(t.text));
                 if let Some(m) = &a.modified {
-                    ui.add(egui::Label::new(egui::RichText::new(m).font(theme::regular(11.0)).color(t.text_faint)).truncate());
+                    ui.add(egui::Label::new(egui::RichText::new(m).font(theme::regular(crate::theme::size::CAPTION)).color(t.text_faint)).truncate());
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if selected && allowed {
@@ -475,14 +475,15 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
                 } else {
                     let body = a.contents.as_deref().unwrap_or("");
                     if body.is_empty() {
-                        let text = egui::RichText::new(tl!(kind_label(a))).italics().color(t.text_faint).font(theme::regular(13.0));
+                        let text =
+                            egui::RichText::new(tl!(kind_label(a))).italics().color(t.text_faint).font(theme::regular(crate::theme::size::BODY));
                         let mut label = egui::Label::new(text).wrap();
                         if !selected {
                             label = label.truncate();
                         }
                         ui.add(label);
                     } else {
-                        widgets::wrapped_text(ui, body, theme::regular(13.0), t.text, !selected);
+                        widgets::wrapped_text(ui, body, theme::regular(crate::theme::size::BODY), t.text, !selected);
                     }
                 }
                 // One badge per reviewer, with their name: a state is "for the specified user"
@@ -493,7 +494,7 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
                     ui.horizontal(|ui| {
                         ui.add(icons::image(icon, 13.0, c));
                         let text = if who.is_empty() { tl!(label).to_string() } else { format!("{who}: {}", tl!(label)) };
-                        ui.label(egui::RichText::new(text).font(theme::medium(11.5)).color(c));
+                        ui.label(egui::RichText::new(text).font(theme::medium(crate::theme::size::SMALL)).color(c));
                     });
                 }
             });
@@ -509,9 +510,12 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
                         ui.spacing_mut().item_spacing.y = 2.0;
                         ui.horizontal(|ui| {
                             let author = r.author.as_deref().map_or_else(|| tl!("Reply"), |name| name);
-                            ui.label(egui::RichText::new(author).font(theme::semibold(12.0)));
+                            ui.label(egui::RichText::new(author).font(theme::semibold(crate::theme::size::SMALL)));
                             if let Some(m) = &r.modified {
-                                ui.add(egui::Label::new(egui::RichText::new(m).font(theme::regular(11.0)).color(t.text_faint)).truncate());
+                                ui.add(
+                                    egui::Label::new(egui::RichText::new(m).font(theme::regular(crate::theme::size::CAPTION)).color(t.text_faint))
+                                        .truncate(),
+                                );
                             }
                             // Each reply has its own "…" (Edit, Copy text, Delete), as in Acrobat.
                             // A Replace Text caret is half of its comment, not a reply: it has none.
@@ -530,7 +534,7 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
                                 edit = Some(e);
                             }
                         } else {
-                            widgets::wrapped_text(ui, r.contents.as_deref().unwrap_or(""), theme::regular(12.5), t.text, false);
+                            widgets::wrapped_text(ui, r.contents.as_deref().unwrap_or(""), theme::regular(crate::theme::size::BODY), t.text, false);
                         }
                     });
                 });
@@ -739,7 +743,7 @@ fn avatar(ui: &mut egui::Ui, t: &Tokens, icon: Option<&str>, text: Option<&str>,
         icons::paint(ui, r, i, 13.0, legible(color, t));
     }
     if let Some(s) = text {
-        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, s, theme::semibold(10.5), t.text);
+        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, s, theme::semibold(crate::theme::size::CAPTION), t.text);
     }
     r
 }

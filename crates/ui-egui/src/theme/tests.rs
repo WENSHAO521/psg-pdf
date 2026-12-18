@@ -362,3 +362,96 @@ fn a_body_text_button_fits_the_control_height() {
         assert!(button <= psg_brand::size::CONTROL, "{kind:?}: the button {button} fits the control height {}", psg_brand::size::CONTROL);
     }
 }
+
+/// Each role's type is larger than the role below it, so a heading never reads smaller than the
+/// body it heads and a caption never larger than the label it sits under.
+#[test]
+fn type_roles_grow_from_badge_to_display() {
+    let scale = [size::BADGE, size::CAPTION, size::SMALL, size::BODY, size::HEADING, size::LARGE_HEADING, size::TITLE, size::DISPLAY];
+    assert!(scale.windows(2).all(|w| w[0] < w[1]), "{scale:?}");
+}
+
+/// Text drawn with egui's own styles (a stock label, a small note, a heading) lays out the same
+/// as text the app draws with the role it stands for, so a stock label beside a drawn one never
+/// looks a size off.
+#[test]
+fn stock_text_lays_out_like_the_role_it_stands_for() {
+    for kind in [ThemeKind::Light, ThemeKind::Dark] {
+        let ctx = egui::Context::default();
+        apply(&ctx, kind);
+        // The first pass installs the fonts that [`apply`] chose; the second lays out with them.
+        ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
+        let mut pairs = Vec::new();
+        ctx.run_ui(egui::RawInput::default(), |ui| {
+            let roles = [
+                (egui::TextStyle::Body, regular(size::BODY)),
+                (egui::TextStyle::Small, regular(size::CAPTION)),
+                (egui::TextStyle::Heading, semibold(size::LARGE_HEADING)),
+            ];
+            for (style, font) in roles {
+                let stock = style.resolve(ui.style());
+                let lay = |f: egui::FontId| ui.painter().layout_no_wrap("Ag 文".into(), f, egui::Color32::PLACEHOLDER).size();
+                pairs.push((style, lay(stock), lay(font)));
+            }
+        })
+        .textures_delta
+        .clear();
+        assert_eq!(pairs.len(), 3, "{kind:?}: the frame laid the text out");
+        for (style, stock, drawn) in pairs {
+            assert_eq!(stock, drawn, "{kind:?}: stock {style:?} text lays out like its role");
+        }
+    }
+}
+
+/// Interface text takes its size from `theme::size` (UI-002): a font built with a number of its
+/// own, outside test code, fails here. Text drawn as a picture of the page keeps the page's size
+/// and says so on the line with `page's own size`.
+#[test]
+fn interface_text_takes_its_size_from_the_scale() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = vec![root.clone()];
+    let mut found = Vec::new();
+    while let Some(path) = files.pop() {
+        if path.is_dir() {
+            files.extend(std::fs::read_dir(&path).unwrap().map(|e| e.unwrap().path()));
+            continue;
+        }
+        let rel = path.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+        if !rel.ends_with(".rs") || rel.ends_with("tests.rs") || rel.contains("/tests/") || rel == "theme.rs" {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        // Skip `#[cfg(test)]` items: a test lays text out at whatever size it is about.
+        let (mut test_attr, mut depth) = (false, 0i32);
+        for (n, line) in text.lines().enumerate() {
+            if depth > 0 {
+                depth += line.matches('{').count() as i32 - line.matches('}').count() as i32;
+                continue;
+            }
+            let trimmed = line.trim_start();
+            if trimmed.starts_with("#[cfg(test)]") {
+                test_attr = true;
+                continue;
+            }
+            if test_attr {
+                if trimmed.starts_with("#[") {
+                    continue;
+                }
+                test_attr = false;
+                if line.contains('{') {
+                    depth = line.matches('{').count() as i32 - line.matches('}').count() as i32;
+                }
+                continue;
+            }
+            if line.contains("page's own size") {
+                continue;
+            }
+            let literal = |call: &str| line.match_indices(call).any(|(i, m)| line[i + m.len()..].starts_with(|c: char| c.is_ascii_digit()));
+            let font = ["theme::regular(", "theme::medium(", "theme::semibold(", "FontId::proportional(", "FontId::monospace(", "FontId::new("];
+            if font.iter().any(|c| literal(c)) || (line.contains("RichText") && literal(".size(")) {
+                found.push(format!("{rel}:{}: {}", n + 1, line.trim()));
+            }
+        }
+    }
+    assert!(found.is_empty(), "text sized outside theme::size:\n{}", found.join("\n"));
+}

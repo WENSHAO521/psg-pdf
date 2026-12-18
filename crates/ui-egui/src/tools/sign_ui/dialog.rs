@@ -16,7 +16,7 @@ pub(crate) fn dialog(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bo
 }
 
 pub(super) fn title(ui: &mut egui::Ui, text: &str) {
-    ui.label(egui::RichText::new(tl!(text)).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!(text)).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(4.0);
     ui.separator();
     ui.add_space(8.0);
@@ -61,7 +61,7 @@ fn choose(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
                 job.wrap = egui::text::TextWrapping::truncate_at_width((rect.width() - 50.0).max(0.0));
                 ui.painter().layout_job(job)
             };
-            let name = line(&e.name, theme::semibold(13.0), name_color);
+            let name = line(&e.name, theme::semibold(crate::theme::size::BODY), name_color);
             let store = if e.path.starts_with("keychain:") {
                 tl!("Keychain  ·  ").to_string()
             } else if e.path.starts_with("windows:") {
@@ -80,7 +80,7 @@ fn choose(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
                     date = e.expires,
                 ),
             };
-            let details = line(&sub, theme::regular(11.5), t.text_muted);
+            let details = line(&sub, theme::regular(crate::theme::size::SMALL), t.text_muted);
             let elided = name.elided || details.elided;
             ui.painter().galley(rect.min + vec2(40.0, 9.0), name, name_color);
             ui.painter().galley(rect.min + vec2(40.0, 28.0), details, t.text_muted);
@@ -349,11 +349,11 @@ fn preview(
     if let Some(g) = graphic {
         crate::fill_sign::paint_saved(ui, if alone { inner } else { half }, g, cache, "sign-graphic");
     } else if a.name {
-        let galley = ui.painter().layout(name.to_string(), theme::regular(22.0), Color32::BLACK, half.width());
+        let galley = ui.painter().layout(name.to_string(), theme::regular(22.0), Color32::BLACK, half.width()); // page's own size: the signature as it goes on the page
         ui.painter().galley(half.left_center() - vec2(0.0, galley.size().y / 2.0), galley, Color32::BLACK);
     }
     let x = if (a.name || graphic.is_some()) && !alone { inner.center().x + 6.0 } else { inner.left() };
-    let galley = ui.painter().layout(lines.join("\n"), theme::regular(11.0), Color32::from_gray(0x20), inner.right() - x);
+    let galley = ui.painter().layout(lines.join("\n"), theme::regular(crate::theme::size::CAPTION), Color32::from_gray(0x20), inner.right() - x);
     ui.painter().galley(egui::pos2(x, inner.center().y - galley.size().y / 2.0), galley, Color32::BLACK);
 }
 
@@ -379,7 +379,7 @@ fn sign_as(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     let mut pick = false;
     if d.rect.is_some() || d.field.is_some() {
-        ui.label(egui::RichText::new(tl!("Appearance")).font(theme::semibold(12.5)));
+        ui.label(egui::RichText::new(tl!("Appearance")).font(theme::semibold(crate::theme::size::BODY)));
         let graphic = graphic_of(app.signature.as_ref(), &d.graphic);
         let (labels, in_english) = appearance_labels(crate::i18n::current());
         let lines = detail_lines(&d.appearance, &labels, &entry.name, &d.reason, &d.location, &date);

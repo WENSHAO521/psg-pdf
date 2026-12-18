@@ -24,7 +24,8 @@ fn driver_options_header(ui: &mut egui::Ui, show: &mut bool, can_reset: bool) ->
         ui,
         |ui| {
             let room = ui.available_width();
-            (room >= TITLE_MIN_WIDTH).then(|| ui.add(egui::Label::new(egui::RichText::new(tl!("Printer properties")).font(theme::semibold(13.0)))))
+            (room >= TITLE_MIN_WIDTH)
+                .then(|| ui.add(egui::Label::new(egui::RichText::new(tl!("Printer properties")).font(theme::semibold(crate::theme::size::BODY)))))
         },
         |ui| {
             if ui.button(tl!("Done")).clicked() {
@@ -199,7 +200,7 @@ pub(crate) fn body(
     thumb: &mut dyn FnMut(usize) -> Option<egui::TextureId>,
 ) -> (bool, bool) {
     ui.set_width(820.0);
-    ui.label(egui::RichText::new(tl!("Print")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Print")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     let settings = d.settings(sizes.len(), labels);
     let laid = settings.as_ref().ok().map(|s| print::layout(sizes, s));
@@ -629,7 +630,7 @@ pub(crate) fn body(
             );
             // Advanced (Acrobat's Advanced Print Setup): print as image. Folded unless it is on.
             ui.add_space(6.0);
-            egui::CollapsingHeader::new(egui::RichText::new(crate::i18n::upper_label("Advanced")).font(theme::semibold(10.5)).color(t.text_faint))
+            egui::CollapsingHeader::new(egui::RichText::new(crate::i18n::upper_label("Advanced")).font(theme::semibold(crate::theme::size::CAPTION)).color(t.text_faint))
                 .id_salt("print-advanced")
                 .default_open(d.as_image)
                 .show(ui, |ui| {
@@ -706,7 +707,7 @@ pub(crate) fn body(
                                     c.to_pos2(),
                                     egui::Align2::CENTER_CENTER,
                                     (pl.page + 1).to_string(),
-                                    theme::regular(11.0),
+                                    theme::regular(crate::theme::size::CAPTION),
                                     Color32::from_gray(120),
                                 );
                             }

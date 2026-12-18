@@ -106,7 +106,10 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, sigs: &[SignatureInfo], expan
                 let chevron = if open { "chevron-down" } else { "chevron-right" };
                 let toggle = icons::button(ui, chevron, 20.0, false, if open { "Collapse" } else { "Expand" }).clicked();
                 ui.add(icons::image(icon, 16.0, color));
-                let l = ui.add(egui::Label::new(egui::RichText::new(&head).font(theme::semibold(12.5)).color(t.text)).sense(egui::Sense::click()));
+                let l = ui.add(
+                    egui::Label::new(egui::RichText::new(&head).font(theme::semibold(crate::theme::size::BODY)).color(t.text))
+                        .sense(egui::Sense::click()),
+                );
                 toggle || l.clicked()
             })
             .inner;
@@ -134,18 +137,21 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, sigs: &[SignatureInfo], expan
                     SignatureStatus::Unknown => tl!("Signature validity is UNKNOWN:"),
                     SignatureStatus::Invalid => tl!("Signature is INVALID:"),
                 })
-                .font(theme::semibold(12.0)),
+                .font(theme::semibold(crate::theme::size::SMALL)),
             );
             for detail in &s.details {
                 // Each detail is a whole sentence of ours plus what the signature itself says; said
                 // here in the panel's language, with the signature's own words left as they are.
                 let line = detail.said(&crate::i18n::words);
-                ui.add(egui::Label::new(egui::RichText::new(format!("• {line}")).font(theme::regular(11.5)).color(t.text_muted)).wrap());
+                ui.add(
+                    egui::Label::new(egui::RichText::new(format!("• {line}")).font(theme::regular(crate::theme::size::SMALL)).color(t.text_muted))
+                        .wrap(),
+                );
             }
             ui.add_space(4.0);
-            ui.label(egui::RichText::new(tl!("Signature Details")).font(theme::semibold(12.0)));
+            ui.label(egui::RichText::new(tl!("Signature Details")).font(theme::semibold(crate::theme::size::SMALL)));
             let row = |ui: &mut egui::Ui, k: &str, v: &str| {
-                ui.add(egui::Label::new(egui::RichText::new(format!("{}: {v}", tl!(k))).font(theme::regular(11.5))).wrap());
+                ui.add(egui::Label::new(egui::RichText::new(format!("{}: {v}", tl!(k))).font(theme::regular(crate::theme::size::SMALL))).wrap());
             };
             if let Some(r) = &s.reason {
                 row(ui, "Reason", r);
@@ -172,7 +178,7 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, sigs: &[SignatureInfo], expan
                                 tl!("Field: {field} on page {p}"),
                                 &[("field", &s.field), ("p", &(p + 1).to_string())],
                             ))
-                            .font(theme::regular(11.5))
+                            .font(theme::regular(crate::theme::size::SMALL))
                             .color(t.accent_text)
                             .underline(),
                         )

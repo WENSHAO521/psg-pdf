@@ -51,7 +51,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: E
             ExportKind::AllImages => tl!("Export All Images"),
             ExportKind::OutlinedPdf => tl!("Export PDF with outlined text…"),
         })
-        .font(theme::semibold(18.0)),
+        .font(theme::semibold(crate::theme::size::LARGE_HEADING)),
     );
     ui.add_space(8.0);
     if kind == ExportKind::Image {
@@ -115,7 +115,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: E
     }
     ui.add_space(6.0);
     if kind != ExportKind::OutlinedPdf {
-        ui.label(egui::RichText::new(tl!("Pages")).font(theme::semibold(12.5)));
+        ui.label(egui::RichText::new(tl!("Pages")).font(theme::semibold(crate::theme::size::BODY)));
         d.range.ui(ui, count);
     }
     ui.add_space(12.0);

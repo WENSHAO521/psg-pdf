@@ -220,10 +220,12 @@ fn tool_row(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, is_pinned: bool) -> (e
 
     let pin_space = 26.0;
     let badge_or_hint_reserved = match (g.badge, g.availability) {
-        (Some(b), _) => ui.fonts_mut(|f| f.layout_no_wrap(tl!(b).to_owned(), theme::semibold(9.5), Color32::WHITE).size().x) + 18.0,
+        (Some(b), _) => {
+            ui.fonts_mut(|f| f.layout_no_wrap(tl!(b).to_owned(), theme::semibold(crate::theme::size::BADGE), Color32::WHITE).size().x) + 18.0
+        }
         (None, Availability::Planned(m)) if resp.hovered() => {
             let hint = format!("{} · {m}", tl!("Planned"));
-            ui.fonts_mut(|f| f.layout_no_wrap(hint, theme::medium(10.5), t.text_faint).size().x) + 10.0
+            ui.fonts_mut(|f| f.layout_no_wrap(hint, theme::medium(crate::theme::size::CAPTION), t.text_faint).size().x) + 10.0
         }
         _ => 0.0,
     };
@@ -238,7 +240,7 @@ fn tool_row(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, is_pinned: bool) -> (e
     );
     match (g.badge, g.availability) {
         (Some(b), _) => {
-            let font = theme::semibold(9.5);
+            let font = theme::semibold(crate::theme::size::BADGE);
             let badge = tl!(b);
             let w = ui.fonts_mut(|f| f.layout_no_wrap(badge.to_string(), font.clone(), Color32::WHITE).size().x);
             let r = Rect::from_center_size(body.right_center() - vec2(pin_space + w / 2.0 + 4.0, 0.0), vec2(w + 10.0, 16.0));
@@ -251,7 +253,7 @@ fn tool_row(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, is_pinned: bool) -> (e
                 body.right_center() - vec2(pin_space + 4.0, 0.0),
                 Align2::RIGHT_CENTER,
                 format!("{} · {m}", tl!("Planned")),
-                theme::medium(10.5),
+                theme::medium(crate::theme::size::CAPTION),
                 t.text_faint,
             );
         }
@@ -307,7 +309,7 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static
             ui.label(
                 egui::RichText::new(format!("{} {m}. {}", tl!("Coming in milestone"), tl!("Items marked Ready work today.")))
                     .color(t.text)
-                    .font(theme::regular(12.0)),
+                    .font(theme::regular(crate::theme::size::SMALL)),
             );
         });
     }
@@ -376,11 +378,18 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static
                     Availability::Planned(m) => (m, t.pressed, t.text_muted),
                     Availability::Provider => ("AI", t.pressed, t.text_muted),
                 };
-                let font = theme::semibold(9.5);
+                let font = theme::semibold(crate::theme::size::BADGE);
                 let chip_label = tl!(chip).to_string();
                 let w = crate::widgets::text_width(ui, &chip_label, &font);
                 let r = Rect::from_center_size(body.right_center() - vec2(w / 2.0 + 10.0, 0.0), vec2(w + 10.0, 16.0));
-                row_label(ui, tl!(item.label), theme::regular(13.0), fg, body.left_center() + vec2(34.0, 0.0), r.left() - body.left() - 42.0);
+                row_label(
+                    ui,
+                    tl!(item.label),
+                    theme::regular(crate::theme::size::BODY),
+                    fg,
+                    body.left_center() + vec2(34.0, 0.0),
+                    r.left() - body.left() - 42.0,
+                );
                 ui.painter().rect_filled(r, CornerRadius::same(4), fill);
                 ui.painter().text(r.center(), Align2::CENTER_CENTER, chip_label, font, cfg);
                 let resp = theme::hand(resp).on_hover_text(format!("{} — {}", tl!(item.label), item.command));

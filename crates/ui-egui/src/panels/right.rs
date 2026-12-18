@@ -85,7 +85,7 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     if panel == RightPanel::Pages && view.selected.len() > 1 {
                         let n = view.selected.len().to_string();
                         let picked = crate::i18n::fmt(tl!("{n} pages selected"), &[("n", &n)]);
-                        ui.label(egui::RichText::new(picked).font(theme::medium(12.0)).color(t.accent_text));
+                        ui.label(egui::RichText::new(picked).font(theme::medium(crate::theme::size::SMALL)).color(t.accent_text));
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if icons::button(ui, "x", crate::panels::PANEL_ACTION, false, tl!("Close")).clicked() {
@@ -264,7 +264,7 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                         ui,
                                         rect.left_center() + vec2(8.0 + indent, 0.0),
                                         label,
-                                        theme::medium(12.0),
+                                        theme::medium(crate::theme::size::SMALL),
                                         t.text_faint,
                                         (rect.width() - 12.0 - indent).max(0.0),
                                     );
@@ -289,7 +289,7 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                 ui,
                                 body.left_center() + vec2(32.0 + indent, 0.0),
                                 &l.name,
-                                theme::regular(13.0),
+                                theme::regular(crate::theme::size::BODY),
                                 fg,
                                 (rect.width() - 40.0 - indent).max(0.0),
                             );
@@ -345,7 +345,9 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                             ui.set_width(ui.available_width() - 70.0);
                                             // Not selectable, so a click on the name or the details reaches the row.
                                             ui.add(
-                                                egui::Label::new(egui::RichText::new(&a.name).font(theme::medium(13.0))).truncate().selectable(false),
+                                                egui::Label::new(egui::RichText::new(&a.name).font(theme::medium(crate::theme::size::BODY)))
+                                                    .truncate()
+                                                    .selectable(false),
                                             );
                                             let mut meta = a.size.map(human_size).unwrap_or_default();
                                             if let pdfcraft_render::AttachmentSource::Annotation { page, .. } = a.source {
@@ -563,7 +565,7 @@ fn fields(ui: &mut egui::Ui, panel: FieldsPanel<'_>) -> Option<(String, usize)> 
             .map(|page| crate::i18n::fmt(tl!("Page {label}"), &[("label", &page.label)]))
             .unwrap_or_else(|| tl!("Unplaced").to_string());
         ui.add_space(4.0);
-        ui.label(egui::RichText::new(label).font(theme::semibold(12.5)).color(t.text_muted));
+        ui.label(egui::RichText::new(label).font(theme::semibold(crate::theme::size::BODY)).color(t.text_muted));
         for (f, key) in page_rows {
             let selected = key.as_ref().is_some_and(|key| selection.selected.as_ref() == Some(key) || selection.also.contains(key));
             let icon = match f.kind {
@@ -588,11 +590,18 @@ fn fields(ui: &mut egui::Ui, panel: FieldsPanel<'_>) -> Option<(String, usize)> 
                 icons::paint(ui, Rect::from_min_size(body.min + vec2(8.0, 7.0), vec2(16.0, 16.0)), icon, 15.0, Color32::from_rgb(0x8E, 0x4E, 0xE6));
                 let value =
                     f.value.as_ref().map(|v| if v.chars().count() > 18 { format!("{}…", v.chars().take(17).collect::<String>()) } else { v.clone() });
-                let value_font = theme::regular(11.5);
+                let value_font = theme::regular(crate::theme::size::SMALL);
                 let value_w = value.as_ref().map(|v| crate::widgets::text_width(ui, v, &value_font)).unwrap_or(0.0);
                 let arrows = if preparing && f.page.is_some() { 56.0 } else { 0.0 };
                 let max_w = (rect.width() - 32.0 - value_w - arrows - 16.0).max(0.0);
-                crate::widgets::paint_left(ui, body.left_center() + vec2(32.0, 0.0), &f.name, theme::regular(13.0), t.text, max_w);
+                crate::widgets::paint_left(
+                    ui,
+                    body.left_center() + vec2(32.0, 0.0),
+                    &f.name,
+                    theme::regular(crate::theme::size::BODY),
+                    t.text,
+                    max_w,
+                );
                 if let Some(v) = value {
                     let x = if arrows > 0.0 { 64.0 } else { 8.0 };
                     ui.painter().text(body.right_center() - vec2(x, 0.0), Align2::RIGHT_CENTER, v, value_font, t.text_faint);

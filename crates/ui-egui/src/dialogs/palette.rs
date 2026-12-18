@@ -162,7 +162,7 @@ pub fn show(app: &mut PdfCraftApp, ctx: &egui::Context) {
                             egui::TextEdit::singleline(&mut app.palette_query)
                                 .hint_text(tl!("Search tools and commands…"))
                                 .frame(egui::Frame::NONE)
-                                .font(theme::regular(15.0))
+                                .font(theme::regular(crate::theme::size::HEADING))
                                 .desired_width(f32::INFINITY),
                         )
                         .accessible_name(tl!("Search tools and commands"));
@@ -190,7 +190,7 @@ pub fn show(app: &mut PdfCraftApp, ctx: &egui::Context) {
                     let shown_detail = tl!(&h.detail).to_string();
                     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, h.ready, &shown));
                     let fg = if h.ready { t.text } else { t.text_faint };
-                    let detail_font = theme::regular(12.0);
+                    let detail_font = theme::regular(crate::theme::size::SMALL);
                     let detail_max = (rect.width() * 0.42).clamp(0.0, 220.0);
                     let detail = crate::widgets::fit_line(&shown_detail, detail_max, |s| crate::widgets::text_width(ui, s, &detail_font));
                     let detail_w = crate::widgets::text_width(ui, &detail, &detail_font);
@@ -199,7 +199,7 @@ pub fn show(app: &mut PdfCraftApp, ctx: &egui::Context) {
                         ui,
                         body.left_center() + vec2(36.0, 0.0),
                         &shown,
-                        theme::regular(13.5),
+                        theme::regular(crate::theme::size::BODY),
                         fg,
                         (rect.width() - 36.0 - detail_w - 24.0).max(0.0),
                     );

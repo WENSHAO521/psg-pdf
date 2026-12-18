@@ -76,7 +76,7 @@ pub(crate) fn page(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     egui::Frame::NONE.inner_margin(egui::Margin::symmetric(28, 20)).show(ui, |ui| {
         // Title and Combine.
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(tl!("Combine files")).font(theme::semibold(20.0)));
+            ui.label(egui::RichText::new(tl!("Combine files")).font(theme::semibold(crate::theme::size::TITLE)));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let response = ui.add_enabled_ui(blocker.is_none(), |ui| widgets::icon_pill(ui, "files", tl!("Combine"), true)).inner;
                 if let Some(why) = &blocker {
@@ -294,7 +294,12 @@ fn skip_prompt(app: &mut PdfCraftApp, ctx: &egui::Context) {
         ui.set_width(460.0);
         ui.horizontal(|ui| {
             ui.add(icons::image("triangle-alert", 22.0, ERROR));
-            ui.add(egui::Label::new(egui::RichText::new(tl!("Leave out files that can't be read?")).font(theme::semibold(16.0))).wrap());
+            ui.add(
+                egui::Label::new(
+                    egui::RichText::new(tl!("Leave out files that can't be read?")).font(theme::semibold(crate::theme::size::LARGE_HEADING)),
+                )
+                .wrap(),
+            );
         });
         ui.add_space(6.0);
         ui.label(egui::RichText::new(tl!("These files can't be read, so they won't be in the combined PDF:")).color(t.text_muted));
@@ -352,7 +357,7 @@ fn unlock_prompt(app: &mut PdfCraftApp, ctx: &egui::Context) {
             ui.set_width(340.0);
             ui.horizontal(|ui| {
                 ui.add(icons::image("lock", 16.0, t.icon));
-                ui.add(egui::Label::new(egui::RichText::new(&title).font(theme::semibold(14.0))).truncate());
+                ui.add(egui::Label::new(egui::RichText::new(&title).font(theme::semibold(crate::theme::size::HEADING))).truncate());
             });
             ui.add_space(4.0);
             ui.label(egui::RichText::new(explain).color(t.text_muted));
@@ -555,8 +560,10 @@ fn zoom_controls(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, edge: f32
         if larger.clicked() {
             app.combine_tab.zoom_request = Some(zoom_step(zoom, true));
         }
-        let percent =
-            egui::Button::new(egui::RichText::new(format!("{:.0}%", zoom * 100.0)).font(theme::medium(12.0)).color(t.text_muted)).frame(false);
+        let percent = egui::Button::new(
+            egui::RichText::new(format!("{:.0}%", zoom * 100.0)).font(theme::medium(crate::theme::size::SMALL)).color(t.text_muted),
+        )
+        .frame(false);
         let percent = ui.add_sized([44.0, 30.0], percent);
         percent.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Reset page size")));
         if percent.on_hover_text(tl!("Reset page size")).clicked() {
@@ -583,13 +590,13 @@ fn empty_state(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, files_hover
         ui.add_space((ui.available_height() / 2.0 - 70.0).max(16.0));
         ui.add(icons::image("files", 40.0, if files_hovering { t.accent } else { t.text_faint }));
         ui.add_space(10.0);
-        ui.label(egui::RichText::new(tl!("Add the files to combine")).font(theme::medium(15.0)));
+        ui.label(egui::RichText::new(tl!("Add the files to combine")).font(theme::medium(crate::theme::size::HEADING)));
         ui.add_space(4.0);
         ui.label(egui::RichText::new(tl!("Drop PDFs, images, text files or folders here, or choose them.")).color(t.text_faint));
         ui.add_space(12.0);
         let folders = cfg!(not(target_arch = "wasm32"));
         // Centre the buttons: measure them first.
-        let font = theme::medium(12.5);
+        let font = theme::medium(crate::theme::size::BODY);
         let width = |s: &str| ui.fonts_mut(|f| f.layout_no_wrap(s.to_owned(), font.clone(), t.text).size().x);
         let total = width(tl!("Add files…")) + 26.0 + if folders { width(tl!("Add folder…")) + 46.0 + 8.0 } else { 0.0 };
         ui.horizontal(|ui| {

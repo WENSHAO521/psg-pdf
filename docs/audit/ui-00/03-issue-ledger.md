@@ -10,7 +10,7 @@ maintenance cost; P3 tidy-up.
 | ID | P | Module | Status | Round |
 |---|---|---|---|---|
 | UI-001 | P2 | theme | Reproduced | UI-01 |
-| UI-002 | P2 | theme, all screens | Reproduced | UI-01, UI-03 |
+| UI-002 | P2 | theme, all screens | Fixed in UI-03 (in review) | UI-01, UI-03 |
 | UI-003 | P3 | all screens | Reproduced | UI-01, UI-03 |
 | UI-004 | P2 | widgets | Reproduced | UI-02 |
 | UI-005 | P3 | docs | Reproduced | UI-01 |
@@ -47,6 +47,12 @@ maintenance cost; P3 tidy-up.
 - **Expected:** text uses the named scale; icons use a named icon size.
 - **Fix:** UI-01 adds the missing named sizes the Paper look really uses (for example a
   caption size), UI-03 moves the call sites over, screen by screen, checking each by eye.
+- **Done (UI-03):** 297 call sites take a role from `theme::size`. Half sizes went towards body
+  text (11.5 → 12, 12.5 → 13, 13.5 → 13, 10.5 → 11, 9.5 → 10, 15.5 → 15). Dialog titles were 16,
+  17 or 18 (most were 18, not icon glyphs as read above) and are now all 17, egui's Heading;
+  14 → 15, 22 → 20, 30 → 28. Text drawn as a picture of the page keeps the page's size. The
+  print dialog's own file is left to the print work (UI-07). A test now fails on a font built with
+  a number of its own. 40 screens were rendered before and after in both themes.
 
 ## UI-003 — Literal radii and colours outside the theme
 
