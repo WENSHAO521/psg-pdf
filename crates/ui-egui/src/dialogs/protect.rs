@@ -2,7 +2,7 @@
 //! Password Security settings behind "Advanced Options" (compatibility, what to encrypt,
 //! printing, changes, copying, screen readers). Execution plan M8.1.
 
-use egui::{Align, Color32, Layout};
+use egui::{Align, Layout};
 use pdfcraft_engine::{Changes, Edit, Printing, Protection};
 
 use crate::theme::{self, Tokens};
@@ -68,7 +68,7 @@ impl ProtectDraft {
 }
 
 /// A rough password strength, as Acrobat's meter shows (Weak / Medium / Strong).
-pub fn strength(pw: &str) -> (&'static str, Color32) {
+pub fn strength(pw: &str) -> (&'static str, psg_brand::Tone) {
     let classes = [
         pw.chars().any(char::is_lowercase),
         pw.chars().any(char::is_uppercase),
@@ -80,11 +80,11 @@ pub fn strength(pw: &str) -> (&'static str, Color32) {
     .count();
     let n = pw.chars().count();
     if n >= 12 && classes >= 3 {
-        ("Strong", Color32::from_rgb(0x2D, 0x9D, 0x5B))
+        ("Strong", psg_brand::Tone::Success)
     } else if n >= 8 && classes >= 2 {
-        ("Medium", Color32::from_rgb(0xE8, 0x8A, 0x1A))
+        ("Medium", psg_brand::Tone::Warning)
     } else {
-        ("Weak", Color32::from_rgb(0xD3, 0x2F, 0x2F))
+        ("Weak", psg_brand::Tone::Danger)
     }
 }
 
@@ -120,7 +120,9 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
         let (s, c) = strength(&d.password);
         if !d.password.is_empty() {
             ui.label(
-                egui::RichText::new(crate::i18n::fmt(tl!("Strength: {s}"), &[("s", tl!(s))])).font(theme::medium(crate::theme::size::SMALL)).color(c),
+                egui::RichText::new(crate::i18n::fmt(tl!("Strength: {s}"), &[("s", tl!(s))]))
+                    .font(theme::medium(crate::theme::size::SMALL))
+                    .color(t.tone_text(c)),
             );
         }
     }

@@ -699,18 +699,26 @@ fn paint_text_marks(ui: &egui::Ui, view: &DocView, text: &PageText, page: usize,
                 Color32::from_rgba_unmultiplied(255, 214, 0, 90)
             };
             for line_rect in text.line_rects(range.clone()) {
-                painter.rect_filled(to_screen(line_rect).expand(1.0), CornerRadius::same(2), fill);
+                painter.rect_filled(to_screen(line_rect).expand(1.0), CornerRadius::same(crate::theme::radius::MARK), fill);
             }
         }
     }
     if view.all_text {
         for line_rect in text.line_rects(0..text.glyphs.len()) {
-            painter.rect_filled(to_screen(line_rect), CornerRadius::same(1), Color32::from_rgba_unmultiplied(0x3A, 0x7B, 0xF0, 70));
+            painter.rect_filled(
+                to_screen(line_rect),
+                CornerRadius::same(crate::theme::radius::PAPER),
+                Color32::from_rgba_unmultiplied(0x3A, 0x7B, 0xF0, 70),
+            );
         }
     }
     if let Some(selection) = view.selection.filter(|selection| selection.page == page) {
         for line_rect in selection.rects(text) {
-            painter.rect_filled(to_screen(line_rect), CornerRadius::same(1), Color32::from_rgba_unmultiplied(0x3A, 0x7B, 0xF0, 70));
+            painter.rect_filled(
+                to_screen(line_rect),
+                CornerRadius::same(crate::theme::radius::PAPER),
+                Color32::from_rgba_unmultiplied(0x3A, 0x7B, 0xF0, 70),
+            );
         }
         if let Span::Column { rect } = selection.span
             && dragging
@@ -1016,7 +1024,7 @@ pub(super) fn page_overlays(ui: &mut egui::Ui, view: &mut DocView, frame: &mut P
     for (mp, mr, mc) in &view.compare_marks {
         if *mp == i {
             let sr = xf.user_rect(info, i, *mr).expand(1.5);
-            painter.rect_filled(sr, CornerRadius::same(2), mc.gamma_multiply(0.28));
+            painter.rect_filled(sr, CornerRadius::same(crate::theme::radius::MARK), mc.gamma_multiply(0.28));
         }
     }
     if let Some((fp, fr, t0)) = view.flash
@@ -1031,7 +1039,7 @@ pub(super) fn page_overlays(ui: &mut egui::Ui, view: &mut DocView, frame: &mut P
             let sr = xf.user_rect(info, i, fr).expand(4.0);
             painter.rect_stroke(
                 sr,
-                CornerRadius::same(3),
+                CornerRadius::same(crate::theme::radius::SMALL),
                 Stroke::new(2.5, Color32::from_rgba_unmultiplied(0x1B, 0x63, 0xE0, a)),
                 egui::StrokeKind::Outside,
             );
@@ -1059,7 +1067,7 @@ pub(super) fn page_overlays(ui: &mut egui::Ui, view: &mut DocView, frame: &mut P
             continue;
         }
         let (icon, color) = crate::sign_ui::signature_status_style(badge.status);
-        painter.rect_stroke(sr, CornerRadius::same(2), Stroke::new(1.5, color), egui::StrokeKind::Outside);
+        painter.rect_stroke(sr, CornerRadius::same(crate::theme::radius::MARK), Stroke::new(1.5, color), egui::StrokeKind::Outside);
         if let Some(mark) = verdict_mark_rect(sr, r, mark_anchor(&xf, info, i, badge.rect)) {
             icons::paint(ui, mark, icon, mark.width() * MARK_ICON_SHARE, color);
         }
@@ -1088,8 +1096,13 @@ fn paint_field_highlights(painter: &egui::Painter, xf: &PageXform, info: &DocInf
                 painter.circle_filled(screen_rect.center(), radius, tint);
                 painter.circle_stroke(screen_rect.center(), radius - width / 2.0, Stroke::new(width, color));
             } else {
-                painter.rect_filled(screen_rect, CornerRadius::same(1), tint);
-                painter.rect_stroke(screen_rect, CornerRadius::same(1), Stroke::new(width, color), egui::StrokeKind::Inside);
+                painter.rect_filled(screen_rect, CornerRadius::same(crate::theme::radius::PAPER), tint);
+                painter.rect_stroke(
+                    screen_rect,
+                    CornerRadius::same(crate::theme::radius::PAPER),
+                    Stroke::new(width, color),
+                    egui::StrokeKind::Inside,
+                );
             }
         }
     }

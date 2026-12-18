@@ -23,7 +23,7 @@ fn dialog_frame(ctx: &egui::Context) -> egui::Frame {
     egui::Frame::new()
         .fill(t.card)
         .stroke(Stroke::new(1.0, t.border))
-        .corner_radius(CornerRadius::same(10))
+        .corner_radius(CornerRadius::same(crate::theme::radius::DIALOG))
         .inner_margin(egui::Margin::symmetric(DIALOG_PAD_X, DIALOG_PAD_Y))
         .shadow(ctx.global_style().visuals.window_shadow)
 }
@@ -74,7 +74,7 @@ pub fn begin_dialog(ui: &mut egui::Ui) {
     w.inactive.bg_fill = t.hover;
     w.hovered.bg_stroke = Stroke::new(1.0, t.text_muted);
     for state in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
-        state.corner_radius = CornerRadius::same(4);
+        state.corner_radius = CornerRadius::same(crate::theme::radius::SMALL);
     }
     ui.visuals_mut().selection.stroke = Stroke::new(1.5, t.accent);
     ui.spacing_mut().interact_size.y = FIELD_MIN_HEIGHT;
@@ -476,7 +476,7 @@ pub fn toast(app: &mut PdfCraftApp, ctx: &egui::Context) {
                 });
             let r = shown.response.rect;
             let edge = egui::Rect::from_min_size(r.min + vec2(8.0, 10.0), vec2(3.0, (r.height() - 20.0).max(4.0)));
-            ui.painter().rect_filled(edge, CornerRadius::same(2), t.accent);
+            ui.painter().rect_filled(edge, CornerRadius::same(crate::theme::radius::MARK), t.accent);
         });
     ctx.request_repaint_after(std::time::Duration::from_millis(100));
 }
@@ -518,53 +518,57 @@ pub fn progress_notice(app: &PdfCraftApp, ctx: &egui::Context) -> bool {
         .pivot(Align2::CENTER_BOTTOM)
         .fixed_pos(screen.center_bottom() - vec2(0.0, 28.0))
         .show(ctx, |ui| {
-            egui::Frame::NONE.fill(fill).corner_radius(CornerRadius::same(10)).inner_margin(egui::Margin::symmetric(16, 12)).show(ui, |ui| {
-                let width = 340.0_f32.min(screen.width() - 64.0).max(160.0);
-                ui.set_width(width);
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new(&p.label).color(text));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(
-                            egui::RichText::new(format!("{:.0}%", shown * 100.0))
-                                .font(theme::medium(crate::theme::size::SMALL))
-                                .color(text.gamma_multiply(0.7)),
-                        );
+            egui::Frame::NONE
+                .fill(fill)
+                .corner_radius(CornerRadius::same(crate::theme::radius::DIALOG))
+                .inner_margin(egui::Margin::symmetric(16, 12))
+                .show(ui, |ui| {
+                    let width = 340.0_f32.min(screen.width() - 64.0).max(160.0);
+                    ui.set_width(width);
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(&p.label).color(text));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(
+                                egui::RichText::new(format!("{:.0}%", shown * 100.0))
+                                    .font(theme::medium(crate::theme::size::SMALL))
+                                    .color(text.gamma_multiply(0.7)),
+                            );
+                        });
                     });
-                });
-                ui.add_space(6.0);
-                let (track, resp) = ui.allocate_exact_size(vec2(width, 6.0), Sense::hover());
-                // The label above names the job; the bar carries the percentage.
-                resp.widget_info(|| {
-                    let mut info = egui::WidgetInfo::new(egui::Role::ProgressIndicator);
-                    info.value = Some(f64::from(fraction) * 100.0);
-                    info
-                });
-                let painter = ui.painter();
-                painter.rect_filled(track, CornerRadius::same(3), text.gamma_multiply(0.18));
-                let done = Rect::from_min_size(track.min, vec2(track.width() * shown, track.height()));
-                if done.width() > 0.5 {
-                    painter.rect_filled(done, CornerRadius::same(3), t.accent);
-                    // A soft light sweeping along the filled part says the job is alive between
-                    // updates.
-                    if animated {
-                        let band = 48.0;
-                        let x = done.left() - band + ((now * 160.0) % f64::from(done.width() + band)) as f32;
-                        let clip = painter.with_clip_rect(done);
-                        for (i, a) in [0.10_f32, 0.22, 0.10].into_iter().enumerate() {
-                            let r = Rect::from_min_size(egui::pos2(x + i as f32 * band / 3.0, done.top()), vec2(band / 3.0, done.height()));
-                            clip.rect_filled(r, CornerRadius::ZERO, Color32::WHITE.gamma_multiply(a));
+                    ui.add_space(6.0);
+                    let (track, resp) = ui.allocate_exact_size(vec2(width, 6.0), Sense::hover());
+                    // The label above names the job; the bar carries the percentage.
+                    resp.widget_info(|| {
+                        let mut info = egui::WidgetInfo::new(egui::Role::ProgressIndicator);
+                        info.value = Some(f64::from(fraction) * 100.0);
+                        info
+                    });
+                    let painter = ui.painter();
+                    painter.rect_filled(track, CornerRadius::same(crate::theme::radius::PILL), text.gamma_multiply(0.18));
+                    let done = Rect::from_min_size(track.min, vec2(track.width() * shown, track.height()));
+                    if done.width() > 0.5 {
+                        painter.rect_filled(done, CornerRadius::same(crate::theme::radius::PILL), t.accent);
+                        // A soft light sweeping along the filled part says the job is alive between
+                        // updates.
+                        if animated {
+                            let band = 48.0;
+                            let x = done.left() - band + ((now * 160.0) % f64::from(done.width() + band)) as f32;
+                            let clip = painter.with_clip_rect(done);
+                            for (i, a) in [0.10_f32, 0.22, 0.10].into_iter().enumerate() {
+                                let r = Rect::from_min_size(egui::pos2(x + i as f32 * band / 3.0, done.top()), vec2(band / 3.0, done.height()));
+                                clip.rect_filled(r, CornerRadius::ZERO, Color32::WHITE.gamma_multiply(a));
+                            }
                         }
                     }
-                }
-                if p.cancellable {
-                    ui.add_space(4.0);
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let b = egui::Button::new(egui::RichText::new(tl!("Cancel")).font(theme::medium(crate::theme::size::BODY)).color(text))
-                            .frame(false);
-                        cancel = ui.add(b).clicked();
-                    });
-                }
-            });
+                    if p.cancellable {
+                        ui.add_space(4.0);
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let b = egui::Button::new(egui::RichText::new(tl!("Cancel")).font(theme::medium(crate::theme::size::BODY)).color(text))
+                                .frame(false);
+                            cancel = ui.add(b).clicked();
+                        });
+                    }
+                });
         });
     ctx.data_mut(|d| d.insert_temp(egui::Id::unique(PROGRESS_HEIGHT), area.response.rect.height()));
     ctx.request_repaint_after(std::time::Duration::from_millis(33));
@@ -608,10 +612,10 @@ pub fn split_pill(ui: &mut egui::Ui, icon: &str, label: &str, more: &str) -> (Re
     let arrow = ui.interact(more_rect, ui.scope_id().with(("split-pill-more", label)), Sense::click());
     main.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
     arrow.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), more));
-    let radius = CornerRadius::same(15);
+    let radius = CornerRadius::same(crate::theme::radius::PILL);
     ui.painter().rect(rect, radius, t.card, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
-    let left = CornerRadius { nw: 15, sw: 15, ne: 0, se: 0 };
-    let right = CornerRadius { nw: 0, sw: 0, ne: 15, se: 15 };
+    let left = CornerRadius { nw: crate::theme::radius::PILL, sw: crate::theme::radius::PILL, ne: 0, se: 0 };
+    let right = CornerRadius { nw: 0, sw: 0, ne: crate::theme::radius::PILL, se: crate::theme::radius::PILL };
     let main_press = theme::Press::track(ui, &main);
     let arrow_press = theme::Press::track(ui, &arrow);
     for (r, press, corners) in [(main_rect, main_press, left), (more_rect, arrow_press, right)] {

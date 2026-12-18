@@ -281,48 +281,51 @@ pub(super) fn actions_tab(ui: &mut egui::Ui, d: &mut FieldDraft, t: &crate::them
     }
     ui.add_space(8.0);
     ui.label(egui::RichText::new(tl!("Actions")).font(theme::semibold(crate::theme::size::BODY)));
-    egui::Frame::new().fill(t.hover).corner_radius(egui::CornerRadius::same(6)).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        if d.actions.is_empty() {
-            ui.label(egui::RichText::new(tl!("No actions")).color(t.text_muted));
-        }
-        let (mut remove, mut edit) = (None, None);
-        for (i, (tr, act)) in d.actions.iter().enumerate() {
-            ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(tl!(tr.label())).strong());
-                let more = d.chained.iter().find(|(x, _)| x == tr).map_or(0, |(_, n)| *n);
-                if more == 0 {
-                    ui.label(act.describe());
-                } else {
-                    let then = crate::i18n::trn(crate::i18n::current(), more as u64, "then {n} more action", "then {n} more actions");
-                    ui.label(format!("{}, {then}", act.describe()));
-                }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.push_id(i, |ui| {
-                        if ui.button(tl!("Delete")).clicked() {
-                            remove = Some(i);
-                        }
-                        if let pdfcraft_engine::FieldAction::JavaScript(js) = act
-                            && ui.add_enabled(d.editing.is_none(), egui::Button::new(tl!("Edit"))).clicked()
-                        {
-                            edit = Some((*tr, js.clone()));
-                        }
+    egui::Frame::new().fill(t.hover).corner_radius(egui::CornerRadius::same(crate::theme::radius::CONTROL)).inner_margin(egui::Margin::same(8)).show(
+        ui,
+        |ui| {
+            ui.set_width(ui.available_width());
+            if d.actions.is_empty() {
+                ui.label(egui::RichText::new(tl!("No actions")).color(t.text_muted));
+            }
+            let (mut remove, mut edit) = (None, None);
+            for (i, (tr, act)) in d.actions.iter().enumerate() {
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(tl!(tr.label())).strong());
+                    let more = d.chained.iter().find(|(x, _)| x == tr).map_or(0, |(_, n)| *n);
+                    if more == 0 {
+                        ui.label(act.describe());
+                    } else {
+                        let then = crate::i18n::trn(crate::i18n::current(), more as u64, "then {n} more action", "then {n} more actions");
+                        ui.label(format!("{}, {then}", act.describe()));
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.push_id(i, |ui| {
+                            if ui.button(tl!("Delete")).clicked() {
+                                remove = Some(i);
+                            }
+                            if let pdfcraft_engine::FieldAction::JavaScript(js) = act
+                                && ui.add_enabled(d.editing.is_none(), egui::Button::new(tl!("Edit"))).clicked()
+                            {
+                                edit = Some((*tr, js.clone()));
+                            }
+                        });
                     });
                 });
-            });
-        }
-        if let Some((trigger, text)) = edit {
-            d.new_action = ActionDraft { trigger, kind: 0, text };
-            d.editing = Some(trigger);
-        }
-        if let Some(i) = remove {
-            if d.actions.get(i).map(|(x, _)| Some(*x)) == Some(d.editing) {
-                d.new_action = ActionDraft::default();
-                d.editing = None;
             }
-            d.actions.remove(i);
-        }
-    });
+            if let Some((trigger, text)) = edit {
+                d.new_action = ActionDraft { trigger, kind: 0, text };
+                d.editing = Some(trigger);
+            }
+            if let Some(i) = remove {
+                if d.actions.get(i).map(|(x, _)| Some(*x)) == Some(d.editing) {
+                    d.new_action = ActionDraft::default();
+                    d.editing = None;
+                }
+                d.actions.remove(i);
+            }
+        },
+    );
 }
 
 /// The longest custom calculation script the Calculate tab offers to edit. A file can carry far

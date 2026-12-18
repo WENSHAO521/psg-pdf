@@ -118,7 +118,13 @@ fn tile(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, items: &[&'static str]) ->
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!(g.label)));
     let press = theme::Press::track(ui, &resp);
     crate::home::card_lift(ui, t, rect, press);
-    ui.painter().rect(rect, CornerRadius::same(10), press.fill(t.card, t.hover, t.pressed), Stroke::new(1.0, t.divider), egui::StrokeKind::Inside);
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(crate::theme::radius::DIALOG),
+        press.fill(t.card, t.hover, t.pressed),
+        Stroke::new(1.0, t.divider),
+        egui::StrokeKind::Inside,
+    );
     let body = rect.translate(press.offset());
     let ready = g.availability == Availability::Ready;
     icons::paint(ui, Rect::from_center_size(body.center_top() + vec2(0.0, 34.0), vec2(32.0, 32.0)), g.icon, 30.0, theme::tool_tint(t, false));
@@ -157,7 +163,7 @@ fn tile(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, items: &[&'static str]) ->
         let font = theme::semibold(crate::theme::size::BADGE);
         let w = widgets::text_width(ui, tl!(b), &font);
         let r = Rect::from_min_size(body.right_top() + vec2(-w - 18.0, 8.0), vec2(w + 10.0, 16.0));
-        ui.painter().rect_filled(r, CornerRadius::same(4), t.badge_new);
+        ui.painter().rect_filled(r, CornerRadius::same(crate::theme::radius::SMALL), t.badge_new);
         ui.painter().text(r.center(), Align2::CENTER_CENTER, tl!(b), font, Color32::WHITE);
     }
     let resp = if elided { resp.on_hover_text(format!("{}\n{note}", tl!(g.label))) } else { resp };

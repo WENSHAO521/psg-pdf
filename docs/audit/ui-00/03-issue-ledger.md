@@ -11,7 +11,7 @@ maintenance cost; P3 tidy-up.
 |---|---|---|---|---|
 | UI-001 | P2 | theme | Reproduced | UI-01 |
 | UI-002 | P2 | theme, all screens | Fixed in UI-03 (in review) | UI-01, UI-03 |
-| UI-003 | P3 | all screens | Reproduced | UI-01, UI-03 |
+| UI-003 | P3 | all screens | Fixed in UI-03 (in review) | UI-01, UI-03 |
 | UI-004 | P2 | widgets | Reproduced | UI-02 |
 | UI-005 | P3 | docs | Reproduced | UI-01 |
 | UI-006 | P2 | theme | Reproduced | UI-01 |
@@ -63,6 +63,9 @@ maintenance cost; P3 tidy-up.
 - **Expected:** chrome uses tokens. Some colours are content, not chrome (annotation colour
   swatches, form field highlight, measurement ink) and stay, listed as exceptions.
 - **Fix:** UI-01 lists the exceptions; UI-03 moves the rest.
+- **Status:** Fixed in UI-03 (in review). Every interface corner takes `theme::radius` (138
+  places), and status text and chips take the tone colours. Colours that belong to the page or
+  its marks stay, as listed in the design system.
 
 ## UI-004 — Two widget libraries
 

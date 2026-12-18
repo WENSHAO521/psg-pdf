@@ -19,7 +19,7 @@ pub(crate) fn card_lift(ui: &egui::Ui, t: &Tokens, rect: Rect, press: theme::Pre
     let lift = press.hover * (1.0 - press.down);
     if lift > 0.04 {
         let shadow = egui::Shadow { offset: [0, 3], blur: (14.0 * lift) as u8, spread: 0, color: t.page_shadow.gamma_multiply(0.85 * lift) };
-        ui.painter().add(shadow.as_shape(rect, CornerRadius::same(10)));
+        ui.painter().add(shadow.as_shape(rect, CornerRadius::same(crate::theme::radius::DIALOG)));
     }
 }
 
@@ -32,7 +32,7 @@ fn tool_card(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static c
     card_lift(ui, t, rect, press);
     let fill = press.fill(t.card, t.hover, t.pressed);
     // Fill alone: no hairlines in the "paper" frame.
-    ui.painter().rect_filled(rect, CornerRadius::same(10), fill);
+    ui.painter().rect_filled(rect, CornerRadius::same(crate::theme::radius::DIALOG), fill);
     let body = rect.translate(press.offset());
     icons::paint(ui, Rect::from_min_size(body.min + vec2(14.0, 14.0), vec2(22.0, 22.0)), g.icon, 21.0, theme::tool_tint(t, false));
 
@@ -42,7 +42,7 @@ fn tool_card(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static c
         let unpin_resp = ui.interact(unpin_rect, ui.scope_id().with(("unpin_card_btn", g.id)), Sense::click());
         unpin_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Unpin tool")));
         if unpin_resp.hovered() {
-            ui.painter().rect_filled(unpin_rect, CornerRadius::same(4), t.pressed);
+            ui.painter().rect_filled(unpin_rect, CornerRadius::same(crate::theme::radius::SMALL), t.pressed);
         }
         icons::paint(ui, unpin_rect.shrink(4.0), "x", 14.0, t.icon);
         if unpin_resp.on_hover_text(tl!("Unpin from Home")).clicked() {
@@ -140,7 +140,7 @@ fn hero(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
             let (rect, resp) = ui.allocate_exact_size(vec2(*w, 36.0), Sense::click());
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!(g.label)));
             let press = theme::Press::track(ui, &resp);
-            ui.painter().rect_filled(rect, CornerRadius::same(18), press.fill(t.card, t.hover, t.pressed));
+            ui.painter().rect_filled(rect, CornerRadius::same(crate::theme::radius::PILL), press.fill(t.card, t.hover, t.pressed));
             let body = rect.translate(press.offset());
             let icon = Rect::from_center_size(egui::pos2(body.left() + 14.0 + 8.0, body.center().y), egui::Vec2::splat(16.0));
             icons::paint(ui, icon, g.icon, 16.0, t.icon);
@@ -187,7 +187,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 let hovered = ui.rect_contains_pointer(rect);
                 if hovered && press.hover < 0.04 && press.down < 0.04 {
                     // The remove button sits in the row, so the row response may not be hovered.
-                    ui.painter().rect_filled(rect, CornerRadius::same(8), t.hover);
+                    ui.painter().rect_filled(rect, CornerRadius::same(crate::theme::radius::CARD), t.hover);
                 } else {
                     press.wash(ui, rect, 8, false);
                 }
@@ -198,7 +198,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     let label = crate::i18n::fmt(tl!("Remove {name} from Recent"), &[("name", &r.name)]);
                     x.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
                     if x.hovered() {
-                        ui.painter().rect_filled(x_rect, CornerRadius::same(6), t.pressed);
+                        ui.painter().rect_filled(x_rect, CornerRadius::same(crate::theme::radius::CONTROL), t.pressed);
                     }
                     icons::paint(ui, x_rect.shrink(6.0), "x", 16.0, t.icon);
                     if x.on_hover_text(tl!("Remove from Recent")).clicked() {

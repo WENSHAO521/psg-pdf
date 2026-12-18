@@ -81,10 +81,14 @@ pub(crate) fn options_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens)
     ui.add_space(8.0);
     let group = |ui: &mut egui::Ui, title: &str, body: &mut dyn FnMut(&mut egui::Ui)| {
         ui.label(egui::RichText::new(tl!(title)).font(theme::semibold(crate::theme::size::BODY)));
-        egui::Frame::new().fill(t.hover).corner_radius(egui::CornerRadius::same(6)).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            body(ui);
-        });
+        egui::Frame::new()
+            .fill(t.hover)
+            .corner_radius(egui::CornerRadius::same(crate::theme::radius::CONTROL))
+            .inner_margin(egui::Margin::same(10))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                body(ui);
+            });
         ui.add_space(8.0);
     };
     group(ui, "Report Options", &mut |ui| {
@@ -147,14 +151,11 @@ pub(crate) fn options_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens)
     (start, cancel)
 }
 
-/// The red of failed checks (as for invalid signatures).
-const FAILED: egui::Color32 = egui::Color32::from_rgb(0xD7, 0x37, 0x3F);
-
 fn status_icon(t: &Tokens, s: Status) -> (&'static str, egui::Color32) {
     match s {
-        Status::Passed => ("circle-check", egui::Color32::from_rgb(0x2D, 0x9D, 0x4F)),
-        Status::Failed => ("circle-x", FAILED),
-        Status::Manual => ("circle-help", egui::Color32::from_rgb(0xD9, 0x8E, 0x04)),
+        Status::Passed => ("circle-check", t.success),
+        Status::Failed => ("circle-x", t.danger),
+        Status::Manual => ("circle-help", t.warning),
         Status::Skipped => ("circle-dashed", t.text_faint),
     }
 }
@@ -247,7 +248,7 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, state: &mut A11yState, doc: D
                     if open { tl!("Collapse") } else { tl!("Expand") },
                 )
                 .clicked();
-                let color = if issues > 0 { FAILED } else { t.text };
+                let color = if issues > 0 { t.danger } else { t.text };
                 let l = ui.add(
                     egui::Label::new(egui::RichText::new(&head).font(theme::semibold(crate::theme::size::BODY)).color(color))
                         .sense(egui::Sense::click()),
@@ -592,26 +593,29 @@ pub(crate) fn alt_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> 
             .color(t.text_muted),
     );
     ui.add_space(6.0);
-    egui::Frame::new().fill(t.hover).corner_radius(egui::CornerRadius::same(6)).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
-        let (area, _) = ui.allocate_exact_size(egui::vec2(380.0, 220.0), egui::Sense::hover());
-        match &d.preview {
-            Some((_, tex)) => {
-                let s = tex.size_vec2();
-                let k = (area.width() / s.x).min(area.height() / s.y).min(2.0);
-                let fit = egui::Rect::from_center_size(area.center(), s * k);
-                ui.painter().image(tex.id(), fit, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+    egui::Frame::new().fill(t.hover).corner_radius(egui::CornerRadius::same(crate::theme::radius::CONTROL)).inner_margin(egui::Margin::same(8)).show(
+        ui,
+        |ui| {
+            let (area, _) = ui.allocate_exact_size(egui::vec2(380.0, 220.0), egui::Sense::hover());
+            match &d.preview {
+                Some((_, tex)) => {
+                    let s = tex.size_vec2();
+                    let k = (area.width() / s.x).min(area.height() / s.y).min(2.0);
+                    let fit = egui::Rect::from_center_size(area.center(), s * k);
+                    ui.painter().image(tex.id(), fit, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+                }
+                None => {
+                    ui.painter().text(
+                        area.center(),
+                        egui::Align2::CENTER_CENTER,
+                        tl!("No preview"),
+                        theme::regular(crate::theme::size::BODY),
+                        t.text_faint,
+                    );
+                }
             }
-            None => {
-                ui.painter().text(
-                    area.center(),
-                    egui::Align2::CENTER_CENTER,
-                    tl!("No preview"),
-                    theme::regular(crate::theme::size::BODY),
-                    t.text_faint,
-                );
-            }
-        }
-    });
+        },
+    );
     ui.add_space(8.0);
     ui.add_enabled_ui(!d.decorative[i], |ui| {
         let l = ui.label(tl!("Alternate text"));

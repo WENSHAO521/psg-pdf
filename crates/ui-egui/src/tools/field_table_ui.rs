@@ -294,7 +294,7 @@ fn body(ui: &mut egui::Ui, d: &mut FieldTableDraft, info: &PageInfo, form: &[For
         });
     }
     if let Err(e) = &laid.edit {
-        ui.add(egui::Label::new(RichText::new(e.said(&i18n::words)).color(ERROR_RED).size(crate::theme::size::CAPTION)).wrap());
+        ui.add(egui::Label::new(RichText::new(e.said(&i18n::words)).color(t.danger).size(crate::theme::size::CAPTION)).wrap());
     }
 
     ui.add_space(14.0);
@@ -370,7 +370,7 @@ fn column_bar(ui: &mut egui::Ui, d: &mut FieldTableDraft, t: &theme::Tokens) {
         }
         left = right;
     }
-    painter.rect_stroke(bar, CornerRadius::same(3), Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
+    painter.rect_stroke(bar, CornerRadius::same(crate::theme::radius::SMALL), Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
     for (i, &x) in edges(&shares).iter().enumerate().take(n.saturating_sub(1)) {
         let stroke = if active == Some(i) { Stroke::new(3.0, crate::theme::PAGE_SELECTION) } else { Stroke::new(1.5, t.border) };
         painter.line_segment([pos2(x, bar.top() + 1.0), pos2(x, bar.bottom() - 1.0)], stroke);
@@ -430,7 +430,7 @@ pub(crate) fn paint_preview(painter: &egui::Painter, xf: &PageXform, page: usize
         let galley = painter.layout_no_wrap(text, font.clone(), Color32::WHITE);
         let tag = Rect::from_center_size(area.center(), galley.size() + vec2(6.0, 2.0));
         let inside = painter.with_clip_rect(painter.clip_rect().intersect(area));
-        inside.rect_filled(tag, CornerRadius::same(1), fill);
+        inside.rect_filled(tag, CornerRadius::same(crate::theme::radius::PAPER), fill);
         inside.galley(tag.min + vec2(3.0, 1.0), galley, Color32::WHITE);
     };
     match &preview.laid.cells {

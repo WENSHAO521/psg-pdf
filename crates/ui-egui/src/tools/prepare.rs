@@ -687,7 +687,11 @@ pub(crate) fn paint_page(cx: PageToolContext<'_>, form: &[FormField], tab_order:
             let tag = Rect::from_center_size(r.center(), size);
             let clip = painter.clip_rect().intersect(r);
             let p2 = painter.with_clip_rect(clip);
-            p2.rect_filled(tag, CornerRadius::same(1), if selected { crate::theme::PAGE_SELECTION } else { Color32::BLACK });
+            p2.rect_filled(
+                tag,
+                CornerRadius::same(crate::theme::radius::PAPER),
+                if selected { crate::theme::PAGE_SELECTION } else { Color32::BLACK },
+            );
             p2.galley(tag.min + vec2(3.0, 1.0), galley, Color32::WHITE);
             if selected {
                 painter.rect_stroke(r.expand(1.0), CornerRadius::ZERO, Stroke::new(2.0, crate::theme::PAGE_SELECTION), egui::StrokeKind::Outside);
@@ -718,7 +722,7 @@ pub(crate) fn paint_page(cx: PageToolContext<'_>, form: &[FormField], tab_order:
             let Some(badge) = place_tab_badge(r, xf.rect, galley.size() + vec2(8.0, 5.0), &placed) else { continue };
             placed.push(badge);
             let clipped = painter.with_clip_rect(painter.clip_rect().intersect(xf.rect));
-            clipped.rect_filled(badge, CornerRadius::same(3), crate::theme::PAGE_SELECTION);
+            clipped.rect_filled(badge, CornerRadius::same(crate::theme::radius::SMALL), crate::theme::PAGE_SELECTION);
             clipped.galley(badge.min + vec2(4.0, 2.0), galley, Color32::WHITE);
         }
     }

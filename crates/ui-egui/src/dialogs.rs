@@ -1811,7 +1811,7 @@ fn dialog_pin_tool(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) 
             let tip = if pinned { tl!("Unpin from Home") } else { tl!("Pin to Home") };
             btn_resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, pinned, format!("{tip}: {label}")));
 
-            ui.painter().rect(btn_rect, egui::CornerRadius::same(6), btn_fill, btn_stroke, egui::StrokeKind::Inside);
+            ui.painter().rect(btn_rect, egui::CornerRadius::same(crate::theme::radius::CONTROL), btn_fill, btn_stroke, egui::StrokeKind::Inside);
             ui.painter().text(btn_rect.center(), egui::Align2::CENTER_CENTER, btn_label, theme::medium(crate::theme::size::SMALL), text_color);
 
             let max_w = (btn_rect.left() - body.left() - 44.0).max(10.0);

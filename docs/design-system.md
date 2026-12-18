@@ -69,6 +69,16 @@ and the home page's section headings; egui's `Heading`), `TITLE` 20 (a page's ow
 font built with a number of its own; text drawn as a picture of the page (a stamp's face, a mark's
 preview, a signature, a sample of reading colours) keeps the page's size and says so on the line.
 
+Corners take their radius by role from `theme::radius`: `SMALL`, `CONTROL`, `CARD`, `DIALOG` and
+`SHEET` from `psg_brand::radius`, plus `PAPER` 1 (a page's own corner and fields drawn on the page),
+`MARK` 2 (selection outlines, handles, swatches and bars drawn on or over the page) and `PILL`
+(fully round at any height; egui rounds a corner to at most half the shorter side). A test fails
+on a corner given a number of its own. Status text and chips in the interface (a form's error, a
+password's strength, an accessibility check's result, a signature's state, a tool that is ready)
+take the tone colours through `Tokens::tone_text` or `Palette::tone`; colours that belong to the
+page or its marks (search highlights, redaction marks, comparison colours, measurement ink, form
+field fills) stay as they are.
+
 ## Components (`psg_desktop_ui::widgets`, `layout`, `notice`)
 
 | Component | Use |
@@ -186,6 +196,9 @@ button fits `size::CONTROL`; dialogs are rounder and float higher than menus), n
 | egui `Small` text, `theme::size::CAPTION` | 11 pt | `text::SMALL` 12 | Captions under controls, upper-case section labels. |
 | egui `Heading` text, `theme::size::LARGE_HEADING` | 17 pt semibold | between `HEADING` 15 and `TITLE` 20 | Dialog titles, the home page's section headings. |
 | Badge text (`theme::size::BADGE`) | 10 pt | below `text::SMALL` 12 | Keeps a tag chip the height of the row it sits in. |
+| Page corner (`theme::radius::PAPER`) | 1 pt | below `radius::SMALL` | A page and fields drawn on it stay paper-sharp. |
+| Mark corner (`theme::radius::MARK`) | 2 pt | below `radius::SMALL` | Selection outlines, handles and swatches over the page. |
+| Pill (`theme::radius::PILL`) | fully round | none | Round ends at any height; replaces radii worked out from each pill's height. |
 | Window shadow | 0, 8 down, 28 blur; black 38 light / 110 dark | `Palette::shadow` (34 / 120) | Dialogs float higher over the paper. |
 | Popup shadow | 0, 4 down, 16 blur; black 30 light / 90 dark | `Palette::shadow` | Menus and popups, a step below dialogs. |
 | Resting and hovered control outline | none | `border` | The paper frame has no hairlines. |

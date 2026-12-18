@@ -431,7 +431,7 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
     let mut more_rect = None;
     let frame = egui::Frame::NONE
         .fill(fill)
-        .corner_radius(CornerRadius::same(6))
+        .corner_radius(CornerRadius::same(crate::theme::radius::CONTROL))
         .inner_margin(egui::Margin { left: 10, right: 8, top: 10, bottom: 10 })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -561,8 +561,9 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
                     );
                     let enter = crate::comments::submit_key(ui, &r, true);
                     let ok = !view.comments.reply.trim().is_empty();
-                    let post =
-                        ui.with_layout(Layout::right_to_left(Align::Min), |ui| ui.add_enabled(ok, egui::Button::new(tl!("Post")).corner_radius(12)));
+                    let post = ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                        ui.add_enabled(ok, egui::Button::new(tl!("Post")).corner_radius(crate::theme::radius::PILL))
+                    });
                     if (post.inner.clicked() || enter) && ok {
                         let text = std::mem::take(&mut view.comments.reply).trim().to_string();
                         edit = Some(Edit::ReplyToAnnotation { page: a.page, index: a.index, text, author: prefs.author.clone() });
@@ -577,7 +578,11 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
     let rect = frame.response.rect;
     if selected {
         let bar = egui::Rect::from_min_size(rect.min, vec2(4.0, rect.height()));
-        ui.painter().rect_filled(bar, CornerRadius { nw: 6, sw: 6, ne: 0, se: 0 }, CARD_ACCENT);
+        ui.painter().rect_filled(
+            bar,
+            CornerRadius { nw: crate::theme::radius::CONTROL, sw: crate::theme::radius::CONTROL, ne: 0, se: 0 },
+            CARD_ACCENT,
+        );
         if std::mem::take(&mut view.comments.reveal) {
             frame.response.scroll_to_me(Some(Align::Center));
         }
@@ -687,7 +692,10 @@ fn inline_editor(ui: &mut egui::Ui, t: &Tokens, view: &mut DocView, key: (usize,
     }
     let submit = crate::comments::submit_key(ui, &r, false);
     ui.horizontal(|ui| {
-        if (ui.add(egui::Button::new(egui::RichText::new(tl!("Save")).color(Color32::WHITE)).fill(t.accent).corner_radius(12)).clicked() || submit)
+        if (ui
+            .add(egui::Button::new(egui::RichText::new(tl!("Save")).color(Color32::WHITE)).fill(t.accent).corner_radius(crate::theme::radius::PILL))
+            .clicked()
+            || submit)
             && let Some((page, index, text)) = view.comments.editing.take()
         {
             edit = Some(Edit::SetAnnotationContents { page, index, text });
@@ -868,7 +876,7 @@ pub(crate) fn header_controls(ui: &mut egui::Ui, info: &DocInfo, view: &mut DocV
                     let (r, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
                     ui.painter().rect_filled(
                         r,
-                        CornerRadius::same(2),
+                        CornerRadius::same(crate::theme::radius::MARK),
                         Color32::from_rgb((c[0] * 255.0) as u8, (c[1] * 255.0) as u8, (c[2] * 255.0) as u8),
                     );
                 }

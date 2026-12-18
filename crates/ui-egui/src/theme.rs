@@ -76,6 +76,18 @@ pub struct Tokens {
 impl Tokens {
     /// The tokens of `kind`: the PSG Desktop Design System's shared neutrals (`psg_brand::surfaces`,
     /// the same ones PSG Academic PDF draws with) and Pagewise's vermilion accent.
+    /// Text in one of the design system's tones: a status label, a strength meter, an icon that
+    /// says how something went.
+    pub fn tone_text(&self, tone: psg_brand::Tone) -> Color32 {
+        match tone {
+            psg_brand::Tone::Neutral => self.text_muted,
+            psg_brand::Tone::Info => self.accent_text,
+            psg_brand::Tone::Success => self.success,
+            psg_brand::Tone::Warning => self.warning,
+            psg_brand::Tone::Danger => self.danger,
+        }
+    }
+
     pub fn for_kind(kind: ThemeKind) -> Self {
         let dark = kind == ThemeKind::Dark;
         let p = psg_desktop_ui::Palette::new(crate::brand::PRODUCT, dark);
@@ -420,6 +432,23 @@ pub mod size {
     pub const TITLE: f32 = text::TITLE;
     /// The home page's greeting.
     pub const DISPLAY: f32 = text::DISPLAY;
+}
+
+/// The interface's corner radii, by role. Shapes take one of these, never a radius of their own.
+/// The scale is `psg_brand::radius`; `PAPER`, `MARK` and `PILL` are the exceptions listed in
+/// docs/design-system.md.
+pub mod radius {
+    pub use psg_brand::radius::{CARD, CONTROL, DIALOG, SHEET, SMALL};
+
+    /// A page's own corner and its shadow, and form fields drawn on the page: paper is all but
+    /// square.
+    pub const PAPER: u8 = 1;
+    /// Selection outlines, handles, swatches and bars drawn on or over the page, where a chrome
+    /// radius would hide the corner being pointed at.
+    pub const MARK: u8 = 2;
+    /// Fully round ends, whatever the height: epaint clamps a radius to half the shorter side.
+    /// Pills, the search boxes, progress tracks.
+    pub const PILL: u8 = u8::MAX;
 }
 
 /// Every number the design system's style writes into egui's, in one place (re-exported from

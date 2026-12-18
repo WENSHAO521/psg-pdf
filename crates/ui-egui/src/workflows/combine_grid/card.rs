@@ -64,10 +64,10 @@ impl Card {
 
         // Selected and hovered cards.
         if self.selected || resp.hovered() {
-            painter.rect_filled(c.shrink(6.0), CornerRadius::same(8), if self.selected { t.accent_soft } else { t.hover });
+            painter.rect_filled(c.shrink(6.0), CornerRadius::same(crate::theme::radius::CARD), if self.selected { t.accent_soft } else { t.hover });
         }
         if self.selected {
-            painter.rect_stroke(c.shrink(6.0), CornerRadius::same(8), Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
+            painter.rect_stroke(c.shrink(6.0), CornerRadius::same(crate::theme::radius::CARD), Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
         }
 
         // The page, fitted in the paper box (top-aligned, room above for the stack).
@@ -90,7 +90,7 @@ impl Card {
                 painter.rect_stroke(sheet, CornerRadius::ZERO, Stroke::new(1.0, t.border), egui::StrokeKind::Outside);
             }
         }
-        painter.rect_filled(paper.translate(vec2(0.0, 1.5)), CornerRadius::same(1), t.page_shadow);
+        painter.rect_filled(paper.translate(vec2(0.0, 1.5)), CornerRadius::same(crate::theme::radius::PAPER), t.page_shadow);
         painter.rect_filled(paper, CornerRadius::ZERO, Color32::WHITE);
 
         // What goes on the paper: the thumbnail, or why there isn't one.
@@ -162,7 +162,7 @@ impl Card {
             let y = paper.top() + BAR_H / 4.0 - BAR_H / 2.0;
             let bar = Rect::from_center_size(pos2(paper.center().x, y), vec2(count * 26.0 + (count - 1.0).max(0.0) * 2.0 + 8.0, BAR_H));
             over_bar = ui.rect_contains_pointer(bar);
-            painter.rect(bar, CornerRadius::same(8), t.card, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
+            painter.rect(bar, CornerRadius::same(crate::theme::radius::CARD), t.card, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
             let mut bar_ui = ui.new_child(egui::UiBuilder::new().max_rect(bar.shrink(4.0)).layout(egui::Layout::left_to_right(egui::Align::Center)));
             bar_ui.spacing_mut().item_spacing.x = 2.0;
             for (icon, label, act) in &buttons {
@@ -399,7 +399,7 @@ pub(crate) fn preview(app: &mut PdfCraftApp, ctx: &egui::Context, t: &Tokens) {
         let size = paper_size(w, h, area.size() - vec2(8.0, 8.0)).unwrap_or(area.size());
         let paper = Rect::from_center_size(area.center(), size);
         let painter = ui.painter_at(area);
-        painter.rect_filled(paper.translate(vec2(0.0, 2.0)), CornerRadius::same(1), t.page_shadow);
+        painter.rect_filled(paper.translate(vec2(0.0, 2.0)), CornerRadius::same(crate::theme::radius::PAPER), t.page_shadow);
         painter.rect_filled(paper, CornerRadius::ZERO, Color32::WHITE);
         let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         if known.is_some() {

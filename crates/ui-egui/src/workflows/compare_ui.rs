@@ -116,11 +116,11 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, state: &Option<CompareState>,
     ui.horizontal_wrapped(|ui| {
         for k in [Kind::Replaced, Kind::Inserted, Kind::Deleted] {
             let (dot, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
-            ui.painter().rect_filled(dot, egui::CornerRadius::same(2), colour(k));
+            ui.painter().rect_filled(dot, egui::CornerRadius::same(crate::theme::radius::MARK), colour(k));
             ui.label(crate::i18n::fmt(tl!("{n} {kind}"), &[("n", &c.count(k).to_string()), ("kind", tl!(k.label()))]));
         }
         let (dot, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
-        ui.painter().rect_filled(dot, egui::CornerRadius::same(2), VISUAL);
+        ui.painter().rect_filled(dot, egui::CornerRadius::same(crate::theme::radius::MARK), VISUAL);
         ui.label(crate::i18n::fmt(tl!("{n} {kind}"), &[("n", &s.visual.len().to_string()), ("kind", tl!("Visual"))]));
     });
     ui.horizontal(|ui| {
@@ -164,7 +164,7 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, state: &Option<CompareState>,
         let r = ui.push_id(i, |ui| {
             ui.horizontal(|ui| {
                 let (bar, _) = ui.allocate_exact_size(egui::vec2(4.0, 34.0), egui::Sense::hover());
-                ui.painter().rect_filled(bar, egui::CornerRadius::same(2), colour(ch.kind));
+                ui.painter().rect_filled(bar, egui::CornerRadius::same(crate::theme::radius::MARK), colour(ch.kind));
                 ui.vertical(|ui| {
                     ui.label(
                         egui::RichText::new(crate::i18n::fmt(

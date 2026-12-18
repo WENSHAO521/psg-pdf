@@ -403,14 +403,12 @@ fn stock_text_lays_out_like_the_role_it_stands_for() {
     }
 }
 
-/// Interface text takes its size from `theme::size` (UI-002): a font built with a number of its
-/// own, outside test code, fails here. Text drawn as a picture of the page keeps the page's size
-/// and says so on the line with `page's own size`.
-#[test]
-fn interface_text_takes_its_size_from_the_scale() {
+/// Every line of the crate's own sources outside test code (`tests.rs` files, `tests/` folders,
+/// `#[cfg(test)]` items) and outside theme.rs, with its file and line number.
+fn interface_source_lines() -> Vec<(String, usize, String)> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut files = vec![root.clone()];
-    let mut found = Vec::new();
+    let mut lines = Vec::new();
     while let Some(path) = files.pop() {
         if path.is_dir() {
             files.extend(std::fs::read_dir(&path).unwrap().map(|e| e.unwrap().path()));
@@ -421,7 +419,6 @@ fn interface_text_takes_its_size_from_the_scale() {
             continue;
         }
         let text = std::fs::read_to_string(&path).unwrap();
-        // Skip `#[cfg(test)]` items: a test lays text out at whatever size it is about.
         let (mut test_attr, mut depth) = (false, 0i32);
         for (n, line) in text.lines().enumerate() {
             if depth > 0 {
@@ -443,15 +440,49 @@ fn interface_text_takes_its_size_from_the_scale() {
                 }
                 continue;
             }
-            if line.contains("page's own size") {
-                continue;
-            }
-            let literal = |call: &str| line.match_indices(call).any(|(i, m)| line[i + m.len()..].starts_with(|c: char| c.is_ascii_digit()));
-            let font = ["theme::regular(", "theme::medium(", "theme::semibold(", "FontId::proportional(", "FontId::monospace(", "FontId::new("];
-            if font.iter().any(|c| literal(c)) || (line.contains("RichText") && literal(".size(")) {
-                found.push(format!("{rel}:{}: {}", n + 1, line.trim()));
-            }
+            lines.push((rel.clone(), n + 1, line.to_owned()));
         }
     }
+    lines
+}
+
+/// Whether `line` calls `call` with a number written out as its first argument.
+fn literal_argument(line: &str, call: &str) -> bool {
+    line.match_indices(call).any(|(i, m)| line[i + m.len()..].starts_with(|c: char| c.is_ascii_digit()))
+}
+
+/// Interface text takes its size from `theme::size` (UI-002): a font built with a number of its
+/// own, outside test code, fails here. Text drawn as a picture of the page keeps the page's size
+/// and says so on the line with `page's own size`.
+#[test]
+fn interface_text_takes_its_size_from_the_scale() {
+    let font = ["theme::regular(", "theme::medium(", "theme::semibold(", "FontId::proportional(", "FontId::monospace(", "FontId::new("];
+    let found: Vec<String> = interface_source_lines()
+        .into_iter()
+        .filter(|(_, _, line)| !line.contains("page's own size"))
+        .filter(|(_, _, line)| font.iter().any(|c| literal_argument(line, c)) || (line.contains("RichText") && literal_argument(line, ".size(")))
+        .map(|(rel, n, line)| format!("{rel}:{n}: {}", line.trim()))
+        .collect();
     assert!(found.is_empty(), "text sized outside theme::size:\n{}", found.join("\n"));
+}
+
+/// Corners take their radius from `theme::radius` (UI-003): a shape rounded by a number of its
+/// own, outside test code, fails here.
+#[test]
+fn corners_take_their_radius_from_the_scale() {
+    let found: Vec<String> = interface_source_lines()
+        .into_iter()
+        .filter(|(_, _, line)| literal_argument(line, "CornerRadius::same(") || literal_argument(line, ".corner_radius("))
+        .map(|(rel, n, line)| format!("{rel}:{n}: {}", line.trim()))
+        .collect();
+    assert!(found.is_empty(), "corners rounded outside theme::radius:\n{}", found.join("\n"));
+}
+
+/// A pill stays fully round at any height: `radius::PILL` is at least half the tallest control,
+/// height, and the chrome radii stay below it in order.
+#[test]
+fn pill_corners_are_round_at_any_height() {
+    assert!(f32::from(radius::PILL) >= psg_brand::size::TOOLBAR / 2.0);
+    let scale = [radius::PAPER, radius::MARK, radius::SMALL, radius::CONTROL, radius::CARD, radius::DIALOG, radius::SHEET, radius::PILL];
+    assert!(scale.windows(2).all(|w| w[0] < w[1]), "{scale:?}");
 }

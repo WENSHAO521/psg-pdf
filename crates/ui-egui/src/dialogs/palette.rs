@@ -153,66 +153,69 @@ pub fn show(app: &mut PdfCraftApp, ctx: &egui::Context) {
         .pivot(Align2::CENTER_TOP)
         .fixed_pos(egui::pos2(screen.center().x, screen.top() + 96.0))
         .show(ctx, |ui| {
-            egui::Frame::popup(ui.style()).corner_radius(CornerRadius::same(12)).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
-                ui.set_width(560.0);
-                ui.horizontal(|ui| {
-                    ui.add(icons::image("search", 18.0, t.text_muted));
-                    let r = ui
-                        .add(
-                            egui::TextEdit::singleline(&mut app.palette_query)
-                                .hint_text(tl!("Search tools and commands…"))
-                                .frame(egui::Frame::NONE)
-                                .font(theme::regular(crate::theme::size::HEADING))
-                                .desired_width(f32::INFINITY),
-                        )
-                        .accessible_name(tl!("Search tools and commands"));
-                    // Enter runs the selected hit while the field is focused or relinquishing focus.
-                    if (r.has_focus() || r.lost_focus())
-                        && ui.input(|i| i.key_pressed(egui::Key::Enter))
-                        && let Some((_, h)) = hits.get(selected)
-                    {
-                        chosen = Some((h.command, h.group));
+            egui::Frame::popup(ui.style()).corner_radius(CornerRadius::same(crate::theme::radius::DIALOG)).inner_margin(egui::Margin::same(10)).show(
+                ui,
+                |ui| {
+                    ui.set_width(560.0);
+                    ui.horizontal(|ui| {
+                        ui.add(icons::image("search", 18.0, t.text_muted));
+                        let r = ui
+                            .add(
+                                egui::TextEdit::singleline(&mut app.palette_query)
+                                    .hint_text(tl!("Search tools and commands…"))
+                                    .frame(egui::Frame::NONE)
+                                    .font(theme::regular(crate::theme::size::HEADING))
+                                    .desired_width(f32::INFINITY),
+                            )
+                            .accessible_name(tl!("Search tools and commands"));
+                        // Enter runs the selected hit while the field is focused or relinquishing focus.
+                        if (r.has_focus() || r.lost_focus())
+                            && ui.input(|i| i.key_pressed(egui::Key::Enter))
+                            && let Some((_, h)) = hits.get(selected)
+                        {
+                            chosen = Some((h.command, h.group));
+                        }
+                        // Re-requesting existing focus interrupts native IME composition.
+                        if !r.has_focus() {
+                            r.request_focus();
+                        }
+                    });
+                    ui.separator();
+                    for (index, (_, h)) in hits.iter().enumerate() {
+                        let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
+                        let press = theme::Press::track(ui, &resp);
+                        press.wash(ui, rect, 6, index == selected);
+                        let body = rect.translate(press.offset());
+                        icons::paint(ui, Rect::from_min_size(body.min + vec2(8.0, 9.0), vec2(18.0, 18.0)), h.icon, 17.0, t.icon);
+                        // Display is translated; matching above already considered both languages.
+                        let shown = crate::i18n::command_label(&h.label);
+                        let shown_detail = tl!(&h.detail).to_string();
+                        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, h.ready, &shown));
+                        let fg = if h.ready { t.text } else { t.text_faint };
+                        let detail_font = theme::regular(crate::theme::size::SMALL);
+                        let detail_max = (rect.width() * 0.42).clamp(0.0, 220.0);
+                        let detail = crate::widgets::fit_line(&shown_detail, detail_max, |s| crate::widgets::text_width(ui, s, &detail_font));
+                        let detail_w = crate::widgets::text_width(ui, &detail, &detail_font);
+                        ui.painter().text(body.right_center() - vec2(10.0, 0.0), Align2::RIGHT_CENTER, detail, detail_font, t.text_faint);
+                        crate::widgets::paint_left(
+                            ui,
+                            body.left_center() + vec2(36.0, 0.0),
+                            &shown,
+                            theme::regular(crate::theme::size::BODY),
+                            fg,
+                            (rect.width() - 36.0 - detail_w - 24.0).max(0.0),
+                        );
+                        if theme::hand(resp).clicked() {
+                            chosen = Some((h.command, h.group));
+                        }
                     }
-                    // Re-requesting existing focus interrupts native IME composition.
-                    if !r.has_focus() {
-                        r.request_focus();
+                    if hits.is_empty() {
+                        ui.label(egui::RichText::new(tl!("No matching tools")).color(t.text_muted));
                     }
-                });
-                ui.separator();
-                for (index, (_, h)) in hits.iter().enumerate() {
-                    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
-                    let press = theme::Press::track(ui, &resp);
-                    press.wash(ui, rect, 6, index == selected);
-                    let body = rect.translate(press.offset());
-                    icons::paint(ui, Rect::from_min_size(body.min + vec2(8.0, 9.0), vec2(18.0, 18.0)), h.icon, 17.0, t.icon);
-                    // Display is translated; matching above already considered both languages.
-                    let shown = crate::i18n::command_label(&h.label);
-                    let shown_detail = tl!(&h.detail).to_string();
-                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, h.ready, &shown));
-                    let fg = if h.ready { t.text } else { t.text_faint };
-                    let detail_font = theme::regular(crate::theme::size::SMALL);
-                    let detail_max = (rect.width() * 0.42).clamp(0.0, 220.0);
-                    let detail = crate::widgets::fit_line(&shown_detail, detail_max, |s| crate::widgets::text_width(ui, s, &detail_font));
-                    let detail_w = crate::widgets::text_width(ui, &detail, &detail_font);
-                    ui.painter().text(body.right_center() - vec2(10.0, 0.0), Align2::RIGHT_CENTER, detail, detail_font, t.text_faint);
-                    crate::widgets::paint_left(
-                        ui,
-                        body.left_center() + vec2(36.0, 0.0),
-                        &shown,
-                        theme::regular(crate::theme::size::BODY),
-                        fg,
-                        (rect.width() - 36.0 - detail_w - 24.0).max(0.0),
-                    );
-                    if theme::hand(resp).clicked() {
-                        chosen = Some((h.command, h.group));
-                    }
-                }
-                if hits.is_empty() {
-                    ui.label(egui::RichText::new(tl!("No matching tools")).color(t.text_muted));
-                }
-                ui.add_space(2.0);
-                let _ = Stroke::NONE;
-            });
+                    ui.add_space(2.0);
+                    let _ = Stroke::NONE;
+                },
+            );
         });
 
     ctx.data_mut(|data| {

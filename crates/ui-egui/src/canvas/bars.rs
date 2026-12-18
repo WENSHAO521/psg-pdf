@@ -31,7 +31,7 @@ pub(super) fn page_size_hint(
             egui::Frame::NONE
                 .fill(t.card)
                 .stroke(Stroke::new(1.0, t.border))
-                .corner_radius(CornerRadius::same(6))
+                .corner_radius(CornerRadius::same(crate::theme::radius::CONTROL))
                 .inner_margin(egui::Margin::symmetric(8, 4))
                 .show(ui, |ui| {
                     ui.add(egui::Label::new(egui::RichText::new(text).color(t.text)).selectable(false));

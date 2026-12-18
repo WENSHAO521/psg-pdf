@@ -870,7 +870,7 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
             egui::Frame::NONE
                 .fill(t.card)
                 .stroke(Stroke::new(1.0, t.border))
-                .corner_radius(CornerRadius::same(10))
+                .corner_radius(CornerRadius::same(crate::theme::radius::DIALOG))
                 .shadow(egui::Shadow { offset: [0, 6], blur: 20, spread: 0, color: Color32::from_black_alpha(if t.dark() { 120 } else { 35 }) })
                 .inner_margin(egui::Margin::symmetric(14, 12)),
         )
@@ -945,7 +945,7 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
             let search_frame = egui::Frame::NONE
                 .fill(t.field)
                 .stroke(Stroke::new(1.0, t.border))
-                .corner_radius(CornerRadius::same(8))
+                .corner_radius(CornerRadius::same(crate::theme::radius::CARD))
                 .inner_margin(egui::Margin::symmetric(10, 6));
             search_frame.show(ui, |ui| {
                 ui.horizontal(|ui| {

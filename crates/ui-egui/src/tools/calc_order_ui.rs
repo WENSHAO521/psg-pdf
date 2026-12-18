@@ -405,7 +405,7 @@ fn card<R>(ui: &mut egui::Ui, fill: Color32, edge: Color32, add: impl FnOnce(&mu
     egui::Frame::new()
         .fill(fill)
         .stroke(Stroke::new(1.0, edge))
-        .corner_radius(CornerRadius::same(10))
+        .corner_radius(CornerRadius::same(crate::theme::radius::DIALOG))
         .inner_margin(egui::Margin::same(12))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -722,7 +722,7 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
             if visible {
                 let press = theme::Press::track(ui, &resp);
                 if !is_selected && focus_page.as_ref().is_some_and(|p| p.is(&f.name, f.obj)) {
-                    ui.painter().rect_filled(rect, CornerRadius::same(8), t.hover);
+                    ui.painter().rect_filled(rect, CornerRadius::same(crate::theme::radius::CARD), t.hover);
                 }
                 press.wash(ui, rect, 8, is_selected);
                 let body = rect.translate(press.offset());
@@ -765,7 +765,12 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
                 if let Some((label, w)) = tag {
                     let x = text_x + widgets::text_width(ui, &f.name, &name_font).min(name_room) + 6.0;
                     let chip = Rect::from_min_size(pos2(x, top - 7.5), vec2(w, 15.0));
-                    ui.painter().rect_stroke(chip, CornerRadius::same(4), Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
+                    ui.painter().rect_stroke(
+                        chip,
+                        CornerRadius::same(crate::theme::radius::SMALL),
+                        Stroke::new(1.0, t.border),
+                        egui::StrokeKind::Inside,
+                    );
                     ui.painter().text(chip.center(), Align2::CENTER_CENTER, label, theme::semibold(crate::theme::size::BADGE), t.text_muted);
                 }
                 widgets::paint_left(
@@ -930,7 +935,12 @@ pub(crate) fn paint_page(
                 painter.rect_filled(r.expand(1.0), CornerRadius::ZERO, Color32::from_white_alpha(150));
             } else {
                 let width = if focus.is(name, *obj) { 2.0 } else { 1.0 };
-                painter.rect_stroke(r.expand(1.0), CornerRadius::same(2), Stroke::new(width, LINK_OK), egui::StrokeKind::Outside);
+                painter.rect_stroke(
+                    r.expand(1.0),
+                    CornerRadius::same(crate::theme::radius::MARK),
+                    Stroke::new(width, LINK_OK),
+                    egui::StrokeKind::Outside,
+                );
             }
         }
         for l in shown {
@@ -1048,7 +1058,7 @@ pub(crate) fn paint_trace(ui: &egui::Ui, painter: &egui::Painter, viewport: Rect
     }
     let w = widgets::text_width(ui, &shown, &font) + 46.0;
     let pill = Rect::from_center_size(pos2(viewport.center().x, viewport.top() + 26.0), vec2(w, 30.0));
-    painter.rect(pill, CornerRadius::same(15), t.card, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
+    painter.rect(pill, CornerRadius::same(crate::theme::radius::PILL), t.card, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
     icons::paint(ui, Rect::from_center_size(pill.left_center() + vec2(18.0, 0.0), vec2(14.0, 14.0)), "move-right", 13.0, LINK_OK);
     painter.text(pill.left_center() + vec2(32.0, 0.0), Align2::LEFT_CENTER, shown, font, t.text);
 }

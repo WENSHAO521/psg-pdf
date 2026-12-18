@@ -496,7 +496,7 @@ fn boxed<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     egui::Frame::new()
         .fill(t.field)
         .stroke(Stroke::new(1.0, edge))
-        .corner_radius(CornerRadius::same(4))
+        .corner_radius(CornerRadius::same(crate::theme::radius::SMALL))
         .show(ui, |ui| {
             let w = &mut ui.visuals_mut().widgets;
             for state in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
@@ -537,9 +537,9 @@ fn colour_button(ui: &mut egui::Ui, t: &Tokens, color: [f64; 3]) -> egui::Respon
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Colour")));
     let [r, g, b] = color.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8);
     let fill = rect.shrink(4.0);
-    ui.painter().rect_filled(fill, CornerRadius::same(2), Color32::from_rgb(r, g, b));
+    ui.painter().rect_filled(fill, CornerRadius::same(crate::theme::radius::MARK), Color32::from_rgb(r, g, b));
     let stroke = if resp.hovered() { t.text } else { t.border };
-    ui.painter().rect_stroke(fill, CornerRadius::same(2), Stroke::new(1.0, stroke), egui::StrokeKind::Outside);
+    ui.painter().rect_stroke(fill, CornerRadius::same(crate::theme::radius::MARK), Stroke::new(1.0, stroke), egui::StrokeKind::Outside);
     crate::theme::hand(resp).on_hover_text(tl!("Colour"))
 }
 

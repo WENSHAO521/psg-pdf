@@ -307,9 +307,11 @@ fn footer(ui: &mut egui::Ui, parts: &mut Parts<'_>, a: &Annotation) {
 fn reply_panel(ui: &mut egui::Ui, parts: &mut Parts<'_>, nodes: &[(&Annotation, Vec<usize>)], at: usize) {
     let Some((r, kids)) = nodes.get(at) else { return };
     let pal = parts.pal;
-    egui::Frame::NONE.stroke(egui::Stroke::new(1.0, pal.panel_edge)).corner_radius(CornerRadius::same(3)).inner_margin(egui::Margin::same(4)).show(
-        ui,
-        |ui| {
+    egui::Frame::NONE
+        .stroke(egui::Stroke::new(1.0, pal.panel_edge))
+        .corner_radius(CornerRadius::same(crate::theme::radius::SMALL))
+        .inner_margin(egui::Margin::same(4))
+        .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 3.0;
             ui.horizontal(|ui| {
@@ -328,8 +330,7 @@ fn reply_panel(ui: &mut egui::Ui, parts: &mut Parts<'_>, nodes: &[(&Annotation, 
             for kid in kids {
                 egui::Frame::NONE.inner_margin(egui::Margin { left: NEST, ..Default::default() }).show(ui, |ui| reply_panel(ui, parts, nodes, *kid));
             }
-        },
-    );
+        });
 }
 
 /// The open pop-up windows of the comments on screen, laid out as the readers' are: a title bar
@@ -387,7 +388,10 @@ pub(crate) fn popups(ctx: &egui::Context, view: &mut DocView, info: &DocInfo, pr
                 cx.rect_to_user(r)
             };
             let area = egui::Area::new(id).order(egui::Order::Foreground).fixed_pos(pos).show(ctx, |ui| {
-                let frame = egui::Frame::popup(ui.style()).inner_margin(egui::Margin::ZERO).corner_radius(CornerRadius::same(3)).fill(pal.body);
+                let frame = egui::Frame::popup(ui.style())
+                    .inner_margin(egui::Margin::ZERO)
+                    .corner_radius(CornerRadius::same(crate::theme::radius::SMALL))
+                    .fill(pal.body);
                 let window = frame.stroke(egui::Stroke::new(1.0, pal.edge)).show(ui, |ui| {
                     ui.set_width(size.x);
                     // The whole size, however short its thread.

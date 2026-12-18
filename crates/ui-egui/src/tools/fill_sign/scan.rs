@@ -229,8 +229,8 @@ pub(super) fn scan_tab(
     });
     let (area, resp) = ui.allocate_exact_size(vec2(460.0, 230.0), Sense::drag());
     let painter = ui.painter_at(area);
-    painter.rect_filled(area, CornerRadius::same(6), t.pasteboard);
-    painter.rect_stroke(area, CornerRadius::same(6), Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
+    painter.rect_filled(area, CornerRadius::same(crate::theme::radius::CONTROL), t.pasteboard);
+    painter.rect_stroke(area, CornerRadius::same(crate::theme::radius::CONTROL), Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
     if let Some(scan) = d.scan.as_mut() {
         scan.poll(&mut d.image, Some(ui.ctx()));
     }
@@ -334,8 +334,8 @@ pub(super) fn scan_tab(
     painter.rect_stroke(fr, CornerRadius::ZERO, Stroke::new(2.0, t.accent), egui::StrokeKind::Middle);
     for c in [fr.left_top(), fr.right_top(), fr.left_bottom(), fr.right_bottom()] {
         let r = egui::Rect::from_center_size(c, vec2(9.0, 9.0));
-        painter.rect_filled(r, CornerRadius::same(2), Color32::WHITE);
-        painter.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
+        painter.rect_filled(r, CornerRadius::same(crate::theme::radius::MARK), Color32::WHITE);
+        painter.rect_stroke(r, CornerRadius::same(crate::theme::radius::MARK), Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
     }
     if resp.hovered() && scan.drag.is_none() {
         let hover = ui.input(|i| i.pointer.hover_pos());
@@ -363,8 +363,8 @@ pub(super) fn scan_tab(
     });
     ui.add_space(4.0);
     let (rect, _) = ui.allocate_exact_size(vec2(460.0, 110.0), Sense::hover());
-    ui.painter().rect_filled(rect, CornerRadius::same(6), Color32::WHITE);
-    ui.painter().rect_stroke(rect, CornerRadius::same(6), Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
+    ui.painter().rect_filled(rect, CornerRadius::same(crate::theme::radius::CONTROL), Color32::WHITE);
+    ui.painter().rect_stroke(rect, CornerRadius::same(crate::theme::radius::CONTROL), Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
     if let Some(image) = &d.image {
         image_preview(ui, rect.shrink(8.0), image, preview);
     } else if let Some(problem) = &scan.problem {

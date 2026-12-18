@@ -340,13 +340,22 @@ pub(super) fn organize_grid(
                 let size = pr.size();
                 let selected = view.selected.contains(&i) || (view.selected.is_empty() && i == view.current);
                 if selected || resp.hovered() {
-                    ui.painter().rect_filled(c.shrink(6.0), CornerRadius::same(8), if selected { t.accent_soft } else { t.hover });
+                    ui.painter().rect_filled(
+                        c.shrink(6.0),
+                        CornerRadius::same(crate::theme::radius::CARD),
+                        if selected { t.accent_soft } else { t.hover },
+                    );
                 }
                 if view.selected.contains(&i) {
-                    ui.painter().rect_stroke(c.shrink(6.0), CornerRadius::same(8), Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
+                    ui.painter().rect_stroke(
+                        c.shrink(6.0),
+                        CornerRadius::same(crate::theme::radius::CARD),
+                        Stroke::new(1.5, t.accent),
+                        egui::StrokeKind::Inside,
+                    );
                 }
                 if show_page_edge_shadows {
-                    ui.painter().rect_filled(pr.translate(vec2(0.0, 1.5)), CornerRadius::same(1), t.page_shadow);
+                    ui.painter().rect_filled(pr.translate(vec2(0.0, 1.5)), CornerRadius::same(crate::theme::radius::PAPER), t.page_shadow);
                 }
                 ui.painter().rect_filled(pr, CornerRadius::ZERO, Color32::WHITE);
                 // A page drawn larger than its thumbnail gets a render at the size drawn, while
@@ -532,7 +541,12 @@ pub(super) fn organize_grid(
     view.grid_gap = pointer.filter(|_| editable && view.org_drag.is_none()).and_then(|p| drop_gap(&cells, p));
     if editable && ui.input(|i| !i.raw.hovered_files.is_empty()) {
         let painter = ui.painter().with_clip_rect(viewport);
-        painter.rect_stroke(viewport.shrink(2.0), CornerRadius::same(6), Stroke::new(2.0, t.accent), egui::StrokeKind::Inside);
+        painter.rect_stroke(
+            viewport.shrink(2.0),
+            CornerRadius::same(crate::theme::radius::CONTROL),
+            Stroke::new(2.0, t.accent),
+            egui::StrokeKind::Inside,
+        );
         if let Some(gap) = view.grid_gap {
             let at = cells.iter().find(|(i, _)| *i == gap).map(|(_, r)| (r.left() + 3.0, r.y_range()));
             if let Some((x, row)) = at.or(cells.last().map(|(_, r)| (r.right() - 3.0, r.y_range()))) {
