@@ -279,7 +279,7 @@ fn core_tool_buttons(ui: &mut egui::Ui, app: &mut PdfCraftApp, cell: f32, popup_
                     ui,
                     body.left_center() + vec2(34.0, 0.0),
                     tl!(tool.label()),
-                    theme::regular(13.0),
+                    theme::regular(crate::theme::size::BODY),
                     t.text,
                     (row.width() - 34.0 - reserve).max(0.0),
                 );
@@ -350,7 +350,7 @@ fn core_tool_buttons(ui: &mut egui::Ui, app: &mut PdfCraftApp, cell: f32, popup_
                 ui,
                 body.left_center() + vec2(34.0, 0.0),
                 tl!(tool.label()),
-                theme::regular(13.0),
+                theme::regular(crate::theme::size::BODY),
                 t.text,
                 (row.width() - 34.0 - reserve).max(0.0),
             );
@@ -521,7 +521,7 @@ fn active_tool_controls(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ve
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
                 ui.set_min_width(180.0);
-                ui.label(egui::RichText::new(tl!("Font size")).font(theme::semibold(12.0)));
+                ui.label(egui::RichText::new(tl!("Font size")).font(theme::semibold(crate::theme::size::SMALL)));
                 let size = ui.add(
                     egui::Slider::new(&mut app.fill_text_size, crate::fill_sign::MIN_TEXT_SIZE..=crate::fill_sign::MAX_TEXT_SIZE)
                         .logarithmic(true)
@@ -879,7 +879,7 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
 
             // Title bar: "Hotbar Tools" on the left, "X" close button on the right
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(tl!("Hotbar tools")).size(14.0).strong().color(t.text));
+                ui.label(egui::RichText::new(tl!("Hotbar tools")).size(crate::theme::size::HEADING).strong().color(t.text));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if icons::button(ui, "x", 16.0, false, tl!("Close menu")).clicked() {
                         close_dialog = true;
@@ -890,19 +890,19 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
             ui.add_space(10.0);
 
             // Section 1: Layout & Sizing
-            ui.label(egui::RichText::new(tl!("Layout & Sizing")).size(13.0).strong().color(t.text));
+            ui.label(egui::RichText::new(tl!("Layout & Sizing")).size(crate::theme::size::BODY).strong().color(t.text));
             ui.add_space(6.0);
 
             // Toolbar size slider row
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(tl!("Toolbar size")).size(12.5).color(t.text));
+                ui.label(egui::RichText::new(tl!("Toolbar size")).size(crate::theme::size::BODY).color(t.text));
                 let slider_width = (ui.available_width() - 55.0).clamp(50.0, 140.0);
                 ui.spacing_mut().slider_width = slider_width;
                 let key_pressed = size_slider_key_pressed(ui);
                 let slider = ui.add(egui::Slider::new(&mut bar.button_size, 24.0..=64.0).show_value(false));
                 sizing = size_slider_adjusting(&slider, key_pressed, &mut bar.keyboard_sizing);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(egui::RichText::new(format!("{:.0} px", bar.button_size)).size(12.0).color(t.text_muted));
+                    ui.label(egui::RichText::new(format!("{:.0} px", bar.button_size)).size(crate::theme::size::SMALL).color(t.text_muted));
                 });
             });
 
@@ -914,14 +914,14 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
                     let label = tl!("Vertical layout");
                     toggle_switch(ui, &mut bar.vertical, label, &t);
                     ui.add_space(8.0);
-                    ui.label(egui::RichText::new(label).size(12.5).color(t.text));
+                    ui.label(egui::RichText::new(label).size(crate::theme::size::BODY).color(t.text));
                 });
             });
 
             ui.add_space(10.0);
 
             // Stick to a side section with segmented control
-            ui.label(egui::RichText::new(tl!("Stick to a side:")).size(12.5).color(t.text));
+            ui.label(egui::RichText::new(tl!("Stick to a side:")).size(crate::theme::size::BODY).color(t.text));
             ui.add_space(6.0);
             segmented_dock_picker(ui, &mut bar, &t);
 
@@ -938,7 +938,7 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
             ui.add_space(10.0);
 
             // Section 2: Add Tools to Hotbar
-            ui.label(egui::RichText::new(tl!("Add Tools to Hotbar")).size(13.0).strong().color(t.text));
+            ui.label(egui::RichText::new(tl!("Add Tools to Hotbar")).size(crate::theme::size::BODY).strong().color(t.text));
             ui.add_space(8.0);
 
             // Search bar pill

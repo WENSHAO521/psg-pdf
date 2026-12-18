@@ -113,7 +113,7 @@ fn summary(r: &OptimizeReport) -> String {
 }
 
 fn image_row(ui: &mut egui::Ui, id: &str, title: &str, s: &mut ImageSettings) {
-    ui.label(egui::RichText::new(tl!(title)).font(theme::semibold(13.0)));
+    ui.label(egui::RichText::new(tl!(title)).font(theme::semibold(crate::theme::size::BODY)));
     ui.horizontal(|ui| {
         ui.add(widgets::checkbox(&mut s.downsample, tl!("Bicubic downsampling to")));
         ui.add_enabled(s.downsample, egui::DragValue::new(&mut s.target_ppi).range(9.0..=2400.0).suffix(" ppi"));
@@ -152,7 +152,7 @@ fn image_row(ui: &mut egui::Ui, id: &str, title: &str, s: &mut ImageSettings) {
 
 /// Monochrome Images: how black-and-white images and image masks are resampled and stored.
 fn mono_row(ui: &mut egui::Ui, m: &mut MonoSettings) {
-    ui.label(egui::RichText::new(tl!("Monochrome Images")).font(theme::semibold(13.0)));
+    ui.label(egui::RichText::new(tl!("Monochrome Images")).font(theme::semibold(crate::theme::size::BODY)));
     ui.horizontal(|ui| {
         ui.add(widgets::checkbox(&mut m.downsample, tl!("Downsample to")));
         ui.add_enabled(m.downsample, egui::DragValue::new(&mut m.target_ppi).range(9.0..=2400.0).suffix(" ppi"));
@@ -189,7 +189,7 @@ fn discard_box(ui: &mut egui::Ui, list: &mut Vec<Hidden>, h: Hidden, label: &str
 
 /// Draw the dialog; returns (ok, cancel).
 pub(crate) fn body(ui: &mut egui::Ui, d: &mut OptimizeDraft, t: &Tokens) -> (bool, bool) {
-    ui.label(egui::RichText::new(tl!("PDF Optimizer")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("PDF Optimizer")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         ui.label(tl!("Settings"));
@@ -304,7 +304,7 @@ pub(crate) fn body(ui: &mut egui::Ui, d: &mut OptimizeDraft, t: &Tokens) -> (boo
 /// Audit Space Usage: how the file's bytes are spent now, by kind of content (not what
 /// optimizing would save).
 pub(crate) fn audit_body(ui: &mut egui::Ui, rows: &[pdfcraft_engine::optimize::SpaceUse], t: &Tokens) -> bool {
-    ui.label(RichText::new(tl!("Space Audit")).font(crate::theme::semibold(18.0)));
+    ui.label(RichText::new(tl!("Space Audit")).font(crate::theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(4.0);
     audit_table(ui, rows, t);
     ui.add_space(12.0);

@@ -106,7 +106,10 @@ fn organize_toolbar(view: &mut DocView, info: &DocInfo, editable: bool, dirty: b
                 k => crate::i18n::fmt(tl!("{n} pages selected"), &[("n", &k.to_string())]),
             };
             // Fixed width so the buttons never shift as the selection text changes.
-            ui.add_sized([150.0, 30.0], egui::Label::new(egui::RichText::new(label).font(theme::medium(13.0)).color(t.text_muted)).truncate());
+            ui.add_sized(
+                [150.0, 30.0],
+                egui::Label::new(egui::RichText::new(label).font(theme::medium(crate::theme::size::BODY)).color(t.text_muted)).truncate(),
+            );
             ui.add_enabled_ui(editable, |ui| {
                 ui.add_space(8.0);
                 if ui.add_enabled_ui(first > 0, |ui| icons::button(ui, "chevron-left", 30.0, false, tl!("Move earlier"))).inner.clicked() {
@@ -135,8 +138,10 @@ fn organize_toolbar(view: &mut DocView, info: &DocInfo, editable: bool, dirty: b
                 {
                     view.grid_zoom_request = Some(zoom * GRID_ZOOM_STEP);
                 }
-                let percent = egui::Button::new(egui::RichText::new(format!("{:.0}%", zoom * 100.0)).font(theme::medium(12.0)).color(t.text_muted))
-                    .frame(false);
+                let percent = egui::Button::new(
+                    egui::RichText::new(format!("{:.0}%", zoom * 100.0)).font(theme::medium(crate::theme::size::SMALL)).color(t.text_muted),
+                )
+                .frame(false);
                 let percent = ui.add_sized([44.0, 30.0], percent);
                 percent.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Reset page size")));
                 if percent.on_hover_text(tl!("Reset page size")).clicked() {
@@ -357,7 +362,7 @@ pub(super) fn organize_grid(
                     ui.painter().image(tex.id(), pr, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
                 }
                 ui.painter().rect_stroke(pr, CornerRadius::ZERO, Stroke::new(1.0, t.border), egui::StrokeKind::Outside);
-                let label_font = theme::medium(12.0);
+                let label_font = theme::medium(crate::theme::size::SMALL);
                 let label_w = (c.width() - 12.0).max(0.0);
                 let page_label = crate::widgets::fit_line(&p.label, label_w, |s| crate::widgets::text_width(ui, s, &label_font));
                 let label_pos = pos2(c.center().x, c.bottom() - 48.0);
@@ -493,7 +498,7 @@ pub(super) fn organize_grid(
                     text_at,
                     Align2::LEFT_TOP,
                     if pages.len() == 1 { tl!("1 page").to_string() } else { crate::i18n::fmt(tl!("{n} pages"), &[("n", &pages.len().to_string())]) },
-                    theme::medium(12.0),
+                    theme::medium(crate::theme::size::SMALL),
                     t.accent_text,
                 );
             }

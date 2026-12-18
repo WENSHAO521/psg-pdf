@@ -56,8 +56,11 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
         }
         let title = tl!("Organize pages");
         let title_width = (ui.available_width() - 26.0 - ui.spacing().item_spacing.x).max(1.0);
-        ui.add_sized([title_width, 26.0], egui::Label::new(egui::RichText::new(title).font(theme::semibold(15.5)).color(t.text)).truncate())
-            .on_hover_text(title);
+        ui.add_sized(
+            [title_width, 26.0],
+            egui::Label::new(egui::RichText::new(title).font(theme::semibold(crate::theme::size::HEADING)).color(t.text)).truncate(),
+        )
+        .on_hover_text(title);
         if icons::button(ui, "x", crate::panels::PANEL_ACTION, false, tl!("Close panel")).clicked() {
             close = true;
         }
@@ -238,7 +241,7 @@ fn transition_label(style: &str) -> &str {
 }
 
 pub(crate) fn transition_body(ui: &mut egui::Ui, draft: &mut TransitionDraft) -> (bool, bool) {
-    ui.label(egui::RichText::new(tl!("Page transitions")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Page transitions")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.label(format!("{} ({})", tl!("Pages selected"), draft.pages.len()));
     if draft.before.is_none() {
         ui.label(tl!("The selected pages have different presentation settings. Applying sets the same values on all of them."));
@@ -325,7 +328,7 @@ pub(crate) fn transition_body(ui: &mut egui::Ui, draft: &mut TransitionDraft) ->
 /// Returns (OK, Cancel).
 pub(crate) fn page_props_body(ui: &mut egui::Ui, d: &mut crate::PagePropsDraft) -> (bool, bool) {
     use pdfcraft_engine::TabOrder;
-    ui.label(egui::RichText::new(tl!("Page Properties")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Page Properties")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     widgets::section_title(ui, tl!("Tab Order"));
     for (order, label) in [
         (TabOrder::Row, tl!("Use Row Order")),
@@ -366,7 +369,7 @@ fn row(ui: &mut egui::Ui, t: &Tokens, icon: &str, label: &str, availability: Ava
     let fg = if ready { t.text } else { t.text_faint };
     let icon_rect = Rect::from_min_size(body.min + vec2(6.0, 8.0), vec2(18.0, 18.0));
     icons::paint(ui, icon_rect, icon, 17.0, fg);
-    let font = theme::regular(13.5);
+    let font = theme::regular(crate::theme::size::BODY);
     let width = crate::widgets::text_width(ui, label, &font);
     ui.painter().text(body.left_center() + vec2(34.0, 0.0), Align2::LEFT_CENTER, label, font, fg);
     if menu {

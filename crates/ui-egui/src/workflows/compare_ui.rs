@@ -52,7 +52,7 @@ pub fn colour(kind: Kind) -> Color32 {
 
 /// The Compare Files dialog: pick the older document. Returns (compare, cancel).
 pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (bool, bool) {
-    ui.label(egui::RichText::new(tl!("Compare Files")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Compare Files")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     let Some((active_i, new)) = app.active_ids() else { return (false, true) };
     let others: Vec<(DocId, String)> =
@@ -421,7 +421,7 @@ pub(crate) fn compare_area(app: &mut PdfCraftApp, old: usize, new: usize, ui: &m
             egui::pos2(caption.min.x + 10.0, caption.center().y),
             egui::Align2::LEFT_CENTER,
             label,
-            egui::FontId::proportional(12.0),
+            egui::FontId::proportional(crate::theme::size::SMALL),
             t.text_muted,
         );
         let body = egui::Rect::from_min_max(egui::pos2(r.min.x, r.min.y + caption_h), r.max);

@@ -214,7 +214,7 @@ fn text_box(ui: &mut egui::Ui, parts: &mut Parts<'_>, a: &Annotation, name: &str
                 egui::TextEdit::multiline(&mut text)
                     .desired_rows(1)
                     .desired_width(f32::INFINITY)
-                    .font(theme::regular(12.5))
+                    .font(theme::regular(crate::theme::size::BODY))
                     .text_color(parts.pal.ink)
                     .background_color(Color32::WHITE)
                     .margin(egui::Margin::symmetric(4, 2))
@@ -233,7 +233,9 @@ fn text_box(ui: &mut egui::Ui, parts: &mut Parts<'_>, a: &Annotation, name: &str
     } else {
         egui::Frame::NONE.fill(Color32::WHITE).inner_margin(egui::Margin::symmetric(4, 2)).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(egui::RichText::new(a.contents.as_deref().unwrap_or_default()).font(theme::regular(12.5)).color(parts.pal.ink));
+            ui.label(
+                egui::RichText::new(a.contents.as_deref().unwrap_or_default()).font(theme::regular(crate::theme::size::BODY)).color(parts.pal.ink),
+            );
         });
     }
 }
@@ -249,7 +251,7 @@ fn footer(ui: &mut egui::Ui, parts: &mut Parts<'_>, a: &Annotation) {
     if parts.allowed {
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let label = egui::RichText::new(tl!("Reply")).font(theme::regular(11.0)).color(parts.pal.ink);
+                let label = egui::RichText::new(tl!("Reply")).font(theme::regular(crate::theme::size::CAPTION)).color(parts.pal.ink);
                 let button = egui::Button::new(label)
                     .fill(Color32::WHITE.gamma_multiply(0.6))
                     .stroke(egui::Stroke::new(1.0, parts.pal.panel_edge))
@@ -267,7 +269,7 @@ fn footer(ui: &mut egui::Ui, parts: &mut Parts<'_>, a: &Annotation) {
             .desired_rows(1)
             .desired_width(f32::INFINITY)
             .hint_text(tl!("Add a reply"))
-            .font(theme::regular(12.5))
+            .font(theme::regular(crate::theme::size::BODY))
             .text_color(parts.pal.ink)
             .background_color(Color32::WHITE)
             .margin(egui::Margin::symmetric(4, 2))
@@ -284,7 +286,7 @@ fn footer(ui: &mut egui::Ui, parts: &mut Parts<'_>, a: &Annotation) {
     let (post, cancel) = ui
         .horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let small = |s: &str| egui::RichText::new(s).font(theme::regular(11.0));
+                let small = |s: &str| egui::RichText::new(s).font(theme::regular(crate::theme::size::CAPTION));
                 let post = ui.add_enabled(ok, egui::Button::new(small(tl!("Post"))).min_size(egui::vec2(0.0, 16.0))).clicked();
                 let cancel = ui.add(egui::Button::new(small(tl!("Cancel"))).min_size(egui::vec2(0.0, 16.0))).clicked();
                 (post, cancel)
@@ -313,11 +315,11 @@ fn reply_panel(ui: &mut egui::Ui, parts: &mut Parts<'_>, nodes: &[(&Annotation, 
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if let Some(m) = &r.modified {
-                        ui.label(egui::RichText::new(m).font(theme::regular(10.5)).color(pal.faint));
+                        ui.label(egui::RichText::new(m).font(theme::regular(crate::theme::size::CAPTION)).color(pal.faint));
                     }
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                         let who = r.author.as_deref().unwrap_or("?");
-                        ui.add(egui::Label::new(egui::RichText::new(who).font(theme::semibold(11.5)).color(pal.ink)).truncate());
+                        ui.add(egui::Label::new(egui::RichText::new(who).font(theme::semibold(crate::theme::size::SMALL)).color(pal.ink)).truncate());
                     });
                 });
             });
@@ -402,7 +404,7 @@ pub(crate) fn popups(ctx: &egui::Context, view: &mut DocView, info: &DocInfo, pr
                                     edits.push(Edit::SetAnnotationPopup { page, index: a.index, rect: None, open: Some(false) });
                                 }
                                 if let Some(m) = &a.modified {
-                                    ui.label(egui::RichText::new(m).font(theme::regular(10.5)).color(pal.title_ink));
+                                    ui.label(egui::RichText::new(m).font(theme::regular(crate::theme::size::CAPTION)).color(pal.title_ink));
                                 }
                                 // The kind and author take the rest of the line, cut short to fit.
                                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -411,7 +413,12 @@ pub(crate) fn popups(ctx: &egui::Context, view: &mut DocView, info: &DocInfo, pr
                                         Some(who) => format!("{kind} – {who}"),
                                         None => kind.to_string(),
                                     };
-                                    ui.add(egui::Label::new(egui::RichText::new(title).font(theme::semibold(12.0)).color(pal.title_ink)).truncate());
+                                    ui.add(
+                                        egui::Label::new(
+                                            egui::RichText::new(title).font(theme::semibold(crate::theme::size::SMALL)).color(pal.title_ink),
+                                        )
+                                        .truncate(),
+                                    );
                                 });
                             })
                         });

@@ -362,3 +362,68 @@ fn a_body_text_button_fits_the_control_height() {
         assert!(button <= psg_brand::size::CONTROL, "{kind:?}: the button {button} fits the control height {}", psg_brand::size::CONTROL);
     }
 }
+
+/// Each role's type is larger than the role below it, so a heading never reads smaller than the
+/// body it heads and a caption never larger than the label it sits under.
+#[test]
+fn type_roles_grow_from_badge_to_display() {
+    let scale = [size::BADGE, size::CAPTION, size::SMALL, size::BODY, size::HEADING, size::LARGE_HEADING, size::TITLE, size::DISPLAY];
+    assert!(scale.windows(2).all(|w| w[0] < w[1]), "{scale:?}");
+    // Body text is the scale's body, and stock egui text takes the same sizes as drawn text.
+    assert_eq!(size::BODY, psg_brand::text::BODY);
+    assert_eq!(size::CAPTION, metrics::SMALL);
+    assert_eq!(size::LARGE_HEADING, metrics::HEADING);
+}
+
+/// Interface text takes its size from `theme::size` (UI-002): a font built with a number of its
+/// own, outside test code, fails here. Text drawn as a picture of the page keeps the page's size
+/// and says so on the line with `page's own size`.
+#[test]
+fn interface_text_takes_its_size_from_the_scale() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = vec![root.clone()];
+    let mut found = Vec::new();
+    while let Some(path) = files.pop() {
+        if path.is_dir() {
+            files.extend(std::fs::read_dir(&path).unwrap().map(|e| e.unwrap().path()));
+            continue;
+        }
+        let rel = path.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+        if !rel.ends_with(".rs") || rel.ends_with("tests.rs") || rel.contains("/tests/") || rel == "theme.rs" {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        // Skip `#[cfg(test)]` items: a test lays text out at whatever size it is about.
+        let (mut test_attr, mut depth) = (false, 0i32);
+        for (n, line) in text.lines().enumerate() {
+            if depth > 0 {
+                depth += line.matches('{').count() as i32 - line.matches('}').count() as i32;
+                continue;
+            }
+            let trimmed = line.trim_start();
+            if trimmed.starts_with("#[cfg(test)]") {
+                test_attr = true;
+                continue;
+            }
+            if test_attr {
+                if trimmed.starts_with("#[") {
+                    continue;
+                }
+                test_attr = false;
+                if line.contains('{') {
+                    depth = line.matches('{').count() as i32 - line.matches('}').count() as i32;
+                }
+                continue;
+            }
+            if line.contains("page's own size") {
+                continue;
+            }
+            let literal = |call: &str| line.match_indices(call).any(|(i, m)| line[i + m.len()..].starts_with(|c: char| c.is_ascii_digit()));
+            let font = ["theme::regular(", "theme::medium(", "theme::semibold(", "FontId::proportional(", "FontId::monospace(", "FontId::new("];
+            if font.iter().any(|c| literal(c)) || (line.contains("RichText") && literal(".size(")) {
+                found.push(format!("{rel}:{}: {}", n + 1, line.trim()));
+            }
+        }
+    }
+    assert!(found.is_empty(), "text sized outside theme::size:\n{}", found.join("\n"));
+}

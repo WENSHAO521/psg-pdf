@@ -358,7 +358,7 @@ fn crop_input(cx: &ImageCx<'_>, view: &mut DocView, i: usize, image: &pdfcraft_e
     }
 
     // Action pills
-    let font = egui::FontId::proportional(12.5);
+    let font = egui::FontId::proportional(crate::theme::size::BODY);
     let done_w = painter.layout_no_wrap(tl!("Done").to_string(), font.clone(), Color32::WHITE).size().x + 22.0;
     let cancel_w = painter.layout_no_wrap(tl!("Cancel").to_string(), font.clone(), Color32::WHITE).size().x + 22.0;
     let initial_keep = image.visible_rect.unwrap_or(image.rect);
@@ -867,7 +867,11 @@ pub(crate) fn image_input(cx: &ImageCx<'_>, images: &[pdfcraft_engine::PageImage
             };
             let outline = obb.corners().map(turn).to_vec();
             painter.add(egui::Shape::closed_line(outline, Stroke::new(1.5, crate::theme::PAGE_SELECTION)));
-            let galley = painter.layout_no_wrap(format!("{degrees:.0}\u{b0}"), egui::FontId::proportional(12.0), crate::theme::PAGE_SELECTION);
+            let galley = painter.layout_no_wrap(
+                format!("{degrees:.0}\u{b0}"),
+                egui::FontId::proportional(crate::theme::size::SMALL),
+                crate::theme::PAGE_SELECTION,
+            );
             let label = Rect::from_center_size(turn(rot_knob) - egui::vec2(0.0, 14.0), galley.size() + egui::vec2(8.0, 4.0));
             painter.rect(label, CornerRadius::same(3), Color32::WHITE, Stroke::new(1.0, crate::theme::PAGE_SELECTION), egui::StrokeKind::Middle);
             painter.galley(label.center() - galley.size() / 2.0, galley, crate::theme::PAGE_SELECTION);

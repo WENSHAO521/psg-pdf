@@ -476,7 +476,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
         // Printer marks have a dialog of their own (printer_marks_ui); this one is never opened for them.
         MarkKind::PrinterMarks => tl!("Add printer marks").to_string(),
     };
-    ui.label(egui::RichText::new(title).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(title).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     match kind {
         MarkKind::HeaderFooter => {
@@ -633,7 +633,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
         }
     }
     ui.add_space(8.0);
-    ui.label(egui::RichText::new(tl!("Page Range Options")).font(theme::semibold(12.5)));
+    ui.label(egui::RichText::new(tl!("Page Range Options")).font(theme::semibold(crate::theme::size::BODY)));
     d.range.ui(ui, count);
     ui.add_space(8.0);
     // The preview: the current page (or the page stepped to), or the first one the range selects
@@ -692,7 +692,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                     egui::Stroke::new(1.0, Color32::GRAY),
                     egui::StrokeKind::Inside,
                 );
-                p.text(centre, egui::Align2::CENTER_CENTER, file_name.clone().unwrap_or_default(), egui::FontId::proportional(10.0), Color32::GRAY);
+                p.text(centre, egui::Align2::CENTER_CENTER, file_name.clone().unwrap_or_default(), egui::FontId::proportional(10.0), Color32::GRAY); // page's own size: the file name on the mark's preview
             }
             MarkKind::Watermark => {
                 let text = if wm.text.trim().is_empty() { "CONFIDENTIAL" } else { wm.text.trim() };
@@ -715,7 +715,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                     r.center(),
                     egui::Align2::CENTER_CENTER,
                     file_name.clone().unwrap_or_default(),
-                    egui::FontId::proportional(10.0),
+                    egui::FontId::proportional(10.0), // page's own size
                     Color32::GRAY,
                 );
             }

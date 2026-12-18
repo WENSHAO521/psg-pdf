@@ -172,7 +172,7 @@ pub(super) fn pages(
                 Stroke::new(if selected { 2.0 } else { 1.0 }, if selected { t.accent } else { t.border }),
                 egui::StrokeKind::Outside,
             );
-            let label = ui.label(egui::RichText::new(&p.label).font(theme::medium(12.0)).color(if selected || picked {
+            let label = ui.label(egui::RichText::new(&p.label).font(theme::medium(crate::theme::size::SMALL)).color(if selected || picked {
                 t.accent_text
             } else {
                 t.text_muted
@@ -316,7 +316,7 @@ fn page_drag(ui: &mut egui::Ui, t: &Tokens, view: &mut crate::DocView, rows: &[R
     if let Some(p) = pointer {
         let n = moving.len();
         let what = if n == 1 { tl!("1 page").to_string() } else { crate::i18n::fmt(tl!("{n} pages"), &[("n", &n.to_string())]) };
-        ui.painter().text(p + vec2(14.0, 14.0), Align2::LEFT_TOP, what, theme::medium(12.0), t.accent_text);
+        ui.painter().text(p + vec2(14.0, 14.0), Align2::LEFT_TOP, what, theme::medium(crate::theme::size::SMALL), t.accent_text);
         let clip = ui.clip_rect();
         let edge = 40.0;
         if p.y < clip.top() + edge {

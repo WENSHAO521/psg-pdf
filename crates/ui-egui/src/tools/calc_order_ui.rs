@@ -420,18 +420,21 @@ fn card_title(ui: &mut egui::Ui, icon: &str, title: &str, colour: Color32) {
     ui.horizontal_top(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(16.0, 17.0), Sense::hover());
         icons::paint(ui, r, icon, 15.0, colour);
-        ui.add(egui::Label::new(egui::RichText::new(title).font(theme::semibold(13.0)).color(colour)).wrap());
+        ui.add(egui::Label::new(egui::RichText::new(title).font(theme::semibold(crate::theme::size::BODY)).color(colour)).wrap());
     });
 }
 
 fn card_text(ui: &mut egui::Ui, text: &str, colour: Color32) {
-    ui.add(egui::Label::new(egui::RichText::new(text).font(theme::regular(12.0)).color(colour)).wrap());
+    ui.add(egui::Label::new(egui::RichText::new(text).font(theme::regular(crate::theme::size::SMALL)).color(colour)).wrap());
 }
 
 /// A word that acts: "Undo", "Edit total's formula".
 fn text_button(ui: &mut egui::Ui, text: &str, t: &Tokens) -> bool {
-    let resp =
-        ui.add(egui::Label::new(egui::RichText::new(text).font(theme::semibold(12.5)).color(t.accent_text)).selectable(false).sense(Sense::click()));
+    let resp = ui.add(
+        egui::Label::new(egui::RichText::new(text).font(theme::semibold(crate::theme::size::BODY)).color(t.accent_text))
+            .selectable(false)
+            .sense(Sense::click()),
+    );
     theme::hand(resp).clicked()
 }
 
@@ -548,7 +551,12 @@ fn cards(ui: &mut egui::Ui, t: &Tokens, pal: &Palette, order: &CalculationOrder,
                 if fix.on_hover_text(tl!("Move only what must move, so every field calculates after the fields it reads.")).clicked() {
                     act = Some(Act::Order(order.fixed()));
                 }
-                ui.add(egui::Label::new(egui::RichText::new(tl!("Moves only what must move")).font(theme::regular(11.5)).color(t.text_muted)).wrap());
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(tl!("Moves only what must move")).font(theme::regular(crate::theme::size::SMALL)).color(t.text_muted),
+                    )
+                    .wrap(),
+                );
             });
         });
     } else if missing.is_empty() {
@@ -721,7 +729,7 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
                 let (fill, number) = pal.step(row.tone);
                 let step = pos2(body.left() + 19.0, body.center().y);
                 ui.painter().circle_filled(step, 11.0, fill);
-                ui.painter().text(step, Align2::CENTER_CENTER, (k + 1).to_string(), theme::semibold(11.0), number);
+                ui.painter().text(step, Align2::CENTER_CENTER, (k + 1).to_string(), theme::semibold(crate::theme::size::CAPTION), number);
                 let top = body.top() + 15.0;
                 let bottom = body.top() + 31.0;
                 let text_x = body.left() + 38.0;
@@ -734,13 +742,13 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
                     Tone::Ok if f.issues.contains(&CalculationIssue::BuiltNames) => Some((tl!("Unchecked reads"), t.text_muted)),
                     Tone::Ok => None,
                 };
-                let value_font = theme::medium(13.0);
+                let value_font = theme::medium(crate::theme::size::BODY);
                 let value = widgets::fit_line(&row.value, (value_end - text_x) * 0.4, |s| widgets::text_width(ui, s, &value_font));
                 let value_w = widgets::text_width(ui, &value, &value_font);
                 let value_colour = if row.tone == Tone::Late { pal.step_late.1 } else { t.text };
                 ui.painter().text(pos2(value_end, top), Align2::RIGHT_CENTER, value, value_font, value_colour);
                 let caption_w = caption.map_or(0.0, |(c, colour)| {
-                    let font = theme::semibold(10.5);
+                    let font = theme::semibold(crate::theme::size::CAPTION);
                     let w = widgets::text_width(ui, c, &font);
                     ui.painter().text(pos2(value_end, bottom), Align2::RIGHT_CENTER, c, font, colour);
                     w
@@ -749,17 +757,25 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
                 // caption.
                 let room = (value_end - text_x - value_w - 10.0).max(0.0);
                 let formula_room = (value_end - text_x - caption_w - 10.0).max(0.0);
-                let name_font = theme::medium(13.0);
-                let tag = row.script.then(|| (tl!("Script"), widgets::text_width(ui, tl!("Script"), &theme::semibold(9.5)) + 8.0));
+                let name_font = theme::medium(crate::theme::size::BODY);
+                let tag =
+                    row.script.then(|| (tl!("Script"), widgets::text_width(ui, tl!("Script"), &theme::semibold(crate::theme::size::BADGE)) + 8.0));
                 let name_room = (room - tag.map_or(0.0, |(_, w)| w + 6.0)).max(0.0);
                 widgets::paint_left(ui, pos2(text_x, top), &f.name, name_font.clone(), t.text, name_room);
                 if let Some((label, w)) = tag {
                     let x = text_x + widgets::text_width(ui, &f.name, &name_font).min(name_room) + 6.0;
                     let chip = Rect::from_min_size(pos2(x, top - 7.5), vec2(w, 15.0));
                     ui.painter().rect_stroke(chip, CornerRadius::same(4), Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
-                    ui.painter().text(chip.center(), Align2::CENTER_CENTER, label, theme::semibold(9.5), t.text_muted);
+                    ui.painter().text(chip.center(), Align2::CENTER_CENTER, label, theme::semibold(crate::theme::size::BADGE), t.text_muted);
                 }
-                widgets::paint_left(ui, pos2(text_x, bottom), &row.formula, egui::FontId::monospace(11.0), t.text_muted, formula_room);
+                widgets::paint_left(
+                    ui,
+                    pos2(text_x, bottom),
+                    &row.formula,
+                    egui::FontId::monospace(crate::theme::size::CAPTION),
+                    t.text_muted,
+                    formula_room,
+                );
             }
             // The selected field's arrows, or the one under the pointer.
             if editable && (is_selected || pointed) {
@@ -815,13 +831,16 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
             }
         }
         ui.add_space(8.0);
-        ui.add(widgets::checkbox(&mut links_on, egui::RichText::new(tl!("Links on page")).font(theme::regular(12.0)).color(t.text_muted)))
-            .on_hover_text(tl!("Show on the page which fields each field reads"));
+        ui.add(widgets::checkbox(
+            &mut links_on,
+            egui::RichText::new(tl!("Links on page")).font(theme::regular(crate::theme::size::SMALL)).color(t.text_muted),
+        ))
+        .on_hover_text(tl!("Show on the page which fields each field reads"));
         if editable {
             ui.add_space(4.0);
             let (up, down) = if cfg!(target_os = "macos") { ("⌥↑", "⌥↓") } else { ("Alt+↑", "Alt+↓") };
             let hint = crate::i18n::fmt(tl!("Drag a field to move it, or select it and press {up} or {down}."), &[("up", up), ("down", down)]);
-            ui.add(egui::Label::new(egui::RichText::new(hint).font(theme::regular(11.5)).color(t.text_faint)).wrap());
+            ui.add(egui::Label::new(egui::RichText::new(hint).font(theme::regular(crate::theme::size::SMALL)).color(t.text_faint)).wrap());
         }
     });
     view.calc_order.hover_row = hover_row;
@@ -1020,7 +1039,7 @@ pub(crate) fn paint_trace(ui: &egui::Ui, painter: &egui::Painter, viewport: Rect
     let (Some(listed), Some(focus)) = (view.current(generation), view.focus(selected)) else { return };
     let t = Tokens::get(ui.ctx());
     let text = trace(&listed.links, &focus, &listed.order.fields);
-    let font = theme::regular(12.0);
+    let font = theme::regular(crate::theme::size::SMALL);
     // Clear of the floating tool strip at the view's left.
     let room = (viewport.width() - 220.0).max(0.0);
     let shown = widgets::fit_line(&text, room, |s| widgets::text_width(ui, s, &font));

@@ -77,10 +77,10 @@ pub(crate) fn options_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens)
     let o = &mut app.a11y_options;
     o.to = o.to.clamp(1, pages);
     o.from = o.from.clamp(1, o.to);
-    ui.label(egui::RichText::new(tl!("Accessibility Checker Options")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Accessibility Checker Options")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     let group = |ui: &mut egui::Ui, title: &str, body: &mut dyn FnMut(&mut egui::Ui)| {
-        ui.label(egui::RichText::new(tl!(title)).font(theme::semibold(13.0)));
+        ui.label(egui::RichText::new(tl!(title)).font(theme::semibold(crate::theme::size::BODY)));
         egui::Frame::new().fill(t.hover).corner_radius(egui::CornerRadius::same(6)).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             body(ui);
@@ -248,7 +248,10 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, state: &mut A11yState, doc: D
                 )
                 .clicked();
                 let color = if issues > 0 { FAILED } else { t.text };
-                let l = ui.add(egui::Label::new(egui::RichText::new(&head).font(theme::semibold(13.0)).color(color)).sense(egui::Sense::click()));
+                let l = ui.add(
+                    egui::Label::new(egui::RichText::new(&head).font(theme::semibold(crate::theme::size::BODY)).color(color))
+                        .sense(egui::Sense::click()),
+                );
                 toggle || l.clicked()
             })
             .inner;
@@ -274,7 +277,7 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, state: &mut A11yState, doc: D
                                 tl!("{rule} - {status}"),
                                 &[("rule", tl!(r.rule.name())), ("status", tl!(r.status.label()))],
                             ))
-                            .font(theme::regular(12.5))
+                            .font(theme::regular(crate::theme::size::BODY))
                             .color(t.text),
                         )
                         .sense(egui::Sense::click()),
@@ -565,7 +568,7 @@ pub(crate) fn alt_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> 
     let ctx = ui.ctx().clone();
     let doc = app.alt_draft.doc.and_then(|id| app.session.get(id));
     let d = &mut app.alt_draft;
-    ui.label(egui::RichText::new(tl!("Set Alternate Text")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Set Alternate Text")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     let n = d.figures.len();
     if n == 0 {
@@ -599,7 +602,13 @@ pub(crate) fn alt_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> 
                 ui.painter().image(tex.id(), fit, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
             }
             None => {
-                ui.painter().text(area.center(), egui::Align2::CENTER_CENTER, tl!("No preview"), theme::regular(13.0), t.text_faint);
+                ui.painter().text(
+                    area.center(),
+                    egui::Align2::CENTER_CENTER,
+                    tl!("No preview"),
+                    theme::regular(crate::theme::size::BODY),
+                    t.text_faint,
+                );
             }
         }
     });

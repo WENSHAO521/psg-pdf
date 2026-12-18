@@ -50,19 +50,25 @@ fn tool_card(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static c
         }
     }
 
-    let mut title_job = egui::text::LayoutJob::simple_singleline(tl!(g.label).to_owned(), theme::semibold(13.5), t.text);
+    let mut title_job = egui::text::LayoutJob::simple_singleline(tl!(g.label).to_owned(), theme::semibold(crate::theme::size::BODY), t.text);
     title_job.wrap = egui::text::TextWrapping { max_width: body.width() - 58.0, max_rows: 1, break_anywhere: true, ..Default::default() };
     let title = ui.fonts_mut(|f| f.layout_job(title_job));
     let title_elided = title.elided;
     ui.painter().galley(body.min + vec2(44.0, 25.0 - title.size().y * 0.5), title, t.text);
     let blurb = g.sections.first().map(|s| s.items.iter().take(3).map(|i| tl!(i.label)).collect::<Vec<_>>().join(" · ")).unwrap_or_default();
     // Fixed-height cards must leave room for their action in every language.
-    let mut job = egui::text::LayoutJob::simple(blurb.clone(), theme::regular(11.5), t.text_muted, body.width() - 28.0);
+    let mut job = egui::text::LayoutJob::simple(blurb.clone(), theme::regular(crate::theme::size::SMALL), t.text_muted, body.width() - 28.0);
     job.wrap.max_rows = 2;
     let galley = ui.fonts_mut(|f| f.layout_job(job));
     let blurb_elided = galley.elided;
     ui.painter().galley(body.min + vec2(14.0, 46.0), galley, t.text_muted);
-    ui.painter().text(body.left_bottom() + vec2(14.0, -14.0), Align2::LEFT_CENTER, tl!("Use now"), theme::medium(12.0), t.accent_text);
+    ui.painter().text(
+        body.left_bottom() + vec2(14.0, -14.0),
+        Align2::LEFT_CENTER,
+        tl!("Use now"),
+        theme::medium(crate::theme::size::SMALL),
+        t.accent_text,
+    );
     let resp = if title_elided || blurb_elided { resp.on_hover_text(format!("{}\n{blurb}", tl!(g.label))) } else { resp };
     if unpin_clicked {
         Some(g.id)
@@ -88,11 +94,13 @@ fn hero(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
         add(&mut ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center))));
     };
     ui.vertical_centered(|ui| {
-        ui.label(egui::RichText::new(tl!("Welcome to Pagewise")).color(t.text_muted).font(theme::medium(14.0)));
+        ui.label(egui::RichText::new(tl!("Welcome to Pagewise")).color(t.text_muted).font(theme::medium(crate::theme::size::HEADING)));
         ui.add_space(4.0);
-        ui.label(egui::RichText::new(tl!("Open, organize and publish your PDFs.")).color(t.text).font(theme::semibold(30.0)));
+        ui.label(egui::RichText::new(tl!("Open, organize and publish your PDFs.")).color(t.text).font(theme::semibold(crate::theme::size::DISPLAY)));
         ui.label(
-            egui::RichText::new(tl!("An open-source PDF workbench — local, private, and scriptable.")).color(t.text_muted).font(theme::regular(13.0)),
+            egui::RichText::new(tl!("An open-source PDF workbench — local, private, and scriptable."))
+                .color(t.text_muted)
+                .font(theme::regular(crate::theme::size::BODY)),
         );
     });
     ui.add_space(18.0);
@@ -102,10 +110,10 @@ fn hero(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     let (row, _) = ui.allocate_exact_size(vec2(full, 112.0), Sense::hover());
     let zone = Rect::from_center_size(row.center(), vec2(zone_w, 112.0));
     ui.painter().rect_filled(zone, CornerRadius::same(psg_brand::radius::SHEET), t.card);
-    let font = theme::regular(14.0);
+    let font = theme::regular(crate::theme::size::HEADING);
     let prompt = tl!("Drop a PDF here, or");
     let prompt_w = widgets::text_width(ui, prompt, &font);
-    let button_w = widgets::text_width(ui, tl!("Open file"), &theme::medium(14.0)) + 40.0;
+    let button_w = widgets::text_width(ui, tl!("Open file"), &theme::medium(crate::theme::size::HEADING)) + 40.0;
     let content_w = 22.0 + 10.0 + prompt_w + 12.0 + button_w;
     let content = Rect::from_center_size(zone.center(), vec2(content_w.min(zone_w - 24.0), 44.0));
     {
@@ -123,7 +131,7 @@ fn hero(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     ui.add_space(14.0);
     // Quick actions: each a pill that opens its tool's panel.
     let groups: Vec<&'static catalog::ToolGroup> = QUICK.iter().filter_map(|id| catalog::group(id)).collect();
-    let chip_font = theme::medium(13.0);
+    let chip_font = theme::medium(crate::theme::size::BODY);
     let widths: Vec<f32> = groups.iter().map(|g| 14.0 + 16.0 + 8.0 + widgets::text_width(ui, tl!(g.label), &chip_font) + 16.0).collect();
     let total = widths.iter().sum::<f32>() + 10.0 * (widths.len().saturating_sub(1)) as f32;
     centred(ui, total, 40.0, &mut |ui| {
@@ -155,7 +163,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             // Preferences can turn the list off (#5572).
             if app.recent_limit > 0 {
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new(tl!("Recent")).font(theme::semibold(17.0)));
+                    ui.label(egui::RichText::new(tl!("Recent")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
                     if !app.recent.is_empty() {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let resp = widgets::ghost_button(ui, "trash-2", tl!("Clear"));
@@ -210,13 +218,13 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     body.right_center() - vec2(48.0, 0.0),
                     Align2::RIGHT_CENTER,
                     format!("{}  ·  {}", crate::i18n::trn(crate::i18n::current(), r.pages as u64, "{n} page", "{n} pages"), human_size(r.size)),
-                    theme::regular(12.0),
+                    theme::regular(crate::theme::size::SMALL),
                     t.text_muted,
                 );
                 // The name and path stop short of the page count; hovering shows the whole path.
                 let width = detail.left() - 16.0 - (body.left() + 46.0);
-                widgets::row_text(ui, body.min + vec2(46.0, 15.0), r.name.as_str(), theme::medium(13.5), t.text, width);
-                widgets::row_text(ui, body.min + vec2(46.0, 32.0), r.path.as_str(), theme::regular(11.0), t.text_faint, width);
+                widgets::row_text(ui, body.min + vec2(46.0, 15.0), r.name.as_str(), theme::medium(crate::theme::size::BODY), t.text, width);
+                widgets::row_text(ui, body.min + vec2(46.0, 32.0), r.path.as_str(), theme::regular(crate::theme::size::CAPTION), t.text_faint, width);
                 if theme::hand(resp).on_hover_text(&r.path).clicked() {
                     open = Some(r.path.clone());
                 }
@@ -236,7 +244,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 ui,
                 |ui| {
                     ui.set_width(ui.available_width());
-                    ui.label(egui::RichText::new(tl!("Recommended tools")).font(theme::semibold(15.0)));
+                    ui.label(egui::RichText::new(tl!("Recommended tools")).font(theme::semibold(crate::theme::size::HEADING)));
                     ui.add_space(10.0);
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing = vec2(14.0, 14.0);
@@ -254,7 +262,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             ui.add_space(26.0);
             let mut unpin_tool = None;
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(tl!("Pinned Tools")).font(theme::semibold(17.0)));
+                ui.label(egui::RichText::new(tl!("Pinned Tools")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if widgets::ghost_button(ui, "pin", tl!("Pin a tool…")).clicked() {
                         app.dialog = Some(crate::Dialog::PinTool);
@@ -297,7 +305,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             widgets::psg_mark(ui, 28.0);
                             ui.vertical(|ui| {
                                 ui.horizontal(|ui| {
-                                    ui.label(egui::RichText::new(crate::brand::lockup()).font(theme::semibold(15.0)));
+                                    ui.label(egui::RichText::new(crate::brand::lockup()).font(theme::semibold(crate::theme::size::HEADING)));
                                     crate::brand::badge(ui);
                                 });
                                 ui.label(egui::RichText::new(crate::brand::byline()).color(t.text_muted));

@@ -370,7 +370,7 @@ pub(crate) fn quick_bar_controls(ui: &mut egui::Ui, tool: CommentTool, prefs: &m
     if tool.has_fill() {
         let resp = fill_button(ui, style.fill);
         egui::Popup::menu(&resp).align(egui::RectAlign::RIGHT_START).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
-            ui.label(egui::RichText::new(tl!("Fill colour")).font(theme::semibold(12.0)));
+            ui.label(egui::RichText::new(tl!("Fill colour")).font(theme::semibold(crate::theme::size::SMALL)));
             if let Some(f) = fill_picker(ui, style.fill) {
                 prefs.set_fill(tool, f);
                 ui.close();
@@ -381,7 +381,7 @@ pub(crate) fn quick_bar_controls(ui: &mut egui::Ui, tool: CommentTool, prefs: &m
     egui::Popup::menu(&resp).align(egui::RectAlign::RIGHT_START).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         ui.set_min_width(180.0);
         let mut percent = (style.opacity * 100.0).round();
-        ui.label(egui::RichText::new(tl!("Opacity")).font(theme::semibold(12.0)));
+        ui.label(egui::RichText::new(tl!("Opacity")).font(theme::semibold(crate::theme::size::SMALL)));
         // The whole comment's: its fill and text take it too.
         if ui.add(egui::Slider::new(&mut percent, 10.0..=100.0).step_by(5.0).suffix(" %")).changed() {
             prefs.set_opacity(tool, percent / 100.0);
@@ -393,7 +393,7 @@ pub(crate) fn quick_bar_controls(ui: &mut egui::Ui, tool: CommentTool, prefs: &m
         egui::Popup::menu(&resp).align(egui::RectAlign::RIGHT_START).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
             ui.set_min_width(180.0);
             let mut w = style.width;
-            ui.label(egui::RichText::new(tl!("Line thickness")).font(theme::semibold(12.0)));
+            ui.label(egui::RichText::new(tl!("Line thickness")).font(theme::semibold(crate::theme::size::SMALL)));
             if ui.add(egui::Slider::new(&mut w, tool.min_width()..=super::MAX_LINE_WIDTH).step_by(0.5).suffix(" pt")).changed() {
                 prefs.set_width(tool, w);
             }
@@ -416,7 +416,7 @@ pub(crate) fn border_colour_button(ui: &mut egui::Ui, current: Option<Rgb>, text
     let resp = resp.on_hover_text(tl!("Border colour"));
     let mut picked = None;
     egui::Popup::menu(&resp).align(egui::RectAlign::RIGHT_START).show(|ui| {
-        ui.label(egui::RichText::new(tl!("Border colour")).font(theme::semibold(12.0)));
+        ui.label(egui::RichText::new(tl!("Border colour")).font(theme::semibold(crate::theme::size::SMALL)));
         if ui.add(egui::Button::new(tl!("Same as text")).selected(current.is_none())).clicked() {
             picked = Some(None);
             ui.close();

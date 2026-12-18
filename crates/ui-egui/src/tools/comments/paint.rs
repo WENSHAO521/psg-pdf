@@ -232,7 +232,13 @@ fn paint_gesture(painter: &egui::Painter, cx: &PageCx<'_>, view: &DocView) {
             paint_outline(painter, outline, &at);
         }
         let label = crate::i18n::fmt(tl!("Comments: {n}"), &[("n", &count.to_string())]);
-        painter.text(r.left_top() + vec2(0.0, -4.0), egui::Align2::LEFT_BOTTOM, label, crate::theme::regular(11.0), crate::theme::PAGE_SELECTION);
+        painter.text(
+            r.left_top() + vec2(0.0, -4.0),
+            egui::Align2::LEFT_BOTTOM,
+            label,
+            crate::theme::regular(crate::theme::size::CAPTION),
+            crate::theme::PAGE_SELECTION,
+        );
     }
 }
 

@@ -122,9 +122,9 @@ fn rename_field(ui: &mut egui::Ui, text: &mut String, id: egui::Id) -> egui::Res
 /// Top-level bookmarks without a style keep the medium face.
 fn title_format(item: &OutlineItem, depth: usize, t: &Tokens) -> egui::TextFormat {
     let font_id = match (item.bold, depth) {
-        (true, _) => theme::semibold(13.0),
-        (false, 0) => theme::medium(13.0),
-        (false, _) => theme::regular(13.0),
+        (true, _) => theme::semibold(crate::theme::size::BODY),
+        (false, 0) => theme::medium(crate::theme::size::BODY),
+        (false, _) => theme::regular(crate::theme::size::BODY),
     };
     let color = item.color.map_or(t.text, |rgb| {
         // Each component is within 0–1, so the rounded value fits a byte.
@@ -186,7 +186,7 @@ pub(super) fn outline_item(
         // The page label sits right-aligned in its own bounded column, and the title wraps to
         // what is really left of it — a long label painted over a long title was the overlap
         // of #124.
-        let label_font = theme::regular(11.0);
+        let label_font = theme::regular(crate::theme::size::CAPTION);
         let label_galley = item.page.and_then(|p| info.pages.get(p)).map(|page| {
             ui.fonts_mut(|f| {
                 let text =

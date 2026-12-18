@@ -63,8 +63,8 @@ pub(crate) fn composer(ctx: &egui::Context, keys: PageKeys, view: &mut DocView, 
         egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(12)).corner_radius(CornerRadius::same(8)).show(ui, |ui| {
             ui.set_width(260.0);
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(prefs.author.clone()).font(theme::semibold(13.0)));
-                ui.label(egui::RichText::new(tl!(title)).font(theme::regular(11.5)).color(t.text_faint));
+                ui.label(egui::RichText::new(prefs.author.clone()).font(theme::semibold(crate::theme::size::BODY)));
+                ui.label(egui::RichText::new(tl!(title)).font(theme::regular(crate::theme::size::SMALL)).color(t.text_faint));
             });
             ui.add_space(6.0);
             let hint = match c.kind {

@@ -254,7 +254,12 @@ pub fn section_title(ui: &mut egui::Ui, text: &str) {
     // Section titles across every panel go through here, so one translation point covers them.
     // The paragraph direction is explicit: an Arabic title beginning with Latin or a placeholder
     // must not inherit a left-to-right base from its first strong character.
-    let mut job = egui::text::LayoutJob::simple(crate::i18n::upper_label(text), theme::semibold(10.5), t.text_faint, ui.available_width().max(0.0));
+    let mut job = egui::text::LayoutJob::simple(
+        crate::i18n::upper_label(text),
+        theme::semibold(crate::theme::size::CAPTION),
+        t.text_faint,
+        ui.available_width().max(0.0),
+    );
     job.direction = crate::bidi::ui_direction();
     if let Some(section) = job.sections.first_mut() {
         section.format.extra_letter_spacing = 0.6;
@@ -519,7 +524,11 @@ pub fn progress_notice(app: &PdfCraftApp, ctx: &egui::Context) -> bool {
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new(&p.label).color(text));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(egui::RichText::new(format!("{:.0}%", shown * 100.0)).font(theme::medium(12.0)).color(text.gamma_multiply(0.7)));
+                        ui.label(
+                            egui::RichText::new(format!("{:.0}%", shown * 100.0))
+                                .font(theme::medium(crate::theme::size::SMALL))
+                                .color(text.gamma_multiply(0.7)),
+                        );
                     });
                 });
                 ui.add_space(6.0);
@@ -550,7 +559,8 @@ pub fn progress_notice(app: &PdfCraftApp, ctx: &egui::Context) -> bool {
                 if p.cancellable {
                     ui.add_space(4.0);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let b = egui::Button::new(egui::RichText::new(tl!("Cancel")).font(theme::medium(12.5)).color(text)).frame(false);
+                        let b = egui::Button::new(egui::RichText::new(tl!("Cancel")).font(theme::medium(crate::theme::size::BODY)).color(text))
+                            .frame(false);
                         cancel = ui.add(b).clicked();
                     });
                 }
@@ -590,7 +600,7 @@ pub fn community_links(ui: &mut egui::Ui) -> Option<&'static str> {
 /// main button's response and the ▾'s (give it to `egui::Popup::menu`).
 pub fn split_pill(ui: &mut egui::Ui, icon: &str, label: &str, more: &str) -> (Response, Response) {
     let t = Tokens::get(ui.ctx());
-    let font = theme::medium(12.5);
+    let font = theme::medium(crate::theme::size::BODY);
     let w = ui.fonts_mut(|f| f.layout_no_wrap(label.to_owned(), font.clone(), t.text).size().x);
     let (rect, _) = ui.allocate_exact_size(vec2(w + 46.0 + 28.0, 30.0), Sense::hover());
     let (main_rect, more_rect) = rect.split_left_right_at_x(rect.right() - 28.0);

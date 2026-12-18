@@ -53,7 +53,7 @@ pub fn segmented_pill_choice_a11y_query<T: PartialEq + Copy>(
             ui.horizontal(|ui| {
                 for &(value, label, a11y_label) in options {
                     let is_active = *current == value;
-                    let font = theme::medium(12.0);
+                    let font = theme::medium(crate::theme::size::SMALL);
                     // The chosen segment wears the mode pills' well (`theme::active_colors`).
                     let (well, _, on_well) = theme::active_colors(t);
                     let text_color = if is_active { on_well } else { t.text };
@@ -101,7 +101,7 @@ pub fn segmented_pill_choice_a11y_query<T: PartialEq + Copy>(
 pub fn toggle_pill_query(ui: &mut egui::Ui, t: &Tokens, active: &mut bool, label: &str, query: &str) -> (bool, egui::Response) {
     let mut changed = false;
     let is_active = *active;
-    let font = theme::medium(12.0);
+    let font = theme::medium(crate::theme::size::SMALL);
     let text_color = if is_active { Color32::WHITE } else { t.text };
     let label_galley = layout_pill_label(ui, label, query, font, text_color);
     let w = label_galley.size().x;
@@ -204,7 +204,7 @@ pub(crate) fn preferences_nav(ui: &mut egui::Ui, t: &Tokens) {
     ui.spacing_mut().item_spacing.y = 2.0;
     for (i, (icon, title)) in sections().into_iter().enumerate() {
         let active = i == current;
-        let font = if active { theme::semibold(13.5) } else { theme::regular(13.5) };
+        let font = if active { theme::semibold(crate::theme::size::BODY) } else { theme::regular(crate::theme::size::BODY) };
         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, title));
         let rgb = |[r, g, b]: psg_brand::Rgb| Color32::from_rgb(r, g, b);
@@ -426,7 +426,7 @@ impl<'a> PrefSearchContext<'a> {
     }
 
     pub fn checkbox(&mut self, ui: &mut egui::Ui, checked: &mut bool, label: &str, t: &Tokens) -> egui::Response {
-        let (widget_text, count) = highlight_widget_text(label, self.query, theme::regular(13.0), t.text);
+        let (widget_text, count) = highlight_widget_text(label, self.query, theme::regular(crate::theme::size::BODY), t.text);
         self.total_matches += count;
         let resp = ui.add(widgets::checkbox(checked, widget_text));
         self.scroll_if_first_match(&resp, count);
@@ -442,15 +442,15 @@ impl<'a> PrefSearchContext<'a> {
     }
 
     pub fn label_primary(&mut self, ui: &mut egui::Ui, text: &str, t: &Tokens) -> egui::Response {
-        self.label(ui, text, theme::regular(13.0), t.text)
+        self.label(ui, text, theme::regular(crate::theme::size::BODY), t.text)
     }
 
     pub fn label_secondary(&mut self, ui: &mut egui::Ui, text: &str, t: &Tokens) -> egui::Response {
-        self.label(ui, text, theme::regular(11.5), t.text_muted)
+        self.label(ui, text, theme::regular(crate::theme::size::SMALL), t.text_muted)
     }
 
     pub fn card_title(&mut self, ui: &mut egui::Ui, title: &str, t: &Tokens) -> egui::Response {
-        self.label(ui, title, theme::semibold(13.5), t.text)
+        self.label(ui, title, theme::semibold(crate::theme::size::BODY), t.text)
     }
 
     pub fn pill_choice<T: PartialEq + Copy>(&mut self, ui: &mut egui::Ui, t: &Tokens, current: &mut T, options: &[(T, &str)]) -> bool {
@@ -498,7 +498,7 @@ fn picker_text_is_drawable(ui: &egui::Ui, text: &str) -> bool {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        ui.fonts_mut(|fonts| fonts.has_glyphs(&egui::FontId::proportional(13.0), text))
+        ui.fonts_mut(|fonts| fonts.has_glyphs(&egui::FontId::proportional(crate::theme::size::BODY), text))
     }
 }
 
@@ -543,7 +543,7 @@ fn preference_search_box_at(ui: &mut egui::Ui, t: &Tokens, query: &mut String, m
     }
 
     if let Some(ref text) = badge_text {
-        let font = theme::medium(11.0);
+        let font = theme::medium(crate::theme::size::CAPTION);
         let count = matches_count.unwrap_or(0);
         let badge_color = if count > 0 { t.accent_text } else { t.text_muted };
         let galley = crate::bidi::layout_ui(ui, text.clone(), font, badge_color);
@@ -591,7 +591,7 @@ pub(crate) fn preferences_header(ui: &mut egui::Ui, t: &Tokens) {
     // Title on the left, vertically centered in the header row:
     let title_rect = Rect::from_min_max(header_rect.min, pos2(header_rect.min.x + 240.0, header_rect.max.y));
     let mut title_ui = ui.new_child(egui::UiBuilder::new().max_rect(title_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    title_ui.label(RichText::new(tl!("Preferences")).font(theme::semibold(18.0)).color(t.text));
+    title_ui.label(RichText::new(tl!("Preferences")).font(theme::semibold(crate::theme::size::LARGE_HEADING)).color(t.text));
 
     // Search bar on the right, right edge flush with the card box boundary:
     let search_w = 230.0;
@@ -1108,7 +1108,7 @@ pub(crate) fn preferences_buttons(ui: &mut egui::Ui) -> bool {
 /// Fill & Sign date pattern and date language picker.
 fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
     use pdfcraft_engine::dates::{DATE_FORMATS, DATE_LANGUAGES, MAX_DATE_FORMAT_CHARS};
-    ctx.label(ui, tl!("Date format"), theme::semibold(12.5), t.text);
+    ctx.label(ui, tl!("Date format"), theme::semibold(crate::theme::size::BODY), t.text);
     let sample = |app: &PdfCraftApp, f: &str| format!("{}   {f}", app.date_text(Some(f)).unwrap_or_default());
     ui.horizontal(|ui| {
         let label = ctx.label_primary(ui, tl!("Fill & Sign dates"), t);
@@ -1145,7 +1145,7 @@ fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut P
                 ctx.label_secondary(ui, &today_str, t);
             }
             Err(e) => {
-                ctx.label(ui, &e, theme::regular(13.0), Color32::from_rgb(0xD1, 0x3B, 0x3B));
+                ctx.label(ui, &e, theme::regular(crate::theme::size::BODY), Color32::from_rgb(0xD1, 0x3B, 0x3B));
             }
         };
     });
@@ -1155,7 +1155,7 @@ fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut P
             tl!("{chars} can't be written into the PDF yet: Fill & Sign text is Western European only. Pick a numeric format such as dd.mm.yyyy."),
             &[("chars", &bad)],
         );
-        ctx.label(ui, &bad_msg, theme::regular(13.0), Color32::from_rgb(0xD1, 0x3B, 0x3B));
+        ctx.label(ui, &bad_msg, theme::regular(crate::theme::size::BODY), Color32::from_rgb(0xD1, 0x3B, 0x3B));
     }
     ui.horizontal(|ui| {
         let label = ctx.label_primary(ui, tl!("Language"), t);
@@ -1199,7 +1199,7 @@ fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut P
 
 /// Reading colours settings: presets, preview and custom replacement options.
 fn reading_colours_section(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
-    ctx.label(ui, tl!("Reading colours"), theme::semibold(13.0), t.text);
+    ctx.label(ui, tl!("Reading colours"), theme::semibold(crate::theme::size::BODY), t.text);
     let mode = app.reading_colors.mode_name();
     ui.horizontal_wrapped(|ui| {
         for (name, label, colors) in [
@@ -1217,7 +1217,7 @@ fn reading_colours_section(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens,
             });
             ui.vertical(|ui| {
                 ui.set_width(100.0);
-                let sample = RichText::new("Aa").size(20.0).color(Color32::from_rgb(params.text[0], params.text[1], params.text[2]));
+                let sample = RichText::new("Aa").size(20.0).color(Color32::from_rgb(params.text[0], params.text[1], params.text[2])); // page's own size: a sample of the page's text
                 let button = egui::Button::new(sample)
                     .fill(Color32::from_rgb(params.background[0], params.background[1], params.background[2]))
                     .min_size(vec2(90.0, 40.0))
@@ -1227,7 +1227,7 @@ fn reading_colours_section(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens,
                 if response.clicked() {
                     app.set_reading_colors(colors);
                 }
-                ctx.label(ui, tl!(label), theme::regular(12.0), t.text);
+                ctx.label(ui, tl!(label), theme::regular(crate::theme::size::SMALL), t.text);
             });
         }
     });
@@ -1237,8 +1237,13 @@ fn reading_colours_section(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens,
         let background = Color32::from_rgb(params.background[0], params.background[1], params.background[2]);
         egui::Frame::new().fill(background).inner_margin(12.0).corner_radius(CornerRadius::same(6)).show(ui, |ui| {
             ui.set_min_width((ui.available_width() - 24.0).max(0.0));
-            ctx.label(ui, tl!("Reading colours"), theme::semibold(16.0), text);
-            ctx.label(ui, tl!("Colours are remapped while rendering; the document itself never changes."), theme::regular(13.0), text);
+            ctx.label(ui, tl!("Reading colours"), theme::semibold(crate::theme::size::HEADING), text);
+            ctx.label(
+                ui,
+                tl!("Colours are remapped while rendering; the document itself never changes."),
+                theme::regular(crate::theme::size::BODY),
+                text,
+            );
         });
     } else {
         ctx.label_primary(ui, tl!("Original"), t);

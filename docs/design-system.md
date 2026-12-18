@@ -61,6 +61,14 @@ Medium, SemiBold) and the craft-fonts CJK, Hangul and Arabic faces follow as fal
 is the interface face of a build without that input (tests, the web build). Sizes: 12 small, 13 body, 15 heading, 20 title, 28 display. Each font file is
 embedded once (`psg_desktop_ui::fonts`).
 
+Interface text takes its size by role from `theme::size` in ui-egui: `BADGE` 10 (the text in a
+small tag chip), `CAPTION` 11 (hints, notes and upper-case section labels; egui's `Small`),
+`SMALL` 12, `BODY` 13, `HEADING` 15 (panel and section titles), `LARGE_HEADING` 17 (dialog titles
+and the home page's section headings; egui's `Heading`), `TITLE` 20 (a page's own title) and
+`DISPLAY` 28 (the home page's greeting). A test in `crates/ui-egui/src/theme/tests.rs` fails on a
+font built with a number of its own; text drawn as a picture of the page (a stamp's face, a mark's
+preview, a signature, a sample of reading colours) keeps the page's size and says so on the line.
+
 ## Components (`psg_desktop_ui::widgets`, `layout`, `notice`)
 
 | Component | Use |
@@ -175,8 +183,9 @@ button fits `size::CONTROL`; dialogs are rounder and float higher than menus), n
 | Button padding, down | 5 pt | `space::XS` 4 | Centres a 13 pt label in the 28 pt control. |
 | Menu margin | 6 pt | between `XS` 4 and `S` 8 | The menus were laid out to it. |
 | Floating scroll bar | 3 pt | none | A slim rule over the content. |
-| egui `Small` text | 11 pt | `text::SMALL` 12 | Captions under controls. |
-| egui `Heading` text | 17 pt semibold | between `HEADING` 15 and `TITLE` 20 | Dialog titles. |
+| egui `Small` text, `theme::size::CAPTION` | 11 pt | `text::SMALL` 12 | Captions under controls, upper-case section labels. |
+| egui `Heading` text, `theme::size::LARGE_HEADING` | 17 pt semibold | between `HEADING` 15 and `TITLE` 20 | Dialog titles, the home page's section headings. |
+| Badge text (`theme::size::BADGE`) | 10 pt | below `text::SMALL` 12 | Keeps a tag chip the height of the row it sits in. |
 | Window shadow | 0, 8 down, 28 blur; black 38 light / 110 dark | `Palette::shadow` (34 / 120) | Dialogs float higher over the paper. |
 | Popup shadow | 0, 4 down, 16 blur; black 30 light / 90 dark | `Palette::shadow` | Menus and popups, a step below dialogs. |
 | Resting and hovered control outline | none | `border` | The paper frame has no hairlines. |

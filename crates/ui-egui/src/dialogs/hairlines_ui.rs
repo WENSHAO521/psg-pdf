@@ -54,7 +54,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
     let current = app.views[i].current;
     let unit = app.units;
     let d = &mut app.hairlines_draft;
-    ui.label(egui::RichText::new(tl!("Fix hairlines")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Fix hairlines")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     egui::Grid::new("hairlines").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
         let label = ui.label(tl!("Narrower than")).id;
