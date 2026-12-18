@@ -6573,6 +6573,44 @@ fn a_submitted_print_job_is_read_back_from_the_system_queue() {
 }
 
 #[test]
+fn a_waiting_print_job_says_when_its_printer_is_stopped() {
+    use pdfcraft_engine::print::spool::{PrinterState, PrinterStatus, QueueState, QueuedJob};
+    let dir = workdir("print-job-printer");
+    let (spooler, go, _sent) = gated_spooler(0);
+    let queue: pdfcraft_automation::PrintQueue =
+        std::sync::Arc::new(|id: &str| Ok(QueuedJob { id: id.into(), state: QueueState::Waiting, message: String::new(), reasons: Vec::new() }));
+    let reads = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let count = std::sync::Arc::clone(&reads);
+    let states: pdfcraft_automation::PrinterStates = std::sync::Arc::new(move || match count.fetch_add(1, std::sync::atomic::Ordering::SeqCst) {
+        0 => Ok(vec![
+            PrinterStatus { name: "Lab".into(), state: PrinterState::Idle, message: String::new(), reasons: Vec::new() },
+            PrinterStatus {
+                name: "Office".into(),
+                state: PrinterState::Stopped,
+                message: "Paper jam in tray 2".into(),
+                reasons: vec!["paused".into()],
+            },
+        ]),
+        _ => Err("the printers' states could not be read: lpstat reported an error".into()),
+    });
+    let mut a = auto(&dir).with_print_spooler(spooler).with_print_queue(queue).with_printer_states(states);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let job = ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office", "background": true }))["print_job"]["id"].as_u64().unwrap();
+    go.send(()).unwrap();
+    let done = finished_job(&mut a, job);
+    let printer = &done["queue"]["printer"];
+    assert_eq!(
+        (done["queue"]["state"].as_str(), printer["state"].as_str(), printer["message"].as_str(), printer["reasons"][0].as_str()),
+        (Some("waiting"), Some("stopped"), Some("Paper jam in tray 2"), Some("paused")),
+        "{done}"
+    );
+    assert!(printer["note"].as_str().is_some_and(|n| n.contains("until someone resumes")), "{done}");
+    let unread = ok(&mut a, "print_job_status", json!({ "job": job }));
+    assert_eq!(unread["queue"]["state"].as_str(), Some("waiting"), "the job's own state still stands: {unread}");
+    assert!(unread["queue"]["printer"]["error"].as_str().is_some_and(|e| e.contains("could not be read")), "{unread}");
+}
+
+#[test]
 fn printing_through_tools() {
     let dir = workdir("print");
     let mut a = auto(&dir);

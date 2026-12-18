@@ -122,7 +122,15 @@ pub struct Automation {
     /// host or test stands in.
     #[cfg(not(target_arch = "wasm32"))]
     print_queue: Option<PrintQueue>,
+    /// Where `printers` and `print_job_status` read the printers' states from: the system's print
+    /// queue unless a host or test stands in.
+    #[cfg(not(target_arch = "wasm32"))]
+    printer_states: Option<PrinterStates>,
 }
+
+/// Stands in for the system's print queue's view of its printers (`with_printer_states`).
+#[cfg(not(target_arch = "wasm32"))]
+pub type PrinterStates = Arc<dyn Fn() -> std::result::Result<Vec<pdfcraft_engine::print::spool::PrinterStatus>, String> + Send + Sync>;
 
 /// Stands in for the system's print queue (`with_print_queue`): given the queue's name for a job,
 /// says where it stands there.
@@ -170,6 +178,8 @@ impl Automation {
             print_spooler: None,
             #[cfg(not(target_arch = "wasm32"))]
             print_queue: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            printer_states: None,
         }
     }
 
@@ -184,6 +194,13 @@ impl Automation {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn with_print_queue(mut self, queue: PrintQueue) -> Self {
         self.print_queue = Some(queue);
+        self
+    }
+
+    /// Read the printers' states from `states` instead of the system's print queue.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn with_printer_states(mut self, states: PrinterStates) -> Self {
+        self.printer_states = Some(states);
         self
     }
 

@@ -29,6 +29,11 @@ opens Windows printer preferences and submits jobs with copies, collation, duple
   answer (in any wording), and `queued_job` reads that job back from CUPS with `lpstat`: waiting,
   held, printing, finished there (with CUPS's reasons) or no longer listed, each look limited to
   15 seconds. None of these says that paper came out. Windows can't be read back yet.
+- **Printer states (PSG patch):** `printer_statuses` reads every CUPS printer's state from
+  `lpstat -l -p` within 15 seconds: idle, printing or stopped in the queue, with the queue's
+  message (`Paused`, the reason given for stopping it) and reasons (`offline-report`,
+  `media-empty-error`, when the printer reports them). This is the queue's view: an idle queue
+  can lead to a printer that is off. Windows' printer states can't be read yet.
 - **macOS paper tray:** a job whose options name no `InputSlot` also sends `AP_D_InputSlot=`,
   the system Print dialog's Paper Feed: Auto Select. Without it CUPS uses the PPD's default
   tray, and a printer whose default tray is empty holds the job while CUPS reports it completed

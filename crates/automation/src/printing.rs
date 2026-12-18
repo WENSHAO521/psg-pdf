@@ -205,20 +205,19 @@ impl Automation {
         }))
     }
 
-    /// `printers`: the system's printers, the default marked, and each one's two-sided support
-    /// where the spooler reports it.
+    /// `printers`: the system's printers, the default marked, each one's two-sided support where
+    /// the spooler reports it, and its state in the print queue where the queue reports one.
     pub(crate) fn printers(&self) -> Result<Value> {
-        let list: Vec<Value> = spool::printers()
-            .into_iter()
-            .map(|p| {
-                let mut v = json!({ "name": p.name, "default": p.default });
-                if let Some(two_sided) = p.two_sided {
-                    v["two_sided"] = json!(two_sided);
-                }
-                v
-            })
-            .collect();
-        Ok(json!({ "count": list.len(), "printers": list }))
+        Ok(printers_json(spool::printers(), self.printer_states()))
+    }
+
+    /// The printers' states as the system's print queue tells them, or a stand-in's.
+    fn printer_states(&self) -> std::result::Result<Vec<spool::PrinterStatus>, String> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(states) = &self.printer_states {
+            return states();
+        }
+        spool::printer_statuses().map_err(|e| e.to_string())
     }
 
     pub(crate) fn printer_options(&self, a: &Args) -> Result<Value> {
@@ -609,11 +608,56 @@ impl Automation {
                     }
                     spool::QueueState::NotListed => "the print queue no longer lists the job (its history may have been cleared)",
                 };
-                json!({ "id": job.id, "state": job.state.name(), "message": job.message, "reasons": job.reasons, "note": note })
+                let mut out = json!({ "id": job.id, "state": job.state.name(), "message": job.message, "reasons": job.reasons, "note": note });
+                // A job still waiting may be waiting on its printer: the queue says whether it is stopped.
+                if matches!(job.state, spool::QueueState::Waiting | spool::QueueState::Held) {
+                    let queue = job.id.rsplit_once('-').map_or(job.id.as_str(), |(queue, _)| queue);
+                    let printer = match self.printer_states() {
+                        Ok(states) => states.iter().find(|s| s.name == queue).map(printer_status_json),
+                        Err(error) => Some(json!({ "error": error })),
+                    };
+                    if let Some(printer) = printer {
+                        out["printer"] = printer;
+                    }
+                }
+                out
             }
             Err(error) => json!({ "id": id, "error": error }),
         })
     }
+}
+
+/// The `printers` answer: each printer with its state in the print queue where the queue named
+/// it, and why the states couldn't be read when they couldn't.
+fn printers_json(printers: Vec<spool::Printer>, states: std::result::Result<Vec<spool::PrinterStatus>, String>) -> Value {
+    let found = states.as_ref().map(Vec::as_slice).unwrap_or_default();
+    let list: Vec<Value> = printers
+        .into_iter()
+        .map(|p| {
+            let mut v = json!({ "name": p.name, "default": p.default });
+            if let Some(two_sided) = p.two_sided {
+                v["two_sided"] = json!(two_sided);
+            }
+            if let Some(status) = found.iter().find(|s| s.name == p.name) {
+                v["status"] = printer_status_json(status);
+            }
+            v
+        })
+        .collect();
+    let mut out = json!({ "count": list.len(), "printers": list });
+    if let Err(error) = states {
+        out["status_error"] = json!(error);
+    }
+    out
+}
+
+/// A printer's state as the tools report it: the print queue's view, never the printer's own.
+fn printer_status_json(status: &spool::PrinterStatus) -> Value {
+    let mut v = json!({ "state": status.state.name(), "message": status.message, "reasons": status.reasons });
+    if status.state == spool::PrinterState::Stopped {
+        v["note"] = json!("stopped in the print queue: jobs wait there until someone resumes the printer");
+    }
+    v
 }
 
 /// A print job as the tools report it. `submitted` is the print queue's acceptance, never a
@@ -727,6 +771,38 @@ mod tests {
         assert_eq!(job(json!({}), &sheets(&[(792.0, 612.0), (612.0, 792.0)])), vec![media.clone()], "a job that mixes them");
         let chosen = ("orientation-requested".to_string(), "5".to_string());
         assert_eq!(job(json!({ "options": { "orientation-requested": "5" } }), &landscape), [chosen, media], "the caller's own choice, once");
+    }
+
+    #[test]
+    fn printers_carry_their_state_in_the_print_queue() {
+        use spool::{Printer, PrinterState, PrinterStatus};
+        let printer = |name: &str, default| Printer { name: name.into(), description: String::new(), default, two_sided: None };
+        let status = |name: &str, state, message: &str, reasons: &[&str]| PrinterStatus {
+            name: name.into(),
+            state,
+            message: message.into(),
+            reasons: reasons.iter().map(|r| r.to_string()).collect(),
+        };
+        let listed = || vec![printer("Office", true), printer("Lab", false), printer("New", false)];
+        let out = printers_json(
+            listed(),
+            Ok(vec![
+                status("Lab", PrinterState::Stopped, "Paper jam in tray 2", &["paused"]),
+                status("Office", PrinterState::Idle, "", &["media-empty-warning"]),
+            ]),
+        );
+        let p = &out["printers"];
+        assert_eq!((p[0]["status"]["state"].as_str(), p[0]["status"]["reasons"][0].as_str()), (Some("idle"), Some("media-empty-warning")), "{out}");
+        assert!(p[0]["status"].get("note").is_none(), "{out}");
+        assert_eq!((p[1]["status"]["state"].as_str(), p[1]["status"]["message"].as_str()), (Some("stopped"), Some("Paper jam in tray 2")));
+        assert!(p[1]["status"]["note"].as_str().is_some_and(|n| n.contains("wait")), "{out}");
+        assert!(p[2].get("status").is_none(), "a printer the queue didn't describe has no state: {out}");
+        assert!(out.get("status_error").is_none());
+        // States that can't be read leave the list as it was and say why.
+        let out = printers_json(listed(), Err("the printers' states could not be read: lpstat reported an error".into()));
+        assert_eq!(out["count"].as_u64(), Some(3));
+        assert!(out["printers"].as_array().unwrap().iter().all(|p| p.get("status").is_none()));
+        assert!(out["status_error"].as_str().is_some_and(|e| e.contains("could not be read")), "{out}");
     }
 
     /// #3752: `doc_print` to a printer sent no paper, so the queue's default paper stood in for

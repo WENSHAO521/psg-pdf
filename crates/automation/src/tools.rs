@@ -827,7 +827,7 @@ pub fn tools() -> Vec<ToolDef> {
         )
         .ro()
         .with(schema(json!({ "doc": doc() }), &["doc"])),
-        t("printers", "List printers", "The printers the system's print spooler knows (CUPS on macOS and Linux), with the default marked.").ro().with(schema(json!({}), &[])),
+        t("printers", "List printers", "The printers the system's print spooler knows (CUPS on macOS and Linux), with the default marked. On macOS and Linux each printer the print queue describes also has status: state idle, printing or stopped (stopped in the queue: jobs wait until someone resumes it), the queue's message and its reasons (such as offline-report or media-empty-error, when the printer reports them). This is the print queue's view; a printer can be off or out of paper while its queue is idle. status_error says why the states couldn't be read.").ro().with(schema(json!({}), &[])),
         t("print_color_profiles", "List printer colour profiles", "The RGB and grey ICC profiles installed on this computer that doc_print can convert the pages into (color_management app): name, path and color_space. Windows: the system colour folder; macOS: the ColorSync folders; Linux: the shared and per-user icc folders. CMYK profiles are left out: the printed pictures are RGB.")
             .ro()
             .with(schema(json!({}), &[])),
@@ -903,7 +903,7 @@ pub fn tools() -> Vec<ToolDef> {
         t(
             "print_job_status",
             "Print job status",
-            "Where doc_print's print jobs stand, by job id (from doc_print's print_job) or all jobs of this session: state queued (being prepared, or waiting on the printer's driver; print_job_cancel stops it, and a driver that hasn't answered in 5 minutes fails the job without sending it), sending (reaching the system's print queue; sent and sheets on Windows), submitted (the print queue accepted it, with the spooler's answer; this is not proof that it printed), failed (with error) or cancelled (nothing was sent); finished once the state no longer changes. A submitted job that the system's print queue named (macOS and Linux) also has queue: where the queue says it stands now, waiting, held, printing, finished (done there, which may be cancelled or stopped; see reasons) or not_listed, with its message and reasons, or an error if the queue couldn't be read. The last 32 finished jobs are kept.",
+            "Where doc_print's print jobs stand, by job id (from doc_print's print_job) or all jobs of this session: state queued (being prepared, or waiting on the printer's driver; print_job_cancel stops it, and a driver that hasn't answered in 5 minutes fails the job without sending it), sending (reaching the system's print queue; sent and sheets on Windows), submitted (the print queue accepted it, with the spooler's answer; this is not proof that it printed), failed (with error) or cancelled (nothing was sent); finished once the state no longer changes. A submitted job that the system's print queue named (macOS and Linux) also has queue: where the queue says it stands now, waiting, held, printing, finished (done there, which may be cancelled or stopped; see reasons) or not_listed, with its message and reasons, or an error if the queue couldn't be read; a waiting or held job also has printer, its printer's state in the queue as printers gives it (stopped says why the job waits). The last 32 finished jobs are kept.",
         )
         .ro()
         .with(schema(json!({ "job": { "type": "integer", "minimum": 1 } }), &[])),

@@ -2,9 +2,9 @@
 //! stay in PdfCraft; these adapters retain the application's print-error surface.
 
 pub use craft_print::{
-    AUTO_SELECT, Cancel, Duplex, HANDLED_OPTIONS, HAS_PRINTER_PREFERENCES, Job, Printer, PrinterOption, QueueState, QueuedJob, Scaling,
-    apply_queue_defaults, lp_args, lpstat_command, parse_lpoptions, parse_lpstat, parse_lpstat_e, parse_lpstat_jobs, parse_ppd,
-    parse_windows_printers, ppd_text, printers_parsed, request_id, wait_limit_message,
+    AUTO_SELECT, Cancel, Duplex, HANDLED_OPTIONS, HAS_PRINTER_PREFERENCES, Job, Printer, PrinterOption, PrinterState, PrinterStatus, QueueState,
+    QueuedJob, Scaling, apply_queue_defaults, lp_args, lpstat_command, parse_lpoptions, parse_lpstat, parse_lpstat_e, parse_lpstat_jobs,
+    parse_lpstat_status, parse_ppd, parse_windows_printers, ppd_text, printers_parsed, request_id, wait_limit_message,
 };
 
 #[cfg(any(windows, test))]
@@ -477,6 +477,12 @@ pub fn submit_cancellable(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usize,
 /// says that paper came out of the printer.
 pub fn queued_job(id: &str) -> Result<QueuedJob, crate::PrintError> {
     craft_print::queued_job(id).map_err(|e| crate::PrintError::Spool(e.to_string()))
+}
+
+/// Every printer's state as the system's print queue tells it now: idle, printing or stopped,
+/// with the queue's message and reasons. CUPS only for now; the queue's view, not the printer's.
+pub fn printer_statuses() -> Result<Vec<PrinterStatus>, crate::PrintError> {
+    craft_print::printer_statuses().map_err(|e| crate::PrintError::Spool(e.to_string()))
 }
 
 /// The PDF as the system spooler takes it: with `rename` (Windows), its embedded TrueType and
