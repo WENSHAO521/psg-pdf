@@ -148,6 +148,23 @@ fn reset_position_puts_a_moved_toolbar_back() {
     assert_eq!(back["tools"], serde_json::json!(["comment.ink"]), "its tools stay");
 }
 
+/// Automation puts the bar back the same way, with `hotbar-side=default` (AGENTS.md §3).
+#[test]
+fn automation_puts_a_moved_toolbar_back() {
+    let mut h = harness(true);
+    let home = bar_grip(&h);
+    let start = hotbar(&h);
+    drag(&mut h, home.center(), home.center() + egui::vec2(400.0, 250.0));
+    h.state_mut().set_option("hotbar-side", "right").unwrap();
+    h.state_mut().set_option("hotbar-layout", "horizontal").unwrap();
+    h.run_steps(4);
+    assert_ne!(hotbar(&h), start);
+    h.state_mut().set_option("hotbar-side", "default").unwrap();
+    h.run_steps(4);
+    assert_eq!(hotbar(&h), start, "the saved placement is the starting one again");
+    assert!(bar_grip(&h).center().distance(home.center()) < 1.0, "and the bar is back where it started");
+}
+
 /// Docked to a side and turned, the bar goes back too, and a double click on its grip does the
 /// same as Reset position.
 #[test]

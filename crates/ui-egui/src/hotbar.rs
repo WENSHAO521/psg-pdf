@@ -151,8 +151,13 @@ impl Hotbar {
         Ok(())
     }
 
-    /// Dock the hotbar to `"left"`, `"right"`, `"top"`, or `"bottom"`, or undock with `"float"`.
+    /// Dock the hotbar to `"left"`, `"right"`, `"top"`, or `"bottom"`, undock with `"float"`, or
+    /// put it back where it starts with `"default"` ([`Self::reset_place`], Reset position).
     pub fn place(&mut self, side: &str) -> Result<(), String> {
+        if side == "default" {
+            self.reset_place();
+            return Ok(());
+        }
         if side == "float" {
             self.dock = None;
             self.placed = true;
@@ -163,7 +168,7 @@ impl Hotbar {
             "right" => ([1.0, 0.5], true),
             "top" => ([0.5, 0.0], false),
             "bottom" => ([0.5, 1.0], false),
-            _ => return Err("hotbar-side must be float, left, right, top or bottom".into()),
+            _ => return Err("hotbar-side must be default, float, left, right, top or bottom".into()),
         };
         self.dock = Some(side.to_owned());
         self.position = position;
