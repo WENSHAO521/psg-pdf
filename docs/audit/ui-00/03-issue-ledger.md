@@ -9,19 +9,21 @@ maintenance cost; P3 tidy-up.
 
 | ID | P | Module | Status | Round |
 |---|---|---|---|---|
-| UI-001 | P2 | theme | Reproduced | UI-01 |
-| UI-002 | P2 | theme, all screens | Fixed in UI-03 (in review) | UI-01, UI-03 |
-| UI-003 | P3 | all screens | Fixed in UI-03 (in review) | UI-01, UI-03 |
-| UI-004 | P2 | widgets | Reproduced | UI-02 |
-| UI-005 | P3 | docs | Reproduced | UI-01 |
-| UI-006 | P2 | theme | Reproduced | UI-01 |
+| UI-001 | P2 | theme | Merged (#110, #118) | UI-01, UI-02 |
+| UI-002 | P2 | theme, all screens | Merged (#122) | UI-01, UI-03 |
+| UI-003 | P3 | all screens | Merged (#123) | UI-01, UI-03 |
+| UI-004 | P2 | widgets | Merged (#118, #120, #121) | UI-02 |
+| UI-005 | P3 | docs | Merged (#110) | UI-01 |
+| UI-006 | P2 | theme | Merged (#110) | UI-01 |
 | UI-007 | P2 | theme, accessibility | Planned (not reproduced) | UI-13 |
 | UI-008 | P0 if confirmed | interaction | Blocked (needs the report's details) | UI-05 |
-| UI-009 | — | gating | Verified, In Review #105 | UI-05 |
-| UI-010 | — | dialog lifecycle | Verified, In Review #105 | UI-05 |
+| UI-009 | — | gating | Verified, test merged (#105) | UI-05 |
+| UI-010 | — | dialog lifecycle | Verified, test merged (#105) | UI-05 |
 | UI-011 | P3 | tests | Reproduced | UI-14 |
 | UI-012 | — | brand | Owned by Round 01 | UI-11 |
 | UI-013 | P2 | tests | Planned | UI-05 |
+| UI-014 | P2 | frame, widgets | Fixed in UI-04 (in review) | UI-04 |
+| UI-015 | P2 | quick tools bar | Fixed in UI-04 (in review) | UI-04 |
 
 ## UI-001 — Two egui styles that disagree
 
@@ -63,7 +65,7 @@ maintenance cost; P3 tidy-up.
 - **Expected:** chrome uses tokens. Some colours are content, not chrome (annotation colour
   swatches, form field highlight, measurement ink) and stay, listed as exceptions.
 - **Fix:** UI-01 lists the exceptions; UI-03 moves the rest.
-- **Status:** Fixed in UI-03 (in review). Every interface corner takes `theme::radius` (138
+- **Status:** Merged in #123. Every interface corner takes `theme::radius` (138
   places), and status text and chips take the tone colours. Colours that belong to the page or
   its marks stay, as listed in the design system.
 
@@ -155,3 +157,38 @@ maintenance cost; P3 tidy-up.
   unlocked, a damaged PDF opened from the UI, long tasks running while the user clicks, and
   anything that needs a real GPU, a system file dialog or a printer.
 - **Fix:** extend the sweep in UI-05, one gap per test.
+
+## UI-014 — A greyed icon button says nothing on hover
+
+- **Source:** UI-04 audit (a kittest sweep of the frame's greyed controls). **Platform:** all.
+- **Actual:** with no document, the top bar's Print, Save and Document properties are greyed and
+  show no tooltip at all, so an icon with no words gives no name and no reason. The status bar's
+  Previous view and Next view do the same while there is no view history.
+- **Expected:** the design system's rule: a disabled control says on hover what it is waiting for.
+- **Root cause:** `icons::button` added its tooltip with `on_hover_text`, which egui shows only
+  while the widget is enabled.
+- **Fix:** an icon button shows its tooltip in both states; `icons::button_why` shows a reason
+  in place of it when greyed (one tooltip, never two stacked). Print, Save and Document
+  properties say "Open a document first", as running them does.
+- **Test:** `frame_controls::every_greyed_control_says_something_on_hover` hovers every greyed
+  control in the window with no document and with one;
+  `the_document_buttons_say_a_document_is_needed`; `a_greyed_undo_shows_its_reason_once`.
+
+## UI-015 — A moved quick tools bar has no way back
+
+- **Source:** UI-04 audit. **Platform:** all.
+- **Actual:** once the quick tools bar was dragged over the pages, docked or turned, the only way
+  back to its starting place beside the pages was to drag it there by eye.
+- **Expected:** the bar can always be taken off the pages and returned to where it starts.
+- **Fix:** Reset position in the bar's settings (greyed, saying so, while the bar is in its
+  place) and a double click on its grip put it back; its tools and size stay.
+- **Test:** `frame_controls::reset_position_puts_a_moved_toolbar_back`,
+  `a_double_click_on_the_grip_puts_a_docked_toolbar_back`.
+
+## UI-04 audit: checked and found working
+
+Checked with kittest at 1400×900, 800×600 and the minimum window (480×520), with and without a
+document: every in-window menu and submenu stays inside the window (a long submenu scrolls);
+Escape and a click outside close the main menu, the tab, theme, page display and workspace
+menus; the arrow keys move through the main menu and into and out of submenus; the status bar's
+controls keep their places as the page number and zoom change (page 1 to 200, 10 % to 1600 %).

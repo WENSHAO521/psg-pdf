@@ -123,6 +123,8 @@ chrome recedes so the pages are what you see:
   and Redo, and its settings. It can be dragged (its place is remembered), docked, or turned
   horizontal, when an unmoved bar runs across a strip of its own above the pages
   (`Hotbar::strip_height`) so it covers no page (`hotbar-layout` sets the layout headlessly).
+  However it was moved, docked or turned, Reset position in its settings or a double click on
+  its grip puts it back where it starts (`Hotbar::reset_place`), so it never stays over a page.
 - **Side panels** (Tools at the left, the panels at the right) share one header
   (`panels::panel_header`): a Back button when there is one, the title left-aligned at
   `text::HEADING`, then Expand and Close at the right end, every header button
@@ -133,6 +135,10 @@ chrome recedes so the pages are what you see:
   in use): the catalogue's per-family hues are not drawn. The All tools list groups tools under
   the workspace they belong to (`tools::TOOL_FAMILIES`: Edit, Convert, Organize, Protect,
   Publish) in 36 pt rows, and View more is a chevron row (`tools::expander_row`).
+- **Icon buttons** (`icons::button`) show their tooltip whether or not they are greyed: an icon
+  has no words, so a greyed one still names itself. One that knows why it is greyed uses
+  `icons::button_why` and shows the reason instead (Print, Save and Document properties with no
+  document say "Open a document first"), one tooltip and never two stacked.
 - **Selected icon buttons** use the mode pills' treatment (`Palette::active`, `theme::active_colors` in Pagewise): an ink
   well in the light theme and a paper well in the dark one, with a vermilion glyph. They have no
   coloured wash and no outline, so a selected tool in the quick toolbar, a panel or a dialog

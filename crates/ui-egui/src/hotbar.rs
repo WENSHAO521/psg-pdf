@@ -171,6 +171,24 @@ impl Hotbar {
         self.placed = true;
         Ok(())
     }
+
+    /// Whether the bar stands somewhere other than its default place: moved, docked, turned or
+    /// stretched along a side.
+    pub fn moved(&self) -> bool {
+        let home = Self::default();
+        self.placed || self.dock.is_some() || self.full_side || self.vertical != home.vertical
+    }
+
+    /// Put the bar back where it starts, beside the pages' left edge, so a bar dragged over the
+    /// pages can always be taken off them. Its tools and size stay.
+    pub fn reset_place(&mut self) {
+        let home = Self::default();
+        self.dock = home.dock;
+        self.position = home.position;
+        self.vertical = home.vertical;
+        self.full_side = home.full_side;
+        self.placed = home.placed;
+    }
 }
 
 /// Space above and below the default bar in its strip.
@@ -379,7 +397,7 @@ fn core_tool_buttons(ui: &mut egui::Ui, app: &mut PdfCraftApp, cell: f32, popup_
     {
         let enabled = command(id).is_some_and(|spec| app.command_enabled(spec));
         let tip = format!("{label} ({})", crate::commands::command_shortcut_label(ui.ctx(), id));
-        let resp = ui.add_enabled_ui(enabled, |ui| icons::button(ui, icon, cell, false, &tip)).inner.on_disabled_hover_text(why);
+        let resp = ui.add_enabled_ui(enabled, |ui| icons::button_why(ui, icon, cell, false, &tip, why)).inner;
         if resp.clicked() {
             app.execute(id);
         }
@@ -754,7 +772,7 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
                     if bar.vertical { egui::Layout::top_down(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
                 ui.with_layout(layout, |ui| {
                     let grip_size = if bar.vertical { vec2(cell, 18.0) } else { vec2(18.0, cell) };
-                    let (grip_rect, grip) = ui.allocate_exact_size(grip_size, Sense::drag());
+                    let (grip_rect, grip) = ui.allocate_exact_size(grip_size, Sense::click_and_drag());
                     for x in [-3.0, 3.0] {
                         for y in [-6.0, 0.0, 6.0] {
                             let offset = if bar.vertical { vec2(y, x) } else { vec2(x, y) };
@@ -763,6 +781,10 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
                     }
                     let drag_label = tl!("Drag hotbar");
                     let grip = grip.on_hover_text(drag_label).on_hover_cursor(egui::CursorIcon::Grab);
+                    // A double click puts it back where it started, as Reset position does.
+                    if grip.double_clicked() {
+                        bar.reset_place();
+                    }
                     grip.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, drag_label));
                     if grip.dragged() && bar.dock.is_none() {
                         let delta = grip.drag_delta();
@@ -932,6 +954,16 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
             ui.add_enabled(bar.dock.is_some(), crate::widgets::checkbox(&mut bar.full_side, tl!("Full-side strip")))
                 .on_hover_text(strip_hint)
                 .on_disabled_hover_text(strip_hint);
+
+            ui.add_space(8.0);
+
+            // Back to the default place beside the pages, whatever was done to it.
+            let reset_hint = tl!("Put the toolbar back beside the pages, where it starts");
+            let moved = bar.moved();
+            let reset = ui.add_enabled_ui(moved, |ui| crate::widgets::ghost_button(ui, "rotate-ccw", tl!("Reset position"))).inner;
+            if reset.on_hover_text(reset_hint).on_disabled_hover_text(tl!("The toolbar is in its default place")).clicked() {
+                bar.reset_place();
+            }
 
             ui.add_space(12.0);
             ui.separator();

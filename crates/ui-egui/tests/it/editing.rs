@@ -2337,7 +2337,8 @@ fn page_grid_zooms_with_its_buttons_keys_and_pinch() {
         h.run_steps(1);
     }
     assert_eq!(grid_zoom(&h), 3.0);
-    h.get_by_label("Larger pages").click();
+    // Greyed at the limit, it still names itself in a tooltip: press the button, not the tip.
+    h.get_by_role_and_label(Role::Button, "Larger pages").click();
     h.run_steps(2);
     assert_eq!(grid_zoom(&h), 3.0);
     for _ in 0..20 {
