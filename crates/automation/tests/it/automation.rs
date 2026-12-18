@@ -12927,6 +12927,48 @@ fn doc_print_prints_labels_and_refuses_an_unknown_binding() {
     assert!(r["sheets"].as_u64().unwrap() > 0);
 }
 
+/// Round 03-f (P10): `doc_print` takes an image shift, [right, down] in points, and moves the
+/// page on the sheet by it; past two inches, or not two numbers, it is refused.
+#[test]
+fn doc_print_shifts_the_image_on_the_sheet() {
+    let dir = workdir("print-offset");
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    // The first `cm` on a sheet places the page: its e and f are where the page's corner lands.
+    let corner = |a: &mut Automation, args: Value, name: &str| {
+        let r = ok(a, "doc_print", args);
+        let out = pdfcraft_cos::Document::open(std::sync::Arc::new(std::fs::read(dir.join(name)).unwrap())).unwrap();
+        let page = pdfcraft_model::pages(&out).remove(0);
+        let contents = out.resolve(page.dict.get(b"Contents").unwrap());
+        let pdfcraft_cos::Object::Stream(stream) = &*contents else { panic!("sheet content") };
+        let content = String::from_utf8(stream.decoded().unwrap()).unwrap();
+        let tokens: Vec<&str> = content.split_whitespace().collect();
+        let at = tokens.iter().position(|t| *t == "cm").expect("the page is placed");
+        let e: f64 = tokens[at - 2].parse().unwrap();
+        let f: f64 = tokens[at - 1].parse().unwrap();
+        (e, f, r)
+    };
+    let base = json!({ "doc": doc, "pages": "1", "layout": "actual", "paper": "Letter" });
+    let mut plain = base.clone();
+    plain["path"] = json!("plain.pdf");
+    let (e0, f0, _) = corner(&mut a, plain, "plain.pdf");
+    let mut moved = base.clone();
+    moved["path"] = json!("moved.pdf");
+    moved["offset"] = json!([18, 36]);
+    let (e1, f1, r) = corner(&mut a, moved, "moved.pdf");
+    assert_eq!((e1 - e0, f1 - f0), (18.0, -36.0), "18 pt right and 36 pt down");
+    assert!(r.get("beyond_printable_area").is_none(), "a 200 x 300 page moved an inch stays on Letter: {r}");
+    for (offset, why) in [(json!([200, 0]), "offset"), (json!([1]), "offset"), (json!(["a", 0]), "offset")] {
+        let mut args = base.clone();
+        args["path"] = json!("x.pdf");
+        args["offset"] = offset;
+        match a.call("doc_print", &args) {
+            Err(ToolError::InvalidArgs(m)) => assert!(m.contains(why), "{why}: {m}"),
+            other => panic!("{why}: {other:?}"),
+        }
+    }
+}
+
 /// Printer marks through the tools: added around the trim box (the page widened to make room),
 /// removable by kind.
 #[test]

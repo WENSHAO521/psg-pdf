@@ -282,10 +282,10 @@ fn press_darkens_then_sinks() {
     let pressed = Color32::from_rgb(0xE4, 0xE4, 0xE9);
     let idle = Press { hover: 0.0, down: 0.0 };
     assert_eq!(idle.fill(rest, hover, pressed), rest);
-    assert_eq!(idle.offset(), Vec2::ZERO);
+    assert_eq!(idle.offset(), egui::Vec2::ZERO);
     let held = Press { hover: 1.0, down: 1.0 };
     assert_eq!(held.fill(rest, hover, pressed), pressed);
-    assert_eq!(held.offset(), Vec2::new(0.0, 1.0));
+    assert_eq!(held.offset(), egui::Vec2::new(0.0, 1.0));
 }
 
 #[test]
@@ -299,5 +299,66 @@ fn text_is_readable_on_every_surface() {
                 assert!(r >= 4.5, "{kind:?} {name} on {bg:?}: {r:.2}:1, WCAG AA needs 4.5:1");
             }
         }
+    }
+}
+
+/// What [`apply`] installs keeps the frame's hierarchy in both themes and both of egui's
+/// styles: dialogs rounder and floating higher than menus, menus rounder than controls,
+/// captions smaller than body text and headings larger.
+#[test]
+fn the_installed_style_keeps_its_hierarchy() {
+    for kind in [ThemeKind::Light, ThemeKind::Dark] {
+        let ctx = egui::Context::default();
+        apply(&ctx, kind);
+        for theme in [egui::Theme::Light, egui::Theme::Dark] {
+            let style = ctx.style_of(theme);
+            let v = &style.visuals;
+            let (window, menu, control) = (v.window_corner_radius.nw, v.menu_corner_radius.nw, v.widgets.inactive.corner_radius.nw);
+            assert!(window > menu && menu > control, "{kind:?}: corners dialog {window} > menu {menu} > control {control}");
+            assert!(
+                v.window_shadow.blur > v.popup_shadow.blur && v.window_shadow.offset[1] > v.popup_shadow.offset[1],
+                "{kind:?}: a dialog floats higher than a menu"
+            );
+            let size = |t: egui::TextStyle| style.text_styles[&t].size;
+            let (small, body, heading) = (size(egui::TextStyle::Small), size(egui::TextStyle::Body), size(egui::TextStyle::Heading));
+            assert!(small < body && body < heading, "{kind:?}: text sizes small {small} < body {body} < heading {heading}");
+            assert_eq!(size(egui::TextStyle::Button), body, "{kind:?}: button labels read as body text");
+        }
+    }
+}
+
+/// The dark paper needs a heavier shadow than the light one for a dialog to stand off it.
+#[test]
+fn shadows_are_heavier_on_the_dark_paper() {
+    let shadow = |kind| {
+        let ctx = egui::Context::default();
+        apply(&ctx, kind);
+        let v = ctx.style_of(egui::Theme::Light).visuals.clone();
+        (v.window_shadow.color.a(), v.popup_shadow.color.a())
+    };
+    let (light, dark) = (shadow(ThemeKind::Light), shadow(ThemeKind::Dark));
+    assert!(dark.0 > light.0 && dark.1 > light.1, "dark {dark:?} heavier than light {light:?}");
+}
+
+/// A button with one line of body text fits the design's control height, with room around its
+/// label: the button padding and text size agree with `psg_brand::size::CONTROL`.
+#[test]
+fn a_body_text_button_fits_the_control_height() {
+    for kind in [ThemeKind::Light, ThemeKind::Dark] {
+        let ctx = egui::Context::default();
+        apply(&ctx, kind);
+        // The first pass installs the fonts that [`apply`] chose; the second lays out with them.
+        // A pass's texture changes go nowhere here, so each output is cleared once read.
+        ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
+        let mut sizes = None;
+        ctx.run_ui(egui::RawInput::default(), |ui| {
+            let button = ui.button("Save").rect.height();
+            sizes = Some((button, ui.text_style_height(&egui::TextStyle::Button)));
+        })
+        .textures_delta
+        .clear();
+        let Some((button, label)) = sizes else { panic!("the frame drew the button") };
+        assert!(button > label, "{kind:?}: the button {button} has room around its label {label}");
+        assert!(button <= psg_brand::size::CONTROL, "{kind:?}: the button {button} fits the control height {}", psg_brand::size::CONTROL);
     }
 }

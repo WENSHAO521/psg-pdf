@@ -61,6 +61,11 @@ fn harness(state: State) -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // Help ▸ Check for updates is one of the commands swept: answer it here, never from the network.
+        app.set_update_source(std::sync::Arc::new(|| Ok(None)));
+        // A picked file is prepared on the frame that asks for it, not on a worker thread the
+        // sweep might not wait for.
+        app.run_inline = true;
         match state {
             State::NoDocument => {}
             State::OneDocument => {
@@ -330,21 +335,21 @@ fn commands_given_files_and_their_dialogs_do_not_stop_with_an_internal_error() {
                     take_panics();
                     h.state_mut().execute(spec.id);
                     h.run_steps(4);
-                    // Only the commands that took the file, opened something or asked something.
+                    // Whether the command took the file: it opened something or asked something.
                     let used = h.state().dialog.is_some() || h.state().views.len() != before;
-                    used.then_some(h)
+                    (h, used)
                 };
-                // The command itself, then each control in what it opened.
-                if let Some(h) = setup() {
-                    let panics = take_panics();
-                    if let Some(toast) = internal_error(&h).or_else(|| (!panics.is_empty()).then(|| panics.join(" ; "))) {
-                        failures.push(format!("{name}: {toast}"));
-                        continue;
-                    }
-                    if h.state().dialog.is_some() {
-                        drop(h);
-                        failures.extend(press_every_control(&name, &setup));
-                    }
+                // The command itself, whatever it did with the file, then each control in what
+                // it opened.
+                let (h, used) = setup();
+                let panics = take_panics();
+                if let Some(toast) = internal_error(&h).or_else(|| (!panics.is_empty()).then(|| panics.join(" ; "))) {
+                    failures.push(format!("{name}: {toast}"));
+                    continue;
+                }
+                if used && h.state().dialog.is_some() {
+                    drop(h);
+                    failures.extend(press_every_control(&name, &|| Some(setup().0)));
                 }
             }
         }
@@ -413,6 +418,10 @@ fn no_command_changes_a_document_whose_security_forbids_it() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
+            // Help ▸ Check for updates is one of the commands run: answer it here, never from the
+            // network, and prepare a picked file on the frame that asks for it.
+            app.set_update_source(std::sync::Arc::new(|| Ok(None)));
+            app.run_inline = true;
             app.open_bytes("restricted.pdf", None, bytes.clone()).unwrap();
             app.pick_override = Some(Vec::new());
             app

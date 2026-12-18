@@ -84,6 +84,19 @@ impl Palette {
         Self::new(crate::style::product(ui.ctx()), ui.visuals().dark_mode)
     }
 
+    /// The colours of the current choice in a bar of modes or segments: the well behind it, its
+    /// icon and its text. The well is ink in the light theme and paper in the dark one, the icon
+    /// vermilion, so the current mode reads at a glance without a second accent colour in the bar.
+    pub fn active(&self) -> (Color32, Color32, Color32) {
+        let (ink, paper) = (colour(psg_brand::INK), colour(psg_brand::PAPER));
+        if self.dark {
+            (paper, self.accent, ink)
+        } else {
+            // The light vermilion that keeps 4.5:1 on ink (the brand vermilion is too dark there).
+            (ink, Color32::from_rgb(0xf0, 0x7a, 0x63), paper)
+        }
+    }
+
     /// The palette for a context's current theme.
     pub fn of_ctx(ctx: &egui::Context) -> Self {
         Self::new(crate::style::product(ctx), ctx.global_style().visuals.dark_mode)

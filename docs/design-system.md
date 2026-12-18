@@ -10,11 +10,28 @@ colours) are in [brand.md](brand.md); this page is about the interface.
 |---|---|---|
 | Tokens | [`crates/brand`](../crates/brand/src/lib.rs) (`psg-brand`) | Colours of both themes (`surfaces`, `Product::accent`, `Tone`), radii, spacing, type sizes, control and layout sizes, motion. Plain data: no UI dependency, so packaging, the website and tests read it too. |
 | egui implementation | [`crates/desktop-ui`](../crates/desktop-ui/src/lib.rs) (`psg-desktop-ui`) | The egui style of both themes, the shared fonts, and the components. |
-| Pagewise | `crates/ui-egui` | Its own detailed egui style (`theme.rs`) written from the same tokens and fonts, and its PDF workspace. |
+| Pagewise | `crates/ui-egui` | Installs the shared style through `theme::apply`, adds its text direction, and builds its PDF workspace. |
 | PSG Academic PDF (withdrawn) | `apps/psg-academic-pdf` until v0.20.3 | Used `psg_desktop_ui::style::install` with the academic accent; removed from the workspace ([academic.md](academic.md)). |
 
-Nothing visual is maintained twice: both products take every neutral colour, tone, radius,
-spacing step, font file and size from these two crates. Only the accent differs.
+Every colour Pagewise draws with comes from these crates: `theme::Tokens` is built from
+`psg_desktop_ui::Palette`. There is one egui style: `psg_desktop_ui::style::apply` writes the paper
+frame for a palette, `style::install` installs it for both themes, and Pagewise's `theme::apply`
+calls it for the chosen theme and adds the interface's text direction. Every number that style
+uses is in `psg_desktop_ui::style::metrics`, which takes the token wherever the paper frame
+matches one; the values that differ are listed under [Exceptions](#exceptions).
+
+The controls are moving into the shared components one kind at a time (the UI/UX programme,
+`docs/audit/ui-00`). Shared so far: `press::Press`, how every custom-drawn control answers the
+pointer (a wash that eases in, a darker wash and a one-pixel drop while held), the pill and
+ghost buttons (`widgets::pill_button`, `widgets::ghost_button`), the icon pill
+(`widgets::icon_pill`), the mode-bar tab and pill (`widgets::mode_tab`, `widgets::mode_pill`, its
+well in `Palette::active`), the search box that opens the command palette (`widgets::search_box`),
+and the checkbox and radio button (`widgets::checkbox`, `widgets::radio`, `widgets::radio_value`;
+clippy.toml disallows egui's own). An app lays a button's label out itself, in the button's font
+(`pill_font`, `ghost_font`, `mode_pill_font`) with `Color32::PLACEHOLDER` as its colour, so the
+label keeps the app's text direction and the button picks the colour; it paints its own icons
+through the closure a control takes. Pagewise's controls of the same names are these, with the
+label laid out in the interface's direction and its own icon set.
 
 ## Colour
 
@@ -98,7 +115,7 @@ chrome recedes so the pages are what you see:
   in use): the catalogue's per-family hues are not drawn. The All tools list groups tools under
   the workspace they belong to (`tools::TOOL_FAMILIES`: Edit, Convert, Organize, Protect,
   Publish) in 36 pt rows, and View more is a chevron row (`tools::expander_row`).
-- **Selected icon buttons** use the mode pills' treatment (`theme::active_colors`): an ink
+- **Selected icon buttons** use the mode pills' treatment (`Palette::active`, `theme::active_colors` in Pagewise): an ink
   well in the light theme and a paper well in the dark one, with a vermilion glyph. They have no
   coloured wash and no outline, so a selected tool in the quick toolbar, a panel or a dialog
   reads the same as the current mode.
@@ -134,7 +151,8 @@ chrome recedes so the pages are what you see:
 - **Scale**: everything is sized in logical pixels, so per-monitor DPI and Ctrl/⌘ + / − / 0
   interface zoom scale the whole window.
 - **Keyboard**: every control is reachable with Tab, the focused control shows the accent focus
-  ring, and the main actions have shortcuts.
+  ring (`size::FOCUS_RING`, 2 pt; egui draws a focused or held stock widget with it), and the main
+  actions have shortcuts.
 - **Accessibility**: components report their role, label and selection to AccessKit.
 - **Never fake a feature**: a planned feature may appear only as a disabled control that says it
   is planned, never as a button that does nothing.
@@ -144,3 +162,23 @@ chrome recedes so the pages are what you see:
 Add it to `crates/desktop-ui`, reading colours only through `Palette` and sizes only from
 `psg_brand`, give it an AccessKit role and label, and add a test in `crates/desktop-ui/src/tests.rs`.
 Then use it from both products where it fits, rather than copying it into one of them.
+
+## Exceptions
+
+Values in the shared egui style (`crates/desktop-ui/src/style.rs`, `metrics`) that are not a token,
+kept as they shipped with the paper frame. Changing one is a design decision: update this table in
+the same change. The tests in `crates/ui-egui/src/theme/tests.rs` check what the values must keep doing (a body-text
+button fits `size::CONTROL`; dialogs are rounder and float higher than menus), not the values.
+
+| Value | Style | Token | Why |
+|---|---|---|---|
+| Button padding, down | 5 pt | `space::XS` 4 | Centres a 13 pt label in the 28 pt control. |
+| Menu margin | 6 pt | between `XS` 4 and `S` 8 | The menus were laid out to it. |
+| Floating scroll bar | 3 pt | none | A slim rule over the content. |
+| egui `Small` text | 11 pt | `text::SMALL` 12 | Captions under controls. |
+| egui `Heading` text | 17 pt semibold | between `HEADING` 15 and `TITLE` 20 | Dialog titles. |
+| Window shadow | 0, 8 down, 28 blur; black 38 light / 110 dark | `Palette::shadow` (34 / 120) | Dialogs float higher over the paper. |
+| Popup shadow | 0, 4 down, 16 blur; black 30 light / 90 dark | `Palette::shadow` | Menus and popups, a step below dialogs. |
+| Resting and hovered control outline | none | `border` | The paper frame has no hairlines. |
+| Text selection | `accent_soft` | `selected` | Selected text reads as the accent. |
+

@@ -67,7 +67,7 @@ pub fn labeled_button(ui: &mut egui::Ui, name: &str, box_size: f32, selected: bo
             let well = theme::active_colors(&t).0;
             press.fill(well, well.lerp_to_gamma(t.icon, 0.18), well.lerp_to_gamma(t.icon, 0.3))
         } else {
-            press.wash_color(&t, false)
+            press.wash_color(&psg_desktop_ui::Palette::of(ui), false)
         };
         if fill.a() > 0 {
             shapes.push(egui::Shape::rect_filled(rect, t.radius, fill));
