@@ -123,8 +123,9 @@ chrome recedes so the pages are what you see:
   and Redo, and its settings. It can be dragged (its place is remembered), docked, or turned
   horizontal, when an unmoved bar runs across a strip of its own above the pages
   (`Hotbar::strip_height`) so it covers no page (`hotbar-layout` sets the layout headlessly).
-  However it was moved, docked or turned, Reset position in its settings or a double click on
-  its grip puts it back where it starts (`Hotbar::reset_place`), so it never stays over a page.
+  However it was moved, docked or turned, Default beside Stick to a side in its settings, a double
+  click on its grip or `hotbar-side=default` puts it back where it starts (`Hotbar::reset_place`),
+  so it never stays over a page.
 - **Side panels** (Tools at the left, the panels at the right) share one header
   (`panels::panel_header`): a Back button when there is one, the title left-aligned at
   `text::HEADING`, then Expand and Close at the right end, every header button

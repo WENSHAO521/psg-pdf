@@ -118,10 +118,10 @@ fn drag(h: &mut Harness<'static, PdfCraftApp>, from: Pos2, to: Pos2) {
     h.run_steps(3);
 }
 
-/// A bar dragged over the pages goes back beside them with the settings' Reset position, which is
-/// greyed (saying so) while the bar is where it starts. Its tools stay.
+/// A bar dragged over the pages goes back beside them with Default beside Stick to a side in its
+/// settings, which is greyed while the bar is where it starts. Its tools stay.
 #[test]
-fn reset_position_puts_a_moved_toolbar_back() {
+fn picking_default_puts_a_moved_toolbar_back() {
     let mut h = harness(true);
     h.state_mut().set_option("hotbar-tools", "comment.ink").unwrap();
     h.run_steps(3);
@@ -129,7 +129,9 @@ fn reset_position_puts_a_moved_toolbar_back() {
     let start = hotbar(&h);
     h.get_by_label("Hotbar settings").click();
     h.run_steps(3);
-    assert!(h.get_by_label("Reset position").accesskit_node().is_disabled(), "already in its place");
+    let default =
+        |h: &Harness<'static, PdfCraftApp>| h.get_by_role_and_label(egui::accesskit::Role::Button, "Default").accesskit_node().is_disabled();
+    assert!(default(&h), "it starts in its default place");
     h.get_by_label("Hotbar settings").click();
     h.run_steps(3);
 
@@ -137,9 +139,8 @@ fn reset_position_puts_a_moved_toolbar_back() {
     assert!(bar_grip(&h).center().distance(home.center()) > 100.0, "the bar moved over the pages");
     h.get_by_label("Hotbar settings").click();
     h.run_steps(3);
-    let reset = h.get_by_label("Reset position");
-    assert!(!reset.accesskit_node().is_disabled());
-    reset.click();
+    assert!(!default(&h), "moved, it is no longer in its default place");
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Default").click();
     h.run_steps(4);
     assert!(bar_grip(&h).center().distance(home.center()) < 1.0, "back where it started: {:?} vs {home:?}", bar_grip(&h));
     let back = hotbar(&h);
@@ -166,7 +167,7 @@ fn automation_puts_a_moved_toolbar_back() {
 }
 
 /// Docked to a side and turned, the bar goes back too, and a double click on its grip does the
-/// same as Reset position.
+/// same as pressing Default.
 #[test]
 fn a_double_click_on_the_grip_puts_a_docked_toolbar_back() {
     let mut h = harness(true);

@@ -180,10 +180,11 @@ maintenance cost; P3 tidy-up.
 - **Actual:** once the quick tools bar was dragged over the pages, docked or turned, the only way
   back to its starting place beside the pages was to drag it there by eye.
 - **Expected:** the bar can always be taken off the pages and returned to where it starts.
-- **Fix:** Reset position in the bar's settings (greyed, saying so, while the bar is in its
-  place) and a double click on its grip put it back; its tools and size stay.
-- **Test:** `frame_controls::reset_position_puts_a_moved_toolbar_back`,
-  `a_double_click_on_the_grip_puts_a_docked_toolbar_back`.
+- **Fix:** Default beside Stick to a side in the bar's settings (greyed while the bar is in its
+  place), a double click on its grip and `hotbar-side=default` put it back; its tools and size
+  stay. It reuses an interface string every language already has.
+- **Test:** `frame_controls::picking_default_puts_a_moved_toolbar_back`,
+  `a_double_click_on_the_grip_puts_a_docked_toolbar_back`, `automation_puts_a_moved_toolbar_back`.
 
 ## UI-04 audit: checked and found working
 
