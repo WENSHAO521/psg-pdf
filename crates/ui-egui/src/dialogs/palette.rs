@@ -153,7 +153,7 @@ pub fn show(app: &mut PdfCraftApp, ctx: &egui::Context) {
         .pivot(Align2::CENTER_TOP)
         .fixed_pos(egui::pos2(screen.center().x, screen.top() + 96.0))
         .show(ctx, |ui| {
-            egui::Frame::popup(ui.style()).corner_radius(CornerRadius::same(crate::theme::radius::PILL)).inner_margin(egui::Margin::same(10)).show(
+            egui::Frame::popup(ui.style()).corner_radius(CornerRadius::same(crate::theme::radius::DIALOG)).inner_margin(egui::Margin::same(10)).show(
                 ui,
                 |ui| {
                     ui.set_width(560.0);
