@@ -46,7 +46,7 @@ pub fn segmented_pill_choice_a11y_query<T: PartialEq + Copy>(
     egui::Frame::new()
         .fill(t.field)
         .stroke(Stroke::new(1.0, t.border))
-        .corner_radius(CornerRadius::same(14))
+        .corner_radius(CornerRadius::same(crate::theme::radius::SHEET))
         .inner_margin(Margin::symmetric(2, 2))
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
@@ -67,18 +67,18 @@ pub fn segmented_pill_choice_a11y_query<T: PartialEq + Copy>(
                     }
 
                     if is_active {
-                        ui.painter().rect(rect, CornerRadius::same(12), well, Stroke::NONE, egui::StrokeKind::Inside);
+                        ui.painter().rect(rect, CornerRadius::same(crate::theme::radius::PILL), well, Stroke::NONE, egui::StrokeKind::Inside);
                     } else {
                         let press = theme::Press::track(ui, &resp);
                         let fill = press.fill(Color32::TRANSPARENT, t.hover, t.pressed);
-                        ui.painter().rect(rect, CornerRadius::same(12), fill, Stroke::NONE, egui::StrokeKind::Inside);
+                        ui.painter().rect(rect, CornerRadius::same(crate::theme::radius::PILL), fill, Stroke::NONE, egui::StrokeKind::Inside);
                     }
                     ui.painter().galley(rect.center() - label_galley.size() / 2.0, label_galley, text_color);
 
                     if resp.has_focus() {
                         ui.painter().rect_stroke(
                             rect.expand(1.0),
-                            CornerRadius::same(13),
+                            CornerRadius::same(crate::theme::radius::PILL),
                             Stroke::new(2.0, t.accent_text),
                             egui::StrokeKind::Outside,
                         );
@@ -114,11 +114,16 @@ pub fn toggle_pill_query(ui: &mut egui::Ui, t: &Tokens, active: &mut bool, label
         let press = theme::Press::track(ui, &resp);
         (press.fill(t.field, t.hover, t.pressed), Stroke::new(1.0, t.border))
     };
-    ui.painter().rect(rect, CornerRadius::same(13), fill, stroke, egui::StrokeKind::Inside);
+    ui.painter().rect(rect, CornerRadius::same(crate::theme::radius::PILL), fill, stroke, egui::StrokeKind::Inside);
     ui.painter().galley(rect.center() - label_galley.size() / 2.0, label_galley, text_color);
 
     if resp.has_focus() {
-        ui.painter().rect_stroke(rect.expand(1.0), CornerRadius::same(14), Stroke::new(2.0, t.accent_text), egui::StrokeKind::Outside);
+        ui.painter().rect_stroke(
+            rect.expand(1.0),
+            CornerRadius::same(crate::theme::radius::SHEET),
+            Stroke::new(2.0, t.accent_text),
+            egui::StrokeKind::Outside,
+        );
     }
 
     let resp = theme::hand(resp);
@@ -213,7 +218,7 @@ pub(crate) fn preferences_nav(ui: &mut egui::Ui, t: &Tokens) {
             (true, true) => (rgb(psg_brand::PAPER), rgb(psg_brand::INK), t.accent),
             (false, _) => (if resp.hovered() { t.hover } else { Color32::TRANSPARENT }, t.text, t.icon),
         };
-        ui.painter().rect_filled(rect, CornerRadius::same(9), fill);
+        ui.painter().rect_filled(rect, CornerRadius::same(crate::theme::radius::CARD), fill);
         let icon_rect = Rect::from_center_size(pos2(rect.left() + 12.0 + 8.0, rect.center().y), vec2(16.0, 16.0));
         crate::icons::paint(ui, icon_rect, icon, 16.0, glyph);
         ui.painter().text(pos2(icon_rect.right() + 10.0, rect.center().y), egui::Align2::LEFT_CENTER, title, font, text);
@@ -513,7 +518,7 @@ pub(crate) fn date_language_picker_name(l: &pdfcraft_engine::dates::DateLanguage
 /// Interactive search box widget at the top of Preferences.
 fn preference_search_box_at(ui: &mut egui::Ui, t: &Tokens, query: &mut String, matches_count: Option<usize>, rect: Rect) {
     let stroke = Stroke::new(1.0, t.border);
-    ui.painter().rect(rect, CornerRadius::same(15), t.field, stroke, egui::StrokeKind::Inside);
+    ui.painter().rect(rect, CornerRadius::same(crate::theme::radius::PILL), t.field, stroke, egui::StrokeKind::Inside);
 
     // Magnifying glass icon: 14pt icon centered vertically at (rect.min.x + 16, rect.center().y)
     let icon_rect = Rect::from_center_size(pos2(rect.min.x + 16.0, rect.center().y), vec2(14.0, 14.0));
@@ -1145,7 +1150,7 @@ fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut P
                 ctx.label_secondary(ui, &today_str, t);
             }
             Err(e) => {
-                ctx.label(ui, &e, theme::regular(crate::theme::size::BODY), Color32::from_rgb(0xD1, 0x3B, 0x3B));
+                ctx.label(ui, &e, theme::regular(crate::theme::size::BODY), t.danger);
             }
         };
     });
@@ -1155,7 +1160,7 @@ fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut P
             tl!("{chars} can't be written into the PDF yet: Fill & Sign text is Western European only. Pick a numeric format such as dd.mm.yyyy."),
             &[("chars", &bad)],
         );
-        ctx.label(ui, &bad_msg, theme::regular(crate::theme::size::BODY), Color32::from_rgb(0xD1, 0x3B, 0x3B));
+        ctx.label(ui, &bad_msg, theme::regular(crate::theme::size::BODY), t.danger);
     }
     ui.horizontal(|ui| {
         let label = ctx.label_primary(ui, tl!("Language"), t);
@@ -1235,7 +1240,7 @@ fn reading_colours_section(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens,
     if let Some(params) = app.reading_colors.params {
         let text = Color32::from_rgb(params.text[0], params.text[1], params.text[2]);
         let background = Color32::from_rgb(params.background[0], params.background[1], params.background[2]);
-        egui::Frame::new().fill(background).inner_margin(12.0).corner_radius(CornerRadius::same(6)).show(ui, |ui| {
+        egui::Frame::new().fill(background).inner_margin(12.0).corner_radius(CornerRadius::same(crate::theme::radius::CONTROL)).show(ui, |ui| {
             ui.set_min_width((ui.available_width() - 24.0).max(0.0));
             ctx.label(ui, tl!("Reading colours"), theme::semibold(crate::theme::size::HEADING), text);
             ctx.label(

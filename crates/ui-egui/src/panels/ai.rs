@@ -732,7 +732,7 @@ impl PdfCraftApp {
 }
 
 fn notice(ui: &mut egui::Ui, t: &Tokens, fill: Color32, text: &str) {
-    egui::Frame::NONE.fill(fill).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
+    egui::Frame::NONE.fill(fill).corner_radius(CornerRadius::same(crate::theme::radius::CARD)).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.label(RichText::new(text).color(t.text).font(theme::regular(crate::theme::size::SMALL)));
     });
@@ -868,7 +868,7 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
             egui::Frame::NONE
                 .fill(fill)
                 .stroke(egui::Stroke::new(1.0, t.border))
-                .corner_radius(CornerRadius::same(6))
+                .corner_radius(CornerRadius::same(crate::theme::radius::CONTROL))
                 .inner_margin(egui::Margin::same(8))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
@@ -945,7 +945,7 @@ fn translation_card(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, id: Do
     egui::Frame::NONE
         .fill(t.card)
         .stroke(egui::Stroke::new(1.0, t.border))
-        .corner_radius(CornerRadius::same(6))
+        .corner_radius(CornerRadius::same(crate::theme::radius::CONTROL))
         .inner_margin(egui::Margin::same(8))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -1071,9 +1071,11 @@ fn editor_form(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) {
     let Some(editor) = &mut app.ai.editor else { return };
     let busy = editor.check.is_some();
     let custom = editor.profile.preset == psg_ai::provider::CUSTOM;
-    egui::Frame::NONE.stroke(egui::Stroke::new(1.0, t.border)).corner_radius(CornerRadius::same(6)).inner_margin(egui::Margin::same(10)).show(
-        ui,
-        |ui| {
+    egui::Frame::NONE
+        .stroke(egui::Stroke::new(1.0, t.border))
+        .corner_radius(CornerRadius::same(crate::theme::radius::CONTROL))
+        .inner_margin(egui::Margin::same(10))
+        .show(ui, |ui| {
             ui.set_width(ui.available_width());
             let title = if editor.is_new { tl!("New provider") } else { tl!("Edit provider") };
             ui.label(RichText::new(title).font(theme::semibold(crate::theme::size::BODY)).color(t.text));
@@ -1193,8 +1195,7 @@ fn editor_form(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) {
                     }
                 });
             });
-        },
-    );
+        });
     if let Some(models) = check {
         app.ai_editor_check(models);
     }

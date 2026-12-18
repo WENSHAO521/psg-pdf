@@ -684,7 +684,7 @@ fn tab(ui: &mut egui::Ui, spec: TabSpec<'_>, close: &mut Option<usize>) -> egui:
             press.fill(Color32::TRANSPARENT, t.hover, t.pressed)
         };
         if bg.a() > 0 {
-            ui.painter().rect_filled(rect, CornerRadius { nw: 7, ne: 7, sw: 0, se: 0 }, bg);
+            ui.painter().rect_filled(rect, CornerRadius { nw: crate::theme::radius::CONTROL, ne: crate::theme::radius::CONTROL, sw: 0, se: 0 }, bg);
         }
         icons::paint(
             ui,
@@ -901,7 +901,7 @@ fn rail_field(ui: &mut egui::Ui, t: &Tokens, edit: egui::TextEdit<'_>) -> egui::
     egui::Frame::NONE
         .fill(t.field)
         .stroke(Stroke::new(1.0, t.border))
-        .corner_radius(CornerRadius::same(5))
+        .corner_radius(CornerRadius::same(crate::theme::radius::CONTROL))
         .show(ui, |ui| {
             ui.spacing_mut().interact_size.x = 0.0;
             ui.add_sized(RAIL_FIELD_SIZE, edit)

@@ -803,7 +803,7 @@ pub(crate) fn editor(ctx: &egui::Context, keys: PageKeys, view: &mut DocView, in
                 let buttons = egui::Frame::NONE
                     .fill(tokens.card)
                     .stroke(Stroke::new(1.0, tokens.border))
-                    .corner_radius(CornerRadius::same(6))
+                    .corner_radius(CornerRadius::same(crate::theme::radius::CONTROL))
                     .inner_margin(2)
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing = egui::vec2(2.0, 2.0);

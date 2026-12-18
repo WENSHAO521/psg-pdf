@@ -411,7 +411,7 @@ fn crop_input(cx: &ImageCx<'_>, view: &mut DocView, i: usize, image: &pdfcraft_e
     } else {
         crate::theme::PAGE_SELECTION
     };
-    painter.rect_filled(done, CornerRadius::same(11), done_bg);
+    painter.rect_filled(done, CornerRadius::same(crate::theme::radius::PILL), done_bg);
     painter.text(done.center(), egui::Align2::CENTER_CENTER, tl!("Done"), font.clone(), Color32::WHITE);
 
     let neutral_pill = |r: Rect, response: &egui::Response, label: &str| {
@@ -424,7 +424,7 @@ fn crop_input(cx: &ImageCx<'_>, view: &mut DocView, i: usize, image: &pdfcraft_e
         };
         let border = Stroke::new(1.0, if response.hovered() { crate::theme::PAGE_SELECTION } else { t.border });
         let text = if response.hovered() { crate::theme::PAGE_SELECTION } else { t.text };
-        painter.rect(r, CornerRadius::same(11), background, border, egui::StrokeKind::Inside);
+        painter.rect(r, CornerRadius::same(crate::theme::radius::PILL), background, border, egui::StrokeKind::Inside);
         painter.text(r.center(), egui::Align2::CENTER_CENTER, label, font.clone(), text);
     };
     neutral_pill(cancel, &cancel_resp, tl!("Cancel"));
@@ -873,7 +873,13 @@ pub(crate) fn image_input(cx: &ImageCx<'_>, images: &[pdfcraft_engine::PageImage
                 crate::theme::PAGE_SELECTION,
             );
             let label = Rect::from_center_size(turn(rot_knob) - egui::vec2(0.0, 14.0), galley.size() + egui::vec2(8.0, 4.0));
-            painter.rect(label, CornerRadius::same(3), Color32::WHITE, Stroke::new(1.0, crate::theme::PAGE_SELECTION), egui::StrokeKind::Middle);
+            painter.rect(
+                label,
+                CornerRadius::same(crate::theme::radius::SMALL),
+                Color32::WHITE,
+                Stroke::new(1.0, crate::theme::PAGE_SELECTION),
+                egui::StrokeKind::Middle,
+            );
             painter.galley(label.center() - galley.size() / 2.0, galley, crate::theme::PAGE_SELECTION);
             view.cursor.claim(Layer::Drag, egui::CursorIcon::Grabbing);
             if resp.drag_stopped() || !ptr.primary_down {

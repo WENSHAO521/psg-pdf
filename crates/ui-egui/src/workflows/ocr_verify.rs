@@ -1438,7 +1438,7 @@ fn pane_title(ui: &mut egui::Ui, t: &Tokens, name: &str, focused: bool) {
     ui.painter().text(rect.left_center(), egui::Align2::LEFT_CENTER, name.to_uppercase(), font, t.text_muted);
     if focused {
         let r = egui::Rect::from_min_max(rect.left_bottom() + egui::vec2(0.0, 1.0), rect.right_bottom() + egui::vec2(0.0, 2.0));
-        ui.painter().rect_filled(r, egui::CornerRadius::same(1), t.accent);
+        ui.painter().rect_filled(r, egui::CornerRadius::same(crate::theme::radius::PAPER), t.accent);
     }
     ui.add_space(4.0);
 }
@@ -1705,7 +1705,7 @@ fn source_pane(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, n: &mut Int
     let s = (rect.width() / info.width.max(1.0)).min(rect.height() / info.height.max(1.0)).max(0.01);
     let size = egui::vec2(info.width * s, info.height * s);
     let img_rect = egui::Rect::from_min_size(rect.min + (rect.size() - size) * 0.5, size);
-    painter.rect_filled(img_rect.expand(2.0), egui::CornerRadius::same(2), t.hover);
+    painter.rect_filled(img_rect.expand(2.0), egui::CornerRadius::same(crate::theme::radius::MARK), t.hover);
     if let Some(preview) = &app.ocr_verify.preview
         && let Some(tex) = &preview.texture
     {

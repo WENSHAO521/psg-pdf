@@ -60,51 +60,56 @@ pub(crate) fn composer(ctx: &egui::Context, keys: PageKeys, view: &mut DocView, 
     let pos = pos2(anchor.x + 12.0, anchor.y);
     let area = egui::Area::new(egui::Id::unique(("comment-composer", view.pane.key))).order(egui::Order::Foreground).constrain_to(viewport);
     area.fixed_pos(pos).show(ctx, |ui| {
-        egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(12)).corner_radius(CornerRadius::same(8)).show(ui, |ui| {
-            ui.set_width(260.0);
-            ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(prefs.author.clone()).font(theme::semibold(crate::theme::size::BODY)));
-                ui.label(egui::RichText::new(tl!(title)).font(theme::regular(crate::theme::size::SMALL)).color(t.text_faint));
-            });
-            ui.add_space(6.0);
-            let hint = match c.kind {
-                ComposerKind::TextBox { .. } | ComposerKind::Callout { .. } => tl!("Type text"),
-                ComposerKind::Caret { .. } => tl!("Text to insert"),
-                ComposerKind::Replace => tl!("Replacement text"),
-                _ => tl!("Add a comment"),
-            };
-            let edit = ui
-                .add(egui::TextEdit::multiline(&mut c.text).hint_text(hint).desired_rows(3).desired_width(f32::INFINITY).id_salt("composer-text"))
-                // 0.37 kittest rejects an unnamed text input; the hint is its logical name.
-                .accessible_name(hint);
-            if c.focus {
-                edit.request_focus();
-                c.focus = false;
-            }
-            let enter = submit_key(ui, &edit, false);
-            if keys.pressed(ui.ctx(), egui::Key::Escape) {
-                cancel = true;
-            }
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let can_post = !c.text.trim().is_empty() || matches!(c.kind, ComposerKind::Edit(_));
-                    if ui
-                        .add_enabled(
-                            can_post,
-                            egui::Button::new(egui::RichText::new(tl!("Post")).color(Color32::WHITE)).fill(t.accent).corner_radius(14),
-                        )
-                        .clicked()
-                        || (enter && can_post)
-                    {
-                        post = true;
-                    }
-                    if ui.add(egui::Button::new(tl!("Cancel")).corner_radius(14)).clicked() {
-                        cancel = true;
-                    }
+        egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(12)).corner_radius(CornerRadius::same(crate::theme::radius::CARD)).show(
+            ui,
+            |ui| {
+                ui.set_width(260.0);
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(prefs.author.clone()).font(theme::semibold(crate::theme::size::BODY)));
+                    ui.label(egui::RichText::new(tl!(title)).font(theme::regular(crate::theme::size::SMALL)).color(t.text_faint));
                 });
-            });
-        });
+                ui.add_space(6.0);
+                let hint = match c.kind {
+                    ComposerKind::TextBox { .. } | ComposerKind::Callout { .. } => tl!("Type text"),
+                    ComposerKind::Caret { .. } => tl!("Text to insert"),
+                    ComposerKind::Replace => tl!("Replacement text"),
+                    _ => tl!("Add a comment"),
+                };
+                let edit = ui
+                    .add(egui::TextEdit::multiline(&mut c.text).hint_text(hint).desired_rows(3).desired_width(f32::INFINITY).id_salt("composer-text"))
+                    // 0.37 kittest rejects an unnamed text input; the hint is its logical name.
+                    .accessible_name(hint);
+                if c.focus {
+                    edit.request_focus();
+                    c.focus = false;
+                }
+                let enter = submit_key(ui, &edit, false);
+                if keys.pressed(ui.ctx(), egui::Key::Escape) {
+                    cancel = true;
+                }
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let can_post = !c.text.trim().is_empty() || matches!(c.kind, ComposerKind::Edit(_));
+                        if ui
+                            .add_enabled(
+                                can_post,
+                                egui::Button::new(egui::RichText::new(tl!("Post")).color(Color32::WHITE))
+                                    .fill(t.accent)
+                                    .corner_radius(crate::theme::radius::PILL),
+                            )
+                            .clicked()
+                            || (enter && can_post)
+                        {
+                            post = true;
+                        }
+                        if ui.add(egui::Button::new(tl!("Cancel")).corner_radius(crate::theme::radius::PILL)).clicked() {
+                            cancel = true;
+                        }
+                    });
+                });
+            },
+        );
     });
     if cancel {
         view.comments.composer = None;

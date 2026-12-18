@@ -244,7 +244,7 @@ fn tool_row(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, is_pinned: bool) -> (e
             let badge = tl!(b);
             let w = ui.fonts_mut(|f| f.layout_no_wrap(badge.to_string(), font.clone(), Color32::WHITE).size().x);
             let r = Rect::from_center_size(body.right_center() - vec2(pin_space + w / 2.0 + 4.0, 0.0), vec2(w + 10.0, 16.0));
-            ui.painter().rect_filled(r, CornerRadius::same(4), t.badge_new);
+            ui.painter().rect_filled(r, CornerRadius::same(crate::theme::radius::SMALL), t.badge_new);
             ui.painter().text(r.center(), Align2::CENTER_CENTER, badge, font, Color32::WHITE);
         }
         // Planned tools: a quiet milestone hint instead of a chip, so the list stays calm.
@@ -263,7 +263,7 @@ fn tool_row(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, is_pinned: bool) -> (e
     let row_hovered = ui.rect_contains_pointer(rect) || resp.hovered();
     if is_pinned || row_hovered || pin_hovered {
         if pin_hovered {
-            ui.painter().rect_filled(pin_rect, CornerRadius::same(4), t.pressed);
+            ui.painter().rect_filled(pin_rect, CornerRadius::same(crate::theme::radius::SMALL), t.pressed);
         }
         let pin_tint = if is_pinned {
             t.accent_text
@@ -304,14 +304,18 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static
         app.left_open = false;
     }
     if let Availability::Planned(m) = g.availability {
-        egui::Frame::NONE.fill(t.accent_soft).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.label(
-                egui::RichText::new(format!("{} {m}. {}", tl!("Coming in milestone"), tl!("Items marked Ready work today.")))
-                    .color(t.text)
-                    .font(theme::regular(crate::theme::size::SMALL)),
-            );
-        });
+        egui::Frame::NONE
+            .fill(t.accent_soft)
+            .corner_radius(CornerRadius::same(crate::theme::radius::CARD))
+            .inner_margin(egui::Margin::same(10))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(
+                    egui::RichText::new(format!("{} {m}. {}", tl!("Coming in milestone"), tl!("Items marked Ready work today.")))
+                        .color(t.text)
+                        .font(theme::regular(crate::theme::size::SMALL)),
+                );
+            });
     }
     if g.id == "measure" {
         crate::measure_ui::panel(app, ui, t);
@@ -374,7 +378,10 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static
                     if ready { theme::tool_tint(t, false) } else { t.text_faint },
                 );
                 let (chip, fill, cfg) = match item.availability {
-                    Availability::Ready => (tl!("Ready"), Color32::from_rgb(0xDD, 0xF3, 0xE4), Color32::from_rgb(0x1E, 0x7B, 0x43)),
+                    Availability::Ready => {
+                        let tone = psg_desktop_ui::Palette::new(crate::brand::PRODUCT, t.dark()).tone(psg_brand::Tone::Success);
+                        (tl!("Ready"), tone.soft, tone.text)
+                    }
                     Availability::Planned(m) => (m, t.pressed, t.text_muted),
                     Availability::Provider => ("AI", t.pressed, t.text_muted),
                 };
@@ -390,7 +397,7 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static
                     body.left_center() + vec2(34.0, 0.0),
                     r.left() - body.left() - 42.0,
                 );
-                ui.painter().rect_filled(r, CornerRadius::same(4), fill);
+                ui.painter().rect_filled(r, CornerRadius::same(crate::theme::radius::SMALL), fill);
                 ui.painter().text(r.center(), Align2::CENTER_CENTER, chip_label, font, cfg);
                 let resp = theme::hand(resp).on_hover_text(format!("{} — {}", tl!(item.label), item.command));
                 // An entry with further commands opens a menu; its caret goes before the chip.

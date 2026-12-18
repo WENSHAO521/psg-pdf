@@ -223,7 +223,13 @@ pub(super) fn stamp_palette(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens
                         Color32::WHITE,
                     );
                 } else {
-                    ui.painter().rect(chip, CornerRadius::same(5), col.gamma_multiply(0.1), Stroke::new(1.5, col), egui::StrokeKind::Inside);
+                    ui.painter().rect(
+                        chip,
+                        CornerRadius::same(crate::theme::radius::CONTROL),
+                        col.gamma_multiply(0.1),
+                        Stroke::new(1.5, col),
+                        egui::StrokeKind::Inside,
+                    );
                     let y = if group == StampGroup::Dynamic { chip.center().y - 4.0 } else { chip.center().y };
                     let font = theme::semibold(crate::theme::size::CAPTION);
                     let shown = crate::widgets::fit_line(kind.label(), (chip.width() - 10.0).max(0.0), |s| crate::widgets::text_width(ui, s, &font));

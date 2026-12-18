@@ -1050,7 +1050,7 @@ mod tests {
     #[test]
     fn the_message_bar_puts_a_signature_problem_before_the_certification() {
         use SignatureStatus::{Invalid, Unknown, Valid};
-        let bar = |sigs: &[SignatureInfo]| banner(sigs).map(|b| (b.0, b.2));
+        let bar = |sigs: &[SignatureInfo]| banner(sigs, &crate::theme::Tokens::for_kind(crate::theme::ThemeKind::Light)).map(|b| (b.0, b.2));
         let certified = signature(Some(2), Valid);
         assert_eq!(bar(std::slice::from_ref(&certified)), Some(("badge-check", "Certified by {by}")));
         assert_eq!(bar(&[certified.clone(), signature(None, Valid)]), Some(("badge-check", "Certified by {by}")));
