@@ -179,6 +179,12 @@ fn clickable(role: egui::accesskit::Role) -> bool {
 /// world outside the test (a printer, the network, an installer), which a sweep must not do.
 const NOT_PRESSED: &[&str] = &["Print", "Send to printer", "Check for updates", "Download", "Install", "Restart", "Quit", "Exit"];
 
+/// Controls of one window this sweep doesn't press: (the window's name, the start of the
+/// control's label). The Print dialog's Page Setup… and Properties… open the printer driver's own
+/// window, which on Windows waits for a person on the test's thread (the test runner's virtual
+/// printers have one), so the sweep never ends there.
+const NOT_PRESSED_IN: &[(&str, &str)] = &[("print.dialog", "Page Setup"), ("print.dialog", "Properties")];
+
 /// The controls a person can press in the window as `setup` leaves it: role, label, and which of
 /// the controls with that role and label it is.
 fn controls(h: &Harness<'static, PdfCraftApp>) -> Vec<(egui::accesskit::Role, String, usize)> {
@@ -212,6 +218,7 @@ fn press_new_controls(
     let Some(h) = setup() else { return Vec::new() };
     let mut targets = controls(&h);
     targets.retain(|t| !already.contains(t));
+    targets.retain(|(_, label, _)| !NOT_PRESSED_IN.iter().any(|(window, p)| *window == name && label.starts_with(p)));
     drop(h);
     let mut failures = Vec::new();
     for (role, label, nth) in targets {
