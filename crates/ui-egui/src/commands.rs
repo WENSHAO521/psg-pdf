@@ -247,6 +247,7 @@ impl PdfCraftApp {
             "print.dialog" => self.open_print(),
             "optimize.advanced" => self.dialog = Some(Dialog::Optimize),
             "doc.compare" => self.dialog = Some(Dialog::CompareFiles),
+            "sign.timestamp" => self.dialog = Some(Dialog::Timestamp),
             "standards.pdfa" => {
                 self.pdfa.issues = None;
                 self.dialog = Some(Dialog::PdfA);

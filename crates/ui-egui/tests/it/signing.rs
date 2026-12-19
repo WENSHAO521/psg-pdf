@@ -909,3 +909,67 @@ fn signing_preserves_destination_opening_attributes() {
     assert_eq!(xattr::get(&dest, "com.apple.quarantine").unwrap(), Some(b"0082;1234;Preview;".to_vec()));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A timestamp server answering in-process: a fresh key and a self-signed certificate.
+fn local_timestamp_server() -> std::sync::Arc<pdfcraft_engine::TimestampTransport> {
+    use pdfcraft_engine::sign::{Certificate, DigestAlg, Name, PrivateKey, Time, timestamp};
+    let key = PrivateKey::generate_p256().unwrap();
+    let from = Time { year: 2026, month: 1, day: 1, hour: 0, minute: 0, second: 0 };
+    let cert = Certificate::self_signed(&Name::build("Test TSA", "", "Tests", "", "US"), &key, from, 10, &[7]).unwrap();
+    std::sync::Arc::new(move |_url: &str, request: &[u8]| -> Result<Vec<u8>, String> {
+        let q = timestamp::parse_request(request).map_err(|e| e.to_string())?;
+        let signer = timestamp::TimestampSigner { key: &key, certificate: &cert, chain: &[], digest: DigestAlg::Sha256 };
+        let time = Time { year: 2026, month: 12, day: 19, hour: 8, minute: 0, second: 0 };
+        timestamp::respond(signer, timestamp::TimestampIssuance { query: &q, policy: "1.2.3.4", generation_time: time, serial: 1 })
+            .map_err(|e| e.to_string())
+    })
+}
+
+/// Certificates ▸ Timestamp in the shell: the dialog's button sends the request, and once the
+/// server answers the timestamped file is saved where chosen and shows its document timestamp.
+/// A server that fails leaves no file and says why.
+#[test]
+fn adding_a_document_timestamp_saves_and_shows_it() {
+    let out = dir().join("contract_timestamped.pdf");
+    let path = out.to_string_lossy().into_owned();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        app.open_bytes("contract.pdf", None, FIXTURE.to_vec()).expect("opens");
+        app.save_override = Some(path);
+        app.timestamp.transport = Some(std::sync::Arc::new(|_url: &str, _request: &[u8]| -> Result<Vec<u8>, String> { Err("answered 503".into()) }));
+        app
+    });
+    h.run_steps(4);
+    assert!(h.state_mut().execute("sign.timestamp"));
+    h.run_steps(2);
+    assert_eq!(h.state().dialog, Some(Dialog::Timestamp));
+    h.state_mut().timestamp_server = "https://tsa.example.com".into();
+    let press = |h: &mut Harness<'static, PdfCraftApp>| {
+        h.run_steps(2);
+        h.get_by_label("Add timestamp…").click();
+        for _ in 0..200 {
+            h.run_steps(1);
+            if h.state().timestamp.waiting.is_none() && h.state().dialog.is_none() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    };
+    press(&mut h);
+    assert!(!out.exists(), "a failed request writes nothing");
+    let toast = h.state().toast.clone().map(|t| t.0).unwrap_or_default();
+    assert!(toast.contains("503"), "{toast}");
+
+    h.state_mut().timestamp.transport = Some(local_timestamp_server());
+    assert!(h.state_mut().execute("sign.timestamp"));
+    press(&mut h);
+    let written = std::fs::read(&out).expect("the timestamped file is saved");
+    let mut reread = pdfcraft_engine::Session::new();
+    let id = reread.open("t.pdf", None, std::sync::Arc::new(written), None).unwrap();
+    assert!(reread.get(id).unwrap().signatures.iter().any(|x| x.doc_timestamp && x.signed), "the saved file holds the timestamp");
+    let s = h.state();
+    let stamped = s.session.get(s.views[0].id).unwrap().signatures.iter().any(|x| x.doc_timestamp && x.signed);
+    assert!(stamped, "the document now shows its timestamp");
+    assert_eq!(s.right, Some(RightPanel::Signatures));
+}

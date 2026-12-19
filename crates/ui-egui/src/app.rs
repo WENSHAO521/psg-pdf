@@ -252,6 +252,8 @@ impl PdfCraftApp {
             action_run: None,
             action_files_override: None,
             pdfa: Default::default(),
+            timestamp: Default::default(),
+            timestamp_server: String::new(),
             compare_old: None,
             compare_pages: String::new(),
             compare: None,
@@ -744,6 +746,7 @@ impl PdfCraftApp {
         }
         self.poll_updates();
         self.poll_print();
+        self.poll_timestamp();
         // Shortcuts deferred last frame: the text field has taken that frame's typing since.
         let deferred = std::mem::take(&mut self.deferred_commands);
         self.native_menu_clicks(ctx);
