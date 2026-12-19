@@ -159,6 +159,18 @@ maintenance cost; P3 tidy-up.
   unlocked, a damaged PDF opened from the UI, long tasks running while the user clicks, and
   anything that needs a real GPU, a system file dialog or a printer.
 - **Fix:** extend the sweep in UI-05, one gap per test.
+- **Status:** partly closed in the UI-05 extension (`tests/it/click_sweep.rs`), with no internal
+  error found in any of these:
+  - right-click menus on a document tab, the theme button, a page, a page thumbnail, the
+    organize grid, a comment and a bookmark, every item pressed;
+  - every command shortcut pressed as keys with no document, one and two documents open;
+  - every command and every control with a password-protected document waiting for its
+    password, and with a damaged document that was repaired when it opened;
+  - every control in the windows of the long tasks (OCR, export, optimize, the action wizard,
+    word count, printing), each pressed and followed at once by switching tabs and closing the
+    document while the work may still run.
+- **Still open:** files dropped on the window, and anything that needs a real GPU, a system file
+  dialog or a printer.
 
 ## UI-014 — A greyed icon button says nothing on hover
 
