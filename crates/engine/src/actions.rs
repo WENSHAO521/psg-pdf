@@ -228,10 +228,10 @@ fn apply_step(s: &mut Session, id: DocId, step: &Step, log: &mut Vec<String>, ch
     let all: Vec<usize> = (0..pages).collect();
     let edit = match step {
         Step::RecognizeText => {
-            // Text is recognized in a page's pictures: with none on any page there is nothing to
-            // read, and no need for the recognition models.
-            if s.get(id).is_some_and(|d| (0..pages).all(|p| d.page_images(p).is_empty())) {
-                log.push(format!("{}: no pictures to read", step.label()));
+            // Pages that already have text are left alone: when every page has, there is nothing
+            // to read, and no need for the recognition models.
+            if s.ocr_job(id, &[], crate::ocr::OcrSettings::default()).is_some_and(|job| !job.needs_reading()) {
+                log.push(format!("{}: every page already has text", step.label()));
                 return Ok(None);
             }
             let found = s.recognize_text(id, &[], crate::ocr::OcrSettings::default()).map_err(EditError::Invalid)?;

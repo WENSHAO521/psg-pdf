@@ -8047,6 +8047,41 @@ fn make_accessible_tags_titles_and_checks_a_file() {
     assert!(r.log.iter().any(|l| l.contains("already tagged")), "{:?}", r.log);
 }
 
+/// Recognize text skips a file only when every page already has text. A scanned page whose
+/// picture is inline (`BI … ID … EI`) has none, so it is still read (here, without the models,
+/// the step says so), never passed over as having nothing to read.
+#[test]
+fn recognize_text_skips_only_files_whose_pages_all_have_text() {
+    let step = actions::Action { name: "R".into(), description: String::new(), steps: vec![actions::Step::RecognizeText], builtin: false };
+    let text = Session::new().create_from_text("t", "Quarterly numbers").unwrap();
+    let r = actions::run_on(&step, "t.pdf", text, true, |_, _| {}).unwrap();
+    assert!(r.log.iter().any(|l| l.contains("already has text")), "{:?}", r.log);
+
+    let body = "q 100 0 0 100 50 50 cm BI /W 2 /H 2 /CS /G /BPC 8 /F /AHx ID 00FFFF00> EI Q";
+    let objs = [
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R >>".into(),
+        format!("<< /Length {} >>\nstream\n{body}\nendstream", body.len()),
+    ];
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, o) in objs.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+    for o in offsets {
+        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
+    match actions::run_on(&step, "scan.pdf", Arc::new(out), true, |_, _| {}) {
+        Ok(r) => assert!(r.log.iter().any(|l| l.starts_with("Recognize text:") && l.ends_with("words")), "the scan was read: {:?}", r.log),
+        Err(e) => assert!(e.contains("models"), "the scan went to recognition: {e}"),
+    }
+}
+
 /// Archive Documents saves a file as PDF/A-2b when nothing is left to fix, and fails a file that
 /// still breaks the standard, saying what is left, so nothing is passed on as archived that isn't.
 #[test]
