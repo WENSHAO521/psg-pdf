@@ -136,6 +136,8 @@ chrome recedes so the pages are what you see:
   in use): the catalogue's per-family hues are not drawn. The All tools list groups tools under
   the workspace they belong to (`tools::TOOL_FAMILIES`: Edit, Convert, Organize, Protect,
   Publish) in 36 pt rows, and View more is a chevron row (`tools::expander_row`).
+- **Sliders** go through `widgets::slider`, which draws the rail in the outline colour: egui's
+  own rail takes the field colour, white on the white cards and popups sliders sit on.
 - **Icon buttons** (`icons::button`) show their tooltip whether or not they are greyed: an icon
   has no words, so a greyed one still names itself. One that knows why it is greyed uses
   `icons::button_why` and shows the reason instead (Print, Save and Document properties with no

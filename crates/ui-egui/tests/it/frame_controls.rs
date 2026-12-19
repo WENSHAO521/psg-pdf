@@ -184,3 +184,33 @@ fn a_double_click_on_the_grip_puts_a_docked_toolbar_back() {
     assert_eq!(back["vertical"], start["vertical"]);
     assert!(bar_grip(&h).center().distance(home.center()) < 1.0, "back where it started");
 }
+
+/// The quick tools bar's Toolbar size slider shows its rail on the white settings card: egui
+/// paints the rail in the resting field colour, white on white in the light theme, so only the
+/// knob showed. The rail now stands out from the card in both themes.
+#[test]
+fn the_toolbar_size_slider_shows_its_rail() {
+    let _gpu = crate::gpu();
+    for theme in ["light", "dark"] {
+        let mut h = Harness::builder().with_size(egui::vec2(1200.0, 820.0)).wgpu().build_eframe(move |_cc| {
+            let mut app = PdfCraftApp::new();
+            app.set_option("language", "en").unwrap();
+            app.set_option("theme", theme).unwrap();
+            app.open_bytes("doc.pdf", None, pdf_pages(3)).expect("opens");
+            app
+        });
+        h.run_steps(6);
+        h.get_by_label("Hotbar settings").click();
+        h.run_steps(6);
+        let slider = h.get_by_role(egui::accesskit::Role::Slider).rect();
+        let image = h.render().expect("renders");
+        let pixel = |p: Pos2| image.get_pixel(p.x.round() as u32, p.y.round() as u32).0;
+        // Far from the knob (32 of 24–64 sits near the start): the rail at mid-height, the card
+        // just under it.
+        let x = slider.left() + slider.width() * 0.85;
+        let rail = pixel(Pos2::new(x, slider.center().y));
+        let card = pixel(Pos2::new(x, slider.bottom() - 1.0));
+        let apart: i32 = (0..3).map(|i| (i32::from(rail[i]) - i32::from(card[i])).abs()).sum();
+        assert!(apart >= 15, "{theme}: the rail {rail:?} stands out from the card {card:?}");
+    }
+}

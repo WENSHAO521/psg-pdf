@@ -590,7 +590,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                     ui.horizontal(|ui| {
                         ui.label(tl!("Opacity"));
                         let mut pct = d.wm.opacity * 100.0;
-                        if ui.add(egui::Slider::new(&mut pct, 0.0..=100.0).suffix("%")).changed() {
+                        if crate::widgets::slider(ui, egui::Slider::new(&mut pct, 0.0..=100.0).suffix("%")).changed() {
                             d.wm.opacity = pct / 100.0;
                         }
                     });
@@ -623,7 +623,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
             ui.horizontal(|ui| {
                 ui.label(tl!("Opacity"));
                 let mut pct = d.bg.opacity * 100.0;
-                if ui.add(egui::Slider::new(&mut pct, 0.0..=100.0).suffix("%")).changed() {
+                if crate::widgets::slider(ui, egui::Slider::new(&mut pct, 0.0..=100.0).suffix("%")).changed() {
                     d.bg.opacity = pct / 100.0;
                 }
             });
@@ -838,7 +838,7 @@ fn file_source(ui: &mut egui::Ui, d: &mut MarksDraft, kind: MarkKind) -> bool {
         ui.label(tl!("Scale relative to target page"));
         let scale = if kind == MarkKind::Background { &mut d.bg.scale } else { &mut d.wm.scale };
         let mut pct = *scale * 100.0;
-        if ui.add(egui::Slider::new(&mut pct, 5.0..=100.0).suffix("%")).changed() {
+        if crate::widgets::slider(ui, egui::Slider::new(&mut pct, 5.0..=100.0).suffix("%")).changed() {
             *scale = pct / 100.0;
         }
     });

@@ -571,7 +571,7 @@ fn zoom_controls(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, edge: f32
         }
         let mut value = zoom;
         ui.spacing_mut().slider_width = 96.0;
-        let slider = ui.add(egui::Slider::new(&mut value, ZOOM_RANGE).show_value(false));
+        let slider = crate::widgets::slider(ui, egui::Slider::new(&mut value, ZOOM_RANGE).show_value(false));
         // Read out as a percentage, as shown beside it.
         slider.widget_info(|| egui::WidgetInfo::slider(true, f64::from(value * 100.0).round(), tl!("Page size")));
         app.combine_tab.zoom_slider = Some(slider.id);
