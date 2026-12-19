@@ -69,21 +69,42 @@ pub fn parse_length(text: &str) -> Option<f64> {
     points.is_finite().then_some(points)
 }
 
-/// The leading number of `text` and what follows it, trimmed. The number is what Rust's `f64`
-/// reads (`1e3` included); `inf` and `NaN` are refused.
+/// The longest length text read; anything longer is refused unread.
+const MAX_LENGTH_TEXT: usize = 64;
+
+/// The leading number of `text` and what follows it, trimmed: an optional sign, digits with at
+/// most one decimal point, and an exponent (`1e3`) only when digits follow the `e`. Read in one
+/// pass, and at most [`MAX_LENGTH_TEXT`] bytes; `inf` and `NaN` are refused.
 fn split_number(text: &str) -> Option<(f64, &str)> {
     let text = text.trim();
-    let end = text
-        .char_indices()
-        .find(|&(i, c)| {
-            let exponent_sign = (c == '-' || c == '+') && i > 0 && matches!(text.as_bytes()[i - 1], b'e' | b'E');
-            !(c.is_ascii_digit() || c == '.' || c == 'e' || c == 'E' || exponent_sign || ((c == '-' || c == '+') && i == 0))
-        })
-        .map_or(text.len(), |(i, _)| i);
-    // An `e` that starts no exponent ("5em") belongs to the unit, not the number.
-    let mut end = end;
-    while end > 0 && text[..end].parse::<f64>().is_err() {
-        end -= 1;
+    if text.len() > MAX_LENGTH_TEXT {
+        return None;
+    }
+    let bytes = text.as_bytes();
+    let digits_from = |mut i: usize| {
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            i += 1;
+        }
+        i
+    };
+    let mut end = usize::from(matches!(bytes.first(), Some(b'+' | b'-')));
+    let int_end = digits_from(end);
+    let mut digits = int_end > end;
+    end = int_end;
+    if bytes.get(end) == Some(&b'.') {
+        let frac_end = digits_from(end + 1);
+        digits |= frac_end > end + 1;
+        end = frac_end;
+    }
+    if !digits {
+        return None;
+    }
+    if matches!(bytes.get(end), Some(b'e' | b'E')) {
+        let sign = usize::from(matches!(bytes.get(end + 1), Some(b'+' | b'-')));
+        let exp_end = digits_from(end + 1 + sign);
+        if exp_end > end + 1 + sign {
+            end = exp_end;
+        }
     }
     let value: f64 = text[..end].parse().ok()?;
     value.is_finite().then_some((value, text[end..].trim()))
@@ -121,8 +142,20 @@ mod tests {
         assert!((parse_length("25.4mm").unwrap() - 72.0).abs() < 1e-9);
         assert!((parse_length("2.54 cm").unwrap() - 72.0).abs() < 1e-9);
         assert_eq!(parse_length("1\""), Some(72.0));
-        for bad in ["", "mm", "3 px", "3mm4", "inf", "NaN", "infmm", "1e400", "--3", "3..2mm", "e5"] {
+        assert_eq!(parse_length(".5in"), Some(36.0));
+        assert_eq!(parse_length("3.in"), Some(216.0));
+        for bad in ["", "mm", "3 px", "3mm4", "inf", "NaN", "infmm", "1e400", "--3", "3..2mm", "e5", ".", "-.mm", "3e", "3e+mm"] {
             assert_eq!(parse_length(bad), None, "{bad:?}");
         }
+    }
+
+    /// A long malformed length is refused at once, not read prefix by prefix (Codex on #134).
+    #[test]
+    fn a_long_length_is_refused_unread() {
+        let long = format!("{}..{}mm", "0".repeat(80_000), "0".repeat(80_000));
+        let started = std::time::Instant::now();
+        assert_eq!(parse_length(&long), None);
+        assert_eq!(parse_length(&format!("{}mm", "1".repeat(65))), None, "past 64 characters");
+        assert!(started.elapsed() < std::time::Duration::from_secs(1));
     }
 }
