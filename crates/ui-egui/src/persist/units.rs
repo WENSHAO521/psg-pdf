@@ -1,6 +1,7 @@
 //! The unit lengths are shown in: page sizes (Document Properties, Print) and the margins typed
 //! in Header & Footer and Set Page Boxes. Preferences ▸ Documents and view ▸ Units.
 
+use pdfcraft_engine::print;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -13,26 +14,28 @@ pub enum Unit {
     Points,
 }
 
+/// The saved preference names one of the print crate's units, which do the converting.
+impl From<Unit> for print::Unit {
+    fn from(unit: Unit) -> print::Unit {
+        match unit {
+            Unit::Points => print::Unit::Points,
+            Unit::Inches => print::Unit::Inches,
+            Unit::Millimetres => print::Unit::Millimetres,
+            Unit::Centimetres => print::Unit::Centimetres,
+        }
+    }
+}
+
 impl Unit {
     pub const ALL: [Unit; 4] = [Unit::Millimetres, Unit::Centimetres, Unit::Inches, Unit::Points];
 
-    /// Units per PDF point.
+    /// Units per PDF point, as the print crate converts them.
     pub fn per_point(self) -> f64 {
-        match self {
-            Unit::Points => 1.0,
-            Unit::Inches => 1.0 / 72.0,
-            Unit::Millimetres => 25.4 / 72.0,
-            Unit::Centimetres => 2.54 / 72.0,
-        }
+        print::Unit::from(self).per_point()
     }
 
     pub fn label(self) -> &'static str {
-        match self {
-            Unit::Points => "pt",
-            Unit::Inches => "in",
-            Unit::Millimetres => "mm",
-            Unit::Centimetres => "cm",
-        }
+        print::Unit::from(self).symbol()
     }
 
     /// Decimals worth showing: a tenth of a millimetre or point, a hundredth of an inch or centimetre.

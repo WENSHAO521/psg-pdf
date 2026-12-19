@@ -28,8 +28,10 @@ pub mod range;
 pub mod spool;
 #[cfg(test)]
 mod tests;
+pub mod units;
 
 pub use range::{Subset, position, select_listed, select_pages};
+pub use units::{Unit, parse_length};
 
 mod error;
 mod imposition;

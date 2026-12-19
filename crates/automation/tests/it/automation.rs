@@ -6662,7 +6662,18 @@ fn print_margins_through_tools() {
     );
     assert_eq!(r["beyond_printable_area"], json!([1]), "{r}");
 
+    // Round 03-b: margins given with units read as the same points.
+    let r = ok(
+        &mut a,
+        "doc_print",
+        json!({ "doc": doc, "pages": "1", "margins": { "left": "0.16in", "bottom": "30pt", "right": "4.2mm", "top": 12 }, "path": "units.pdf" }),
+    );
+    assert!(r.get("beyond_printable_area").is_none(), "{r}");
+
     for bad in [
+        json!({ "left": "1/6in", "bottom": 0, "right": 0, "top": 0 }),
+        json!({ "left": "3in", "bottom": 0, "right": 0, "top": 0 }),
+        json!({ "left": "-1mm", "bottom": 0, "right": 0, "top": 0 }),
         json!({ "left": 12, "bottom": 30, "right": 12 }),
         json!({ "left": -1, "bottom": 0, "right": 0, "top": 0 }),
         json!({ "left": 200, "bottom": 0, "right": 0, "top": 0 }),
@@ -12996,7 +13007,24 @@ fn doc_print_shifts_the_image_on_the_sheet() {
     let (e1, f1, r) = corner(&mut a, moved, "moved.pdf");
     assert_eq!((e1 - e0, f1 - f0), (18.0, -36.0), "18 pt right and 36 pt down");
     assert!(r.get("beyond_printable_area").is_none(), "a 200 x 300 page moved an inch stays on Letter: {r}");
-    for (offset, why) in [(json!([200, 0]), "offset"), (json!([1]), "offset"), (json!(["a", 0]), "offset")] {
+    // Round 03-b: the same shift given with units, and mixed with a number of points.
+    let mut with_units = base.clone();
+    with_units["path"] = json!("units.pdf");
+    with_units["offset"] = json!(["0.25in", "12.7mm"]);
+    let (e2, f2, _) = corner(&mut a, with_units, "units.pdf");
+    assert!((e2 - e1).abs() < 1e-6 && (f2 - f1).abs() < 1e-6, "0.25 in and 12.7 mm are 18 and 36 pt: {e2} {f2}");
+    let mut mixed = base.clone();
+    mixed["path"] = json!("mixed.pdf");
+    mixed["offset"] = json!([18, "1.27cm"]);
+    let (e3, f3, _) = corner(&mut a, mixed, "mixed.pdf");
+    assert!((e3 - e1).abs() < 1e-6 && (f3 - f1).abs() < 1e-6, "{e3} {f3}");
+    for (offset, why) in [
+        (json!([200, 0]), "offset"),
+        (json!(["3in", 0]), "offset"),
+        (json!([1]), "offset"),
+        (json!(["a", 0]), "offset"),
+        (json!(["3px", 0]), "offset"),
+    ] {
         let mut args = base.clone();
         args["path"] = json!("x.pdf");
         args["offset"] = offset;

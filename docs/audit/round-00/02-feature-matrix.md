@@ -59,7 +59,7 @@ in this audit; the [performance and test baseline](06-performance-baseline.md) s
 | Poster tile labels | Missing | Listed under "Not yet" in `crates/print/README.md` |
 | Label printing | Released | `sheets.rs:429` (GUI only; `doc_print` lacks it) |
 | Paper catalogue | Partial | 23 sizes (`settings.rs:236`). No A7–A10, no ISO B, no JIS B (ISO B5 and JIS B5 are not told apart), no envelopes except #10, no photo sizes |
-| Custom paper, units mm/cm/in/pt | Released (GUI and automation) | `ui-egui/src/persist/units.rs`; the crate itself works only in points |
+| Custom paper, units mm/cm/in/pt | Released (GUI and automation) | `print/src/units.rs` (`Unit`, `parse_length`), used by the preferences' unit (`ui-egui/src/persist/units.rs`) and by `doc_print`'s paper, offset and margins; layout works in points |
 | Printer list and default printer | Released | `vendor/craft-print` (`lpstat` on CUPS, `EnumPrinters` on Windows) |
 | Printer status (idle, stopped, offline) | Missing | `Printer` has no status field; `lpstat` status text is ignored |
 | Two-sided capability | Partial | Windows from PrintCapabilities; unknown on CUPS (`two_sided: None`, `vendor/craft-print/src/lib.rs:129`) |

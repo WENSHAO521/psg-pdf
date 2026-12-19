@@ -16,7 +16,7 @@ problem; **S2** blocks planned features; **S3** maintenance cost.
 | P6 | `lp` has no timeout; the Windows document load has none either (per `docs/windows-printing.md`) | `vendor/craft-print/src/lib.rs:826-871` | S1 | 03 |
 | P7 | The print-ready PDF, including print-as-image rasters, is built on the GUI thread | `print_ui.rs:646` | S1 | 03 |
 | P8 | Print as image keeps every page's PNG in memory with no total cap | `engine/src/print_raster.rs:40` | S1 | 03 |
-| P9 | Paper catalogue lacks A7–A10, ISO B, JIS B, envelopes, photo sizes; the crate has no unit type | `print/src/settings.rs:236-260` | S2 | 03 |
+| P9 | Paper catalogue lacks A7–A10, ISO B, JIS B, envelopes, photo sizes (fixed in #97); the crate has no unit type (in review: `print::Unit`) | `print/src/settings.rs:236-260` | S2 | 03 |
 | P10 | No margins, offsets or bleed in `Settings` | `settings.rs:166` | S2 | 03 |
 | P11 | Windows prints one paper per job and takes orientation from the first sheet (the crate README now says so; see 03-g) | `vendor/craft-print/src/windows.rs:247` | S2 | 03 |
 | P12 | Printer status (stopped, offline) is not read | `vendor/craft-print/src/lib.rs:122-141` | S3 | 03 |
