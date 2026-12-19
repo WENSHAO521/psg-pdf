@@ -300,7 +300,7 @@ fn body(ui: &mut egui::Ui, d: &mut FieldTableDraft, info: &PageInfo, form: &[For
     ui.add_space(14.0);
     let mut choice = None;
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        if ui.add_enabled_ui(laid.edit.is_ok(), |ui| widgets::pill_button(ui, tl!("Add fields"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, laid.edit.is_ok(), tl!("Add fields"), true).clicked() {
             choice = Some(Choice::Add);
         }
         if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {

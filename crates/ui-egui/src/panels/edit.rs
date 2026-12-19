@@ -162,20 +162,23 @@ pub(super) fn actions_menu(
 /// One row of the Edit panel: a monochrome icon and the label, as Acrobat draws them. A planned
 /// item is muted and says when it ships when hovered.
 fn edit_row(ui: &mut egui::Ui, t: &Tokens, icon: &str, label: &str, availability: Availability) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+    // A planned item can't be pressed: it would only say that it doesn't work yet.
+    let planned = matches!(availability, Availability::Planned(_));
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), if planned { Sense::hover() } else { Sense::click() });
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, !planned, label));
     let press = theme::Press::track(ui, &resp);
-    press.wash(ui, rect, 6, false);
+    if !planned {
+        press.wash(ui, rect, 6, false);
+    }
     let body = rect.translate(press.offset());
     let ready = availability == Availability::Ready;
     let fg = if ready { t.text } else { t.text_muted };
     icons::paint(ui, Rect::from_min_size(body.min + vec2(6.0, 8.0), vec2(18.0, 18.0)), icon, 17.0, if ready { t.text } else { t.text_faint });
     row_label(ui, label, theme::regular(crate::theme::size::BODY), fg, body.left_center() + vec2(34.0, 0.0), rect.width() - 42.0);
-    let resp = theme::hand(resp);
     match availability {
-        Availability::Ready => resp,
+        Availability::Ready => theme::hand(resp),
         Availability::Planned(m) => resp.on_hover_text(format!("{} {m}", tl!("Planned for milestone"))),
-        Availability::Provider => resp.on_hover_text(tl!("Optional: needs an AI provider you configure")),
+        Availability::Provider => theme::hand(resp).on_hover_text(tl!("Optional: needs an AI provider you configure")),
     }
 }
 

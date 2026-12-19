@@ -416,7 +416,7 @@ pub(crate) fn body(ui: &mut egui::Ui, d: &mut LinkDraft, pages: usize, t: &Token
     ui.add_space(12.0);
     let (mut a, mut c) = (false, false);
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if ui.add_enabled_ui(ok, |ui| widgets::pill_button(ui, tl!("OK"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, ok, tl!("OK"), true).clicked() {
             a = true;
         }
         if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {

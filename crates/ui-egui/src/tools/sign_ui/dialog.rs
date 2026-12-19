@@ -121,11 +121,11 @@ fn choose(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
             d.step = SignStep::Configure;
             d.error = None;
         }
-        if d.confirm_remove.is_none() && ui.add_enabled_ui(removable.is_some(), |ui| widgets::pill_button(ui, tl!("Remove"), false)).inner.clicked() {
+        if d.confirm_remove.is_none() && widgets::pill_button_enabled(ui, removable.is_some(), tl!("Remove"), false).clicked() {
             d.confirm_remove = removable;
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui.add_enabled_ui(d.selected.is_some(), |ui| widgets::pill_button(ui, tl!("Continue"), true)).inner.clicked() {
+            if widgets::pill_button_enabled(ui, d.selected.is_some(), tl!("Continue"), true).clicked() {
                 d.step = SignStep::SignAs;
                 d.error = None;
             }

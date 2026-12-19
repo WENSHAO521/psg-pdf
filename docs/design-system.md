@@ -145,6 +145,10 @@ chrome recedes so the pages are what you see:
   disallows egui's `Ui::button` and `Ui::small_button`, so a new one picks one of the two. A row
   of buttons in a side panel wraps (`horizontal_wrapped`) rather than running past the panel's
   edge; `panel_fit` fails on any control that ends past it.
+- **Planned tools** (`catalog::Availability::Planned`) are greyed rows that take no press and
+  say on hover which milestone ships them; nothing that doesn't work yet can be pressed.
+- **Cancel** comes before the main action wherever the two sit side by side, the main action
+  ending the row, as in every dialog's footer.
 - **Icon buttons** (`icons::button`) show their tooltip whether or not they are greyed: an icon
   has no words, so a greyed one still names itself. One that knows why it is greyed uses
   `icons::button_why` and shows the reason instead (Print, Save and Document properties with no
