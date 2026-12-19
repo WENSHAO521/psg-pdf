@@ -959,6 +959,14 @@ impl PdfCraftApp {
 #[cfg(not(target_arch = "wasm32"))]
 const BUILD_CANCELLED: &str = "the print job was cancelled before anything was sent to the printer";
 
+/// The Print dialog's width: room for the settings beside the preview, or the window's width
+/// less the card's padding and a margin on a window too narrow for that, where the preview goes
+/// under the settings (`body`).
+pub(crate) fn dialog_width(ctx: &egui::Context) -> f32 {
+    let window = ctx.input(|i| i.viewport_rect().width());
+    820.0_f32.min(window - 72.0).max(PREVIEW_W)
+}
+
 /// The longest side, in pixels, of one page's print-preview raster (also kept within the GPU's
 /// `max_texture_side`): an Actual-size print of a large page would otherwise ask for a raster
 /// bigger than a texture can be.

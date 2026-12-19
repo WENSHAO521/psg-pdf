@@ -8,6 +8,8 @@ use super::{
 /// font. Given less room than this, [`egui::Sides::truncate`] cannot cut any further and the label
 /// is painted back over the buttons, which is the defect of #5545; the title is left out instead.
 const TITLE_MIN_WIDTH: f32 = 16.0;
+/// The settings column's width, beside or above the preview.
+const SETTINGS_W: f32 = 470.0;
 
 /// The panel's own header: "Printer properties" on the left, Done and Reset on the right.
 ///
@@ -203,7 +205,7 @@ pub(crate) fn body(
     labels: &[String],
     thumb: &mut dyn FnMut(usize) -> Option<egui::TextureId>,
 ) -> (bool, bool) {
-    ui.set_width(820.0);
+    ui.set_width(super::dialog_width(ui.ctx()));
     ui.label(egui::RichText::new(tl!("Print")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     let settings = d.settings(sizes.len(), labels);
@@ -231,10 +233,16 @@ pub(crate) fn body(
     // offers less, which would size this area by the dialog shown before. `auto_shrink` still
     // shrinks it to contents that fit.
     egui::ScrollArea::vertical().max_height(max_h).min_scrolled_height(max_h).auto_shrink([false, true]).show(ui, |ui| {
-    ui.horizontal_top(|ui| {
+    // Settings beside the preview where the window is wide enough, the preview under them
+    // where it isn't, so nothing goes off the window's edges.
+    let side_by_side = ui.available_width() >= SETTINGS_W + 12.0 + PREVIEW_W;
+    let layout = if side_by_side { egui::Layout::left_to_right(egui::Align::Min) } else { egui::Layout::top_down(egui::Align::Min) };
+    ui.with_layout(layout, |ui| {
         // Settings.
         ui.vertical(|ui| {
-            ui.set_width(470.0);
+            let settings_w = SETTINGS_W.min(ui.available_width());
+            ui.set_width(settings_w);
+            let settings_right = ui.min_rect().left() + settings_w;
             egui::Grid::new("print-top").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
                 let printer_caption = ui.label(tl!("Printer:"));
                 let before = d.printer.clone();
@@ -282,11 +290,20 @@ pub(crate) fn body(
                 // leaving Save as PDF looking like the only thing PdfCraft can do.
                 if !d.printers_loading && d.printers.is_empty() {
                     ui.label("");
-                    ui.label(
-                        egui::RichText::new(tl!("No printers were found. Check that the printer is installed and the print spooler is running, then open Print again."))
-                            .small()
-                            .color(t.text_muted),
-                    );
+                    // Wrapped within the settings column, so the note doesn't widen the dialog.
+                    ui.scope(|ui| {
+                        ui.set_max_width((settings_right - ui.cursor().left()).max(120.0));
+                        ui.add(
+                            egui::Label::new(
+                                egui::RichText::new(tl!(
+                                    "No printers were found. Check that the printer is installed and the print spooler is running, then open Print again."
+                                ))
+                                .small()
+                                .color(t.text_muted),
+                            )
+                            .wrap(),
+                        );
+                    });
                     ui.end_row();
                 }
                 let copies_label = ui.label(tl!("Copies:"));
