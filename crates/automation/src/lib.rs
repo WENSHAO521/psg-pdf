@@ -112,6 +112,8 @@ pub struct Automation {
     /// How `ai_ask` reaches an AI provider. None by default: this crate and `pdfcraft-cli` open
     /// no sockets (`cargo xtask netcheck`), so only a host that hands one over can send.
     ai_transport: Option<Arc<psg_ai::net::Transport>>,
+    /// How `sign_timestamp` reaches a timestamp server. None by default, for the same reason.
+    timestamp_transport: Option<Arc<pdfcraft_engine::TimestampTransport>>,
     /// Print jobs sent by `doc_print`, for `print_job_status` and `print_job_cancel`.
     #[cfg(not(target_arch = "wasm32"))]
     print_jobs: printing::BackgroundPrints,
@@ -172,6 +174,7 @@ impl Automation {
             next_ocr_review: 0,
             objects_clipboard: None,
             ai_transport: None,
+            timestamp_transport: None,
             #[cfg(not(target_arch = "wasm32"))]
             print_jobs: printing::BackgroundPrints::default(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -208,6 +211,13 @@ impl Automation {
     /// `ai_ask` refuses: nothing in this crate opens a socket.
     pub fn with_ai_transport(mut self, transport: Arc<psg_ai::net::Transport>) -> Self {
         self.ai_transport = Some(transport);
+        self
+    }
+
+    /// Let `sign_timestamp` send requests to timestamp servers through `transport` (the host's
+    /// HTTP client). Without one, `sign_timestamp` refuses: nothing in this crate opens a socket.
+    pub fn with_timestamp_transport(mut self, transport: Arc<pdfcraft_engine::TimestampTransport>) -> Self {
+        self.timestamp_transport = Some(transport);
         self
     }
 

@@ -6352,11 +6352,11 @@ title = "Add a document timestamp (RFC 3161)"
 area = "H"
 tier = "P1"
 milestone = "M9"
-status = "partial"
-commands = []
-tools = []
-evidence = ["crates/sign/tests/it/pdf.rs::a_document_timestamp_covers_the_file_and_validates"]
-notes = "timestamp_document appends a standalone /ETSI.RFC3161 signature dictionary over the whole file; validation discovers and verifies these (imprint, token signature, TSA cert validity) and reports the trusted time. Missing: automation tool and timestamp-server configuration (transport is caller-injected)."
+status = "shipped"
+commands = ["sign.timestamp"]
+tools = ["sign_timestamp"]
+evidence = ["crates/sign/tests/it/pdf.rs::a_document_timestamp_covers_the_file_and_validates", "crates/sign/tests/it/pdf.rs::a_document_timestamp_is_held_by_a_listed_field_and_survives_a_full_save", "crates/engine/src/tests.rs::a_document_timestamp_is_refused_after_an_edit_made_while_it_waited", "crates/automation/tests/it/automation.rs::document_timestamp_through_tools", "crates/ui-egui/tests/it/signing.rs::adding_a_document_timestamp_saves_and_shows_it"]
+notes = "Certificates ▸ Timestamp asks the timestamp server the user names (only the file's SHA-256 is sent) and saves the file with an /ETSI.RFC3161 DocTimeStamp held by an invisible signature field; validation verifies it (imprint, token signature, TSA cert validity) and reports the trusted time. The request waits off the window's thread; a document edited meanwhile is refused. The automation tool needs a host transport (pdfcraft-cli has none). Checked only against Pagewise's own validator."
 
 [[feature]]
 id = "sign.timestamp-servers"
@@ -6364,11 +6364,11 @@ title = "Configure timestamp servers"
 area = "H"
 tier = "P1"
 milestone = "M9"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["sign.timestamp"]
+tools = ["sign_timestamp"]
+evidence = ["crates/ui-egui/tests/it/signing.rs::adding_a_document_timestamp_saves_and_shows_it"]
+notes = "One server address, typed in the Timestamp dialog and remembered (http or https, no redirects). No list of servers, no built-in default, no server authentication; signature timestamps (PAdES B-T) are not offered in the signing dialog yet."
 
 [[feature]]
 id = "sign.pades-bt"

@@ -930,6 +930,25 @@ fn a_malformed_timestamp_response_fails_signing_without_a_file() {
     assert!(pdfcraft_sign::sign_with_timestamp(&open(&fixture()), &id, &opts(), &Bad).is_err());
 }
 
+/// A document timestamp is the value of an invisible signature field that the form lists, as
+/// other readers look for it. A file whose cross-reference table had to be rebuilt is saved
+/// whole, keeping only what is reachable: the timestamp is kept, so stamping it works.
+#[test]
+fn a_document_timestamp_is_held_by_a_listed_field_and_survives_a_full_save() {
+    let tsa = TestTsa { id: tsa_id(), time: Time { year: 2026, month: 10, day: 6, hour: 12, minute: 0, second: 0 } };
+    let without_xref = b"%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF".to_vec();
+    for bytes in [fixture(), without_xref] {
+        let stamped = pdfcraft_sign::timestamp_document(&open(&bytes), &tsa, "D:20261006120000Z").unwrap();
+        let trust = TrustStore { certs: vec![tsa.id.certificate.clone()] };
+        let all = signatures(&open(&stamped), &stamped, &trust);
+        let stamps: Vec<_> = all.iter().filter(|s| s.signed).collect();
+        assert_eq!(stamps.len(), 1, "{:?}", all.iter().map(|s| &s.field).collect::<Vec<_>>());
+        assert!(stamps[0].doc_timestamp && stamps[0].field.starts_with("Signature"), "held by a field: {:?}", stamps[0].field);
+        assert_eq!(stamps[0].status, Status::Valid, "{:?}", stamps[0].details);
+        assert!(stamps[0].rect.is_none_or(|r| r[2] - r[0] <= 0.0), "invisible");
+    }
+}
+
 #[test]
 fn a_document_timestamp_covers_the_file_and_validates() {
     let tsa = TestTsa { id: tsa_id(), time: Time { year: 2026, month: 10, day: 6, hour: 12, minute: 0, second: 0 } };
@@ -2530,40 +2549,22 @@ fn a_windows_store_identity_signs_with_its_issuers() {
 }
 
 /// Documenso-style: an AcroForm signature field `Timestamp_1` whose `/V` is the document
-/// timestamp dictionary (`/Type /DocTimeStamp`, `/SubFilter /ETSI.RFC3161`).
+/// timestamp dictionary (`/Type /DocTimeStamp`, `/SubFilter /ETSI.RFC3161`). Pagewise's own
+/// document timestamps are held the same way.
 fn fixture_timestamped_in_a_field(tsa: &TestTsa) -> Vec<u8> {
-    let mut value_num = 0;
-    let base = edit_after(&fixture(), |doc| {
-        let field = doc.add(Object::Null);
-        // `timestamp_document` adds its dictionary next.
-        value_num = field.num + 1;
-        let at = |num| Object::Ref(pdfcraft_cos::ObjRef { num, generation: 0 });
-        let mut widget = pdfcraft_cos::Dict::new();
-        for (k, v) in [
-            ("Type", Object::name("Annot")),
-            ("Subtype", Object::name("Widget")),
-            ("FT", Object::name("Sig")),
-            ("T", Object::String(PdfString::text("Timestamp_1"))),
-            ("Rect", Object::Array(vec![Object::Int(0), Object::Int(0), Object::Int(0), Object::Int(0)])),
-            ("P", at(3)),
-            ("F", Object::Int(132)),
-            ("V", at(value_num)),
-        ] {
-            widget.set(k.as_bytes().to_vec(), v);
-        }
-        doc.set(field, Object::Dict(widget));
-        let root = doc.root().unwrap();
-        doc.update_dict(root, |c| {
-            if let Some(Object::Dict(form)) = c.get_mut(b"AcroForm")
-                && let Some(Object::Array(fields)) = form.get_mut(b"Fields")
-            {
-                fields.push(Object::Ref(field));
-            }
-        })
-        .unwrap();
-    });
-    let stamped = pdfcraft_sign::timestamp_document(&open(&base), tsa, "D:20261006120000Z").unwrap();
-    let held = open(&stamped).get(pdfcraft_cos::ObjRef { num: value_num, generation: 0 });
+    let stamped = pdfcraft_sign::timestamp_document_in(&open(&fixture()), tsa, "D:20261006120000Z", Some("Timestamp_1")).unwrap();
+    let doc = open(&stamped);
+    let catalog = doc.get(doc.root().unwrap());
+    let form = catalog.as_dict().and_then(|c| c.get(b"AcroForm")).map(|f| doc.resolve(f)).unwrap();
+    let fields = form.as_dict().and_then(|f| f.get(b"Fields")).map(|f| doc.resolve(f)).unwrap();
+    let field = fields
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|f| f.as_ref().map(|r| doc.get(r)))
+        .find(|f| f.as_dict().and_then(|d| d.get(b"T")).and_then(Object::as_string).is_some_and(|t| t.bytes == b"Timestamp_1"))
+        .expect("the form lists the field");
+    let held = field.as_dict().and_then(|d| d.get(b"V")).and_then(Object::as_ref).map(|r| doc.get(r)).expect("the field has a value");
     assert_eq!(held.as_dict().and_then(|d| d.name(b"Type")), Some(&b"DocTimeStamp"[..]), "the field holds the timestamp");
     stamped
 }
