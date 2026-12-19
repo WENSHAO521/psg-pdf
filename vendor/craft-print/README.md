@@ -181,6 +181,11 @@ It runs formatting, Clippy and this crate's own tests on Windows, Linux and macO
 code changes, and supports manual runs. The Windows job executes the spooler regression above;
 physical printer fidelity still requires hardware verification.
 
+In PSG PDF (PSG note) that workflow is not copied: `cargo xtask vendored-tests` runs this crate's
+library tests in the Check gate, on Linux and on the Windows leg. The Windows leg neither
+installs the test driver nor sets `CRAFT_PRINT_REQUIRE_QUEUE`, so the paused-queue part runs only
+when the runner can add that printer by itself, and skips otherwise.
+
 Windows discovery reports driver duplex support in `Printer::two_sided` (a two-sided option in
 the driver's PrintCapabilities); CUPS leaves it unknown. Explicit simplex/duplex choices that the driver
 drops are refused before submission.

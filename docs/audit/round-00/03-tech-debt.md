@@ -23,7 +23,7 @@ problem; **S2** blocks planned features; **S3** maintenance cost.
 | P13 | The preview is not a render of the print-ready PDF, so Comments & Forms and print-as-image don't show in it | `ui-egui/.../print_ui/body.rs:651-750` | S2 | 04 |
 | P14 | App-managed colour is reachable only from automation and refuses CMYK profiles | `print_ui/draft.rs:511`; `print/src/colour.rs:32` | S2 | 04/05 |
 | P15 | `doc_print` turns any binding other than "right" into left without saying so, and has no label layout | `automation/src/printing.rs:293` | S3 | 03 |
-| P16 | The vendored craft-print's own tests are not run by the workspace test command | `vendor/` is excluded from the workspace | S3 | 03 |
+| P16 | The vendored craft-print's own tests are not run by the workspace test command (in review: `cargo xtask vendored-tests`, in `xtask ci` and the Windows leg) | `vendor/` is excluded from the workspace | S3 | 03 |
 | P17 | No named print presets | `print_ui/setups.rs` | S2 | 04 |
 
 ## Engine and parsing
