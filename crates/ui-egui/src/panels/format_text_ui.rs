@@ -288,10 +288,8 @@ pub(crate) fn panel(
             TextAlign::Justify => "align-justify",
         };
         let supported = paragraphs.as_ref().is_none_or(|p| p.tidy || p.selected().is_none());
-        let align = ui
-            .add_enabled_ui(supported, |ui| icons::button(ui, current, 30.0, false, tl!("Alignment")))
-            .inner
-            .on_disabled_hover_text(format!("{} — {}", tl!("Alignment"), tl!("Planned")));
+        let planned = format!("{} — {}", tl!("Alignment"), tl!("Planned"));
+        let align = ui.add_enabled_ui(supported, |ui| icons::button_why(ui, current, 30.0, false, tl!("Alignment"), &planned)).inner;
         let align = flyout(ui, t, align);
         egui::Popup::menu(&align).show(|ui| {
             ui.horizontal(|ui| {
@@ -439,10 +437,8 @@ fn row<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
 
 /// A control PdfCraft doesn't have yet: its icon, disabled, saying so when hovered.
 fn planned(ui: &mut egui::Ui, icon: &str, label: &str) {
-    let _ = ui
-        .add_enabled_ui(false, |ui| icons::button(ui, icon, 30.0, false, label))
-        .inner
-        .on_disabled_hover_text(format!("{label} — {}", tl!("Planned")));
+    let why = format!("{label} — {}", tl!("Planned"));
+    let _ = ui.add_enabled_ui(false, |ui| icons::button_why(ui, icon, 30.0, false, label, &why));
 }
 
 /// The small corner mark Acrobat puts on a button that opens a menu.

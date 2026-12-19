@@ -42,7 +42,21 @@ pub fn button(ui: &mut egui::Ui, name: &str, box_size: f32, selected: bool, tool
 
 /// [`button`] whose tooltip says more than its accessible name (`label`). It shows that one
 /// tooltip, so callers add no `on_hover_text` of their own (#6548: two tooltips stacked).
+/// Disabled, it shows the same tooltip: an icon says nothing on its own, so a greyed one still
+/// names itself (the design system's rule that a disabled control explains itself on hover).
 pub fn labeled_button(ui: &mut egui::Ui, name: &str, box_size: f32, selected: bool, label: &str, tooltip: &str) -> Response {
+    let resp = icon_button(ui, name, box_size, selected, label);
+    if tooltip.is_empty() { resp } else { resp.on_hover_text(tooltip).on_disabled_hover_text(tooltip) }
+}
+
+/// [`button`] that, disabled, says why (`why`) in place of its tooltip: one tooltip in either
+/// state, never two stacked.
+pub fn button_why(ui: &mut egui::Ui, name: &str, box_size: f32, selected: bool, tooltip: &str, why: &str) -> Response {
+    icon_button(ui, name, box_size, selected, tooltip).on_hover_text(tooltip).on_disabled_hover_text(why)
+}
+
+/// The square icon button itself, named `label` for assistive tech, with no tooltip.
+fn icon_button(ui: &mut egui::Ui, name: &str, box_size: f32, selected: bool, label: &str) -> Response {
     let t = Tokens::get(ui.ctx());
     // The shared button paints no fill of its own: the eased press wash below replaces it.
     let clear = |icon| ButtonVisuals { fill: Color32::TRANSPARENT, stroke: Stroke::NONE, icon };
@@ -77,8 +91,7 @@ pub fn labeled_button(ui: &mut egui::Ui, name: &str, box_size: f32, selected: bo
         let size = (box_size * 0.5).round() * (1.0 - 0.08 * press.down);
         paint(ui, rect.translate(press.offset()), name, size, tint);
     }
-    let resp = theme::hand(resp);
-    if tooltip.is_empty() { resp } else { resp.on_hover_text(tooltip) }
+    theme::hand(resp)
 }
 
 #[cfg(test)]

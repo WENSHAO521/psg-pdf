@@ -837,23 +837,23 @@ pub fn mode_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             ui.scope_builder(egui::UiBuilder::new().max_rect(right_rect).layout(Layout::right_to_left(Align::Center)), |ui| {
                 ui.spacing_mut().item_spacing.x = DOC_ACTION_GAP;
                 let has_doc = app.active.is_some();
+                // With no document the three say so on hover, as the commands do when run.
+                let no_doc = tl!("Open a document first");
                 ui.add_enabled_ui(has_doc, |ui| {
                     let tip = crate::commands::command_tip(ui.ctx(), tl!("Print ({key})"), "print.dialog");
                     // A document that forbids printing says so here, before the dialog (#2669).
                     let may_print = !has_doc || pdfcraft_engine::commands::command("print.dialog").is_some_and(|c| app.command_enabled(c));
-                    let mut print = ui.add_enabled_ui(may_print, |ui| icons::button(ui, "printer", DOC_ACTION, false, &tip)).inner;
-                    if !may_print {
-                        print = print.on_disabled_hover_text(crate::print_refused());
-                    }
+                    let why = if has_doc { crate::print_refused() } else { no_doc };
+                    let print = ui.add_enabled_ui(may_print, |ui| icons::button_why(ui, "printer", DOC_ACTION, false, &tip, why)).inner;
                     if print.clicked() {
                         app.run_command("print.dialog");
                     }
                     let tip = crate::commands::command_tip(ui.ctx(), tl!("Save ({key})"), "file.save");
-                    if icons::button(ui, "save", DOC_ACTION, false, &tip).clicked() {
+                    if icons::button_why(ui, "save", DOC_ACTION, false, &tip, no_doc).clicked() {
                         app.run_command("file.save");
                     }
                     let tip = crate::commands::command_tip(ui.ctx(), tl!("Document properties ({key})"), "file.properties");
-                    if icons::button(ui, "info", DOC_ACTION, false, &tip).clicked() {
+                    if icons::button_why(ui, "info", DOC_ACTION, false, &tip, no_doc).clicked() {
                         app.dialog = Some(Dialog::Properties(PropsTab::Description));
                     }
                 });

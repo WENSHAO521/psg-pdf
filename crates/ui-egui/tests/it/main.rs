@@ -50,6 +50,7 @@ mod find_replace;
 mod folders;
 mod fonts;
 mod forms;
+mod frame_controls;
 mod identity;
 mod javascript;
 mod layer_actions;
