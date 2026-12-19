@@ -290,3 +290,14 @@ brand lockup	Pagewise	Pagewise
 	Cancelling the print to {printer}…	Annulation de l’impression sur {printer}…
 	Getting the print to {printer} ready…	Préparation de l’impression sur {printer}…
 	The job is already on its way to {printer}. Cancel it from the printer's queue.	La tâche est déjà en cours d’envoi à {printer}. Annulez-la depuis la file d’attente de l’imprimante.
+	Make accessible…	Rendre accessible…
+	Archive documents…	Archiver des documents…
+	Make Accessible	Rendre accessible
+	Archive Documents	Archiver des documents
+	Recognize text on scanned pages, tag the document, show its title, make the tab order follow the tags, then check it for accessibility.	Reconnaître le texte des pages numérisées, baliser le document, afficher son titre, faire suivre les balises à l'ordre de tabulation, puis vérifier son accessibilité.
+	Save as PDF/A-2b for long-term keeping. A file that still breaks the standard fails, with what is left to fix.	Enregistrer au format PDF/A-2b pour une conservation à long terme. Un fichier qui enfreint encore la norme échoue, avec ce qu'il reste à corriger.
+	Set document language	Définir la langue du document
+	Show the document title	Afficher le titre du document
+	Set tab order from structure	Définir l'ordre de tabulation selon la structure
+	{name}: {failed} failed, {manual} need a manual check	{name} : {failed} en échec, {manual} à vérifier manuellement
+	; accessibility check: {list}	; vérification de l'accessibilité : {list}
