@@ -358,13 +358,34 @@ impl Session {
     /// Append a standalone document timestamp (RFC 3161, `/ETSI.RFC3161`) covering the file's
     /// current state. An empty `date` takes the session clock; the transport is the caller's.
     pub fn timestamp_document(&self, doc: DocId, tsa: &dyn pdfcraft_sign::TimestampAuthority, date: String) -> Result<Arc<Vec<u8>>, EditError> {
+        let job = self.timestamp_job(doc, date)?;
+        let stamped = job.run(tsa)?;
+        self.check_timestamped(&job, &stamped)?;
+        Ok(stamped)
+    }
+
+    /// [`Session::timestamp_document`] in two halves, so the request to the timestamp server
+    /// can wait on another thread: the job holds a copy of the document as it is now, and
+    /// [`TimestampJob::run`] asks the server and builds the file. Check the result with
+    /// [`Session::check_save`] before writing it.
+    pub fn timestamp_job(&self, doc: DocId, date: String) -> Result<TimestampJob, EditError> {
         let d = self.get(doc).ok_or(EditError::NoDocument)?;
         let editor = d.editor.as_ref().ok_or_else(|| EditError::ReadOnly(d.read_only_reason.clone().unwrap_or_default()))?;
         let date = if date.is_empty() { self.signing_date() } else { date };
-        let cos = writable(&editor.cos)?;
-        let stamped = Arc::new(pdfcraft_sign::timestamp_document(&cos, tsa, &date)?);
-        self.check_save(doc, &stamped)?;
-        Ok(stamped)
+        Ok(TimestampJob { doc, generation: d.edit_generation(), cos: writable(&editor.cos)?.into_owned(), date })
+    }
+
+    /// Whether `stamped`, which `job` built, may be written and shown: the document is still
+    /// open and unchanged since the job began (a timestamp over an older state would drop what
+    /// was edited meanwhile), and the file reopens ([`Session::check_save`]).
+    pub fn check_timestamped(&self, job: &TimestampJob, stamped: &Arc<Vec<u8>>) -> Result<(), EditError> {
+        let d = self.get(job.doc).ok_or(EditError::NoDocument)?;
+        if d.edit_generation() != job.generation {
+            return Err(EditError::Invalid(
+                "the document changed while the timestamp server answered; nothing was saved, add the timestamp again".into(),
+            ));
+        }
+        self.check_save(job.doc, stamped)
     }
 
     /// Embed revocation evidence into the catalog's `/DSS` with `/VRI` entries per signature
@@ -464,4 +485,65 @@ fn stream_draws_text(cos: &pdfcraft_cos::Document, s: &pdfcraft_cos::Stream, bud
         }
     }
     false
+}
+
+/// A document timestamp waiting on its timestamp server ([`Session::timestamp_job`]).
+#[derive(Clone)]
+pub struct TimestampJob {
+    doc: DocId,
+    generation: u64,
+    cos: pdfcraft_cos::Document,
+    date: String,
+}
+
+impl TimestampJob {
+    /// The document the timestamp is for.
+    pub fn doc(&self) -> DocId {
+        self.doc
+    }
+
+    /// Ask `tsa` for a token over the file and return the timestamped file. A refused or
+    /// malformed answer produces no file.
+    pub fn run(&self, tsa: &dyn pdfcraft_sign::TimestampAuthority) -> Result<Arc<Vec<u8>>, EditError> {
+        Ok(Arc::new(pdfcraft_sign::timestamp_document(&self.cos, tsa, &self.date)?))
+    }
+}
+
+/// How a host sends a timestamp request: the server's address and the DER `TimeStampReq`, and
+/// back the server's DER `TimeStampResp`, or why nothing usable came back. The engine opens no
+/// sockets; the desktop app's HTTP client is one.
+pub type TimestampTransport = dyn Fn(&str, &[u8]) -> Result<Vec<u8>, String> + Send + Sync;
+
+/// A timestamp server reached through a host's [`TimestampTransport`].
+pub struct TimestampServer<'a> {
+    url: String,
+    send: &'a TimestampTransport,
+}
+
+impl<'a> TimestampServer<'a> {
+    /// The server at `url`: an `http://` or `https://` address with a host. Anything else is
+    /// refused, saying what is allowed.
+    pub fn new(url: &str, send: &'a TimestampTransport) -> Result<Self, String> {
+        Ok(Self { url: timestamp_server_url(url)?, send })
+    }
+}
+
+impl pdfcraft_sign::TimestampAuthority for TimestampServer<'_> {
+    fn timestamp(&self, request: &[u8]) -> Result<Vec<u8>, pdfcraft_sign::SignError> {
+        (self.send)(&self.url, request).map_err(|e| pdfcraft_sign::SignError::Pdf(format!("the timestamp server {}: {e}", self.url)))
+    }
+}
+
+/// `url` as a timestamp server's address: trimmed, `http://` or `https://`, with a host.
+pub fn timestamp_server_url(url: &str) -> Result<String, String> {
+    let url = url.trim();
+    let rest = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))
+        .ok_or_else(|| "a timestamp server's address starts with https:// or http://".to_string())?;
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if host.is_empty() || host.chars().any(char::is_whitespace) {
+        return Err("give the timestamp server's address, such as https://tsa.example.com".into());
+    }
+    Ok(url.to_string())
 }
