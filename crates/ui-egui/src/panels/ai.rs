@@ -916,7 +916,7 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
             }
         } else {
             let can_ask = !app.ai.question.trim().is_empty();
-            if (ui.add_enabled(can_ask, egui::Button::new(tl!("Ask"))).clicked() || (enter && can_ask)) && run.is_none() {
+            if (crate::widgets::pill_button_enabled(ui, can_ask, tl!("Ask"), false).clicked() || (enter && can_ask)) && run.is_none() {
                 run = Some(Task::Ask(std::mem::take(&mut app.ai.question).trim().to_string()));
             }
             if !app.ai.chat(id).is_empty() && widgets::ghost_button(ui, "trash-2", tl!("Clear")).clicked() {

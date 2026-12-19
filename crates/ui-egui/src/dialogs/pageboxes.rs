@@ -159,7 +159,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
                     ui.end_row();
                 }
                 ui.label("");
-                if ui.button(tl!("Set to zero")).clicked() {
+                if crate::widgets::pill_button(ui, tl!("Set to zero"), false).clicked() {
                     d.margins = [0.0; 4];
                 }
                 ui.end_row();

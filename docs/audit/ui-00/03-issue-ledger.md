@@ -221,6 +221,39 @@ maintenance cost; P3 tidy-up.
 - **Expected:** the strip scrolls a whole tab at a time, so a name is never cut at its start.
 - **Fix:** left for UI-08 (narrow windows), with the strip's mirrored layout.
 
+## UI-018 — Square egui buttons beside the pills
+
+- **Source:** UI-06 screenshots of the business screens. **Platform:** all.
+- **Actual:** about 70 action buttons in panels and dialogs were egui's own square button (or a
+  hand-made copy of the pill), beside the pill buttons of the same screen: New Action… beside
+  Close and Start in the Action Wizard, Set to zero in Set Page Boxes, Calibrate and Apply scale
+  in Measure objects, the signature, tag, form, protection, OCR review and print-dialog actions.
+- **Fix:** every action in a panel or dialog is a `widgets::pill_button`
+  (`pill_button_enabled` when it can be greyed); menu and list rows are `widgets::item_button`.
+  clippy.toml disallows egui's `Ui::button` and `Ui::small_button`, so a new square button can't
+  come back unnoticed.
+- **Test:** clippy (`-D warnings`) on the workspace; the click sweeps press every one.
+
+## UI-019 — Measure objects cuts off its common scales
+
+- **Source:** UI-06 screenshots. **Platform:** all.
+- **Actual:** in the Measure objects panel the Common scales list sat after the scale field on
+  one line, past the panel's edge, which cut it off.
+- **Fix:** the line wraps, so the list goes under the field when the panel is too narrow.
+- **Test:** `panel_fit::every_side_panel_keeps_its_controls_inside_the_panel` opens every side
+  panel a command opens and fails on a control that ends past the panel; it fails with this fix
+  taken out.
+
+## UI-020 — Mark as artifact runs past the Tags panel
+
+- **Source:** the full test run with UI-018's pills. **Platform:** all.
+- **Actual:** a pill that could be greyed was drawn in a child of its row, so a wrapping row
+  could not move it to the next line; in the Tags panel Mark as artifact ran past the panel, over
+  the right-hand rail, where a press missed it.
+- **Fix:** `pill_button_enabled` draws in the row itself; the tag and compare panels' rows wrap.
+- **Test:** `accessibility::tags_panel_marks_a_leaf_tag_as_an_artifact` presses it and failed
+  before the fix.
+
 ## UI-04 audit: checked and found working
 
 Checked with kittest at 1400×900, 800×600 and the minimum window (480×520), with and without a

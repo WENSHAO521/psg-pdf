@@ -142,14 +142,15 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, state: &Option<CompareState>,
         }
     });
     ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        if ui.button(tl!("Mark as comments")).clicked() {
+    // Wrapped: three buttons don't fit the panel's width on one line.
+    ui.horizontal_wrapped(|ui| {
+        if crate::widgets::pill_button(ui, tl!("Mark as comments"), false).clicked() {
             action = Some(PanelAction::Mark);
         }
-        if ui.button(tl!("Report…")).clicked() {
+        if crate::widgets::pill_button(ui, tl!("Report…"), false).clicked() {
             action = Some(PanelAction::Report);
         }
-        if ui.button(tl!("Clear")).clicked() {
+        if crate::widgets::pill_button(ui, tl!("Clear"), false).clicked() {
             action = Some(PanelAction::Clear);
         }
     });

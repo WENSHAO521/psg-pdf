@@ -192,7 +192,7 @@ fn configure(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
             ui.horizontal(|ui| {
                 ui.add(crate::widgets::line(&mut n.file).desired_width(220.0)).labelled_by(l.id);
                 #[cfg(not(target_arch = "wasm32"))]
-                if ui.button(tl!("Browse…")).clicked() {
+                if crate::widgets::pill_button(ui, tl!("Browse…"), false).clicked() {
                     browse = true;
                 }
             });

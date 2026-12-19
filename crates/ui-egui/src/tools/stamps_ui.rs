@@ -189,7 +189,7 @@ pub(crate) fn palette_section(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Toke
                 app.quick_tool = QuickTool::CustomStamp(i);
             }
             resp.context_menu(|ui| {
-                if ui.button(tl!("Delete stamp")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Delete stamp")).clicked() {
                     remove = Some(i);
                     ui.close();
                 }

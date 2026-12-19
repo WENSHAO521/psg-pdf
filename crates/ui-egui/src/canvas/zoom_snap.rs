@@ -49,10 +49,10 @@ pub(crate) fn page_input(ui: &egui::Ui, resp: &egui::Response, xf: &PageXform, p
             .show(ui.ctx(), |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        if ui.button(tl!("Print area…")).clicked() {
+                        if crate::widgets::item_button(ui, tl!("Print area…")).clicked() {
                             view.area_choice = Some(AreaChoice::Print);
                         }
-                        if ui.button(tl!("Save as image…")).clicked() {
+                        if crate::widgets::item_button(ui, tl!("Save as image…")).clicked() {
                             view.area_choice = Some(AreaChoice::Save);
                         }
                     });

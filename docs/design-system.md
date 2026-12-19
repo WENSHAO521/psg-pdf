@@ -138,6 +138,13 @@ chrome recedes so the pages are what you see:
   Publish) in 36 pt rows, and View more is a chevron row (`tools::expander_row`).
 - **Sliders** go through `widgets::slider`, which draws the rail in the outline colour: egui's
   own rail takes the field colour, white on the white cards and popups sliders sit on.
+- **Buttons in panels and dialogs** are pills (`widgets::pill_button`, or `pill_button_enabled`
+  for one that can be greyed), the same as a dialog's Cancel and OK: an action inline in a form
+  (Set to zero, Browse…, Apply scale) is not a square egui button beside them. A row in a menu or
+  a pick list is `widgets::item_button`, egui's own button flat in the shared style. clippy.toml
+  disallows egui's `Ui::button` and `Ui::small_button`, so a new one picks one of the two. A row
+  of buttons in a side panel wraps (`horizontal_wrapped`) rather than running past the panel's
+  edge; `panel_fit` fails on any control that ends past it.
 - **Icon buttons** (`icons::button`) show their tooltip whether or not they are greyed: an icon
   has no words, so a greyed one still names itself. One that knows why it is greyed uses
   `icons::button_why` and shows the reason instead (Print, Save and Document properties with no

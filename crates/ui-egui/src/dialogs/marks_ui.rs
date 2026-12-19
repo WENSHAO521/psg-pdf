@@ -531,7 +531,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                         }
                     },
                 );
-                if ui.button(tl!("Insert Page Number")).clicked() {
+                if crate::widgets::pill_button(ui, tl!("Insert Page Number"), false).clicked() {
                     d.hf.text[d.focused_box].push_str(PAGE_FORMATS[d.page_format]);
                 }
                 ui.add_space(12.0);
@@ -543,7 +543,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                         }
                     },
                 );
-                if ui.button(tl!("Insert Date")).clicked() {
+                if crate::widgets::pill_button(ui, tl!("Insert Date"), false).clicked() {
                     d.hf.text[d.focused_box].push_str(DATE_FORMATS[d.date_format]);
                 }
                 ui.add_space(12.0);
@@ -825,7 +825,7 @@ fn file_source(ui: &mut egui::Ui, d: &mut MarksDraft, kind: MarkKind) -> bool {
     let mut browse = false;
     ui.horizontal(|ui| {
         #[cfg(not(target_arch = "wasm32"))]
-        if ui.button(tl!("Browse…")).clicked() {
+        if crate::widgets::pill_button(ui, tl!("Browse…"), false).clicked() {
             browse = true;
         }
         ui.label(d.file.as_ref().map(|f| f.0.clone()).unwrap_or_else(|| tl!("No file chosen").to_string()));

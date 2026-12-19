@@ -533,7 +533,7 @@ mod pointer_tests {
                             }
                         }
                     });
-                    let response = ui.button("Click probe");
+                    let response = crate::widgets::item_button(ui, "Click probe");
                     if response.clicked() {
                         state.primary += 1;
                         if state.discard && !state.discarded {

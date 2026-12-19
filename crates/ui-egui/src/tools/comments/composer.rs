@@ -2,8 +2,7 @@ use super::geometry::{drawn_text_box_rect, page_rotation, text_box_rect};
 use super::paint::{edited_in_view, new_comment};
 use super::state::{ComposerKind, PageCx};
 use super::{
-    Color32, CommentPrefs, CommentTool, CornerRadius, DocInfo, DocView, Edit, LineEnding, Markup, NoteIcon, PagePointer, QuickTool, Shape, Tokens,
-    pos2, theme,
+    CommentPrefs, CommentTool, CornerRadius, DocInfo, DocView, Edit, LineEnding, Markup, NoteIcon, PagePointer, QuickTool, Shape, Tokens, pos2, theme,
 };
 use crate::page_keys::PageKeys;
 
@@ -91,19 +90,10 @@ pub(crate) fn composer(ctx: &egui::Context, keys: PageKeys, view: &mut DocView, 
                 ui.horizontal(|ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let can_post = !c.text.trim().is_empty() || matches!(c.kind, ComposerKind::Edit(_));
-                        if ui
-                            .add_enabled(
-                                can_post,
-                                egui::Button::new(egui::RichText::new(tl!("Post")).color(Color32::WHITE))
-                                    .fill(t.accent)
-                                    .corner_radius(crate::theme::radius::PILL),
-                            )
-                            .clicked()
-                            || (enter && can_post)
-                        {
+                        if crate::widgets::pill_button_enabled(ui, can_post, tl!("Post"), true).clicked() || (enter && can_post) {
                             post = true;
                         }
-                        if ui.add(egui::Button::new(tl!("Cancel")).corner_radius(crate::theme::radius::PILL)).clicked() {
+                        if crate::widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
                             cancel = true;
                         }
                     });

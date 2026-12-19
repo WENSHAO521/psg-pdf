@@ -248,7 +248,7 @@ fn tool_buttons(ui: &mut egui::Ui, app: &PdfCraftApp, tools: &[String], cell: f3
             *run = Some(spec.id);
         }
         button.context_menu(|ui| {
-            if ui.button(tl!("Remove from hotbar")).clicked() {
+            if crate::widgets::item_button(ui, tl!("Remove from hotbar")).clicked() {
                 *remove = Some(index);
                 ui.close();
             }

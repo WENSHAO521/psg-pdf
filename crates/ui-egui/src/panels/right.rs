@@ -114,11 +114,11 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             let more = icons::button(ui, "ellipsis", crate::panels::PANEL_ACTION, false, tl!("Bookmark options"));
                             egui::Popup::menu(&more).show(|ui| {
                                 ui.set_min_width(200.0);
-                                if bm_editable && ui.button(tl!("New bookmarks from structure")).clicked() {
+                                if bm_editable && crate::widgets::item_button(ui, tl!("New bookmarks from structure")).clicked() {
                                     bm_action = Some(BmAction::FromStructure);
                                     ui.close();
                                 }
-                                if bm_editable && ui.button(tl!("New bookmarks from text styles…")).clicked() {
+                                if bm_editable && crate::widgets::item_button(ui, tl!("New bookmarks from text styles…")).clicked() {
                                     bm_action = Some(BmAction::FromTextStyles);
                                     ui.close();
                                 }
@@ -132,7 +132,7 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                         (1, tl!("Expand top-level bookmarks")),
                                         (0, tl!("Collapse all bookmarks")),
                                     ] {
-                                        if ui.button(label).clicked() {
+                                        if crate::widgets::item_button(ui, label).clicked() {
                                             bm_expand = Some(levels);
                                             ui.close();
                                         }
@@ -144,7 +144,7 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             let more = icons::button(ui, "ellipsis", crate::panels::PANEL_ACTION, false, tl!("Layer options"));
                             egui::Popup::menu(&more).show(|ui| {
                                 ui.set_min_width(200.0);
-                                if ui.button(tl!("Reset to Initial Visibility")).clicked() {
+                                if crate::widgets::item_button(ui, tl!("Reset to Initial Visibility")).clicked() {
                                     reset_layers = true;
                                     ui.close();
                                 }
@@ -319,7 +319,7 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                         let attachable = doc.allows_modification() && doc.read_only_reason.is_none();
                         if attachable {
                             egui::Frame::NONE.inner_margin(egui::Margin::symmetric(4, 6)).show(ui, |ui| {
-                                if ui.add(egui::Button::new(tl!("Attach a file…"))).clicked() {
+                                if crate::widgets::pill_button(ui, tl!("Attach a file…"), false).clicked() {
                                     panel_command = Some("edit.attach");
                                 }
                             });
@@ -397,16 +397,16 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             // the union keeps the row's id, so it is one menu either way.
                             let menu = buttons.into_iter().fold(row.response.clone(), |row, button| row | button);
                             menu.context_menu(|ui| {
-                                if is_pdf && ui.button(tl!("Open in a new tab")).clicked() {
+                                if is_pdf && crate::widgets::item_button(ui, tl!("Open in a new tab")).clicked() {
                                     attachment_action = Some((ai, true));
                                     ui.close();
                                 }
-                                if ui.button(tl!("Save attachment…")).clicked() {
+                                if crate::widgets::item_button(ui, tl!("Save attachment…")).clicked() {
                                     attachment_action = Some((ai, false));
                                     ui.close();
                                 }
                                 if let Some(key) = deletable
-                                    && ui.button(tl!("Edit description")).clicked()
+                                    && crate::widgets::item_button(ui, tl!("Edit description")).clicked()
                                 {
                                     app.attachment_description_draft = Some((
                                         id,
@@ -420,7 +420,7 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                     ui.close();
                                 }
                                 if let Some(key) = deletable
-                                    && ui.button(tl!("Delete attachment")).clicked()
+                                    && crate::widgets::item_button(ui, tl!("Delete attachment")).clicked()
                                 {
                                     panel_edit = Some(pdfcraft_engine::Edit::DeleteAttachment { key: key.clone() });
                                     ui.close();
@@ -553,7 +553,7 @@ fn fields(ui: &mut egui::Ui, panel: FieldsPanel<'_>) -> Option<(String, usize)> 
         // second click of a double-click still lands on the same row.
         ui.horizontal(|ui| {
             ui.label(crate::i18n::fmt(tl!("{n} selected"), &[("n", &names.len().to_string())]));
-            if ui.add_enabled(!names.is_empty(), egui::Button::new(tl!("Properties…"))).clicked() {
+            if crate::widgets::pill_button_enabled(ui, !names.is_empty(), tl!("Properties…"), false).clicked() {
                 properties = selection.selected.clone();
             }
         });

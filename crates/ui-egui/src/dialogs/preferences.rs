@@ -857,12 +857,12 @@ fn beta_channel(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
         };
         ui.label(question);
         ui.horizontal(|ui| {
-            if ui.button(confirm).clicked() {
+            if crate::widgets::pill_button(ui, confirm, false).clicked() {
                 app.beta_updates = join;
                 app.beta_updates_chosen = true;
                 app.beta_updates_pending = None;
             }
-            if ui.button(tl!("Cancel")).clicked() {
+            if crate::widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
                 app.beta_updates_pending = None;
             }
         });

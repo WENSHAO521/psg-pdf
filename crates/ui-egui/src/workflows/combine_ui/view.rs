@@ -106,12 +106,12 @@ pub(crate) fn page(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             let response = ui.add_enabled_ui(!open_docs.is_empty(), |ui| widgets::icon_pill(ui, "file-plus", tl!("Add open documents"), false)).inner;
             response.clone().on_disabled_hover_text(tl!("No documents are open"));
             egui::Popup::menu(&response).show(|ui| {
-                if open_docs.len() > 1 && ui.button(tl!("All open documents")).clicked() {
+                if open_docs.len() > 1 && crate::widgets::item_button(ui, tl!("All open documents")).clicked() {
                     app.add_open_documents(&open_docs.iter().map(|(i, _)| *i).collect::<Vec<_>>());
                     ui.close();
                 }
                 for (i, name) in &open_docs {
-                    if ui.button(name.as_str()).clicked() {
+                    if crate::widgets::item_button(ui, name.as_str()).clicked() {
                         app.add_open_documents(&[*i]);
                         ui.close();
                     }

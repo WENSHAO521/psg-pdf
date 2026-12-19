@@ -210,6 +210,20 @@ pub fn pill_button(ui: &mut egui::Ui, label: &str, primary: bool) -> Response {
     pill_button_marked(ui, label, primary, false)
 }
 
+/// [`pill_button`] that is greyed out and inert unless `enabled`. Drawn in `ui` itself, not a
+/// child, so a wrapping row still wraps it.
+pub fn pill_button_enabled(ui: &mut egui::Ui, enabled: bool, label: &str, primary: bool) -> Response {
+    ui.add_enabled(enabled, |ui: &mut egui::Ui| pill_button(ui, label, primary))
+}
+
+/// A row of a menu or a pick list: egui's own button, framed by the shared style (flat until the
+/// pointer comes over it). An action in a panel or a dialog is a [`pill_button`] instead; clippy
+/// disallows egui's `Ui::button` and `Ui::small_button` everywhere else, so a new one can't drift.
+#[expect(clippy::disallowed_methods, reason = "the one place egui's own button is drawn for a menu row")]
+pub fn item_button(ui: &mut egui::Ui, label: impl Into<egui::WidgetText>) -> Response {
+    ui.button(label)
+}
+
 /// [`pill_button`] that, when `marked`, is the keyboard's choice: it takes egui focus (so
 /// assistive tech follows it) and shows a ring in the accent colour around the pill.
 pub fn pill_button_marked(ui: &mut egui::Ui, label: &str, primary: bool, marked: bool) -> Response {
@@ -465,7 +479,7 @@ pub fn toast(app: &mut PdfCraftApp, ctx: &egui::Context) {
                     let text = |ui: &mut egui::Ui| {
                         ui.horizontal_wrapped(|ui| {
                             ui.add(egui::Label::new(egui::RichText::new(msg).color(ink)).wrap());
-                            if batch_running && ui.small_button(crate::i18n::t("Cancel")).clicked() {
+                            if batch_running && crate::widgets::pill_button(ui, crate::i18n::t("Cancel"), false).clicked() {
                                 app.cancel_ocr_batch();
                             }
                         });

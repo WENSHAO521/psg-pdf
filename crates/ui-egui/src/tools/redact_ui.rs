@@ -400,7 +400,7 @@ pub(crate) fn search_body(ui: &mut egui::Ui, d: &mut SearchDraft, t: &Tokens) ->
                 .accessible_name(tl!("Words or phrases to redact"));
         });
         ui.horizontal(|ui| {
-            import = ui.button(tl!("Import list…")).clicked();
+            import = crate::widgets::pill_button(ui, tl!("Import list…"), false).clicked();
             let n = pdfcraft_engine::redact_word_list(&d.words).len();
             ui.label(egui::RichText::new(crate::i18n::fmt(tl!("{n} word(s) or phrase(s)"), &[("n", &n.to_string())])).small().color(t.text_faint));
         });

@@ -197,22 +197,22 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, sigs: &[SignatureInfo], expan
                 // the Certificate Viewer's Trust tab, which names that certificate.
                 if let Some(c) = s.certificate.as_ref()
                     && s.status == SignatureStatus::Unknown
-                    && ui.button(tl!("Add to trusted certificates")).clicked()
+                    && crate::widgets::pill_button(ui, tl!("Add to trusted certificates"), false).clicked()
                 {
                     action = Some(PanelAction::Trust(Box::new(c.clone())));
                 }
-                if ui.button(tl!("View signed version")).clicked() {
+                if crate::widgets::pill_button(ui, tl!("View signed version"), false).clicked() {
                     action = Some(PanelAction::ViewSigned { len: s.signed_len, revision: s.revision });
                 }
                 if let Some(c) = &s.certificate
-                    && ui.button(tl!("Show certificate…")).clicked()
+                    && crate::widgets::pill_button(ui, tl!("Show certificate…"), false).clicked()
                 {
                     let mut chain = vec![c.clone()];
                     chain.extend(s.chain.iter().filter(|x| x.raw != c.raw).cloned());
                     action = Some(PanelAction::ViewCertificate(chain));
                 }
                 if let Some(c) = &s.certificate
-                    && ui.button(tl!("Export certificate…")).clicked()
+                    && crate::widgets::pill_button(ui, tl!("Export certificate…"), false).clicked()
                 {
                     action = Some(PanelAction::ExportCertificate(Box::new(c.clone())));
                 }

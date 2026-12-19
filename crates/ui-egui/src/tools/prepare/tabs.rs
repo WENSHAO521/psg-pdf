@@ -256,8 +256,8 @@ pub(super) fn actions_tab(ui: &mut egui::Ui, d: &mut FieldDraft, t: &crate::them
     let mut error = None;
     let (mut commit, mut discard) = (false, false);
     ui.horizontal(|ui| {
-        commit = ui.button(if editing { tl!("Update") } else { tl!("Add") }).clicked();
-        discard = editing && ui.button(tl!("Discard")).clicked();
+        commit = crate::widgets::pill_button(ui, if editing { tl!("Update") } else { tl!("Add") }, false).clicked();
+        discard = editing && crate::widgets::pill_button(ui, tl!("Discard"), false).clicked();
     });
     if commit {
         match d.new_action.action() {
@@ -301,11 +301,11 @@ pub(super) fn actions_tab(ui: &mut egui::Ui, d: &mut FieldDraft, t: &crate::them
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.push_id(i, |ui| {
-                            if ui.button(tl!("Delete")).clicked() {
+                            if crate::widgets::pill_button(ui, tl!("Delete"), false).clicked() {
                                 remove = Some(i);
                             }
                             if let pdfcraft_engine::FieldAction::JavaScript(js) = act
-                                && ui.add_enabled(d.editing.is_none(), egui::Button::new(tl!("Edit"))).clicked()
+                                && crate::widgets::pill_button_enabled(ui, d.editing.is_none(), tl!("Edit"), false).clicked()
                             {
                                 edit = Some((*tr, js.clone()));
                             }

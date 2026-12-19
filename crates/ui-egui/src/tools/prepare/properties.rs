@@ -271,10 +271,13 @@ pub(crate) fn body(ui: &mut egui::Ui, d: &mut FieldDraft, t: &crate::theme::Toke
                             ui.horizontal(|ui| {
                                 ui.label(o);
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    if ui.small_button(tl!("Delete")).on_hover_text(crate::i18n::fmt(tl!("Delete {o}"), &[("o", o)])).clicked() {
+                                    if crate::widgets::pill_button(ui, tl!("Delete"), false)
+                                        .on_hover_text(crate::i18n::fmt(tl!("Delete {o}"), &[("o", o)]))
+                                        .clicked()
+                                    {
                                         remove = Some(i);
                                     }
-                                    if i > 0 && ui.small_button(tl!("Up")).clicked() {
+                                    if i > 0 && crate::widgets::pill_button(ui, tl!("Up"), false).clicked() {
                                         up = Some(i);
                                     }
                                 });

@@ -405,6 +405,12 @@ fn ocr_verify_screen_controls_keyboard_and_accept() {
     h.key_press(egui::Key::F8);
     h.run_steps(2);
     assert_eq!(h.state().ocr_verify.selected, Some((0, 0)));
+    // The word's controls fit the 340-point pane they sit in, rather than widening it over the page.
+    let pane_left = h.ctx.content_rect().right() - 340.0;
+    for label in ["Remove", "Restore", "+ Dictionary", "Verified", "Undo"] {
+        let control = h.get_by_label(label).rect();
+        assert!(control.left() >= pane_left, "{label} starts at {:.0}, left of the pane at {pane_left:.0}", control.left());
+    }
     h.get_by_label("Remove").click();
     h.run_steps(2);
     assert!(h.state().ocr_verify.is_removed((0, 0)), "Remove strikes the word out");

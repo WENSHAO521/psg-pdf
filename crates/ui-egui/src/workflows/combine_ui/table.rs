@@ -141,7 +141,7 @@ fn heading(ui: &mut egui::Ui, t: &Tokens, key: SortKey, sort: Option<(SortKey, b
         .on_hover_cursor(if being_dragged { egui::CursorIcon::Grabbing } else { egui::CursorIcon::PointingHand })
         .on_hover_text(tl!("Click to sort, drag to move the column. Drag its edge to resize it."));
     response.context_menu(|ui| {
-        if ui.button(tl!("Reset columns")).clicked() {
+        if crate::widgets::item_button(ui, tl!("Reset columns")).clicked() {
             event = Some(HeadingEvent::Reset);
             ui.close();
         }
