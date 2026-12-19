@@ -298,6 +298,20 @@ maintenance cost; P3 tidy-up.
   headings and label colons are not written the same way in every dialog, and making them so
   needs new strings and translations.
 
+## UI-025 — Print ▸ Save as PDF built its PDF in the window
+
+- **Source:** UI-07 review of the print dialog (left from print round 03-e). **Platform:** desktop.
+- **Actual:** a print to a printer builds its print-ready PDF on a job of its own, with the
+  progress card and Cancel; Save as PDF built it on the window's thread, so a long document,
+  or one printed as images, held the window until the file was written, with no way to stop it.
+- **Fix:** Save as PDF runs as a print job too: the card reads "Getting the print to Save as PDF
+  ready…", Cancel stops the build and nothing is written, and the file is written once the job
+  is done ("Saved the print-ready PDF to …"). A folder that isn't there is said at once, so the
+  dialog stays open with its settings. Tests that ask for inline work still save at once.
+- **Test:** `print_ui::tests::save_as_pdf_is_built_away_from_the_window_and_cancel_writes_nothing`
+  and `save_as_pdf_writes_the_file_when_its_job_is_done`; both fail with the build put back on
+  the window's thread. The integration tests that save through the dialog now wait for the job.
+
 ## UI-04 audit: checked and found working
 
 Checked with kittest at 1400×900, 800×600 and the minimum window (480×520), with and without a

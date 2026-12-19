@@ -1117,6 +1117,7 @@ fn a_snapshot_area_prints_alone_or_saves_as_an_image() {
     h.get_by_label("Save as PDF").click();
     h.run_steps(4);
     assert_eq!(h.state().dialog, None);
+    crate::print::wait_for_print_save(&mut h);
     let out = pdfcraft_cos::Document::open(std::sync::Arc::new(std::fs::read(dir.join("area.pdf")).expect("saved"))).unwrap();
     assert_eq!(pdfcraft_model::pages(&out).len(), 1, "one sheet for the area");
     // The next Print is for pages again.
