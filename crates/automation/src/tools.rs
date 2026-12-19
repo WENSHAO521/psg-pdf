@@ -1541,6 +1541,19 @@ pub fn tools() -> Vec<ToolDef> {
         t("js_set_document_script", "Edit a document JavaScript", "Add or replace the document-level JavaScript `name` with `script`, or delete it (script omitted). Undoable.")
             .cmd("tools.document_js")
             .with(schema(json!({ "doc": doc(), "name": { "type": "string", "minLength": 1 }, "script": { "type": "string" } }), &["doc", "name"])),
+        t("js_document_actions", "Document actions", "List the document's actions: the JavaScript run on each document event that has one (event: will_close, will_save, did_save, will_print, did_print; the catalog's /AA).")
+            .ro()
+            .cmd("js.actions")
+            .with(schema(json!({ "doc": doc() }), &["doc"])),
+        t("js_set_document_action", "Set a document action", "Set the JavaScript run on a document event (will_close before the document closes, will_save and did_save around a save, will_print and did_print around printing), or remove it (script omitted or empty). Undoable. The desktop app runs will_close, will_save and did_save scripts when JavaScript is on; doc_save does not run them (use js_document_event).")
+            .cmd("js.actions")
+            .with(schema(
+                json!({ "doc": doc(), "event": { "type": "string", "enum": ["will_close", "will_save", "did_save", "will_print", "did_print"] }, "script": { "type": "string" } }),
+                &["doc", "event"],
+            )),
+        t("js_document_event", "Run a document action", "Run the document's JavaScript for event, as the desktop app does before closing or around saving. Field changes are one undoable step. Returns ran (false when there is no script for the event or JavaScript is off), the alerts, console output, requests and errors.")
+            .cmd("js.actions")
+            .with(schema(json!({ "doc": doc(), "event": { "type": "string", "enum": ["will_close", "will_save", "did_save", "will_print", "did_print"] } }), &["doc", "event"])),
         t("form_set_script", "Set a field's JavaScript", "Field Properties ▸ Run custom script: set field's JavaScript for event keystroke, format, validate or calculate (the field's actions; calculated fields join the calculation order) or mouse_up (a button's action). Omit script to remove it. The scripts use Acrobat's object model (event.value, event.rc, getField, util.printf, …) and run when the field changes. Undoable.")
             .cmd("form.prepare")
             .with(schema(

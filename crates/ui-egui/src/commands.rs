@@ -779,6 +779,10 @@ impl PdfCraftApp {
                 self.doc_js = Default::default();
                 self.dialog = Some(Dialog::DocumentJs);
             }
+            "js.actions" => {
+                self.doc_actions = Default::default();
+                self.dialog = Some(Dialog::DocumentActions);
+            }
             "a11y.report" => self.show_accessibility_report(),
             "a11y.autotag" => {
                 if self.apply_edit(pdfcraft_engine::Edit::AutoTagText) {

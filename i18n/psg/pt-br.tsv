@@ -299,3 +299,11 @@ brand lockup	Pagewise	Pagewise
 	Set tab order from structure	Definir a ordem de tabulação pela estrutura
 	{name}: {failed} failed, {manual} need a manual check	{name}: {failed} com falha, {manual} requerem verificação manual
 	; accessibility check: {list}	; verificação de acessibilidade: {list}
+	Document actions…	Ações do documento…
+	Set document action	Definir ação do documento
+	Remove document action	Remover ação do documento
+	Document will close	O documento será fechado
+	Document will save	O documento será salvo
+	Document did save	O documento foi salvo
+	Document will print	O documento será impresso
+	Document did print	O documento foi impresso

@@ -382,3 +382,11 @@ brand lockup	Pagewise	Pagewise
 	Set tab order from structure	Đặt thứ tự tab theo cấu trúc
 	{name}: {failed} failed, {manual} need a manual check	{name}: {failed} không đạt, {manual} cần kiểm tra thủ công
 	; accessibility check: {list}	; kiểm tra trợ năng: {list}
+	Document actions…	Hành động tài liệu…
+	Set document action	Đặt hành động tài liệu
+	Remove document action	Xóa hành động tài liệu
+	Document will close	Tài liệu sắp đóng
+	Document will save	Tài liệu sắp lưu
+	Document did save	Tài liệu đã lưu
+	Document will print	Tài liệu sắp in
+	Document did print	Tài liệu đã in

@@ -375,6 +375,118 @@ pub fn set_document_script(doc: &mut Document, name: &str, js: Option<&str>) -> 
     Ok(())
 }
 
+/// The document events a script can be set for (the catalog's `/AA`, ISO 32000-2 §12.6.3,
+/// Table 199).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DocumentEvent {
+    /// Before the document closes (`/WC`).
+    WillClose,
+    /// Before it is saved (`/WS`).
+    WillSave,
+    /// After it is saved (`/DS`).
+    DidSave,
+    /// Before it is printed (`/WP`).
+    WillPrint,
+    /// After it is printed (`/DP`).
+    DidPrint,
+}
+
+impl DocumentEvent {
+    pub const ALL: [DocumentEvent; 5] =
+        [DocumentEvent::WillClose, DocumentEvent::WillSave, DocumentEvent::DidSave, DocumentEvent::WillPrint, DocumentEvent::DidPrint];
+
+    /// The `/AA` key.
+    pub fn key(self) -> &'static [u8] {
+        match self {
+            DocumentEvent::WillClose => b"WC",
+            DocumentEvent::WillSave => b"WS",
+            DocumentEvent::DidSave => b"DS",
+            DocumentEvent::WillPrint => b"WP",
+            DocumentEvent::DidPrint => b"DP",
+        }
+    }
+
+    /// A stable id (agents).
+    pub fn id(self) -> &'static str {
+        match self {
+            DocumentEvent::WillClose => "will_close",
+            DocumentEvent::WillSave => "will_save",
+            DocumentEvent::DidSave => "did_save",
+            DocumentEvent::WillPrint => "will_print",
+            DocumentEvent::DidPrint => "did_print",
+        }
+    }
+
+    /// `event.name` while its script runs.
+    pub fn name(self) -> &'static str {
+        match self {
+            DocumentEvent::WillClose => "WillClose",
+            DocumentEvent::WillSave => "WillSave",
+            DocumentEvent::DidSave => "DidSave",
+            DocumentEvent::WillPrint => "WillPrint",
+            DocumentEvent::DidPrint => "DidPrint",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<DocumentEvent> {
+        DocumentEvent::ALL.into_iter().find(|e| e.id() == id)
+    }
+}
+
+/// The catalog's `/AA` dictionary, resolved (empty when it has none).
+fn document_aa(doc: &Document) -> (Option<ObjRef>, pdfcraft_cos::Dict) {
+    let Some(root) = doc.root() else { return (None, pdfcraft_cos::Dict::new()) };
+    let cat = doc.get(root);
+    match cat.as_dict().and_then(|c| c.get(b"AA")) {
+        Some(Object::Ref(r)) => (Some(*r), doc.get(*r).as_dict().cloned().unwrap_or_default()),
+        Some(Object::Dict(d)) => (None, d.clone()),
+        _ => (None, pdfcraft_cos::Dict::new()),
+    }
+}
+
+/// Document actions: the JavaScript run on each document event, in [`DocumentEvent::ALL`]
+/// order. An event whose action is not a JavaScript action (or whose script can't be read) is
+/// left out.
+pub fn document_actions(doc: &Document) -> Vec<(DocumentEvent, String)> {
+    let (_, aa) = document_aa(doc);
+    let mut budget = crate::script_budget();
+    DocumentEvent::ALL
+        .into_iter()
+        .filter_map(|e| {
+            let action = aa.get(e.key())?;
+            let is_js = doc.resolve(action).as_dict().and_then(|a| a.name(b"S")) == Some(b"JavaScript");
+            is_js.then(|| crate::read::script(doc, action, &mut budget)).flatten().map(|js| (e, js))
+        })
+        .collect()
+}
+
+/// Document actions: set (or remove, with `None`) the JavaScript run on `event`. Other
+/// events' actions stay as they are; an `/AA` left empty is removed.
+pub fn set_document_action(doc: &mut Document, event: DocumentEvent, js: Option<&str>) -> Result<(), FormError> {
+    let root = doc.root().ok_or_else(|| FormError::Invalid("the PDF has no catalog".into()))?;
+    let (aa_ref, mut aa) = document_aa(doc);
+    match js {
+        Some(js) => {
+            let mut action = pdfcraft_cos::Dict::new();
+            action.set(b"S".to_vec(), Object::name("JavaScript"));
+            action.set(b"JS".to_vec(), PdfString::text(js));
+            let a = doc.add(Object::Dict(action));
+            aa.set(event.key().to_vec(), Object::Ref(a));
+        }
+        None => {
+            aa.remove(event.key());
+        }
+    }
+    match aa_ref {
+        Some(r) if !aa.is_empty() => doc.set(r, Object::Dict(aa)),
+        _ if aa.is_empty() => doc.update_dict(root, |c| {
+            c.remove(b"AA");
+        })?,
+        _ => doc.update_dict(root, |c| c.set(b"AA".to_vec(), Object::Dict(aa)))?,
+    }
+    Ok(())
+}
+
 /// Field Properties ▸ Format / Validate / Calculate ▸ custom script, or Actions ▸ Mouse Up ▸
 /// Run a JavaScript: set (or remove, with `None`) field `name`'s script for `event` — one of
 /// `keystroke`, `format`, `validate`, `calculate` (the field's `/AA` K, F, V, C) or `mouse_up`

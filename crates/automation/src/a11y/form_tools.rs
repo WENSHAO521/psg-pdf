@@ -49,6 +49,43 @@ impl Automation {
         Ok(json!({ "scripts": list }))
     }
 
+    /// `js_document_actions`: the JavaScript run on each document event that has one.
+    pub(crate) fn js_document_actions(&self, a: &Args) -> Result<Value> {
+        let list: Vec<Value> = self.doc(a)?.document_actions().into_iter().map(|(e, s)| json!({ "event": e.id(), "script": s })).collect();
+        Ok(json!({ "actions": list }))
+    }
+
+    fn document_event(a: &Args) -> Result<pdfcraft_engine::DocumentEvent> {
+        let id = a.str("event")?;
+        pdfcraft_engine::DocumentEvent::from_id(id).ok_or_else(|| {
+            let all: Vec<&str> = pdfcraft_engine::DocumentEvent::ALL.iter().map(|e| e.id()).collect();
+            ToolError::InvalidArgs(format!("unknown event {id:?}; use one of {}", all.join(", ")))
+        })
+    }
+
+    /// `js_set_document_action`: set the script run on `event`, or remove it when `script` is
+    /// left out, as one undoable edit; returns the document's actions.
+    pub(crate) fn js_set_document_action(&mut self, a: &Args) -> Result<Value> {
+        let event = Self::document_event(a)?;
+        let script = a.opt_str("script")?.map(str::to_string).filter(|s| !s.trim().is_empty());
+        let id = self.doc(a)?.id;
+        let warnings = self.apply_with_warnings(id, pdfcraft_engine::Edit::SetDocumentAction { event, script })?;
+        Ok(with_warnings(self.js_document_actions(a)?, warnings))
+    }
+
+    /// `js_document_event`: run the document's script for `event`, as Pagewise does before it
+    /// closes or saves the document; what it said, and whether there was one to run.
+    pub(crate) fn js_document_event(&mut self, a: &Args) -> Result<Value> {
+        let event = Self::document_event(a)?;
+        let id = self.doc(a)?.id;
+        let ran = self.session.run_document_event(id, event).map_err(failed)?;
+        let out = self.session.take_js_output(id);
+        let reqs: Vec<Value> = out.requests.iter().map(request_json).collect();
+        Ok(
+            json!({ "ran": ran, "alerts": out.alerts.iter().map(alert_json).collect::<Vec<_>>(), "console": out.console, "requests": reqs, "errors": out.errors }),
+        )
+    }
+
     /// `js_set_document_script`: set the document-level script `name` to `script`, or remove it
     /// when `script` is left out, as one undoable edit; returns the document's scripts.
     pub(crate) fn js_set_document_script(&mut self, a: &Args) -> Result<Value> {

@@ -441,3 +441,11 @@ brand lockup	Pagewise	Pagewise
 	Set tab order from structure	タブ順序を構造に合わせる
 	{name}: {failed} failed, {manual} need a manual check	{name}: 失敗 {failed} 件、手動チェックが必要 {manual} 件
 	; accessibility check: {list}	、アクセシビリティチェック: {list}
+	Document actions…	文書アクション…
+	Set document action	文書アクションを設定
+	Remove document action	文書アクションを削除
+	Document will close	文書を閉じる前
+	Document will save	文書を保存する前
+	Document did save	文書を保存した後
+	Document will print	文書を印刷する前
+	Document did print	文書を印刷した後

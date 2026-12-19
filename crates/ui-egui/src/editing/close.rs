@@ -20,6 +20,13 @@ impl PdfCraftApp {
         if self.hold_close_for_ocr_review(index) {
             return;
         }
+        // Document actions: the document's script runs before its last tab closes, so what it
+        // changes is asked about with the rest.
+        if !self.has_twin(index)
+            && let Some(id) = self.views.get(index).map(|v| v.id)
+        {
+            self.document_event(id, pdfcraft_engine::DocumentEvent::WillClose);
+        }
         // Text typed into a field counts as an unsaved change. Another tab of the document (split
         // view) keeps the document's changes open, so closing this one asks only about its own.
         if self.asks_before_closing(index)

@@ -443,3 +443,11 @@ brand lockup	Pagewise	Pagewise 页衡
 	Set tab order from structure	按结构设置 Tab 键顺序
 	{name}: {failed} failed, {manual} need a manual check	{name}：{failed} 项未通过，{manual} 项需人工检查
 	; accessibility check: {list}	；无障碍检查：{list}
+	Document actions…	文档动作…
+	Set document action	设置文档动作
+	Remove document action	删除文档动作
+	Document will close	文档即将关闭
+	Document will save	文档即将保存
+	Document did save	文档已保存
+	Document will print	文档即将打印
+	Document did print	文档已打印

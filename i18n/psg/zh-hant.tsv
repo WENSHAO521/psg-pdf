@@ -445,3 +445,11 @@ brand lockup	Pagewise	Pagewise 頁衡
 	Set tab order from structure	依結構設定 Tab 鍵順序
 	{name}: {failed} failed, {manual} need a manual check	{name}：{failed} 項未通過，{manual} 項需要人工檢驗
 	; accessibility check: {list}	；無障礙偵測：{list}
+	Document actions…	文件動作…
+	Set document action	設定文件動作
+	Remove document action	移除文件動作
+	Document will close	文件即將關閉
+	Document will save	文件即將存檔
+	Document did save	文件已存檔
+	Document will print	文件即將列印
+	Document did print	文件已列印

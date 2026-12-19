@@ -697,6 +697,8 @@ pub struct PdfCraftApp {
     /// The JavaScript console and the Document JavaScripts draft.
     pub js_console: js_ui::JsConsole,
     pub doc_js: js_ui::DocJsDraft,
+    /// Document actions: the event and script being edited.
+    pub doc_actions: js_ui::DocActionsDraft,
     pub a11y: a11y_ui::A11yState,
     pub(crate) tags_state: tags_ui::State,
     /// Rules skipped by hand, for the document they were skipped in.

@@ -22,6 +22,33 @@ pub struct DocJsDraft {
     pub script: String,
 }
 
+/// Document actions: the event chosen and its script as typed, and which document and event the
+/// script was read from (so switching either reads it again).
+#[derive(Clone, Debug, PartialEq)]
+pub struct DocActionsDraft {
+    pub event: pdfcraft_engine::DocumentEvent,
+    pub script: String,
+    pub loaded: Option<(DocId, pdfcraft_engine::DocumentEvent)>,
+}
+
+impl Default for DocActionsDraft {
+    fn default() -> Self {
+        Self { event: pdfcraft_engine::DocumentEvent::WillClose, script: String::new(), loaded: None }
+    }
+}
+
+/// How the Document actions dialog names an event.
+pub(crate) fn event_label(e: pdfcraft_engine::DocumentEvent) -> &'static str {
+    use pdfcraft_engine::DocumentEvent as E;
+    match e {
+        E::WillClose => "Document will close",
+        E::WillSave => "Document will save",
+        E::DidSave => "Document did save",
+        E::WillPrint => "Document will print",
+        E::DidPrint => "Document did print",
+    }
+}
+
 /// Most form script messages that wait for the toast; past it, more are left out and counted, and
 /// the toast says how many once the rest have been shown. One run shows at most this many (the
 /// script engine's own limit), so only runs in quick succession reach it.
@@ -349,6 +376,83 @@ pub(crate) fn document_js_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
         app.apply_edit(e);
     }
     close
+}
+
+/// Document actions: the script run before the document closes, before and after it is saved,
+/// and before and after it is printed. Returns `true` to close.
+pub(crate) fn document_actions_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
+    use pdfcraft_engine::DocumentEvent;
+    ui.label(egui::RichText::new(tl!("Document actions")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
+    ui.add_space(6.0);
+    let Some((_, id)) = app.active_ids() else { return true };
+    let actions = app.session.get(id).map(|d| d.document_actions()).unwrap_or_default();
+    let script_of = |e: DocumentEvent| actions.iter().find(|(a, _)| *a == e).map(|(_, js)| js.clone()).unwrap_or_default();
+    if app.doc_actions.loaded != Some((id, app.doc_actions.event)) {
+        app.doc_actions.script = script_of(app.doc_actions.event);
+        app.doc_actions.loaded = Some((id, app.doc_actions.event));
+    }
+    egui::Frame::new().fill(t.hover).corner_radius(egui::CornerRadius::same(crate::theme::radius::CONTROL)).inner_margin(egui::Margin::same(8)).show(
+        ui,
+        |ui| {
+            ui.set_width(ui.available_width());
+            for e in DocumentEvent::ALL {
+                let set = actions.iter().any(|(a, _)| *a == e);
+                let mark = if set { " ✓" } else { "" };
+                if ui.selectable_label(app.doc_actions.event == e, format!("{}{mark}", tl!(event_label(e)))).clicked() {
+                    app.doc_actions.event = e;
+                }
+            }
+        },
+    );
+    ui.add_space(6.0);
+    let event_name = tl!(event_label(app.doc_actions.event));
+    ui.add(
+        crate::widgets::block(&mut app.doc_actions.script)
+            .code_editor()
+            .desired_rows(8)
+            .desired_width(f32::INFINITY)
+            .hint_text(event_name)
+            .id_salt("doc-actions-script"),
+    );
+    ui.add_space(8.0);
+    let event = app.doc_actions.event;
+    let mut edit = None;
+    let close = match buttons(ui, "Save", &["Close", "Delete"]).as_deref() {
+        // An empty script removes the action rather than leaving an action that does nothing.
+        Some("Save") if app.doc_actions.script.trim().is_empty() => {
+            edit = actions.iter().any(|(a, _)| *a == event).then_some(Edit::SetDocumentAction { event, script: None });
+            false
+        }
+        Some("Save") => {
+            edit = Some(Edit::SetDocumentAction { event, script: Some(app.doc_actions.script.clone()) });
+            false
+        }
+        Some("Delete") if actions.iter().any(|(a, _)| *a == event) => {
+            edit = Some(Edit::SetDocumentAction { event, script: None });
+            app.doc_actions.script.clear();
+            false
+        }
+        Some("Close") => true,
+        _ => false,
+    };
+    if let Some(e) = edit {
+        app.apply_edit(e);
+    }
+    close
+}
+
+impl PdfCraftApp {
+    /// Run document `id`'s script for `event`, if it has one, and show what it said.
+    pub(crate) fn document_event(&mut self, id: DocId, event: pdfcraft_engine::DocumentEvent) {
+        match self.session.run_document_event(id, event) {
+            Ok(true) => {
+                let said = self.session.take_js_output(id);
+                self.handle_js(id, said);
+            }
+            Ok(false) => {}
+            Err(e) => self.notify_error(e),
+        }
+    }
 }
 
 #[expect(unused_imports, reason = "re-exported for tests and backward compatibility")]

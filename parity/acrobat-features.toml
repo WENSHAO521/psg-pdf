@@ -5348,11 +5348,11 @@ title = "Document actions (will close, will save, did save, will print, did prin
 area = "F"
 tier = "P1"
 milestone = "M6"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["js.actions"]
+tools = ["js_document_actions", "js_set_document_action", "js_document_event"]
+evidence = ["crates/engine/src/tests.rs::document_actions_are_set_run_and_removed", "crates/automation/tests/it/automation.rs::document_actions_through_tools", "crates/ui-egui/tests/it/javascript.rs::document_actions_run_on_save_and_close"]
+notes = "JavaScript ▸ Document actions lists the five catalog /AA triggers (WC, WS, DS, WP, DP), with a code editor to add, edit and delete each script (one undo step). Will save runs before the bytes are written, so what it changes is saved; did save runs after a save succeeds; will close runs when a tab is asked to close, so its changes are asked about. Scripts run only when JavaScript is on, in the same sandboxed engine as field scripts, and their output shows in the console. Missing: will print and did print are kept but not run yet (the print dialog doesn't call them), and only one Run a JavaScript action per trigger is edited; other action types and chained /Next actions under a trigger are not shown."
 
 [[feature]]
 id = "form.js-host"
