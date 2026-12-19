@@ -93,3 +93,37 @@ fn cancel_comes_before_the_action_it_sits_beside() {
     assert!(rows > 20, "commands showed Cancel beside an action ({rows})");
     assert!(failures.is_empty(), "{}:\n{}", failures.len(), failures.join("\n"));
 }
+
+/// Print readiness ends in the footer every dialog has: Close at its right, not under the start
+/// of the report.
+#[test]
+fn print_readiness_puts_close_at_the_right_of_its_footer() {
+    let mut h = harness();
+    h.state_mut().execute("prepress.readiness");
+    h.run_steps(6);
+    let title = h.get_by_label("Print readiness").rect();
+    let close = h.get_by_role_and_label(Role::Button, "Close").rect();
+    let report = h
+        .query_all_by(|n| n.role() == Role::Label && n.bounding_box().is_some())
+        .map(|n| n.rect())
+        .filter(|r| r.top() > title.bottom() && r.bottom() < close.top())
+        .fold(egui::Rect::NOTHING, |all, r| all.union(r));
+    assert!(close.left() > report.center().x, "Close at {close:?} sits under the left of the report {report:?}");
+}
+
+/// Bates numbering opens the header and footer dialog with a Bates number in it; the dialog is
+/// called what was chosen, and Header and Footer is itself again when opened as such.
+#[test]
+fn bates_numbering_is_called_bates_numbering() {
+    let mut h = harness();
+    h.state_mut().execute("edit.bates");
+    h.run_steps(4);
+    assert!(h.query_by_label("Bates numbering").is_some(), "the dialog is titled Bates numbering");
+    assert!(h.query_by_label("Add Header and Footer").is_none());
+    h.state_mut().dialog = None;
+    h.run_steps(2);
+    h.state_mut().execute("edit.header_footer");
+    h.run_steps(4);
+    assert!(h.query_by_label("Add Header and Footer").is_some(), "Header and Footer keeps its own title");
+    assert!(h.query_by_label("Bates numbering").is_none());
+}

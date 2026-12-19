@@ -171,6 +171,7 @@ impl PdfCraftApp {
                     _ => Some(Dialog::About),
                 };
                 if let Some(Dialog::Marks(kind)) = self.dialog {
+                    self.marks_draft.bates = false;
                     self.marks_draft.opened(kind);
                 }
                 dialogs::discard_inactive_password_drafts(self);
