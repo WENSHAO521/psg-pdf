@@ -251,11 +251,13 @@ impl PdfCraftApp {
                 self.pdfa.issues = None;
                 self.dialog = Some(Dialog::PdfA);
             }
-            "actions.wizard" | "actions.distribution" | "actions.optimize_scans" => {
+            "actions.wizard" | "actions.distribution" | "actions.optimize_scans" | "actions.make_accessible" | "actions.archive" => {
                 self.wizard.editing = None;
                 match id {
                     "actions.distribution" => self.wizard.selected = Some("Prepare for Distribution".into()),
                     "actions.optimize_scans" => self.wizard.selected = Some("Optimize Scanned Documents".into()),
+                    "actions.make_accessible" => self.wizard.selected = Some("Make Accessible".into()),
+                    "actions.archive" => self.wizard.selected = Some("Archive Documents".into()),
                     _ => {}
                 }
                 self.dialog = Some(Dialog::ActionWizard);

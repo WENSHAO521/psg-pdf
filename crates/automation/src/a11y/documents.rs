@@ -167,7 +167,11 @@ impl Automation {
             out.push(match result {
                 Ok(r) => {
                     let target = crate::batch::publish(&child(&folder, &name), &r.bytes)?;
-                    json!({ "path": p, "output": target.to_string_lossy(), "log": r.log })
+                    let mut file = json!({ "path": p, "output": target.to_string_lossy(), "log": r.log });
+                    if let Some(c) = r.accessibility {
+                        file["accessibility"] = json!({ "passed": c.passed, "failed": c.failed, "manual": c.manual });
+                    }
+                    file
                 }
                 Err(e) => json!({ "path": p, "error": e }),
             });

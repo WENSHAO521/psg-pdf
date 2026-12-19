@@ -729,6 +729,8 @@ const LONG_TASKS: &[&str] = &[
     "optimize.advanced",
     "actions.distribution",
     "actions.optimize_scans",
+    "actions.make_accessible",
+    "actions.archive",
     "file.word_count",
     "print.dialog",
 ];

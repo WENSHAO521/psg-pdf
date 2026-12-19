@@ -9384,11 +9384,11 @@ title = "Make Accessible guided action"
 area = "M"
 tier = "P1"
 milestone = "M13"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = "Headless review sidecar tools save and reopen human decisions against the exact working PDF SHA-256. The guided GUI action and step-by-step remediation are still missing."
+status = "shipped"
+commands = ["actions.make_accessible"]
+tools = ["action_run"]
+evidence = ["crates/engine/src/tests.rs::make_accessible_tags_titles_and_checks_a_file", "crates/automation/tests/it/automation.rs::make_accessible_and_archive_through_tools"]
+notes = "Built-in action: recognize text, tag text and form fields, show the title, tab order from structure, then the accessibility check, whose counts the run reports. Language only when a set_language step is given one. Alternate text and reading-order review stay with a person; step-by-step prompts are not built."
 
 [[feature]]
 id = "a11y.setup-assistant"
@@ -9616,11 +9616,11 @@ title = "Built-in action: archive documents"
 area = "N"
 tier = "P1"
 milestone = "M13"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "shipped"
+commands = ["actions.archive"]
+tools = ["action_run"]
+evidence = ["crates/engine/src/tests.rs::archive_documents_passes_only_files_that_meet_pdfa", "crates/automation/tests/it/automation.rs::make_accessible_and_archive_through_tools"]
+notes = "Save as PDF/A-2b (a save_as_pdfa step takes 2b or 3b); a file that still breaks the standard fails with what is left to fix."
 
 [[feature]]
 id = "misc.action-publish-web"

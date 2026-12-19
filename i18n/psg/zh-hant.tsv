@@ -434,3 +434,14 @@ brand lockup	Pagewise	Pagewise 頁衡
 	Cancelling the print to {printer}…	正在取消列印到{printer}…
 	Getting the print to {printer} ready…	正在準備列印到{printer}…
 	The job is already on its way to {printer}. Cancel it from the printer's queue.	此工作已在傳送到{printer}的途中。請在印表機的佇列中取消它。
+	Make accessible…	建立無障礙支援…
+	Archive documents…	封存文件…
+	Make Accessible	建立無障礙支援
+	Archive Documents	封存文件
+	Recognize text on scanned pages, tag the document, show its title, make the tab order follow the tags, then check it for accessibility.	辨識掃描頁面上的文字，為文件加上標記，顯示文件標題，讓 Tab 鍵順序依照標記，最後偵測無障礙支援。
+	Save as PDF/A-2b for long-term keeping. A file that still breaks the standard fails, with what is left to fix.	另存為 PDF/A-2b 以便長期保存。仍不符合標準的檔案會失敗，並列出尚待修正的問題。
+	Set document language	設定文件語言
+	Show the document title	顯示文件標題
+	Set tab order from structure	依結構設定 Tab 鍵順序
+	{name}: {failed} failed, {manual} need a manual check	{name}：{failed} 項未通過，{manual} 項需要人工檢驗
+	; accessibility check: {list}	；無障礙偵測：{list}

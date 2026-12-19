@@ -10121,6 +10121,31 @@ fn actions_through_tools() {
     assert!(a.call("action_run", &json!({ "steps": [{ "step": "fly" }], "paths": ["a.pdf"], "folder": "x" })).is_err());
 }
 
+/// Make Accessible and Archive Documents run headlessly: Make Accessible returns what its own
+/// accessibility check found, and Archive Documents writes a file that declares PDF/A.
+#[test]
+fn make_accessible_and_archive_through_tools() {
+    let dir = workdir("actions-accessible-archive");
+    let mut a = auto(&dir);
+    let list = ok(&mut a, "action_list", json!({}));
+    for name in ["Make Accessible", "Archive Documents"] {
+        assert!(list["actions"].as_array().unwrap().iter().any(|x| x["name"] == name), "{name} is listed");
+    }
+    let r = ok(&mut a, "action_run", json!({ "action": "make accessible", "paths": ["a.pdf"], "folder": "out" }));
+    let checked = &r["files"][0]["accessibility"];
+    assert!(checked["failed"].is_u64() && checked["manual"].is_u64(), "{r}");
+    // The written file is tagged: the check of the result passes the Tagged PDF rule.
+    let doc = ok(&mut a, "doc_open", json!({ "path": "out/a.pdf" }))["doc"].as_u64().unwrap();
+    let report = ok(&mut a, "accessibility_check", json!({ "doc": doc, "rules": ["tagged-pdf"] }));
+    let tagged = report["results"].as_array().unwrap().iter().find(|x| x["rule"] == "tagged-pdf").cloned().unwrap_or_default();
+    assert_eq!(tagged["status"], "passed", "{report}");
+    // The fixtures' text is in a font they don't embed: the file is not passed on as PDF/A.
+    let r = ok(&mut a, "action_run", json!({ "action": "archive documents", "paths": ["b.pdf"], "folder": "out" }));
+    let error = r["files"][0]["error"].as_str().unwrap_or_default();
+    assert!(error.contains("PDF/A-2b") && error.contains("Helvetica"), "{r}");
+    assert!(!dir.join("out/b.pdf").exists(), "nothing was written for it");
+}
+
 /// JavaScript stays off in the short-lived sessions used by the three file-processing entry
 /// points (#5080). The input's initialize script changes `qty` to 42, which is visible in the
 /// saved XFA data if any entry point opens it with JavaScript enabled.

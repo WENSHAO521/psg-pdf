@@ -7999,6 +7999,76 @@ fn actions_run_their_steps_on_files() {
     assert!(actions::run_on(&custom, "bad.pdf", Arc::new(b"nope".to_vec()), true, |_, _| {}).is_err());
 }
 
+/// Make Accessible on an untagged text file: the result is tagged and titled, its tab order
+/// follows the tags, and its accessibility check fails fewer rules than the original's.
+#[test]
+fn make_accessible_tags_titles_and_checks_a_file() {
+    use pdfcraft_a11y::{Rule, Status};
+    let s = Session::new();
+    let src = s.create_from_text("", "Quarterly numbers").unwrap();
+    let check = |bytes: Arc<Vec<u8>>| {
+        let mut s = Session::new();
+        let id = s.open("q.pdf", None, bytes, None).unwrap();
+        let d = s.get(id).unwrap();
+        (d.accessibility_check(&pdfcraft_a11y::Options::default()).unwrap(), d.initial_view().display_title, d.tags().len())
+    };
+    let (before, shown_before, tags_before) = check(src.clone());
+    assert_eq!(before.result(Rule::TaggedPdf).map(|r| r.status), Some(Status::Failed), "the source is untagged");
+    assert!(!shown_before && tags_before == 0);
+
+    let action = actions::builtin().into_iter().find(|a| a.name == "Make Accessible").unwrap();
+    let r = actions::run_on(&action, "q.pdf", src, true, |_, _| {}).unwrap();
+    let (after, shown, tags) = check(r.bytes.clone());
+    assert!(tags > tags_before, "the result has tags: {:?}", r.log);
+    assert!(shown, "the title bar shows the title");
+    for rule in [Rule::TaggedPdf, Rule::Title] {
+        assert_eq!(after.result(rule).map(|x| x.status), Some(Status::Passed), "{rule:?}: {:?}", r.log);
+    }
+    assert!(after.count(Status::Failed) < before.count(Status::Failed), "{:?}", r.log);
+    // What the action's own check found is the result's check.
+    let counts = r.accessibility.expect("the action checked the file");
+    assert_eq!((counts.failed, counts.manual), (after.count(Status::Failed), after.count(Status::Manual)));
+    // No language was given and the file had none: the log says so rather than inventing one.
+    assert!(r.log.iter().any(|l| l.starts_with("Set document language") && l.contains("none")), "{:?}", r.log);
+    // A language given to the step is set.
+    let lang = actions::Action {
+        name: "L".into(),
+        description: String::new(),
+        steps: vec![actions::Step::from_id("set_language", "de-DE").unwrap()],
+        builtin: false,
+    };
+    let r = actions::run_on(&lang, "q.pdf", r.bytes, true, |_, _| {}).unwrap();
+    let mut s = Session::new();
+    let id = s.open("q.pdf", None, r.bytes, None).unwrap();
+    assert_eq!(s.get(id).unwrap().initial_view().language.as_deref(), Some("de-DE"));
+    // Tagging a tagged file again is not a failure.
+    let again = actions::Action { name: "T".into(), description: String::new(), steps: vec![actions::Step::TagDocument], builtin: false };
+    let r = actions::run_on(&again, "q.pdf", s.save_bytes(id).unwrap(), true, |_, _| {}).unwrap();
+    assert!(r.log.iter().any(|l| l.contains("already tagged")), "{:?}", r.log);
+}
+
+/// Archive Documents saves a file as PDF/A-2b when nothing is left to fix, and fails a file that
+/// still breaks the standard, saying what is left, so nothing is passed on as archived that isn't.
+#[test]
+fn archive_documents_passes_only_files_that_meet_pdfa() {
+    let action = actions::builtin().into_iter().find(|a| a.name == "Archive Documents").unwrap();
+    let blank = Session::new().create_blank(200.0, 300.0, 1).unwrap();
+    let r = actions::run_on(&action, "x.pdf", blank.clone(), true, |_, _| {}).unwrap();
+    let mut s = Session::new();
+    let id = s.open("x.pdf", None, r.bytes, None).unwrap();
+    let d = s.get(id).unwrap();
+    assert!(d.standards().pdfa.is_some(), "the result says it is PDF/A");
+    assert!(d.pdfa_verify(pdfcraft_preflight::Level::A2b).is_empty());
+
+    // Text in a font the file doesn't embed can't be fixed here: the file fails, naming it.
+    let text = Session::new().create_from_text("t", "Quarterly numbers").unwrap();
+    let why = actions::run_on(&action, "t.pdf", text, true, |_, _| {}).unwrap_err();
+    assert!(why.contains("remain") && why.contains("Helvetica"), "{why}");
+    // A level the standard doesn't have is refused by name.
+    let bad = actions::Action { name: "A".into(), description: String::new(), steps: vec![actions::Step::SaveAsPdfA("9z".into())], builtin: false };
+    assert!(actions::run_on(&bad, "x.pdf", blank, true, |_, _| {}).unwrap_err().contains("9z"));
+}
+
 /// #5080: a "Run a JavaScript" step honours the caller's JavaScript preference. With it on, the
 /// step runs and writes the field; with it off, the step does not run, so `run_on` reports the
 /// refused script's error instead of saving a script-produced value. Before the fix each file
