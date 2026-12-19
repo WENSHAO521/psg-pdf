@@ -514,13 +514,32 @@ fn no_shortcut_pressed_as_keys_stops_with_an_internal_error() {
             continue;
         }
         let key = shortcut_key(shortcut.key).unwrap_or_else(|| panic!("{}: no egui key for {:?}", spec.id, shortcut.key));
-        let modifiers = egui::Modifiers { shift: shortcut.shift, ..if shortcut.command { egui::Modifiers::COMMAND } else { egui::Modifiers::NONE } };
+        let mut modifiers = egui::Modifiers::NONE;
+        if shortcut.command {
+            modifiers |= egui::Modifiers::COMMAND;
+        }
+        if shortcut.shift {
+            modifiers |= egui::Modifiers::SHIFT;
+        }
+        // The ⌃ the registry asks for on top of ⌘ (next and previous tab, Read mode).
+        if shortcut.mac_ctrl {
+            modifiers |= egui::Modifiers::CTRL;
+        }
         for state in [State::NoDocument, State::OneDocument, State::TwoDocuments] {
             let mut h = harness(state);
             h.ctx.set_os(egui::os::OperatingSystem::Windows);
             take_panics();
+            let active = h.state().active;
             h.key_press_modifiers(modifiers, key);
             pressed += 1;
+            // The keys are the ones the registry listens for: the tab shortcuts move between the
+            // two documents rather than keyboard focus.
+            if matches!(state, State::TwoDocuments) && matches!(spec.id, "view.next_tab" | "view.previous_tab") {
+                h.step();
+                if h.state().active == active {
+                    failures.push(format!("{} ({modifiers:?} {key:?}) did not switch documents", spec.id));
+                }
+            }
             let mut seen = None;
             for _ in 0..4 {
                 h.step();
@@ -714,20 +733,31 @@ const LONG_TASKS: &[&str] = &[
     "print.dialog",
 ];
 
-/// Leave a document while its work may still run: switch to the other tab, close the one the work
-/// was for, then keep drawing while the work finishes. What went wrong, if anything.
-fn leave_while_running(h: &mut Harness<'static, PdfCraftApp>) -> Option<String> {
+/// The worker threads of this process the long tasks name, by thread id (Linux only: elsewhere
+/// none are seen, and the sweep doesn't count work left running).
+fn task_workers() -> Vec<String> {
+    let Ok(tasks) = std::fs::read_dir("/proc/self/task") else { return Vec::new() };
+    tasks
+        .flatten()
+        .filter(|t| std::fs::read_to_string(t.path().join("comm")).is_ok_and(|name| name.starts_with("pdfcraft-") || name.starts_with("word-count")))
+        .map(|t| t.file_name().to_string_lossy().into_owned())
+        .collect()
+}
+
+/// Leave a document while its work may still run: switch to the other tab and back and close
+/// the one the work was for, all before another frame, then keep drawing while the work finishes.
+/// What went wrong, if anything, and whether a worker started for it was still running when the
+/// document closed.
+fn leave_while_running(h: &mut Harness<'static, PdfCraftApp>, workers_before: &[String]) -> (Option<String>, bool) {
     let mut seen = internal_error(h);
-    for step in ["view.previous_tab", "view.next_tab", "file.close"] {
-        if seen.is_some() {
-            break;
+    if seen.is_none() {
+        for step in ["view.previous_tab", "view.next_tab", "file.close"] {
+            h.state_mut().execute(step);
         }
-        h.state_mut().execute(step);
-        h.step();
-        seen = internal_error(h);
     }
+    let running = task_workers().iter().any(|w| !workers_before.contains(w));
     // A close prompt for an edited document: leave it unanswered and go on drawing.
-    for _ in 0..30 {
+    for _ in 0..60 {
         if seen.is_some() {
             break;
         }
@@ -740,7 +770,7 @@ fn leave_while_running(h: &mut Harness<'static, PdfCraftApp>) -> Option<String> 
         h.run_steps(2);
         seen = internal_error(h);
     }
-    seen
+    (seen, running)
 }
 
 /// Every control in the window of each long task, pressed, and right after it the document is
@@ -751,10 +781,13 @@ fn leaving_a_document_while_its_work_runs_stops_with_no_internal_error() {
     record_panics();
     let mut failures = Vec::new();
     let mut pressed = 0;
+    let mut left_running = 0;
     for id in LONG_TASKS {
         assert!(COMMANDS.iter().any(|spec| spec.id == *id), "{id} is a command");
         let setup = || {
             let mut h = harness(State::TwoDocuments);
+            // The work runs on its own thread, as in the app, so the document can close under it.
+            h.state_mut().run_inline = false;
             h.state_mut().execute(id);
             h.run_steps(2);
             h
@@ -763,7 +796,7 @@ fn leaving_a_document_while_its_work_runs_stops_with_no_internal_error() {
         {
             let mut h = setup();
             take_panics();
-            let seen = leave_while_running(&mut h);
+            let (seen, _) = leave_while_running(&mut h, &task_workers());
             let panics = take_panics();
             if seen.is_some() || !panics.is_empty() {
                 failures.push(format!("{id}: {} | panics: {}", seen.unwrap_or_default(), panics.join(" ; ")));
@@ -779,10 +812,12 @@ fn leaving_a_document_while_its_work_runs_stops_with_no_internal_error() {
             let Some(node) = h.query_all_by(|n| n.role() == role && n.label().as_deref() == Some(label.as_str()) && !n.is_disabled()).nth(nth) else {
                 continue;
             };
+            let workers_before = task_workers();
             node.click();
             h.step();
             pressed += 1;
-            let seen = leave_while_running(&mut h);
+            let (seen, running) = leave_while_running(&mut h, &workers_before);
+            left_running += usize::from(running);
             let panics = take_panics();
             if seen.is_some() || !panics.is_empty() {
                 failures.push(format!("{id}: {role:?} {label:?} #{nth}: {} | panics: {}", seen.unwrap_or_default(), panics.join(" ; ")));
@@ -790,5 +825,8 @@ fn leaving_a_document_while_its_work_runs_stops_with_no_internal_error() {
         }
     }
     assert!(pressed > 30, "the long tasks' windows showed controls to press ({pressed})");
+    if cfg!(target_os = "linux") {
+        assert!(left_running > 0, "some presses started work that was still running when its document closed");
+    }
     assert!(failures.is_empty(), "{} presses stopped with an internal error:\n{}", failures.len(), failures.join("\n"));
 }
