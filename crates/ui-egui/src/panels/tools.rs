@@ -363,11 +363,16 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static
                 if g.id == "fill_sign" && (item.command.starts_with("sign.fill.signature") || item.command.starts_with("sign.fill.initials")) {
                     continue;
                 }
-                let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
-                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!(item.label)));
+                // A planned item works in a later milestone: it shows greyed, says when on hover,
+                // and can't be pressed, rather than pressing into a notice that it doesn't work.
+                let planned = matches!(item.availability, Availability::Planned(_));
+                let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), if planned { Sense::hover() } else { Sense::click() });
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, !planned, tl!(item.label)));
                 let ready = item.availability == Availability::Ready;
                 let press = theme::Press::track(ui, &resp);
-                press.wash(ui, rect, 6, false);
+                if !planned {
+                    press.wash(ui, rect, 6, false);
+                }
                 let body = rect.translate(press.offset());
                 let fg = if ready { t.text } else { t.text_muted };
                 icons::paint(
@@ -399,6 +404,10 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static
                 );
                 ui.painter().rect_filled(r, CornerRadius::same(crate::theme::radius::SMALL), fill);
                 ui.painter().text(r.center(), Align2::CENTER_CENTER, chip_label, font, cfg);
+                if let Availability::Planned(m) = item.availability {
+                    resp.on_hover_text(format!("{} {m}", tl!("Planned for milestone")));
+                    continue;
+                }
                 let resp = theme::hand(resp).on_hover_text(format!("{} — {}", tl!(item.label), item.command));
                 // An entry with further commands opens a menu; its caret goes before the chip.
                 if item.actions.is_empty() {
@@ -434,10 +443,10 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static
                 );
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add_enabled_ui(marks > 0, |ui| widgets::pill_button(ui, tl!("Redact all"), true)).inner.clicked() {
+                if widgets::pill_button_enabled(ui, marks > 0, tl!("Redact all"), true).clicked() {
                     run = Some("redact.apply");
                 }
-                if ui.add_enabled_ui(marks > 0, |ui| widgets::pill_button(ui, tl!("Clear all"), false)).inner.clicked() {
+                if widgets::pill_button_enabled(ui, marks > 0, tl!("Clear all"), false).clicked() {
                     run = Some("redact.clear");
                 }
             });

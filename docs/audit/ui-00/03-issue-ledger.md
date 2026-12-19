@@ -254,6 +254,28 @@ maintenance cost; P3 tidy-up.
 - **Test:** `accessibility::tags_panel_marks_a_leaf_tag_as_an_artifact` presses it and failed
   before the fix.
 
+## UI-021 — A planned tool can be pressed into a notice
+
+- **Source:** UI-06 review of the tool panels. **Platform:** all.
+- **Actual:** a tool that ships in a later milestone (Spreadsheet (.xlsx), PostScript / EPS,
+  Timestamp, Preflight, Save as PDF/X and others) showed its milestone chip but could be pressed
+  like a working tool; pressing it put up a notice naming the internal command, such as
+  "`export.xlsx` ships in milestone M10". The Edit panel's planned rows did the same.
+- **Fix:** a planned row is greyed, takes no press and no pointing hand, and says on hover which
+  milestone ships it. The group panels and the Edit panel draw it so.
+- **Test:** `screen_layout::a_planned_tool_is_greyed_and_does_nothing_when_pressed` checks every
+  planned item of every group panel; it fails with the fix taken out.
+- **Next:** Huayang asked (Dec 19) to look for each planned tool upstream and otherwise build it.
+
+## UI-022 — The camera scan bar puts Cancel after its action
+
+- **Source:** UI-06 footer audit. **Platform:** all.
+- **Actual:** every dialog's footer puts Cancel before the main action (40 of them, checked); the
+  camera scan bar over the page had Enhance page first and Cancel after it.
+- **Fix:** Cancel first, Enhance page at the end of the row.
+- **Test:** `screen_layout::cancel_comes_before_the_action_it_sits_beside` runs every command and
+  fails where a button sits just before Cancel; it fails with the fix taken out.
+
 ## UI-04 audit: checked and found working
 
 Checked with kittest at 1400×900, 800×600 and the minimum window (480×520), with and without a

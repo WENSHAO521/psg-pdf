@@ -1484,7 +1484,7 @@ fn toolbar(app: &mut PdfCraftApp, ui: &mut egui::Ui, n: &mut Intents) {
         ui.add_enabled(on, egui::DragValue::new(&mut d.to).range(1..=9999));
 
         ui.separator();
-        if ui.add_enabled_ui(run_enabled, |ui| widgets::pill_button(ui, tl!("Run OCR"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, run_enabled, tl!("Run OCR"), true).clicked() {
             n.run = true;
         }
         if v.phase == Phase::Running && widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
@@ -1493,10 +1493,10 @@ fn toolbar(app: &mut PdfCraftApp, ui: &mut egui::Ui, n: &mut Intents) {
         if v.reread.is_some() && widgets::pill_button(ui, tl!("Cancel re-read"), false).clicked() {
             n.cancel_reread = true;
         }
-        if ui.add_enabled_ui(accept_enabled, |ui| widgets::pill_button(ui, tl!("Accept"), false)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, accept_enabled, tl!("Accept"), false).clicked() {
             n.accept = true;
         }
-        if ui.add_enabled_ui(v.can_reject(), |ui| widgets::pill_button(ui, tl!("Reject"), false)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, v.can_reject(), tl!("Reject"), false).clicked() {
             n.reject = true;
         }
         ui.separator();

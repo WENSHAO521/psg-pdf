@@ -390,7 +390,7 @@ fn unlock_prompt(app: &mut PdfCraftApp, ctx: &egui::Context) {
             ui.label(egui::RichText::new(tl!("The password is only used to read the file; it isn't saved.")).small().color(t.text_faint));
             ui.add_space(8.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.add_enabled_ui(!prompt.input.0.is_empty(), |ui| widgets::pill_button(ui, tl!("Unlock"), true)).inner.clicked() {
+                if widgets::pill_button_enabled(ui, !prompt.input.0.is_empty(), tl!("Unlock"), true).clicked() {
                     submit = true;
                 }
                 if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
