@@ -84,6 +84,7 @@ mod recovery;
 mod redact;
 mod reload;
 mod scan_clean;
+mod screen_layout;
 mod script_noop;
 mod scroll_prefetch;
 mod search_position;

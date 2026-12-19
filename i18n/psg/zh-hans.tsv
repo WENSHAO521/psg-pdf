@@ -442,3 +442,14 @@ brand lockup	Pagewise	Pagewise 页衡
 	This version can't reach a timestamp server	此版本无法连接时间戳服务器
 	No timestamp from {server}: {e}	未能从 {server} 获取时间戳：{e}
 	Timestamp added and saved to {path}	已添加时间戳并保存到{path}
+	Make accessible…	设为无障碍…
+	Archive documents…	存档文档…
+	Make Accessible	设为无障碍
+	Archive Documents	存档文档
+	Recognize text on scanned pages, tag the document, show its title, make the tab order follow the tags, then check it for accessibility.	识别扫描页上的文字，为文档添加标签，显示文档标题，让 Tab 键顺序跟随标签，然后检查无障碍。
+	Save as PDF/A-2b for long-term keeping. A file that still breaks the standard fails, with what is left to fix.	另存为 PDF/A-2b 以便长期保存。仍不符合标准的文件会失败，并列出尚待修正的问题。
+	Set document language	设置文档语言
+	Show the document title	显示文档标题
+	Set tab order from structure	按结构设置 Tab 键顺序
+	{name}: {failed} failed, {manual} need a manual check	{name}：{failed} 项未通过，{manual} 项需人工检查
+	; accessibility check: {list}	；无障碍检查：{list}

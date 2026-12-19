@@ -381,3 +381,14 @@ brand lockup	Pagewise	Pagewise
 	This version can't reach a timestamp server	Phiên bản này không kết nối được máy chủ dấu thời gian
 	No timestamp from {server}: {e}	Không nhận được dấu thời gian từ {server}: {e}
 	Timestamp added and saved to {path}	Đã thêm dấu thời gian và lưu vào {path}
+	Make accessible…	Cải thiện khả năng tiếp cận…
+	Archive documents…	Lưu trữ tài liệu…
+	Make Accessible	Cải thiện khả năng tiếp cận
+	Archive Documents	Lưu trữ tài liệu
+	Recognize text on scanned pages, tag the document, show its title, make the tab order follow the tags, then check it for accessibility.	Nhận dạng văn bản trên các trang quét, gắn thẻ tài liệu, hiển thị tiêu đề, cho thứ tự tab đi theo thẻ, rồi kiểm tra trợ năng.
+	Save as PDF/A-2b for long-term keeping. A file that still breaks the standard fails, with what is left to fix.	Lưu dưới dạng PDF/A-2b để lưu giữ lâu dài. Tệp vẫn còn vi phạm chuẩn sẽ bị báo lỗi, kèm những gì còn phải sửa.
+	Set document language	Đặt ngôn ngữ tài liệu
+	Show the document title	Hiển thị tiêu đề tài liệu
+	Set tab order from structure	Đặt thứ tự tab theo cấu trúc
+	{name}: {failed} failed, {manual} need a manual check	{name}: {failed} không đạt, {manual} cần kiểm tra thủ công
+	; accessibility check: {list}	; kiểm tra trợ năng: {list}

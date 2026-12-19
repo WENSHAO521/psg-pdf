@@ -300,3 +300,14 @@ brand lockup	Pagewise	Pagewise
 	This version can't reach a timestamp server	Cette version ne peut pas joindre de serveur d'horodatage
 	No timestamp from {server}: {e}	Aucun horodatage de {server} : {e}
 	Timestamp added and saved to {path}	Horodatage ajouté et enregistré dans {path}
+	Make accessible…	Rendre accessible…
+	Archive documents…	Archiver des documents…
+	Make Accessible	Rendre accessible
+	Archive Documents	Archiver des documents
+	Recognize text on scanned pages, tag the document, show its title, make the tab order follow the tags, then check it for accessibility.	Reconnaître le texte des pages numérisées, baliser le document, afficher son titre, faire suivre les balises à l'ordre de tabulation, puis vérifier son accessibilité.
+	Save as PDF/A-2b for long-term keeping. A file that still breaks the standard fails, with what is left to fix.	Enregistrer au format PDF/A-2b pour une conservation à long terme. Un fichier qui enfreint encore la norme échoue, avec ce qu'il reste à corriger.
+	Set document language	Définir la langue du document
+	Show the document title	Afficher le titre du document
+	Set tab order from structure	Définir l'ordre de tabulation selon la structure
+	{name}: {failed} failed, {manual} need a manual check	{name} : {failed} en échec, {manual} à vérifier manuellement
+	; accessibility check: {list}	; vérification de l'accessibilité : {list}

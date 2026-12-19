@@ -440,3 +440,14 @@ brand lockup	Pagewise	Pagewise
 	This version can't reach a timestamp server	このバージョンはタイムスタンプサーバーに接続できません
 	No timestamp from {server}: {e}	{server} からタイムスタンプを取得できませんでした: {e}
 	Timestamp added and saved to {path}	タイムスタンプを追加して {path} に保存しました
+	Make accessible…	アクセシビリティに対応…
+	Archive documents…	文書をアーカイブ…
+	Make Accessible	アクセシビリティに対応
+	Archive Documents	文書をアーカイブ
+	Recognize text on scanned pages, tag the document, show its title, make the tab order follow the tags, then check it for accessibility.	スキャンしたページの文字を認識し、文書にタグを付け、タイトルを表示し、タブ順序をタグに合わせてから、アクセシビリティをチェックします。
+	Save as PDF/A-2b for long-term keeping. A file that still breaks the standard fails, with what is left to fix.	長期保存のために PDF/A-2b として保存します。それでも規格を満たさないファイルは失敗となり、残っている問題を示します。
+	Set document language	文書の言語を設定
+	Show the document title	文書のタイトルを表示
+	Set tab order from structure	タブ順序を構造に合わせる
+	{name}: {failed} failed, {manual} need a manual check	{name}: 失敗 {failed} 件、手動チェックが必要 {manual} 件
+	; accessibility check: {list}	、アクセシビリティチェック: {list}

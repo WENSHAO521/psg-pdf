@@ -116,7 +116,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
     ui.add_space(16.0);
     let mut close = false;
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if ui.add_enabled_ui(!levels.is_empty(), |ui| widgets::pill_button(ui, tl!("Create"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, !levels.is_empty(), tl!("Create"), true).clicked() {
             close = true;
             // The document the styles came from, even if another tab is active by now.
             if let Some(i) = id.and_then(|id| app.views.iter().position(|v| v.id == id)) {

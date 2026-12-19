@@ -102,7 +102,7 @@ impl PdfCraftApp {
         let javascript = self.session.javascript();
         let work = move || {
             crate::i18n::set_current(lang);
-            let (mut ok, mut failed) = (0, Vec::new());
+            let (mut ok, mut failed, mut checked) = (0, Vec::new(), Vec::new());
             for (i, (name, bytes)) in files.into_iter().enumerate() {
                 if let Ok(mut s) = p.lock() {
                     s.done = i;
@@ -112,16 +112,28 @@ impl PdfCraftApp {
                     write_result(&dir, &name, &r.bytes).map_err(|e| e.to_string())?;
                     #[cfg(target_arch = "wasm32")]
                     crate::editing::download(&name, &r.bytes)?;
-                    Ok(())
+                    Ok(r.accessibility)
                 });
                 match r {
-                    Ok(()) => ok += 1,
+                    Ok(accessibility) => {
+                        ok += 1;
+                        // A file is written however its accessibility check came out: say what it found.
+                        if let Some(c) = accessibility {
+                            checked.push(crate::i18n::fmt(
+                                tl!("{name}: {failed} failed, {manual} need a manual check"),
+                                &[("name", &name), ("failed", &c.failed.to_string()), ("manual", &c.manual.to_string())],
+                            ));
+                        }
+                    }
                     Err(e) => failed.push(format!("{name}: {}", e)),
                 }
             }
             let done =
                 if ok == 1 { crate::i18n::fmt(tl!("1 file done"), &[]) } else { crate::i18n::fmt(tl!("{n} files done"), &[("n", &ok.to_string())]) };
             let mut msg = format!("{}: {done}", action.name);
+            if !checked.is_empty() {
+                msg.push_str(&crate::i18n::fmt(tl!("; accessibility check: {list}"), &[("list", &checked.join("; "))]));
+            }
             if !failed.is_empty() {
                 msg.push_str(&crate::i18n::fmt(tl!("; failed: {list}"), &[("list", &failed.join("; "))]));
             }
@@ -382,7 +394,7 @@ fn edit_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
     let ok = !name.is_empty() && !taken && !a.steps.is_empty();
     ui.horizontal(|ui| {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui.add_enabled_ui(ok, |ui| widgets::pill_button(ui, tl!("Save"), true)).inner.clicked() {
+            if widgets::pill_button_enabled(ui, ok, tl!("Save"), true).clicked() {
                 done = true;
             }
             if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {

@@ -285,3 +285,14 @@ brand lockup	Pagewise	Pagewise
 	This version can't reach a timestamp server	Diese Version kann keinen Zeitstempelserver erreichen
 	No timestamp from {server}: {e}	Kein Zeitstempel von {server}: {e}
 	Timestamp added and saved to {path}	Zeitstempel hinzugefügt und gespeichert unter {path}
+	Make accessible…	Barrierefrei machen…
+	Archive documents…	Dokumente archivieren…
+	Make Accessible	Barrierefrei machen
+	Archive Documents	Dokumente archivieren
+	Recognize text on scanned pages, tag the document, show its title, make the tab order follow the tags, then check it for accessibility.	Text auf gescannten Seiten erkennen, das Dokument taggen, seinen Titel anzeigen, die Tab-Reihenfolge den Tags folgen lassen und es dann auf Barrierefreiheit prüfen.
+	Save as PDF/A-2b for long-term keeping. A file that still breaks the standard fails, with what is left to fix.	Als PDF/A-2b zur Langzeitarchivierung speichern. Eine Datei, die den Standard danach noch verletzt, schlägt fehl, mit dem, was noch zu beheben ist.
+	Set document language	Dokumentsprache festlegen
+	Show the document title	Dokumenttitel anzeigen
+	Set tab order from structure	Tab-Reihenfolge nach Struktur festlegen
+	{name}: {failed} failed, {manual} need a manual check	{name}: {failed} fehlgeschlagen, {manual} brauchen eine manuelle Prüfung
+	; accessibility check: {list}	; Barrierefreiheitsprüfung: {list}

@@ -299,3 +299,14 @@ brand lockup	Pagewise	Pagewise
 	This version can't reach a timestamp server	Esta versión no puede conectarse a un servidor de marcas de tiempo
 	No timestamp from {server}: {e}	No hay marca de tiempo de {server}: {e}
 	Timestamp added and saved to {path}	Marca de tiempo añadida y guardada en {path}
+	Make accessible…	Hacer accesible…
+	Archive documents…	Archivar documentos…
+	Make Accessible	Hacer accesible
+	Archive Documents	Archivar documentos
+	Recognize text on scanned pages, tag the document, show its title, make the tab order follow the tags, then check it for accessibility.	Reconocer el texto de las páginas escaneadas, etiquetar el documento, mostrar su título, hacer que el orden de tabulación siga las etiquetas y, por último, comprobar su accesibilidad.
+	Save as PDF/A-2b for long-term keeping. A file that still breaks the standard fails, with what is left to fix.	Guardar como PDF/A-2b para conservarlo a largo plazo. Un archivo que siga sin cumplir la norma falla, indicando lo que queda por corregir.
+	Set document language	Establecer el idioma del documento
+	Show the document title	Mostrar el título del documento
+	Set tab order from structure	Establecer el orden de tabulación según la estructura
+	{name}: {failed} failed, {manual} need a manual check	{name}: {failed} fallidas, {manual} requieren comprobación manual
+	; accessibility check: {list}	; comprobación de accesibilidad: {list}

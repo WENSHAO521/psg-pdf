@@ -122,7 +122,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: E
     let (mut apply, mut cancel) = (false, false);
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         let ok = count > 0 && (kind == ExportKind::OutlinedPdf || !d.range.pages(count).is_empty());
-        if ui.add_enabled_ui(ok, |ui| widgets::pill_button(ui, tl!("Export"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, ok, tl!("Export"), true).clicked() {
             apply = true;
         }
         if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {

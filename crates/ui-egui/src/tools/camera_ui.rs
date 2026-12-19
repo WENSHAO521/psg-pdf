@@ -226,12 +226,13 @@ pub(crate) fn bar(ctx: &egui::Context, view: &mut DocView, area: Rect, t: &Token
                             }
                             return;
                         }
-                        let ready = allowed && view.camera.is_some();
-                        if ui.add_enabled_ui(ready, |ui| crate::widgets::pill_button(ui, tl!("Enhance page"), true)).inner.clicked() {
-                            view.pending_action = Some(ViewAction::EnhanceCamera);
-                        }
+                        // Cancel, then the main action at the end of the row, as in a dialog's footer.
                         if crate::widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
                             view.pending_action = Some(ViewAction::CancelCamera);
+                        }
+                        let ready = allowed && view.camera.is_some();
+                        if crate::widgets::pill_button_enabled(ui, ready, tl!("Enhance page"), true).clicked() {
+                            view.pending_action = Some(ViewAction::EnhanceCamera);
                         }
                     });
                 });

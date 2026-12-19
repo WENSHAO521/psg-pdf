@@ -315,7 +315,13 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
             egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
                 ui.add(egui::Label::new(app.print_readiness_report.as_str()).wrap().selectable(true));
             });
-            req.close = widgets::pill_button(ui, tl!("Close"), true).clicked();
+            // The footer every dialog has: the button at its right.
+            ui.add_space(16.0);
+            ui.horizontal(|ui| {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    req.close = widgets::pill_button(ui, tl!("Close"), true).clicked();
+                });
+            });
             return false;
         }
         Dialog::Sign => {
@@ -1112,7 +1118,7 @@ fn dialog_replace_pages(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pend
     );
     ui.add_space(10.0);
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        if ui.add_enabled_ui(fits, |ui| widgets::pill_button(ui, tl!("OK"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, fits, tl!("OK"), true).clicked() {
             req.replace_now = true;
             req.close = true;
         }
@@ -1179,7 +1185,7 @@ fn dialog_extract(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -
     ui.add(widgets::checkbox(&mut app.extract_draft.separate, tl!("Extract pages as separate files")));
     ui.add_space(12.0);
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        if ui.add_enabled_ui(chosen.is_ok(), |ui| widgets::pill_button(ui, tl!("Extract"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, chosen.is_ok(), tl!("Extract"), true).clicked() {
             req.extract_now = true;
             req.close = true;
         }
@@ -1863,7 +1869,7 @@ fn dialog_footer(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: 
                     req.close = true;
                 }
             } else if dialog == Dialog::Split {
-                if ui.add_enabled_ui(req.split_ready.is_some(), |ui| widgets::pill_button(ui, tl!("Split"), true)).inner.clicked() {
+                if widgets::pill_button_enabled(ui, req.split_ready.is_some(), tl!("Split"), true).clicked() {
                     req.split_now = req.split_ready.clone();
                     req.close = true;
                 }

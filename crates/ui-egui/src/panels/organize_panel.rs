@@ -317,7 +317,7 @@ pub(crate) fn transition_body(ui: &mut egui::Ui, draft: &mut TransitionDraft) ->
     let (mut apply, mut cancel) = (false, false);
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         let changed = !draft.pages.is_empty() && draft.before.as_ref() != Some(&draft.spec);
-        apply = ui.add_enabled_ui(changed, |ui| widgets::pill_button(ui, tl!("Apply"), true)).inner.clicked();
+        apply = widgets::pill_button_enabled(ui, changed, tl!("Apply"), true).clicked();
         cancel = widgets::pill_button(ui, tl!("Cancel"), false).clicked();
     });
     (apply, cancel)
@@ -341,7 +341,7 @@ pub(crate) fn page_props_body(ui: &mut egui::Ui, d: &mut crate::PagePropsDraft) 
     let (mut ok, mut cancel) = (false, false);
     ui.add_space(12.0);
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        ok = ui.add_enabled_ui(d.tab_order.is_some(), |ui| widgets::pill_button(ui, tl!("OK"), true)).inner.clicked();
+        ok = widgets::pill_button_enabled(ui, d.tab_order.is_some(), tl!("OK"), true).clicked();
         cancel = widgets::pill_button(ui, tl!("Cancel"), false).clicked();
     });
     (ok, cancel)
