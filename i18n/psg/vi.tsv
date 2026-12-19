@@ -371,3 +371,14 @@ brand lockup	Pagewise	Pagewise
 	Cancelling the print to {printer}…	Đang hủy in tới {printer}…
 	Getting the print to {printer} ready…	Đang chuẩn bị in tới {printer}…
 	The job is already on its way to {printer}. Cancel it from the printer's queue.	Lệnh in đã đang được gửi tới {printer}. Hãy hủy nó trong hàng đợi của máy in.
+	Make accessible…	Cải thiện khả năng tiếp cận…
+	Archive documents…	Lưu trữ tài liệu…
+	Make Accessible	Cải thiện khả năng tiếp cận
+	Archive Documents	Lưu trữ tài liệu
+	Recognize text on scanned pages, tag the document, show its title, make the tab order follow the tags, then check it for accessibility.	Nhận dạng văn bản trên các trang quét, gắn thẻ tài liệu, hiển thị tiêu đề, cho thứ tự tab đi theo thẻ, rồi kiểm tra trợ năng.
+	Save as PDF/A-2b for long-term keeping. A file that still breaks the standard fails, with what is left to fix.	Lưu dưới dạng PDF/A-2b để lưu giữ lâu dài. Tệp vẫn còn vi phạm chuẩn sẽ bị báo lỗi, kèm những gì còn phải sửa.
+	Set document language	Đặt ngôn ngữ tài liệu
+	Show the document title	Hiển thị tiêu đề tài liệu
+	Set tab order from structure	Đặt thứ tự tab theo cấu trúc
+	{name}: {failed} failed, {manual} need a manual check	{name}: {failed} không đạt, {manual} cần kiểm tra thủ công
+	; accessibility check: {list}	; kiểm tra trợ năng: {list}
