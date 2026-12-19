@@ -1986,7 +1986,8 @@ fn inspector(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, n: &mut Inten
     let (mut correction, verified) = (app.ocr_verify.correction.clone(), app.ocr_verify.is_verified(key));
     let field = ui.add(egui::TextEdit::singleline(&mut correction).hint_text(tl!("Corrected text (Enter commits)")));
     let commit = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-    ui.horizontal(|ui| {
+    // Wrapped: on one line the buttons are wider than the pane, which would grow over the page.
+    ui.horizontal_wrapped(|ui| {
         if crate::widgets::pill_button(ui, tl!("Remove"), false).clicked() {
             n.set_removed = Some(true);
         }
