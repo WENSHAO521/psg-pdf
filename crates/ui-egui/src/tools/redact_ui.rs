@@ -568,7 +568,7 @@ pub(crate) fn props_body(ui: &mut egui::Ui, d: &mut RedactPrefs, _t: &Tokens) ->
                 ui.end_row();
                 ui.label(tl!("Opacity:"));
                 let mut pct = d.opacity * 100.0;
-                if ui.add(egui::Slider::new(&mut pct, 10.0..=100.0).suffix("%")).changed() {
+                if crate::widgets::slider(ui, egui::Slider::new(&mut pct, 10.0..=100.0).suffix("%")).changed() {
                     d.opacity = (pct / 100.0).clamp(0.1, 1.0);
                 }
                 ui.end_row();

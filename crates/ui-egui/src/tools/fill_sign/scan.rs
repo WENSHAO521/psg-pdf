@@ -352,7 +352,7 @@ pub(super) fn scan_tab(
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         let l = ui.label(tl!("Ink sensitivity"));
-        let slider = ui.add(egui::Slider::new(&mut scan.sensitivity, 0..=100)).labelled_by(l.id);
+        let slider = crate::widgets::slider(ui, egui::Slider::new(&mut scan.sensitivity, 0..=100)).labelled_by(l.id);
         if slider.changed() {
             // Quick previews while dragging; keyboard steps get the full result at once.
             scan.rescan_in_background(&mut d.image, !slider.dragged(), Some(ui.ctx()));

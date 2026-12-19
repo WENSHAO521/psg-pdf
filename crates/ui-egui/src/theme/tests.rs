@@ -478,6 +478,26 @@ fn corners_take_their_radius_from_the_scale() {
     assert!(found.is_empty(), "corners rounded outside theme::radius:\n{}", found.join("\n"));
 }
 
+/// Every slider goes through `widgets::slider`, whose rail shows on cards and popups (UI-04): a
+/// slider added with egui's own resting fill drew only its knob on white. The call is on the
+/// slider's line or one of the two before it.
+#[test]
+fn sliders_draw_their_rail_through_the_shared_slider() {
+    let lines = interface_source_lines();
+    let found: Vec<String> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, (rel, _, line))| rel != "widgets.rs" && line.contains("Slider::new("))
+        .filter(|(i, (rel, n, _))| {
+            !(0..=2).any(|back| {
+                i.checked_sub(back).and_then(|j| lines.get(j)).is_some_and(|(r, m, l)| r == rel && m + back == *n && l.contains("widgets::slider("))
+            })
+        })
+        .map(|(_, (rel, n, line))| format!("{rel}:{n}: {}", line.trim()))
+        .collect();
+    assert!(found.is_empty(), "sliders added without widgets::slider:\n{}", found.join("\n"));
+}
+
 /// A pill stays fully round at any height: `radius::PILL` is at least half the tallest control,
 /// height, and the chrome radii stay below it in order.
 #[test]

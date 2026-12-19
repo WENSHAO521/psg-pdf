@@ -60,9 +60,8 @@ pub(super) fn thumbnail_size(ui: &mut egui::Ui, t: &Tokens, view: &mut crate::Do
             let mut percent = zoom * 100.0;
             let range = (*crate::canvas::THUMBNAIL_ZOOM_RANGE.start() * 100.0)..=(*crate::canvas::THUMBNAIL_ZOOM_RANGE.end() * 100.0);
             ui.scope(|ui| {
-                // The regular field fill blends into this panel; keep the slider's full rail visible.
-                ui.visuals_mut().widgets.inactive.bg_fill = t.border;
-                let slider = ui.add(egui::Slider::new(&mut percent, range).step_by(1.0).show_value(false).trailing_fill(true)).labelled_by(label.id);
+                let slider = crate::widgets::slider(ui, egui::Slider::new(&mut percent, range).step_by(1.0).show_value(false).trailing_fill(true))
+                    .labelled_by(label.id);
                 slider.widget_info(|| egui::WidgetInfo::slider(ui.is_enabled(), f64::from(percent), tl!("Thumbnail size")));
             });
             zoom = percent / 100.0;

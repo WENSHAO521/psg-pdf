@@ -546,7 +546,8 @@ fn active_tool_controls(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ve
             .show(|ui| {
                 ui.set_min_width(180.0);
                 ui.label(egui::RichText::new(tl!("Font size")).font(theme::semibold(crate::theme::size::SMALL)));
-                let size = ui.add(
+                let size = crate::widgets::slider(
+                    ui,
                     egui::Slider::new(&mut app.fill_text_size, crate::fill_sign::MIN_TEXT_SIZE..=crate::fill_sign::MAX_TEXT_SIZE)
                         .logarithmic(true)
                         .suffix(" pt"),
@@ -927,7 +928,7 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
                 let slider_width = (ui.available_width() - 55.0).clamp(50.0, 140.0);
                 ui.spacing_mut().slider_width = slider_width;
                 let key_pressed = size_slider_key_pressed(ui);
-                let slider = ui.add(egui::Slider::new(&mut bar.button_size, 24.0..=64.0).show_value(false));
+                let slider = crate::widgets::slider(ui, egui::Slider::new(&mut bar.button_size, 24.0..=64.0).show_value(false));
                 sizing = size_slider_adjusting(&slider, key_pressed, &mut bar.keyboard_sizing);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(egui::RichText::new(format!("{:.0} px", bar.button_size)).size(crate::theme::size::SMALL).color(t.text_muted));

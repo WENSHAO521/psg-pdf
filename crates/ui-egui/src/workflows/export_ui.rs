@@ -81,7 +81,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: E
             });
             if let ImageFormat::Jpeg { .. } = d.format {
                 ui.label(tl!("Quality"));
-                if ui.add(egui::Slider::new(&mut quality, 10..=100)).changed() {
+                if crate::widgets::slider(ui, egui::Slider::new(&mut quality, 10..=100)).changed() {
                     d.format = ImageFormat::Jpeg { quality };
                 }
             }

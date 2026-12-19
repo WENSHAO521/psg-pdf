@@ -551,7 +551,7 @@ fn panel_body(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
             ui.add(widgets::checkbox(&mut state.snaps.intersections, tl!("Intersections")));
             ui.add(widgets::checkbox(&mut state.snaps.paths, tl!("Paths")));
         });
-        ui.add(egui::Slider::new(&mut state.sensitivity, 1.0..=20.0).text(tl!("Sensitivity")));
+        widgets::slider(ui, egui::Slider::new(&mut state.sensitivity, 1.0..=20.0).text(tl!("Sensitivity")));
     }
     ui.separator();
     // "1:N" fills the fields below and applies at once, as does picking a common scale.

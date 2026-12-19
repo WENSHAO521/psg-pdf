@@ -22,8 +22,10 @@ maintenance cost; P3 tidy-up.
 | UI-011 | P3 | tests | Reproduced | UI-14 |
 | UI-012 | — | brand | Owned by Round 01 | UI-11 |
 | UI-013 | P2 | tests | Planned | UI-05 |
-| UI-014 | P2 | frame, widgets | Fixed in UI-04 (in review) | UI-04 |
-| UI-015 | P2 | quick tools bar | Fixed in UI-04 (in review) | UI-04 |
+| UI-014 | P2 | frame, widgets | Merged (#125) | UI-04 |
+| UI-015 | P2 | quick tools bar | Merged (#125) | UI-04 |
+| UI-016 | P2 | sliders | Fixed in UI-04 (in review) | UI-04 |
+| UI-017 | P3 | tab strip | Reproduced | UI-08 |
 
 ## UI-001 — Two egui styles that disagree
 
@@ -186,6 +188,27 @@ maintenance cost; P3 tidy-up.
 - **Test:** `frame_controls::picking_default_puts_a_moved_toolbar_back`,
   `a_double_click_on_the_grip_puts_a_docked_toolbar_back`, `automation_puts_a_moved_toolbar_back`.
 
+## UI-016 — A slider on a card shows only its knob
+
+- **Source:** UI-04 screenshots of the quick tools bar's settings. **Platform:** all; light theme.
+- **Actual:** the Toolbar size slider showed a knob and no rail. egui paints the rail in the
+  resting widget fill, which the shared style makes the field colour, white like the cards and
+  popups the sliders sit on. The Pages panel had worked around it for its own slider; the comment
+  style popups, the Fill & Sign font size popup and others had not.
+- **Fix:** `widgets::slider` adds a slider with its rail in the outline colour, which stands off
+  cards, popups and panels in both themes; every slider in the app goes through it.
+- **Test:** `frame_controls::the_toolbar_size_slider_shows_its_rail` compares the rendered rail
+  with the card in both themes; `theme::tests::sliders_draw_their_rail_through_the_shared_slider`
+  fails on a slider added any other way.
+
+## UI-017 — A scrolled tab strip cuts the first tab's name
+
+- **Source:** UI-04 screenshots. **Platform:** all; narrow windows.
+- **Actual:** at about 600 pt wide with two documents open, the strip scrolls the active tab to
+  its centre, so the tab before it shows the end of its name only ("…cument…").
+- **Expected:** the strip scrolls a whole tab at a time, so a name is never cut at its start.
+- **Fix:** left for UI-08 (narrow windows), with the strip's mirrored layout.
+
 ## UI-04 audit: checked and found working
 
 Checked with kittest at 1400×900, 800×600 and the minimum window (480×520), with and without a
@@ -193,3 +216,5 @@ document: every in-window menu and submenu stays inside the window (a long subme
 Escape and a click outside close the main menu, the tab, theme, page display and workspace
 menus; the arrow keys move through the main menu and into and out of submenus; the status bar's
 controls keep their places as the page number and zoom change (page 1 to 200, 10 % to 1600 %).
+Shortcuts are written the same way across the menus and tooltips; Rotate view clockwise reads
+"Ctrl+Shift++" as Zoom in reads "Ctrl++", the keys it answers to.

@@ -61,6 +61,19 @@ pub fn show_modal_sized<R>(ctx: &egui::Context, id: &str, remeasure: bool, conte
     })
 }
 
+/// A slider whose rail shows on any surface. egui paints the rail in the resting widget fill,
+/// which the shared style makes the field colour: on a card or a popup, both white in the light
+/// theme, only the knob showed. The rail takes the outline colour, which stands off cards,
+/// popups and panels in both themes.
+pub fn slider(ui: &mut egui::Ui, slider: egui::Slider<'_>) -> Response {
+    let t = Tokens::get(ui.ctx());
+    ui.scope(|ui| {
+        ui.visuals_mut().widgets.inactive.bg_fill = t.border;
+        ui.add(slider)
+    })
+    .inner
+}
+
 /// Outlined controls at a shared 30-point height, with a focus stroke and 4-point corners.
 ///
 /// Dialog fills match the theme's field colour, so radio buttons, check boxes, combo boxes
