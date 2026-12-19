@@ -203,6 +203,8 @@ pub struct MarksDraft {
     pub range: PageRange,
     /// Replace existing marks of this kind (Update).
     pub replace: bool,
+    /// Opened as Bates numbering (a header or footer carrying a Bates number): the dialog says so.
+    pub bates: bool,
     /// Which header/footer box Insert Page Number / Insert Date type into.
     pub focused_box: usize,
     pub page_format: usize,
@@ -228,6 +230,7 @@ impl Default for MarksDraft {
             bg: Background::default(),
             range: PageRange::default(),
             replace: false,
+            bates: false,
             focused_box: 1,
             page_format: 0,
             date_format: 0,
@@ -470,6 +473,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
     let mut browse = false;
     let verb = if d.replace { tl!("Update") } else { tl!("Add") };
     let title = match kind {
+        MarkKind::HeaderFooter if d.bates => tl!("Bates numbering").to_string(),
         MarkKind::HeaderFooter => crate::i18n::fmt(tl!("{verb} Header and Footer"), &[("verb", verb)]),
         MarkKind::Watermark => crate::i18n::fmt(tl!("{verb} Watermark"), &[("verb", verb)]),
         MarkKind::Background => crate::i18n::fmt(tl!("{verb} Background"), &[("verb", verb)]),

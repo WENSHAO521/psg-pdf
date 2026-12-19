@@ -315,7 +315,13 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
             egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
                 ui.add(egui::Label::new(app.print_readiness_report.as_str()).wrap().selectable(true));
             });
-            req.close = widgets::pill_button(ui, tl!("Close"), true).clicked();
+            // The footer every dialog has: the button at its right.
+            ui.add_space(16.0);
+            ui.horizontal(|ui| {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    req.close = widgets::pill_button(ui, tl!("Close"), true).clicked();
+                });
+            });
             return false;
         }
         Dialog::Sign => {

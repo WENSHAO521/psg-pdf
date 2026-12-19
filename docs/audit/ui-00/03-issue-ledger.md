@@ -276,6 +276,28 @@ maintenance cost; P3 tidy-up.
 - **Test:** `screen_layout::cancel_comes_before_the_action_it_sits_beside` runs every command and
   fails where a button sits just before Cancel; it fails with the fix taken out.
 
+## UI-023 — Print readiness put Close at the bottom left
+
+- **Source:** UI-06 review of every dialog, light and dark. **Platform:** all.
+- **Actual:** the print readiness report's only button, Close, sat under the left of the report,
+  where every other dialog keeps its buttons at the right of its footer.
+- **Fix:** Close sits at the right of a footer under the report.
+- **Test:** `screen_layout::print_readiness_puts_close_at_the_right_of_its_footer`; it fails with
+  the fix taken out.
+
+## UI-024 — Bates numbering opened titled Add Header and Footer
+
+- **Source:** UI-06 review of every dialog. **Platform:** all.
+- **Actual:** Bates numbering shares the header and footer dialog and opened under its title, so
+  the dialog did not say what it was for.
+- **Fix:** opened as Bates numbering, the dialog is titled Bates numbering (an existing string);
+  opened as Header and Footer it keeps its title.
+- **Test:** `screen_layout::bates_numbering_is_called_bates_numbering`; it fails with the fix
+  taken out.
+- **Seen and left:** About still shows the Pagewise name (the Panopage rename, UI-11); section
+  headings and label colons are not written the same way in every dialog, and making them so
+  needs new strings and translations.
+
 ## UI-04 audit: checked and found working
 
 Checked with kittest at 1400×900, 800×600 and the minimum window (480×520), with and without a
