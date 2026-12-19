@@ -455,25 +455,51 @@ pub fn document_actions(doc: &Document) -> Vec<(DocumentEvent, String)> {
         .filter_map(|e| {
             let action = aa.get(e.key())?;
             let is_js = doc.resolve(action).as_dict().and_then(|a| a.name(b"S")) == Some(b"JavaScript");
-            is_js.then(|| crate::read::script(doc, action, &mut budget)).flatten().map(|js| (e, js))
+            is_js.then(|| crate::read::script(doc, action, &mut budget)).flatten().filter(|js| !js.is_empty()).map(|js| (e, js))
         })
         .collect()
 }
 
 /// Document actions: set (or remove, with `None`) the JavaScript run on `event`. Other
-/// events' actions stay as they are; an `/AA` left empty is removed.
+/// events' actions stay as they are; an `/AA` left empty is removed. Editing an existing
+/// JavaScript action changes only its `/JS`, so a `/Next` chain and any other entries stay; an
+/// action of another type is kept, chained after the new script. Removing a script whose
+/// action chains others keeps the chain behind an empty script.
 pub fn set_document_action(doc: &mut Document, event: DocumentEvent, js: Option<&str>) -> Result<(), FormError> {
     let root = doc.root().ok_or_else(|| FormError::Invalid("the PDF has no catalog".into()))?;
     let (aa_ref, mut aa) = document_aa(doc);
-    match js {
-        Some(js) => {
-            let mut action = pdfcraft_cos::Dict::new();
-            action.set(b"S".to_vec(), Object::name("JavaScript"));
-            action.set(b"JS".to_vec(), PdfString::text(js));
+    let existing = aa.get(event.key()).cloned();
+    let old = existing.as_ref().and_then(|o| doc.resolve(o).as_dict().cloned());
+    let old_is_js = old.as_ref().and_then(|a| a.name(b"S")) == Some(b"JavaScript");
+    let script = |js: &str, base: pdfcraft_cos::Dict| {
+        let mut action = base;
+        action.set(b"S".to_vec(), Object::name("JavaScript"));
+        action.set(b"JS".to_vec(), PdfString::text(js));
+        action
+    };
+    // Write the action where the old one was: its own object if it had one, else in /AA.
+    let put = |doc: &mut Document, aa: &mut pdfcraft_cos::Dict, action: pdfcraft_cos::Dict| match &existing {
+        Some(Object::Ref(r)) if old_is_js => doc.set(*r, Object::Dict(action)),
+        _ => {
             let a = doc.add(Object::Dict(action));
             aa.set(event.key().to_vec(), Object::Ref(a));
         }
-        None => {
+    };
+    match (js, old) {
+        (Some(js), Some(old)) if old_is_js => put(doc, &mut aa, script(js, old)),
+        (Some(js), Some(_)) => {
+            // Another type of action: keep it, run after the script.
+            let mut base = pdfcraft_cos::Dict::new();
+            if let Some(o) = existing.clone() {
+                base.set(b"Next".to_vec(), o);
+            }
+            let a = doc.add(Object::Dict(script(js, base)));
+            aa.set(event.key().to_vec(), Object::Ref(a));
+        }
+        (Some(js), None) => put(doc, &mut aa, script(js, pdfcraft_cos::Dict::new())),
+        (None, Some(old)) if old_is_js && old.get(b"Next").is_some() => put(doc, &mut aa, script("", old)),
+        (None, Some(_)) if !old_is_js => {} // not a script: nothing of ours to remove
+        (None, _) => {
             aa.remove(event.key());
         }
     }

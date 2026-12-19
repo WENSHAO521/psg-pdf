@@ -446,6 +446,12 @@ impl PdfCraftApp {
     pub(crate) fn document_event(&mut self, id: DocId, event: pdfcraft_engine::DocumentEvent) {
         match self.session.run_document_event(id, event) {
             Ok(true) => {
+                // What the script changed shows in every tab of the document, this one too.
+                if let Some(info) = self.session.get(id).map(|d| d.info.clone()) {
+                    for view in self.views.iter_mut().filter(|v| v.id == id) {
+                        view.document_changed(&info);
+                    }
+                }
                 let said = self.session.take_js_output(id);
                 self.handle_js(id, said);
             }
