@@ -251,7 +251,8 @@ pub fn contributors_ui(ui: &mut egui::Ui) {
                 }
             }
         });
-        if ui.button(if v.ascending { "▲" } else { "▼" }).on_hover_text(crate::i18n::t("Reverse the order")).clicked() {
+        if crate::widgets::pill_button(ui, if v.ascending { "▲" } else { "▼" }, false).on_hover_text(crate::i18n::t("Reverse the order")).clicked()
+        {
             v.ascending = !v.ascending;
         }
         ui.separator();

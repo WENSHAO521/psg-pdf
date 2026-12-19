@@ -194,7 +194,7 @@ pub(crate) fn panel(
     let Some(tag) = state.selected.and_then(|r| tags.iter().find(|t| t.object == r)) else { return (page, None) };
     ui.label(egui::RichText::new(format!("{} {} R", tag.object.num, tag.object.generation)).small().color(t.text_faint));
     if let Some(p) = tag.page
-        && ui.button(crate::i18n::fmt(tl!("Go to page {p}"), &[("p", &(p + 1).to_string())])).clicked()
+        && crate::widgets::pill_button(ui, &crate::i18n::fmt(tl!("Go to page {p}"), &[("p", &(p + 1).to_string())]), false).clicked()
     {
         page = Some(p);
     }
@@ -211,18 +211,19 @@ pub(crate) fn panel(
     let position = siblings.iter().position(|sibling| sibling.object == tag.object);
     let before = position.and_then(|position| position.checked_sub(1)).map(|position| siblings[position]);
     let after = position.and_then(|position| siblings.get(position + 1)).copied();
-    ui.horizontal(|ui| {
-        save = ui.add_enabled(can_edit && !state.draft.kind.is_empty() && edit.is_some(), egui::Button::new(tl!("Save tag properties"))).clicked();
-        if ui.add_enabled(dirty, egui::Button::new(tl!("Revert changes"))).clicked() {
+    // Wrapped: the panel is narrower than a row of three buttons.
+    ui.horizontal_wrapped(|ui| {
+        save = crate::widgets::pill_button_enabled(ui, can_edit && !state.draft.kind.is_empty() && edit.is_some(), tl!("Save tag properties"), false)
+            .clicked();
+        if crate::widgets::pill_button_enabled(ui, dirty, tl!("Revert changes"), false).clicked() {
             state.draft = Draft::from_tag(tag);
         }
     });
     let (mut earlier, mut later, mut artifact) = (false, false, false);
-    ui.horizontal(|ui| {
-        earlier = ui.add_enabled(can_edit && !dirty && before.is_some(), egui::Button::new(tl!("Move tag earlier"))).clicked();
-        later = ui.add_enabled(can_edit && !dirty && after.is_some(), egui::Button::new(tl!("Move tag later"))).clicked();
-        artifact = ui
-            .add_enabled(can_edit && !dirty, egui::Button::new(tl!("Mark as artifact")))
+    ui.horizontal_wrapped(|ui| {
+        earlier = crate::widgets::pill_button_enabled(ui, can_edit && !dirty && before.is_some(), tl!("Move tag earlier"), false).clicked();
+        later = crate::widgets::pill_button_enabled(ui, can_edit && !dirty && after.is_some(), tl!("Move tag later"), false).clicked();
+        artifact = crate::widgets::pill_button_enabled(ui, can_edit && !dirty, tl!("Mark as artifact"), false)
             .on_hover_text(tl!("Remove this leaf tag from reading order and mark its direct content as an artifact"))
             .clicked();
     });
@@ -235,7 +236,7 @@ pub(crate) fn panel(
             (_, text) if !text.is_empty() => format!("MCID {} · {text}", item.mcid),
             _ => format!("MCID {}", item.mcid),
         };
-        if ui.button(label).clicked() {
+        if crate::widgets::item_button(ui, label).clicked() {
             page = item.page;
         }
     }

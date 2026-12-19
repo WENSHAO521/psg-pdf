@@ -183,7 +183,7 @@ pub(crate) fn panel(
                     #[cfg(not(target_arch = "wasm32"))]
                     ui.menu_button(tl!("Installed fonts…"), |ui| {
                         ui.set_min_width(260.0);
-                        let reload = ui.button(tl!("Reload")).clicked();
+                        let reload = crate::widgets::item_button(ui, tl!("Reload")).clicked();
                         match crate::files::installed_font_files(ui.ctx(), reload) {
                             Some(list) if list.is_empty() => {
                                 ui.label(tl!("No openly licensed document fonts found. Load a font file."));
@@ -224,7 +224,7 @@ pub(crate) fn panel(
                                                 if let Some(&font) = faces.first() {
                                                     let label =
                                                         if font.face != font.family && !font.face.is_empty() { font.face.as_str() } else { family };
-                                                    if ui.button(label).clicked() {
+                                                    if crate::widgets::item_button(ui, label).clicked() {
                                                         out.font = Some(FontChoice::Installed(font.path.clone()));
                                                         ui.close();
                                                     }
@@ -239,7 +239,7 @@ pub(crate) fn panel(
                                                             .map(str::trim)
                                                             .filter(|s| !s.is_empty())
                                                             .unwrap_or(&font.face);
-                                                        if ui.button(label).clicked() {
+                                                        if crate::widgets::item_button(ui, label).clicked() {
                                                             out.font = Some(FontChoice::Installed(font.path.clone()));
                                                             ui.close();
                                                         }
@@ -752,7 +752,7 @@ mod typed_size_tests {
             |ui, state: &mut (f64, usize)| {
                 let before = state.0;
                 ui.horizontal(|ui| font_size_input(ui, &mut state.0, false));
-                let _ = ui.button("Other control");
+                let _ = crate::widgets::item_button(ui, "Other control");
                 if state.0 != before {
                     state.1 += 1;
                 }

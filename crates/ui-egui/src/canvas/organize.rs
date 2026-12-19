@@ -434,11 +434,11 @@ pub(super) fn organize_grid(
                         view.selected = [i].into();
                         view.go_to_page(i);
                     }
-                    if ui.button(tl!("Extract pages")).clicked() {
+                    if crate::widgets::item_button(ui, tl!("Extract pages")).clicked() {
                         view.pending_action = Some(ViewAction::Extract);
                         ui.close();
                     }
-                    if ui.button(tl!("Split document…")).clicked() {
+                    if crate::widgets::item_button(ui, tl!("Split document…")).clicked() {
                         view.pending_action = Some(ViewAction::SplitBeforeSelected);
                         ui.close();
                     }
@@ -451,7 +451,7 @@ pub(super) fn organize_grid(
                         view.pending_action = Some(ViewAction::CopyPages { cut: true });
                         ui.close();
                     }
-                    if ui.button(tl!("Copy")).clicked() {
+                    if crate::widgets::item_button(ui, tl!("Copy")).clicked() {
                         view.pending_action = Some(ViewAction::CopyPages { cut: false });
                         ui.close();
                     }

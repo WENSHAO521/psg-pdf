@@ -848,10 +848,10 @@ fn pad_buttons(ui: &mut egui::Ui, d: &mut SigDraft) -> (bool, bool) {
     ui.add_space(10.0);
     let (mut apply, mut cancel) = (false, false);
     ui.horizontal(|ui| {
-        if d.draw_tab() && ui.add_enabled(!d.strokes.is_empty(), egui::Button::new(tl!("Undo"))).clicked() {
+        if d.draw_tab() && crate::widgets::pill_button_enabled(ui, !d.strokes.is_empty(), tl!("Undo"), false).clicked() {
             d.undo_stroke();
         }
-        if ui.button(tl!("Clear")).clicked() {
+        if crate::widgets::pill_button(ui, tl!("Clear"), false).clicked() {
             d.strokes.clear();
             d.text.clear();
             d.image = None;

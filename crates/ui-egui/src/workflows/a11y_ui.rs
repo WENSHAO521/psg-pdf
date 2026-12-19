@@ -126,10 +126,10 @@ pub(crate) fn options_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens)
         }
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            if ui.button(tl!("Select All")).clicked() {
+            if crate::widgets::pill_button(ui, tl!("Select All"), false).clicked() {
                 o.rules.extend(Rule::ALL.into_iter().filter(|r| r.category() == o.category));
             }
-            if ui.button(tl!("Clear All")).clicked() {
+            if crate::widgets::pill_button(ui, tl!("Clear All"), false).clicked() {
                 let c = o.category;
                 o.rules.retain(|r| r.category() != c);
             }
@@ -298,20 +298,20 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, state: &mut A11yState, doc: D
                     action = Some(PanelAction::Skip(r.rule));
                     ui.close();
                 }
-                if ui.button(tl!("Explain")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Explain")).clicked() {
                     state.explain = if state.explain == Some(r.rule) { None } else { Some(r.rule) };
                     ui.close();
                 }
                 ui.separator();
-                if ui.button(tl!("Check Again")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Check Again")).clicked() {
                     action = Some(PanelAction::CheckAgain);
                     ui.close();
                 }
-                if ui.button(tl!("Show Report")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Show Report")).clicked() {
                     action = Some(PanelAction::ShowReport);
                     ui.close();
                 }
-                if ui.button(tl!("Options…")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Options…")).clicked() {
                     action = Some(PanelAction::Options);
                     ui.close();
                 }

@@ -28,10 +28,10 @@ fn driver_options_header(ui: &mut egui::Ui, show: &mut bool, can_reset: bool) ->
                 .then(|| ui.add(egui::Label::new(egui::RichText::new(tl!("Printer properties")).font(theme::semibold(crate::theme::size::BODY)))))
         },
         |ui| {
-            if ui.button(tl!("Done")).clicked() {
+            if crate::widgets::pill_button(ui, tl!("Done"), false).clicked() {
                 *show = false;
             }
-            ui.add_enabled(can_reset, egui::Button::new(tl!("Reset to printer defaults")))
+            crate::widgets::pill_button_enabled(ui, can_reset, tl!("Reset to printer defaults"), false)
         },
     )
 }
@@ -247,7 +247,7 @@ pub(crate) fn body(
                     } else {
                         tl!("The printer driver's own settings for this print: paper tray, paper type, finishing and more.")
                     };
-                    let properties = ui.add_enabled(d.printer.is_some() && !browser, egui::Button::new(tl!("Properties…"))).on_hover_text(tip);
+                    let properties = crate::widgets::pill_button_enabled(ui, d.printer.is_some() && !browser, tl!("Properties…"), false).on_hover_text(tip);
                     if properties.clicked()
                         && let Some(p) = d.printer.clone()
                     {
@@ -351,13 +351,13 @@ pub(crate) fn body(
                     if detecting {
                         ui.label(egui::RichText::new(tl!("Detecting…")).small().color(t.text_muted));
                     }
-                    if ui.button(tl!("Custom…")).on_hover_text(tl!("Add a paper size of your own to the list")).clicked() {
+                    if crate::widgets::pill_button(ui, tl!("Custom…"), false).on_hover_text(tl!("Add a paper size of your own to the list")).clicked() {
                         d.custom_new = match d.custom_new {
                             Some(_) => None,
                             None => Some((String::new(), String::new(), String::new())),
                         };
                     }
-                    if d.paper_is_custom() && ui.button(tl!("Remove")).on_hover_text(tl!("Take this paper size off the list")).clicked() {
+                    if d.paper_is_custom() && crate::widgets::pill_button(ui, tl!("Remove"), false).on_hover_text(tl!("Take this paper size off the list")).clicked() {
                         d.remove_custom_paper();
                         paper_clicked = true;
                     }
@@ -366,8 +366,7 @@ pub(crate) fn body(
                     } else {
                         tl!("Page setup dialog is not available on this system.")
                     };
-                    let page_setup = ui
-                        .add_enabled(d.printer.is_some() && !browser && spool::HAS_PRINTER_PREFERENCES, egui::Button::new(tl!("Page Setup…")))
+                    let page_setup = crate::widgets::pill_button_enabled(ui, d.printer.is_some() && !browser && spool::HAS_PRINTER_PREFERENCES, tl!("Page Setup…"), false)
                         .on_hover_text(page_setup_tip);
                     if page_setup.clicked()
                         && let Some(p) = d.printer.clone()
@@ -424,7 +423,7 @@ pub(crate) fn body(
                 ui.horizontal_wrapped(|ui| {
                     ui.label(crate::i18n::fmt(tl!("PDF page: {size}"), &[("size", &d.units.size(source.0, source.1))]));
                     let matched = d.matching_paper(source);
-                    if ui.add_enabled(matched.is_some(), egui::Button::new(tl!("Match page at 100%"))).clicked()
+                    if crate::widgets::pill_button_enabled(ui, matched.is_some(), tl!("Match page at 100%"), false).clicked()
                         && let Some(paper) = matched
                     {
                         d.paper = paper;
@@ -811,8 +810,8 @@ fn custom_paper_row(ui: &mut egui::Ui, d: &mut PrintDraft, t: &Tokens) {
         ui.label("×");
         ui.add(egui::TextEdit::singleline(height).hint_text(tl!("Height")).desired_width(52.0)).accessible_name(tl!("Height"));
         ui.label(egui::RichText::new(unit.label()).color(t.text_muted));
-        add = ui.add_enabled(paper.is_some(), egui::Button::new(tl!("Add"))).clicked();
-        cancel = ui.button(tl!("Cancel")).clicked();
+        add = crate::widgets::pill_button_enabled(ui, paper.is_some(), tl!("Add"), false).clicked();
+        cancel = crate::widgets::pill_button(ui, tl!("Cancel"), false).clicked();
     });
     if add && let Some(paper) = paper {
         d.add_custom_paper(paper);

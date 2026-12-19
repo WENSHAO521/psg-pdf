@@ -384,7 +384,7 @@ fn combine_tab(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, cap: Option
 
 /// The right-click menu on the title bar's theme button.
 fn appearance_menu(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
-    if ui.button(tl!("Appearance settings…")).clicked() {
+    if crate::widgets::item_button(ui, tl!("Appearance settings…")).clicked() {
         app.dialog = Some(Dialog::Preferences);
         ui.close();
     }
@@ -394,7 +394,7 @@ fn appearance_menu(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
 fn tab_menu(app: &PdfCraftApp, ui: &mut egui::Ui, index: usize, action: &mut Option<Action>) {
     let Some(view) = app.views.get(index) else { return };
     let (tab, id) = (view.view_key(), view.id);
-    if ui.button(tl!("Close Tab")).clicked() {
+    if crate::widgets::item_button(ui, tl!("Close Tab")).clicked() {
         *action = Some(Action::Close(tab));
         ui.close();
     }
@@ -404,11 +404,11 @@ fn tab_menu(app: &PdfCraftApp, ui: &mut egui::Ui, index: usize, action: &mut Opt
     }
     ui.separator();
     // Split view (view.split-window).
-    if ui.button(tl!("Split right")).clicked() {
+    if crate::widgets::item_button(ui, tl!("Split right")).clicked() {
         *action = Some(Action::Split { tab, down: false });
         ui.close();
     }
-    if ui.button(tl!("Split down")).clicked() {
+    if crate::widgets::item_button(ui, tl!("Split down")).clicked() {
         *action = Some(Action::Split { tab, down: true });
         ui.close();
     }
@@ -1239,27 +1239,27 @@ fn page_display_menu(ui: &mut egui::Ui, view: &DocView) -> Option<&'static str> 
 fn rail_view_menu(ui: &mut egui::Ui, view: &mut DocView) -> Option<&'static str> {
     let mut picked = None;
     for (id, label) in [("view.fit_width_scrolling", "Fit to width scrolling"), ("view.fit_one_page", "Fit one full page")] {
-        if ui.button(tl!(label)).clicked() {
+        if crate::widgets::item_button(ui, tl!(label)).clicked() {
             picked = Some(id);
         }
     }
     ui.separator();
-    if ui.button(tl!("Actual size")).clicked() {
+    if crate::widgets::item_button(ui, tl!("Actual size")).clicked() {
         view.set_zoom(1.0);
         ui.close();
     }
-    if ui.button(tl!("Zoom to page level")).clicked() {
+    if crate::widgets::item_button(ui, tl!("Zoom to page level")).clicked() {
         view.set_fit(Fit::Page);
         ui.close();
     }
-    if ui.button(tl!("Fit visible")).clicked() {
+    if crate::widgets::item_button(ui, tl!("Fit visible")).clicked() {
         picked = Some("view.fit_visible");
     }
     ui.separator();
     picked = page_display_menu(ui, view).or(picked);
     ui.separator();
     for (id, label) in [("view.read_mode", "Read mode"), ("view.full_screen", "Full screen mode")] {
-        if ui.button(tl!(label)).clicked() {
+        if crate::widgets::item_button(ui, tl!(label)).clicked() {
             picked = Some(id);
         }
     }

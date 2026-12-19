@@ -768,7 +768,7 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
                 None => {
                     row(ui, "Security method", tl!("No security").to_string());
                     row(ui, "Restrictions", tl!("None — everything is allowed").to_string());
-                    if doc.allows_security_change() && ui.button(tl!("Protect using password…")).clicked() {
+                    if doc.allows_security_change() && crate::widgets::pill_button(ui, tl!("Protect using password…"), false).clicked() {
                         req.link_command = Some("protect.password");
                     }
                 }
@@ -789,13 +789,13 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
                     // A restricted document asks for its permissions password first.
                     if doc.allows_security_change() || doc.can_unlock() {
                         ui.horizontal(|ui| {
-                            if doc.can_unlock() && ui.button(tl!("Unlock…")).clicked() {
+                            if doc.can_unlock() && crate::widgets::pill_button(ui, tl!("Unlock…"), false).clicked() {
                                 req.link_command = Some("protect.unlock");
                             }
-                            if ui.button(tl!("Change settings…")).clicked() {
+                            if crate::widgets::pill_button(ui, tl!("Change settings…"), false).clicked() {
                                 req.link_command = Some("protect.password");
                             }
-                            if ui.button(tl!("Remove security")).clicked() {
+                            if crate::widgets::pill_button(ui, tl!("Remove security"), false).clicked() {
                                 req.link_command = Some("protect.remove");
                             }
                         });
@@ -875,18 +875,18 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
                 let room = d.props.len() < 256 && file_props.len() < 256;
                 ui.horizontal(|ui| {
                     let add = editable && room && listed.is_none() && !unlisted && !name.is_empty() && !value.is_empty();
-                    if why(ui.add_enabled(add, egui::Button::new(tl!("Add")))).clicked() {
+                    if why(crate::widgets::pill_button_enabled(ui, add, tl!("Add"), false)).clicked() {
                         d.props.push((name.clone(), value.clone()));
                         d.name.clear();
                         d.value.clear();
                     }
                     let update = editable && !value.is_empty() && listed.and_then(|n| d.props.get(n)).is_some_and(|(_, v)| *v != value);
-                    if why(ui.add_enabled(update, egui::Button::new(tl!("Update")))).clicked()
+                    if why(crate::widgets::pill_button_enabled(ui, update, tl!("Update"), false)).clicked()
                         && let Some(p) = listed.and_then(|n| d.props.get_mut(n))
                     {
                         p.1 = value.clone();
                     }
-                    if why(ui.add_enabled(editable && listed.is_some(), egui::Button::new(tl!("Delete")))).clicked()
+                    if why(crate::widgets::pill_button_enabled(ui, editable && listed.is_some(), tl!("Delete"), false)).clicked()
                         && let Some(n) = listed.filter(|n| *n < d.props.len())
                     {
                         d.props.remove(n);
@@ -939,8 +939,7 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
                         ui.horizontal_wrapped(|ui| {
                             ui.label(ends.len().to_string());
                             for n in (1..ends.len()).rev().take(12) {
-                                if ui
-                                    .small_button(crate::i18n::fmt(tl!("View revision {n}"), &[("n", &n.to_string())]))
+                                if crate::widgets::pill_button(ui, &crate::i18n::fmt(tl!("View revision {n}"), &[("n", &n.to_string())]), false)
                                     .on_hover_text(tl!("Open the file as it was saved then"))
                                     .clicked()
                                 {

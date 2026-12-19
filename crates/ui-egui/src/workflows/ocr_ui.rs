@@ -373,7 +373,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
                 ui.horizontal(|ui| match &d.output_folder {
                     Some(f) => {
                         ui.monospace(f).on_hover_text(tl!("The searchable copies are written here under the source names"));
-                        if ui.small_button(tl!("Clear")).clicked() {
+                        if crate::widgets::pill_button(ui, tl!("Clear"), false).clicked() {
                             d.output_folder = None;
                         }
                     }

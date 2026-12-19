@@ -352,7 +352,7 @@ fn a_body_text_button_fits_the_control_height() {
         ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
         let mut sizes = None;
         ctx.run_ui(egui::RawInput::default(), |ui| {
-            let button = ui.button("Save").rect.height();
+            let button = crate::widgets::item_button(ui, "Save").rect.height();
             sizes = Some((button, ui.text_style_height(&egui::TextStyle::Button)));
         })
         .textures_delta

@@ -557,7 +557,9 @@ fn panel_body(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     // "1:N" fills the fields below and applies at once, as does picking a common scale.
     let mut chosen = None;
     let fields = scale_fields(state);
-    ui.horizontal(|ui| {
+    // Wrapped: in the panel's usual width the common scales go to a line of their own rather
+    // than past the panel's edge.
+    ui.horizontal_wrapped(|ui| {
         ui.label(tl!("Drawing scale")).on_hover_text(tl!("Applying a scale switches units to m / mm."));
         let typed = ui.add(crate::widgets::line(&mut state.ratio_text).hint_text("1:100").desired_width(56.0).char_limit(16));
         typed.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, tl!("Scale")));
@@ -598,7 +600,7 @@ fn panel_body(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     if scale_fields(state) != fields {
         sync_ratio_text(state, units);
     }
-    if ui.button(tl!("Calibrate from two points")).clicked() {
+    if crate::widgets::pill_button(ui, tl!("Calibrate from two points"), false).clicked() {
         tool = Some(Tool::Calibrate);
     }
     ui.add(widgets::checkbox(&mut state.whole_page, tl!("Entire page")));
@@ -614,7 +616,7 @@ fn panel_body(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
         let viewport = ui.label(tl!("Viewport"));
         ui.add(crate::widgets::line(&mut state.name).desired_width(130.0).char_limit(128)).labelled_by(viewport.id);
     });
-    let apply = ui.add_enabled(doc.allows_annotation(), egui::Button::new(tl!("Apply scale"))).clicked();
+    let apply = crate::widgets::pill_button_enabled(ui, doc.allows_annotation(), tl!("Apply scale"), false).clicked();
     if let Some(error) = &state.error {
         ui.colored_label(t.danger, error);
     }
@@ -632,7 +634,9 @@ fn panel_body(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
             }
             egui::ScrollArea::vertical().id_salt("measurement-list").max_height(140.0).show(ui, |ui| {
                 for m in &listing.measurements {
-                    if ui.button(format!("{} {}: {} {}", tl!("Page"), m.page.saturating_add(1), m.reading.label, m.label)).clicked() {
+                    if crate::widgets::item_button(ui, format!("{} {}: {} {}", tl!("Page"), m.page.saturating_add(1), m.reading.label, m.label))
+                        .clicked()
+                    {
                         select = Some((m.page, m.index, m.reading.clone(), m.scale.clone()));
                     }
                 }
@@ -642,7 +646,7 @@ fn panel_body(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
             ui.colored_label(t.danger, e);
         }
     }
-    let export = ui.button(tl!("Export measurements as CSV")).clicked();
+    let export = crate::widgets::pill_button(ui, tl!("Export measurements as CSV"), false).clicked();
     if let Some(n) = chosen
         && set_ratio(state, n)
     {

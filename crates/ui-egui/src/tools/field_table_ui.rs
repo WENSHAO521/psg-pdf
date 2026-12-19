@@ -321,11 +321,11 @@ fn stepper<N: egui::emath::Numeric>(ui: &mut egui::Ui, value: &mut N, range: Ran
     let before = *value;
     let (low, high) = (range.start().to_f64(), range.end().to_f64());
     ui.horizontal(|ui| {
-        if ui.button("-").clicked() {
+        if crate::widgets::pill_button(ui, "-", false).clicked() {
             *value = N::from_f64((value.to_f64() - step).max(low));
         }
         ui.add(egui::DragValue::new(value).range(range).speed(step / 2.0).suffix(suffix));
-        if ui.button("+").clicked() {
+        if crate::widgets::pill_button(ui, "+", false).clicked() {
             *value = N::from_f64((value.to_f64() + step).min(high));
         }
     });
@@ -482,7 +482,7 @@ mod tests {
         ctx.run_ui(
             egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(400.0, 160.0))), events, ..Default::default() },
             |ui| {
-                let other = ui.button("Other control");
+                let other = crate::widgets::item_button(ui, "Other control");
                 if let Some(i) = focus {
                     ui.memory_mut(|memory| memory.request_focus(ui.scope_id().with(("field table divider", i))));
                 } else {

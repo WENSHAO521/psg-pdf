@@ -283,15 +283,15 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
     let selected_custom = app.wizard.selected.as_ref().and_then(|n| app.custom_actions.iter().position(|a| &a.name == n));
     let mut close = false;
     ui.horizontal(|ui| {
-        if ui.button(tl!("New Action…")).clicked() {
+        if crate::widgets::pill_button(ui, tl!("New Action…"), false).clicked() {
             app.wizard.editing = Some((None, Action { name: String::new(), description: String::new(), steps: Vec::new(), builtin: false }));
         }
         if let Some(i) = selected_custom {
-            if ui.button(tl!("Edit…")).clicked() {
+            if crate::widgets::pill_button(ui, tl!("Edit…"), false).clicked() {
                 let a = app.custom_actions[i].clone();
                 app.wizard.editing = Some((Some(a.name.clone()), a));
             }
-            if ui.button(tl!("Delete")).clicked() {
+            if crate::widgets::pill_button(ui, tl!("Delete"), false).clicked() {
                 app.custom_actions.remove(i);
                 app.wizard.selected = None;
             }
@@ -344,7 +344,7 @@ fn edit_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
                             ui.add(crate::widgets::line(arg).desired_width(220.0)).labelled_by(step_label.id);
                         }
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if ui.button(tl!("Remove")).clicked() {
+                            if crate::widgets::pill_button(ui, tl!("Remove"), false).clicked() {
                                 remove = Some(i);
                             }
                         });
@@ -367,7 +367,7 @@ fn edit_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
                 }
             },
         );
-        if ui.button(tl!("Add Step")).clicked() {
+        if crate::widgets::pill_button(ui, tl!("Add Step"), false).clicked() {
             a.steps.push(all[(*add).min(all.len() - 1)].clone());
         }
     });

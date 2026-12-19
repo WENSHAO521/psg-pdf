@@ -1987,20 +1987,20 @@ fn inspector(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, n: &mut Inten
     let field = ui.add(egui::TextEdit::singleline(&mut correction).hint_text(tl!("Corrected text (Enter commits)")));
     let commit = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
     ui.horizontal(|ui| {
-        if ui.add(egui::Button::new(tl!("Remove")).small()).clicked() {
+        if crate::widgets::pill_button(ui, tl!("Remove"), false).clicked() {
             n.set_removed = Some(true);
         }
-        if ui.add(egui::Button::new(tl!("Restore")).small()).clicked() {
+        if crate::widgets::pill_button(ui, tl!("Restore"), false).clicked() {
             n.set_removed = Some(false);
         }
-        if ui.add(egui::Button::new(tl!("+ Dictionary")).small()).clicked() {
+        if crate::widgets::pill_button(ui, tl!("+ Dictionary"), false).clicked() {
             n.dictionary_add = true;
         }
         let mut on = verified;
         if ui.add(crate::widgets::checkbox(&mut on, tl!("Verified"))).changed() {
             n.set_word_verified = Some(on);
         }
-        if ui.add(egui::Button::new(tl!("Undo")).small()).on_hover_text(tl!("Undo the last review change (Ctrl+Z)")).clicked() {
+        if crate::widgets::pill_button(ui, tl!("Undo"), false).on_hover_text(tl!("Undo the last review change (Ctrl+Z)")).clicked() {
             n.undo = true;
         }
     });

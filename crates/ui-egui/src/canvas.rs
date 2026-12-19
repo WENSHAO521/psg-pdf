@@ -962,7 +962,7 @@ pub(crate) fn default_page_context_menu(ui: &mut egui::Ui, page: usize, at: [f64
         A::Paste(page, at),
     );
     if perms.can_paste_comments {
-        pick(ui.button(tl!("Paste comments")), ui, A::PasteComments(page, at));
+        pick(crate::widgets::item_button(ui, tl!("Paste comments")), ui, A::PasteComments(page, at));
     }
 
     ui.separator();
@@ -984,9 +984,9 @@ pub(crate) fn default_page_context_menu(ui: &mut egui::Ui, page: usize, at: [f64
 
     ui.separator();
 
-    pick(ui.button(tl!("Find text or tools")), ui, A::Find);
-    pick(ui.button(tl!("Rotate view clockwise")), ui, A::RotateCW);
-    pick(ui.button(tl!("Document properties…")), ui, A::DocProperties);
+    pick(crate::widgets::item_button(ui, tl!("Find text or tools")), ui, A::Find);
+    pick(crate::widgets::item_button(ui, tl!("Rotate view clockwise")), ui, A::RotateCW);
+    pick(crate::widgets::item_button(ui, tl!("Document properties…")), ui, A::DocProperties);
 }
 
 impl DocView {
@@ -2122,7 +2122,7 @@ fn draw_pages(
                 });
                 ui.separator();
             }
-            if ui.button(tl!("Properties…")).clicked() {
+            if crate::widgets::item_button(ui, tl!("Properties…")).clicked() {
                 field_menu = Some(FieldMenu::Properties);
                 ui.close();
             }
@@ -2141,7 +2141,7 @@ fn draw_pages(
         if matches!(menu_for, Some(Owner::Link { .. }))
             && let Some((page, index)) = view.links.context
         {
-            if ui.button(tl!("Properties…")).clicked() {
+            if crate::widgets::item_button(ui, tl!("Properties…")).clicked() {
                 view.links.open_existing = Some((page, index));
                 ui.close();
             }
@@ -2195,11 +2195,11 @@ fn draw_pages(
             // On a page still being read, these items appear when the answer comes.
             let hit = view.pictures.get(ui.ctx(), doc, page).and_then(|pictures| pdfcraft_engine::picture_at(pictures, at)).map(|(index, _)| *index);
             if let Some(image) = hit {
-                if ui.button(tl!("Copy Image")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Copy Image")).clicked() {
                     copy_image = Some(comments::CanvasAction::CopyImage(page, image));
                     ui.close();
                 }
-                if ui.button(tl!("Copy Image in Original Format")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Copy Image in Original Format")).clicked() {
                     copy_image = Some(comments::CanvasAction::CopyImageFile(page, image));
                     ui.close();
                 }
