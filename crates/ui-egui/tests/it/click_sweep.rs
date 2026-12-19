@@ -52,6 +52,34 @@ enum State {
     OneDocument,
     /// Two documents, the second active.
     TwoDocuments,
+    /// A password-protected document, its password not yet given: the prompt is open (UI-013).
+    Locked,
+    /// A damaged document, repaired when it opened (UI-013).
+    Damaged,
+}
+
+/// [`pdf_pages`] protected with an open password, so it opens to the password prompt.
+fn locked_pdf() -> Vec<u8> {
+    let mut doc = pdfcraft_cos::Document::open(std::sync::Arc::new(pdf_pages(3))).unwrap();
+    doc.set_encryption(&pdfcraft_cos::NewEncryption {
+        algorithm: pdfcraft_cos::Algorithm::Aes256,
+        user_password: "pw",
+        owner_password: "owner",
+        permissions: -1,
+        encrypt_metadata: true,
+        seed: [4; 32],
+    })
+    .unwrap();
+    pdfcraft_cos::write_full(&doc, &Default::default()).unwrap()
+}
+
+/// [`pdf_pages`] with its cross-reference table cut off, so it is rebuilt when it opens.
+fn damaged_pdf() -> Vec<u8> {
+    let mut bytes = pdf_pages(3);
+    let xref = bytes.windows(5).rposition(|w| w == b"xref\n").unwrap();
+    bytes.truncate(xref);
+    bytes.extend_from_slice(b"trailer << /Root 1 0 R >>\n%%EOF\n");
+    bytes
 }
 
 fn harness(state: State) -> Harness<'static, PdfCraftApp> {
@@ -75,6 +103,12 @@ fn harness(state: State) -> Harness<'static, PdfCraftApp> {
             State::TwoDocuments => {
                 app.open_bytes("a.pdf", None, pdf_pages(2)).unwrap();
                 app.open_bytes("b.pdf", None, pdf_pages(3)).unwrap();
+            }
+            State::Locked => {
+                app.open_bytes("locked.pdf", None, locked_pdf()).unwrap();
+            }
+            State::Damaged => {
+                app.open_bytes("damaged.pdf", None, damaged_pdf()).unwrap();
             }
         }
         // A command that asks for a file gets a cancelled picker; one that saves writes here.
@@ -455,4 +489,306 @@ fn no_command_changes_a_document_whose_security_forbids_it() {
         }
     }
     assert!(failures.is_empty(), "{} commands got past the document's security:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// The egui key a registered shortcut names (`"Delete"`, `"F4"`, `"["`, `"−"`…).
+fn shortcut_key(name: &str) -> Option<Key> {
+    Key::from_name(name).or(match name {
+        "−" => Some(Key::Minus),
+        "+" => Some(Key::Plus),
+        _ => None,
+    })
+}
+
+/// Every registered shortcut pressed as keys, not run by its command id (UI-013): the keyboard
+/// path (focus, the gate on text fields and dialogs, the view's own keys) must never stop with an
+/// internal error either, with nothing open, one document or two.
+#[test]
+fn no_shortcut_pressed_as_keys_stops_with_an_internal_error() {
+    record_panics();
+    let mut failures = Vec::new();
+    let mut pressed = 0;
+    for spec in COMMANDS {
+        let Some(shortcut) = spec.shortcut else { continue };
+        if SKIP.iter().any(|(id, _)| *id == spec.id) {
+            continue;
+        }
+        let key = shortcut_key(shortcut.key).unwrap_or_else(|| panic!("{}: no egui key for {:?}", spec.id, shortcut.key));
+        let modifiers = egui::Modifiers { shift: shortcut.shift, ..if shortcut.command { egui::Modifiers::COMMAND } else { egui::Modifiers::NONE } };
+        for state in [State::NoDocument, State::OneDocument, State::TwoDocuments] {
+            let mut h = harness(state);
+            h.ctx.set_os(egui::os::OperatingSystem::Windows);
+            take_panics();
+            h.key_press_modifiers(modifiers, key);
+            pressed += 1;
+            let mut seen = None;
+            for _ in 0..4 {
+                h.step();
+                seen = internal_error(&h);
+                if seen.is_some() {
+                    break;
+                }
+            }
+            if seen.is_none() {
+                h.key_press(Key::Escape);
+                h.run_steps(2);
+                seen = internal_error(&h);
+            }
+            let panics = take_panics();
+            if seen.is_some() || !panics.is_empty() {
+                failures.push(format!(
+                    "{} ({modifiers:?} {key:?}) in {state:?}: {} | panics: {}",
+                    spec.id,
+                    seen.unwrap_or_default(),
+                    panics.join(" ; ")
+                ));
+            }
+        }
+    }
+    assert!(pressed > 50, "the shortcuts were pressed ({pressed})");
+    assert!(failures.is_empty(), "{} shortcuts stopped with an internal error:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// Right-click at `at` and draw the menu that opens.
+fn right_click_at(h: &mut Harness<'static, PdfCraftApp>, at: egui::Pos2) {
+    crate::support::input::one_frame(h, [egui::Event::PointerMoved(at)]);
+    for pressed in [true, false] {
+        let button = egui::Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed, modifiers: egui::Modifiers::NONE };
+        crate::support::input::one_frame(h, [button]);
+    }
+    h.run_steps(2);
+}
+
+/// The centre of the first node whose name `label` matches (a text label keeps its text as its
+/// value).
+fn centre_of(h: &Harness<'static, PdfCraftApp>, label: impl Fn(&str) -> bool) -> Option<egui::Pos2> {
+    use egui_kittest::kittest::Queryable;
+    h.query_all_by(|n| n.label().or_else(|| n.value()).is_some_and(|l| label(&l))).next().map(|n| n.rect().center())
+}
+
+/// Where a person right-clicks in the window: a name, the window that shows it, and the point
+/// to right-click there.
+type MenuTarget = (&'static str, fn() -> Harness<'static, PdfCraftApp>, fn(&Harness<'static, PdfCraftApp>) -> Option<egui::Pos2>);
+
+const MENU_TARGETS: &[MenuTarget] = &[
+    ("document tab", || harness(State::TwoDocuments), |h| centre_of(h, |l| l == "b.pdf")),
+    ("theme button", || harness(State::OneDocument), |h| centre_of(h, |l| l.starts_with("Display theme"))),
+    // The middle of the window is on the first page, beside the Tools panel.
+    ("page", || harness(State::OneDocument), |_| Some(egui::pos2(760.0, 420.0))),
+    (
+        "page thumbnail",
+        || {
+            let mut h = harness(State::OneDocument);
+            h.state_mut().set_option("panel", "pages").unwrap();
+            h.run_steps(3);
+            h
+        },
+        |h| centre_of(h, |l| l.starts_with("Page 2")),
+    ),
+    (
+        "organize grid",
+        || {
+            let mut h = harness(State::OneDocument);
+            h.state_mut().set_option("organize", "on").unwrap();
+            h.run_steps(3);
+            h
+        },
+        |h| centre_of(h, |l| l == "Page 2"),
+    ),
+    (
+        "comment",
+        || {
+            use pdfcraft_engine::{Edit, NewAnnotation, Shape, Style};
+            let mut h = harness(State::OneDocument);
+            // Most of the 300 × 200 page, so the page's middle is on it.
+            let shape = Shape::Rectangle { rect: [20.0, 20.0, 280.0, 180.0] };
+            let note =
+                NewAnnotation { page: 0, style: Style::default_for(&shape), shape, contents: "Check this figure".into(), author: "Ada".into() };
+            h.state_mut().apply_edit(Edit::AddAnnotation(note));
+            h.run_steps(3);
+            h
+        },
+        |_| Some(egui::pos2(760.0, 420.0)),
+    ),
+    (
+        "bookmark",
+        || {
+            let mut h = harness(State::OneDocument);
+            let mark =
+                pdfcraft_engine::Edit::AddBookmark { parent: Vec::new(), index: 0, title: "Chapter one".into(), page: 1, left: None, top: None };
+            h.state_mut().apply_edit(mark);
+            h.state_mut().set_option("panel", "bookmarks").unwrap();
+            h.run_steps(3);
+            h
+        },
+        |h| centre_of(h, |l| l == "Chapter one"),
+    ),
+];
+
+/// Every item of every right-click menu in the window (UI-013): the tab strip, the theme button,
+/// a page, a thumbnail and the page grid. Each item is chosen in a fresh window, and neither the
+/// choice nor what it opens may stop with an internal error.
+#[test]
+fn no_right_click_menu_item_stops_with_an_internal_error() {
+    use egui_kittest::kittest::Queryable;
+    record_panics();
+    let mut failures = Vec::new();
+    for (name, setup, target) in MENU_TARGETS {
+        let mut h = setup();
+        let before = controls(&h);
+        let at = target(&h).unwrap_or_else(|| panic!("{name}: nothing to right-click"));
+        right_click_at(&mut h, at);
+        let mut items = controls(&h);
+        items.retain(|c| !before.contains(c));
+        assert!(!items.is_empty(), "{name}: the right-click opened a menu");
+        drop(h);
+        for (role, label, nth) in items {
+            let mut h = setup();
+            take_panics();
+            right_click_at(&mut h, at);
+            let Some(item) = h.query_all_by(|n| n.role() == role && n.label().as_deref() == Some(label.as_str()) && !n.is_disabled()).nth(nth) else {
+                continue;
+            };
+            item.click();
+            let mut seen = None;
+            for _ in 0..4 {
+                h.step();
+                seen = internal_error(&h);
+                if seen.is_some() {
+                    break;
+                }
+            }
+            if seen.is_none() {
+                h.key_press(Key::Escape);
+                h.run_steps(2);
+                seen = internal_error(&h);
+            }
+            let panics = take_panics();
+            if seen.is_some() || !panics.is_empty() {
+                failures.push(format!("{name}: {role:?} {label:?} #{nth}: {} | panics: {}", seen.unwrap_or_default(), panics.join(" ; ")));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{} menu items stopped with an internal error:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// Every command, every shortcut and every control in the window while a password-protected
+/// document waits for its password, and with a damaged document that was repaired (UI-013).
+#[test]
+fn nothing_stops_with_an_internal_error_on_a_locked_or_damaged_document() {
+    record_panics();
+    let mut failures = Vec::new();
+    for state in [State::Locked, State::Damaged] {
+        {
+            let h = harness(state);
+            match state {
+                State::Locked => assert!(h.state().password_prompt.is_some(), "the locked document asks for its password"),
+                _ => assert_eq!(h.state().views.len(), 1, "the damaged document opens"),
+            }
+        }
+        for spec in COMMANDS {
+            if SKIP.iter().any(|(id, _)| *id == spec.id) {
+                continue;
+            }
+            failures.extend(sweep_one(spec.id, state));
+        }
+        failures.extend(press_every_control(&format!("{state:?}"), &|| Some(harness(state))));
+    }
+    assert!(failures.is_empty(), "{} runs or presses stopped with an internal error:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// The commands whose work, once a control in their window starts it, runs off the window's
+/// thread (OCR, export, optimize, the action wizard, word count, printing).
+const LONG_TASKS: &[&str] = &[
+    "ocr.recognize",
+    "ocr.recognize_batch",
+    "ocr.correct",
+    "export.text",
+    "export.image",
+    "export.all_images",
+    "optimize.reduce",
+    "optimize.advanced",
+    "actions.distribution",
+    "actions.optimize_scans",
+    "file.word_count",
+    "print.dialog",
+];
+
+/// Leave a document while its work may still run: switch to the other tab, close the one the work
+/// was for, then keep drawing while the work finishes. What went wrong, if anything.
+fn leave_while_running(h: &mut Harness<'static, PdfCraftApp>) -> Option<String> {
+    let mut seen = internal_error(h);
+    for step in ["view.previous_tab", "view.next_tab", "file.close"] {
+        if seen.is_some() {
+            break;
+        }
+        h.state_mut().execute(step);
+        h.step();
+        seen = internal_error(h);
+    }
+    // A close prompt for an edited document: leave it unanswered and go on drawing.
+    for _ in 0..30 {
+        if seen.is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        h.step();
+        seen = internal_error(h);
+    }
+    if seen.is_none() {
+        h.key_press(Key::Escape);
+        h.run_steps(2);
+        seen = internal_error(h);
+    }
+    seen
+}
+
+/// Every control in the window of each long task, pressed, and right after it the document is
+/// switched away from and closed while the work it started may still run (UI-013).
+#[test]
+fn leaving_a_document_while_its_work_runs_stops_with_no_internal_error() {
+    use egui_kittest::kittest::Queryable;
+    record_panics();
+    let mut failures = Vec::new();
+    let mut pressed = 0;
+    for id in LONG_TASKS {
+        assert!(COMMANDS.iter().any(|spec| spec.id == *id), "{id} is a command");
+        let setup = || {
+            let mut h = harness(State::TwoDocuments);
+            h.state_mut().execute(id);
+            h.run_steps(2);
+            h
+        };
+        // Leaving right after the command, before any control is pressed.
+        {
+            let mut h = setup();
+            take_panics();
+            let seen = leave_while_running(&mut h);
+            let panics = take_panics();
+            if seen.is_some() || !panics.is_empty() {
+                failures.push(format!("{id}: {} | panics: {}", seen.unwrap_or_default(), panics.join(" ; ")));
+            }
+        }
+        let before = controls(&harness(State::TwoDocuments));
+        let mut targets = controls(&setup());
+        targets.retain(|t| !before.contains(t));
+        targets.retain(|(_, label, _)| !NOT_PRESSED_IN.iter().any(|(window, p)| window == id && label.starts_with(p)));
+        for (role, label, nth) in targets {
+            let mut h = setup();
+            take_panics();
+            let Some(node) = h.query_all_by(|n| n.role() == role && n.label().as_deref() == Some(label.as_str()) && !n.is_disabled()).nth(nth) else {
+                continue;
+            };
+            node.click();
+            h.step();
+            pressed += 1;
+            let seen = leave_while_running(&mut h);
+            let panics = take_panics();
+            if seen.is_some() || !panics.is_empty() {
+                failures.push(format!("{id}: {role:?} {label:?} #{nth}: {} | panics: {}", seen.unwrap_or_default(), panics.join(" ; ")));
+            }
+        }
+    }
+    assert!(pressed > 30, "the long tasks' windows showed controls to press ({pressed})");
+    assert!(failures.is_empty(), "{} presses stopped with an internal error:\n{}", failures.len(), failures.join("\n"));
 }
