@@ -10167,6 +10167,48 @@ fn document_actions_through_tools() {
     assert_eq!(cleared["actions"].as_array().map(Vec::len), Some(0));
 }
 
+/// sign_timestamp asks the host's transport for a token, saves the timestamped file and lists the
+/// timestamp; a host without a transport, or an address that isn't http(s), is refused and
+/// nothing is written.
+#[test]
+fn document_timestamp_through_tools() {
+    use pdfcraft_engine::sign::{Certificate, DigestAlg, Name, PrivateKey, Time, timestamp};
+    let dir = workdir("doc-timestamp");
+    let mut plain = auto(&dir);
+    let doc = ok(&mut plain, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let refused = plain.call("sign_timestamp", &json!({ "doc": doc, "server": "https://tsa.example.com", "out": "t.pdf" })).unwrap_err();
+    assert!(refused.to_string().contains("no network access"), "{refused}");
+    assert!(!dir.join("t.pdf").exists());
+
+    let key = PrivateKey::generate_p256().unwrap();
+    let from = Time { year: 2026, month: 1, day: 1, hour: 0, minute: 0, second: 0 };
+    let cert = Certificate::self_signed(&Name::build("Test TSA", "", "Tests", "", "US"), &key, from, 10, &[7]).unwrap();
+    let urls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = urls.clone();
+    let send = move |url: &str, request: &[u8]| -> Result<Vec<u8>, String> {
+        seen.lock().unwrap().push(url.to_string());
+        let q = timestamp::parse_request(request).map_err(|e| e.to_string())?;
+        let signer = timestamp::TimestampSigner { key: &key, certificate: &cert, chain: &[], digest: DigestAlg::Sha256 };
+        let time = Time { year: 2026, month: 12, day: 19, hour: 8, minute: 0, second: 0 };
+        timestamp::respond(signer, timestamp::TimestampIssuance { query: &q, policy: "1.2.3.4", generation_time: time, serial: 1 })
+            .map_err(|e| e.to_string())
+    };
+    let mut a = auto(&dir).with_timestamp_transport(std::sync::Arc::new(send));
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    assert!(a.call("sign_timestamp", &json!({ "doc": doc, "server": "tsa.example.com", "out": "t.pdf" })).is_err());
+    assert!(urls.lock().unwrap().is_empty(), "nothing was sent for a bad address");
+    let r = ok(&mut a, "sign_timestamp", json!({ "doc": doc, "server": "https://tsa.example.com/stamp", "out": "t.pdf" }));
+    assert_eq!(urls.lock().unwrap().as_slice(), ["https://tsa.example.com/stamp"]);
+    assert!(r["timestamp"].is_object(), "{r}");
+    let original = std::fs::read(dir.join("a.pdf")).unwrap();
+    let written = std::fs::read(dir.join("t.pdf")).unwrap();
+    assert!(written.starts_with(&original) && written.len() > original.len(), "an incremental update of the file");
+    let reopened = ok(&mut a, "doc_open", json!({ "path": "t.pdf" }))["doc"].as_u64().unwrap();
+    let listed = ok(&mut a, "sign_list", json!({ "doc": reopened }));
+    let stamp = listed["signatures"].as_array().unwrap().iter().find(|x| x["sub_filter"] == "ETSI.RFC3161").cloned().unwrap_or_default();
+    assert_eq!(stamp["signed"], true, "the saved file holds the document timestamp: {listed}");
+}
+
 /// JavaScript stays off in the short-lived sessions used by the three file-processing entry
 /// points (#5080). The input's initialize script changes `qty` to 42, which is visible in the
 /// saved XFA data if any entry point opens it with JavaScript enabled.

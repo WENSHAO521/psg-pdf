@@ -197,6 +197,8 @@ pub enum Dialog {
     PdfA,
     /// JavaScript ▸ Document actions.
     DocumentActions,
+    /// Certificates ▸ Timestamp.
+    Timestamp,
     /// Custom stamps ▸ Create.
     CreateStamp,
     /// Prepare for accessibility ▸ Add alternate text.

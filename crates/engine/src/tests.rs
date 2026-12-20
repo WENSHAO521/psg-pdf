@@ -8138,6 +8138,53 @@ fn document_actions_are_set_run_and_removed() {
     assert!(catalog.as_dict().unwrap().get(b"AA").is_none(), "no empty /AA is left");
 }
 
+/// A timestamp server answering in-process, as a host's transport would: a fresh key and a
+/// self-signed certificate. Counts the requests it was sent.
+pub(crate) fn local_timestamp_server() -> (Arc<crate::TimestampTransport>, Arc<std::sync::atomic::AtomicUsize>) {
+    use pdfcraft_sign::{Name, PrivateKey, Time, timestamp};
+    let key = PrivateKey::generate_p256().unwrap();
+    let from = Time { year: 2026, month: 1, day: 1, hour: 0, minute: 0, second: 0 };
+    let cert = pdfcraft_sign::Certificate::self_signed(&Name::build("Test TSA", "", "Tests", "", "US"), &key, from, 10, &[7]).unwrap();
+    let sent = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counter = sent.clone();
+    let send = move |_url: &str, request: &[u8]| -> Result<Vec<u8>, String> {
+        counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let q = timestamp::parse_request(request).map_err(|e| e.to_string())?;
+        let signer = timestamp::TimestampSigner { key: &key, certificate: &cert, chain: &[], digest: pdfcraft_sign::DigestAlg::Sha256 };
+        let time = Time { year: 2026, month: 12, day: 19, hour: 8, minute: 0, second: 0 };
+        timestamp::respond(signer, timestamp::TimestampIssuance { query: &q, policy: "1.2.3.4", generation_time: time, serial: 1 })
+            .map_err(|e| e.to_string())
+    };
+    (Arc::new(send), sent)
+}
+
+/// A document timestamp built off the session (the request can wait on another thread) is
+/// saved only while the document is unchanged: one edited meanwhile is refused rather than
+/// replaced by the timestamped older state. A server address must be http(s).
+#[test]
+fn a_document_timestamp_is_refused_after_an_edit_made_while_it_waited() {
+    let (send, sent) = local_timestamp_server();
+    let server = crate::TimestampServer::new("https://tsa.example.com/stamp", send.as_ref()).unwrap();
+    let (mut s, id) = session_with(1);
+    let job = s.timestamp_job(id, String::new()).unwrap();
+    let stamped = job.run(&server).unwrap();
+    assert_eq!(sent.load(std::sync::atomic::Ordering::SeqCst), 1);
+    s.check_timestamped(&job, &stamped).unwrap();
+    s.mark_signed(id, stamped, None).unwrap();
+    assert!(s.get(id).unwrap().signatures.iter().any(|x| x.doc_timestamp && x.signed), "the file has its document timestamp");
+
+    let job = s.timestamp_job(id, String::new()).unwrap();
+    s.apply(id, Edit::RotatePages { pages: vec![0], degrees: 90 }).unwrap();
+    let stamped = job.run(&server).unwrap();
+    let refused = s.check_timestamped(&job, &stamped).unwrap_err();
+    assert!(refused.to_string().contains("changed"), "{refused}");
+
+    for bad in ["", "tsa.example.com", "ftp://tsa.example.com", "https://", "https:// x"] {
+        assert!(crate::timestamp_server_url(bad).is_err(), "{bad:?} is refused");
+    }
+    assert_eq!(crate::timestamp_server_url(" http://tsa.example.com ").as_deref(), Ok("http://tsa.example.com"));
+}
+
 /// #5080: a "Run a JavaScript" step honours the caller's JavaScript preference. With it on, the
 /// step runs and writes the field; with it off, the step does not run, so `run_on` reports the
 /// refused script's error instead of saving a script-produced value. Before the fix each file

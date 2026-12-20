@@ -211,6 +211,7 @@ use tools::redact_ui;
 use tools::sign_ui;
 use tools::stamps_ui;
 use tools::tags_ui;
+use tools::timestamp_ui;
 use widgets::icon_data;
 pub use widgets::icons;
 use workflows::a11y_ui;
@@ -689,6 +690,10 @@ pub struct PdfCraftApp {
     pub action_files_override: Option<Vec<String>>,
     /// Standards ▸ PDF/A: level and last result.
     pub pdfa: standards_ui::PdfaState,
+    /// Certificates ▸ Timestamp: the request on its way, if any.
+    pub timestamp: timestamp_ui::TimestampState,
+    /// Preferences: the timestamp server's address (empty until the user gives one).
+    pub timestamp_server: String,
     /// Compare files: the chosen older document and the last result.
     pub compare_old: Option<DocId>,
     /// The Compare Files dialog's Pages field: the new file's pages to compare, empty for all.
