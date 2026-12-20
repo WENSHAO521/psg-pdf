@@ -200,6 +200,7 @@ fn current_print_page_saves_the_viewed_page_when_labels_restart() {
         h.get_by_label("Save as PDF").click();
         h.run_steps(3);
         assert_eq!(h.state().dialog, None);
+        wait_for_print_save(&mut h);
         let saved = std::sync::Arc::new(std::fs::read(&out).unwrap());
         std::fs::remove_file(out).unwrap();
         let doc = pdfcraft_cos::Document::open(saved.clone()).unwrap();
@@ -232,6 +233,7 @@ fn print_dialog_lays_out_sheets_and_saves_a_pdf() {
     h.get_by_label("Save as PDF").click();
     h.run_steps(3);
     assert_eq!(h.state().dialog, None);
+    wait_for_print_save(&mut h);
     let bytes = std::fs::read(&out).expect("saved");
     let doc = pdfcraft_cos::Document::open(std::sync::Arc::new(bytes)).unwrap();
     assert_eq!(pdfcraft_model::pages(&doc).len(), 1);
@@ -269,6 +271,7 @@ fn print_dialog_prints_the_selected_pages() {
     h.get_by_label("Save as PDF").click();
     h.run_steps(3);
     assert_eq!(h.state().dialog, None);
+    wait_for_print_save(&mut h);
     let saved = std::fs::read(&out).expect("saved");
     let doc = pdfcraft_cos::Document::open(std::sync::Arc::new(saved)).unwrap();
     assert_eq!(pdfcraft_model::pages(&doc).len(), 2);
@@ -328,6 +331,7 @@ fn cut_stack_dialog_previews_saves_and_refuses_duplex() {
     h.get_by_label("Save as PDF").click();
     h.run_steps(3);
     assert_eq!(h.state().dialog, None);
+    wait_for_print_save(&mut h);
     let printed = pdfcraft_cos::Document::open(std::sync::Arc::new(std::fs::read(&out).unwrap())).unwrap();
     assert_eq!(pdfcraft_model::pages(&printed).len(), 3);
     let _ = std::fs::remove_file(out);
@@ -808,6 +812,7 @@ fn print_as_image_is_an_advanced_choice_that_saves_pictures() {
     h.get_by_label("Save as PDF").click();
     h.run_steps(3);
     assert_eq!(h.state().dialog, None);
+    wait_for_print_save(&mut h);
     let bytes = std::fs::read(&out).expect("saved");
     let doc = pdfcraft_cos::Document::open(std::sync::Arc::new(bytes)).unwrap();
     assert_eq!(pdfcraft_model::pages(&doc).len(), 1);
@@ -1665,6 +1670,7 @@ fn restored_paper_keeps_preview_and_saved_sheet_dimensions() {
     h.get_by_label("Save as PDF").click();
     h.run_steps(3);
     assert_eq!(h.state().dialog, None);
+    wait_for_print_save(&mut h);
     let printed = pdfcraft_cos::Document::open(std::sync::Arc::new(std::fs::read(&out).unwrap())).unwrap();
     let pages = pdfcraft_model::pages(&printed);
     assert_eq!(pages.len(), sheets.len());
@@ -2262,4 +2268,16 @@ fn the_print_dialog_keeps_inside_the_printers_margins_and_warns_of_cut_off_conte
     // Save as PDF has no printer, so no printer's margins.
     h.state_mut().print_draft.printer = None;
     assert_eq!(h.state().print_draft.margins(), None);
+}
+
+/// Save as PDF builds its PDF on a job of its own: draw frames until that job is done and its
+/// file written (the progress card goes when it is), or fail after a while.
+pub(crate) fn wait_for_print_save(h: &mut egui_kittest::Harness<'_, pdfcraft_ui_egui::PdfCraftApp>) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    h.run_steps(1);
+    while h.state().progress_notice.is_some() {
+        assert!(std::time::Instant::now() < deadline, "the Save as PDF job never finished");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        h.run_steps(1);
+    }
 }

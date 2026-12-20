@@ -100,6 +100,14 @@ pub(crate) struct PrintTasks {
     /// The job that card shows, so its Cancel reaches that job even if it ends meanwhile.
     #[cfg(not(target_arch = "wasm32"))]
     card_job: Option<print::jobs::JobId>,
+    /// Print ▸ Save as PDF jobs: the print-ready PDF is built on the job's thread, like a print
+    /// to a printer, and written where the user chose once it is done (`save_print_pdf`).
+    #[cfg(not(target_arch = "wasm32"))]
+    saves: Vec<PrintSave>,
+    /// The window was asked to close while a Save as PDF was still being built: it closes once
+    /// the last one is written or cancelled (`hold_quit_for_print_saves`).
+    #[cfg(not(target_arch = "wasm32"))]
+    quit_when_saved: bool,
     /// The driver options being read, per printer (`read_options_in_background`).
     #[cfg(not(target_arch = "wasm32"))]
     options: Vec<(String, std::sync::mpsc::Receiver<Vec<spool::PrinterOption>>)>,
@@ -119,6 +127,17 @@ pub(crate) struct PrintTasks {
     /// The last browser print's PDF and name, for that fallback.
     #[cfg(target_arch = "wasm32")]
     web_last: Option<(String, std::sync::Arc<Vec<u8>>)>,
+}
+
+/// A Save as PDF job: where its PDF goes, and the PDF once its job has built it.
+#[cfg(not(target_arch = "wasm32"))]
+struct PrintSave {
+    id: print::jobs::JobId,
+    path: std::path::PathBuf,
+    built: std::sync::Arc<std::sync::Mutex<Option<Vec<u8>>>>,
+    /// Cancel was accepted for this job: nothing is written, even if its build had already
+    /// finished when the Cancel arrived.
+    cancelled: bool,
 }
 
 /// The printers to offer when no [`PrinterSource`] is set: the spooler's, or in a browser its
@@ -492,7 +511,14 @@ impl PdfCraftApp {
             let finished = self.print_tasks.jobs.take_finished();
             self.print_tasks.too_late.retain(|id| finished.iter().all(|f| f.id != *id));
             self.show_print_progress();
+            let mut saved_one = false;
             for job in finished {
+                if let Some(at) = self.print_tasks.saves.iter().position(|s| s.id == job.id) {
+                    let save = self.print_tasks.saves.remove(at);
+                    self.finish_print_save(save, job.state);
+                    saved_one = true;
+                    continue;
+                }
                 let printer = job.printer;
                 match job.state {
                     // The cancellation the user asked for, not a failure.
@@ -505,7 +531,25 @@ impl PdfCraftApp {
                     print::jobs::JobState::Queued | print::jobs::JobState::Sending(_) => {}
                 }
             }
+            // A close held for the last Save as PDF goes ahead once it is written or cancelled.
+            if saved_one && self.print_tasks.quit_when_saved && self.print_tasks.saves.is_empty() {
+                self.print_tasks.quit_when_saved = false;
+                if let Some(ctx) = self.ctx.clone() {
+                    self.request_quit(&ctx);
+                }
+            }
         }
+    }
+
+    /// Whether a close or Quit waits for a Save as PDF still being built: the window stays, with
+    /// the progress card and its Cancel, and closes once the last one is written or cancelled.
+    pub(crate) fn hold_quit_for_print_saves(&mut self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if !self.print_tasks.saves.is_empty() {
+            self.print_tasks.quit_when_saved = true;
+            return true;
+        }
+        false
     }
 
     /// The oldest print job still running on the progress card: getting ready, then counting
@@ -571,7 +615,13 @@ impl PdfCraftApp {
             return;
         }
         match self.print_tasks.jobs.cancel(job.id) {
-            print::jobs::CancelOutcome::Cancelled | print::jobs::CancelOutcome::Unknown => {}
+            print::jobs::CancelOutcome::Cancelled => {
+                // A save whose build ends just as the Cancel lands still writes nothing.
+                if let Some(save) = self.print_tasks.saves.iter_mut().find(|s| s.id == job.id) {
+                    save.cancelled = true;
+                }
+            }
+            print::jobs::CancelOutcome::Unknown => {}
             print::jobs::CancelOutcome::TooLate => {
                 self.print_tasks.too_late.push(job.id);
                 self.notify(crate::i18n::fmt(
@@ -689,6 +739,7 @@ impl PdfCraftApp {
                 }
                 self.send_to_printer(printer, source, job)
             }
+            #[cfg(target_arch = "wasm32")]
             None => match source.build() {
                 Ok(bytes) => self.save_print_pdf(&name, bytes),
                 Err(e) => {
@@ -696,6 +747,8 @@ impl PdfCraftApp {
                     false
                 }
             },
+            #[cfg(not(target_arch = "wasm32"))]
+            None => self.save_print_pdf(&name, source),
         };
         // What this printer printed with is what it starts with next time (#2001).
         if sent && to_printer {
@@ -820,30 +873,99 @@ impl PdfCraftApp {
         }
     }
 
-    /// Print ▸ Save as PDF on the desktop: write to `save_override` (tests and automation), or
-    /// ask where and write on a later frame. Returns `true` once written, or once the save picker
-    /// is showing.
+    /// Print ▸ Save as PDF on the desktop: to `save_override` (tests and automation), or ask where
+    /// first. The print-ready PDF is then built on a job of its own, as a print to a printer is,
+    /// so a long document doesn't hold the window: the progress card says it is getting ready,
+    /// Cancel stops the build, and the file is written once it is done. Returns `true` once the
+    /// job has started, or once the save picker is showing.
     #[cfg(not(target_arch = "wasm32"))]
-    fn save_print_pdf(&mut self, name: &str, bytes: Vec<u8>) -> bool {
-        let write = move |app: &mut Self, path: std::path::PathBuf| match crate::editing::write_atomically(&path.to_string_lossy(), &bytes) {
-            Ok(()) => {
-                app.notify_fmt("Saved the print-ready PDF to {path}", &[("path", &path.display().to_string())]);
-                true
-            }
-            Err(e) => {
-                app.notify_fmt("Could not save: {e}", &[("e", &e.to_string())]);
-                false
-            }
-        };
+    fn save_print_pdf(&mut self, name: &str, source: pdfcraft_engine::PrintSource) -> bool {
         match self.save_override.clone() {
-            Some(p) => write(self, p.into()),
+            Some(p) => self.start_print_save(p.into(), source),
             None => {
                 let stem = name.trim_end_matches(".pdf").trim_end_matches(".PDF");
                 let dialog = rfd::AsyncFileDialog::new().add_filter_any_case("PDF", &["pdf"]).set_file_name(format!("{stem} (print).pdf"));
                 self.ask_one(crate::pickers::Ask::Save(dialog), None, move |app, path| {
-                    write(app, path);
+                    app.start_print_save(path, source);
                 })
             }
+        }
+    }
+
+    /// Build `source` into `path` on a print job of its own (inline in tests that ask for it).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn start_print_save(&mut self, path: std::path::PathBuf, source: pdfcraft_engine::PrintSource) -> bool {
+        // A folder that isn't there can't take the file: said now, so the dialog stays open with
+        // its settings, rather than after a build that can't be kept.
+        if let Some(folder) = path.parent().filter(|f| !f.as_os_str().is_empty())
+            && let Err(e) = std::fs::metadata(folder)
+        {
+            self.notify_fmt("Could not save: {e}", &[("e", &e.to_string())]);
+            return false;
+        }
+        if self.run_inline {
+            return match source.build() {
+                Ok(bytes) => self.write_print_pdf(&path, &bytes),
+                Err(e) => {
+                    self.notify_error(e);
+                    false
+                }
+            };
+        }
+        let built = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let slot = std::sync::Arc::clone(&built);
+        let work: print::jobs::JobWork = Box::new(move |_, cancel| {
+            let bytes = source.build_unless(&|| cancel.is_cancelled()).map_err(|e| e.to_string())?;
+            if cancel.is_cancelled() {
+                return Err(BUILD_CANCELLED.into());
+            }
+            *slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(bytes);
+            Ok(String::new())
+        });
+        let ctx = self.ctx.clone();
+        let title = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let id = self.print_tasks.jobs.start(tl!("Save as PDF"), &title, work, move || {
+            if let Some(ctx) = &ctx {
+                ctx.request_repaint();
+            }
+        });
+        self.print_tasks.saves.push(PrintSave { id, path, built, cancelled: false });
+        self.show_print_progress();
+        true
+    }
+
+    /// Write a built print-ready PDF and say where, or why not.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn write_print_pdf(&mut self, path: &std::path::Path, bytes: &[u8]) -> bool {
+        match crate::editing::write_atomically(&path.to_string_lossy(), bytes) {
+            Ok(()) => {
+                self.notify_fmt("Saved the print-ready PDF to {path}", &[("path", &path.display().to_string())]);
+                true
+            }
+            Err(e) => {
+                self.notify_fmt("Could not save: {e}", &[("e", &e.to_string())]);
+                false
+            }
+        }
+    }
+
+    /// A finished Save as PDF job: write its PDF, or say why there is none.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn finish_print_save(&mut self, save: PrintSave, state: print::jobs::JobState) {
+        use print::jobs::JobState;
+        let state = if save.cancelled { JobState::Cancelled } else { state };
+        match state {
+            JobState::Submitted(_) => match save.built.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() {
+                Some(bytes) => {
+                    self.write_print_pdf(&save.path, &bytes);
+                }
+                None => self.notify_error("the print job stopped unexpectedly"),
+            },
+            JobState::Cancelled => {
+                self.notify(crate::i18n::fmt(tl!("Print to {printer} cancelled. Nothing was sent."), &[("printer", tl!("Save as PDF"))]));
+            }
+            JobState::Failed(error) => self.notify_error(error),
+            JobState::Queued | JobState::Sending(_) => {}
         }
     }
 
@@ -1279,6 +1401,114 @@ mod tests {
         app.poll_print();
         assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("Print to Office cancelled. Nothing was sent."));
         assert_eq!(sent.load(Ordering::SeqCst), 0, "nothing reached the printer");
+    }
+
+    /// Save as PDF builds its print-ready PDF on a job of its own, as a print to a printer does:
+    /// the window goes on at once, the progress card says it is getting ready, and Cancel stops
+    /// the build, so nothing is written.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn save_as_pdf_is_built_away_from_the_window_and_cancel_writes_nothing() {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        let long = pdfcraft_engine::Session::new().create_blank(595.0, 842.0, 20).unwrap();
+        app.open_bytes("long.pdf", None, long.to_vec()).unwrap();
+        let out = std::env::temp_dir().join(format!("pdfcraft-print-save-cancel-{}.pdf", std::process::id()));
+        let _ = std::fs::remove_file(&out);
+        app.save_override = Some(out.to_string_lossy().into_owned());
+        app.print_draft.printer = None;
+        app.print_draft.as_image = true;
+        app.print_draft.dpi = 300.0;
+        assert!(app.print_now());
+        app.poll_print();
+        assert_eq!(app.progress_notice.as_ref().map(|p| p.label.as_str()), Some("Getting the print to Save as PDF ready…"));
+        assert!(app.progress_notice.as_ref().is_some_and(|p| p.cancellable));
+        app.cancel_print();
+        let id = app.print_tasks.jobs.list().first().map(|j| j.id).unwrap();
+        app.print_tasks.jobs.wait(id, STEP);
+        app.poll_print();
+        assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("Print to Save as PDF cancelled. Nothing was sent."));
+        assert!(app.progress_notice.is_none(), "the card goes");
+        assert!(!out.exists(), "a cancelled save writes nothing");
+    }
+
+    /// A Save as PDF job left to finish writes its PDF where the user chose and says so.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn save_as_pdf_writes_the_file_when_its_job_is_done() {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        let doc = pdfcraft_engine::Session::new().create_blank(595.0, 842.0, 2).unwrap();
+        app.open_bytes("short.pdf", None, doc.to_vec()).unwrap();
+        let out = std::env::temp_dir().join(format!("pdfcraft-print-save-done-{}.pdf", std::process::id()));
+        let _ = std::fs::remove_file(&out);
+        app.save_override = Some(out.to_string_lossy().into_owned());
+        app.print_draft.printer = None;
+        assert!(app.print_now());
+        let id = app.print_tasks.jobs.list().first().map(|j| j.id).expect("the save runs as a job");
+        app.print_tasks.jobs.wait(id, STEP);
+        app.poll_print();
+        let saved = std::fs::read(&out).expect("written once the job is done");
+        let _ = std::fs::remove_file(&out);
+        let opened = pdfcraft_cos::Document::open(std::sync::Arc::new(saved)).unwrap();
+        assert_eq!(pdfcraft_model::pages(&opened).len(), 2);
+        assert_eq!(app.toast.as_ref().map(|t| t.0.clone()), Some(format!("Saved the print-ready PDF to {}", out.display())));
+        assert!(app.progress_notice.is_none() && app.print_tasks.saves.is_empty());
+    }
+
+    /// A Cancel that is accepted while a save's build is just ending still writes nothing: the
+    /// job may finish with its PDF built, but the card had already said it was cancelling.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_cancel_accepted_as_the_save_finishes_writes_nothing() {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        let out = std::env::temp_dir().join(format!("pdfcraft-print-save-late-cancel-{}.pdf", std::process::id()));
+        let _ = std::fs::remove_file(&out);
+        let built = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let slot = std::sync::Arc::clone(&built);
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        // A build past its last look at the token: it stores its PDF whatever the token says.
+        let work: print::jobs::JobWork = Box::new(move |_, _| {
+            let _ = wait.recv();
+            *slot.lock().unwrap() = Some(b"%PDF-1.7".to_vec());
+            Ok(String::new())
+        });
+        let id = app.print_tasks.jobs.start("Save as PDF", "x.pdf", work, || {});
+        app.print_tasks.saves.push(PrintSave { id, path: out.clone(), built, cancelled: false });
+        app.poll_print();
+        app.cancel_print();
+        go.send(()).unwrap();
+        app.print_tasks.jobs.wait(id, STEP);
+        app.poll_print();
+        assert!(!out.exists(), "an accepted Cancel writes nothing");
+        assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("Print to Save as PDF cancelled. Nothing was sent."));
+    }
+
+    /// Closing the window while a Save as PDF is being built would lose the file: the close
+    /// waits, with the progress card and its Cancel, and goes ahead once the file is written.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn quitting_waits_for_a_save_as_pdf_being_built() {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        let ctx = egui::Context::default();
+        app.ctx = Some(ctx.clone());
+        let doc = pdfcraft_engine::Session::new().create_blank(595.0, 842.0, 2).unwrap();
+        app.open_bytes("short.pdf", None, doc.to_vec()).unwrap();
+        let out = std::env::temp_dir().join(format!("pdfcraft-print-save-quit-{}.pdf", std::process::id()));
+        let _ = std::fs::remove_file(&out);
+        app.save_override = Some(out.to_string_lossy().into_owned());
+        app.print_draft.printer = None;
+        assert!(app.print_now());
+        assert!(!app.request_quit(&ctx), "the quit waits for the save");
+        assert!(!app.allow_quit);
+        let id = app.print_tasks.jobs.list().first().map(|j| j.id).unwrap();
+        app.print_tasks.jobs.wait(id, STEP);
+        app.poll_print();
+        assert!(out.exists(), "the file is written");
+        let _ = std::fs::remove_file(&out);
+        assert!(app.allow_quit, "then the quit goes ahead");
     }
 
     /// Issue #1308: Current page is the page on screen, even when a later page is labelled with
