@@ -59,16 +59,30 @@ fn parse_custom_dimensions(s: &str) -> Option<(f64, f64)> {
     if w.is_finite() && h.is_finite() && w >= 72.0 && h >= 72.0 && w <= 14400.0 && h <= 14400.0 { Some((w, h)) } else { None }
 }
 
-/// `doc_print`'s `margins`: the printer's unprintable edges in points, `left`, `bottom`, `right`
-/// and `top` of the paper held portrait, each 0 to `print::MAX_MARGIN`.
+/// A length argument: a number of points, or a string with its unit such as `"3mm"`, `"0.25in"`,
+/// `"1cm"` or `"12pt"` (see [`print::parse_length`]).
+fn length(value: &Value) -> Option<f64> {
+    match value {
+        Value::String(s) => print::parse_length(s),
+        v => v.as_f64(),
+    }
+}
+
+/// `doc_print`'s `margins`: the printer's unprintable edges, `left`, `bottom`, `right` and `top` of
+/// the paper held portrait, each a [`length`] from 0 to `print::MAX_MARGIN` points.
 fn margins_arg(a: &Args) -> Result<Option<print::Margins>> {
-    let refused = || bad(format!("margins must be an object of left, bottom, right and top, in points from 0 to {}", print::MAX_MARGIN));
+    let refused = || {
+        bad(format!(
+            "margins must be an object of left, bottom, right and top, each in points from 0 to {} or a length such as \"5mm\"",
+            print::MAX_MARGIN
+        ))
+    };
     let Some(value) = a.get("margins") else { return Ok(None) };
     let Value::Object(m) = value else { return Err(refused()) };
     if m.keys().any(|k| !matches!(k.as_str(), "left" | "bottom" | "right" | "top")) {
         return Err(refused());
     }
-    let side = |k: &str| m.get(k).and_then(Value::as_f64).ok_or_else(refused);
+    let side = |k: &str| m.get(k).and_then(length).ok_or_else(refused);
     print::Margins::new(side("left")?, side("bottom")?, side("right")?, side("top")?).map(Some).ok_or_else(refused)
 }
 
@@ -403,13 +417,13 @@ impl Automation {
         };
         // A label is cut to each page's printed area, read as the Print dialog reads it.
         let crops = if matches!(layout, Layout::Label { .. }) { self.session.print_label_crops(id, &pages) } else { Vec::new() };
-        // An image shift: points right and down, as other tools give positions; the print crate
-        // takes it y up.
+        // An image shift: right and down, as other tools give positions, each in points or a
+        // length with its unit; the print crate takes it y up.
         let offset = match a.get("offset") {
             None | Some(Value::Null) => (0.0, 0.0),
-            Some(v) => match v.as_array().map(|xs| xs.iter().map(Value::as_f64).collect::<Option<Vec<f64>>>()) {
+            Some(v) => match v.as_array().map(|xs| xs.iter().map(length).collect::<Option<Vec<f64>>>()) {
                 Some(Some(xy)) if xy.len() == 2 => (xy[0], -xy[1]),
-                _ => return Err(bad("offset must be [right, down] in points")),
+                _ => return Err(bad("offset must be [right, down], each in points or a length such as \"3mm\"")),
             },
         };
         let settings = print::Settings { pages, paper, orientation, layout, content, raster, crops, area, margins, offset };
@@ -691,11 +705,9 @@ fn job_json(status: &pdfcraft_engine::print::jobs::JobStatus) -> Value {
 /// inches (PDF's own page limit).
 fn paper_size(spec: &str) -> Option<(f64, f64)> {
     let s = spec.trim().to_ascii_lowercase();
-    let (body, per_point) = [("in", 1.0 / 72.0), ("mm", 25.4 / 72.0), ("cm", 2.54 / 72.0), ("pt", 1.0)]
-        .into_iter()
-        .find_map(|(unit, per_point)| s.strip_suffix(unit).map(|b| (b, per_point)))?;
+    let (body, unit) = print::Unit::ALL.into_iter().find_map(|unit| s.strip_suffix(unit.symbol()).map(|b| (b, unit)))?;
     let (w, h) = body.split_once('x')?;
-    let side = |t: &str| t.trim().parse::<f64>().ok().map(|v| v / per_point).filter(|v| (72.0..=14_400.0).contains(v));
+    let side = |t: &str| t.trim().parse::<f64>().ok().map(|v| unit.to_points(v)).filter(|v| (72.0..=14_400.0).contains(v));
     let (w, h) = (side(w)?, side(h)?);
     Some((w.min(h), w.max(h)))
 }
@@ -869,6 +881,25 @@ mod tests {
         assert!(!job(json!({ "grayscale": true }), Some(grey)), "grey pictures: nothing for the driver to do");
         assert!(job(json!({ "grayscale": true }), Some(colour)), "colour pictures still need the driver");
         assert!(!job(json!({}), None));
+    }
+
+    /// Round 03-b: a length argument is a number of points or a string with its unit.
+    #[test]
+    fn a_length_is_points_or_a_string_with_its_unit() {
+        assert_eq!(length(&json!(12)), Some(12.0));
+        assert_eq!(length(&json!(-3.5)), Some(-3.5));
+        assert_eq!(length(&json!("12")), Some(12.0));
+        assert_eq!(length(&json!("0.5in")), Some(36.0));
+        assert!((length(&json!("10mm")).unwrap() - 28.346_456_692_913_385).abs() < 1e-9);
+        for bad in [json!("3px"), json!(""), json!(null), json!(true), json!([1]), json!({ "mm": 3 })] {
+            assert_eq!(length(&bad), None, "{bad}");
+        }
+        let margins = |v: Value| margins_arg(&Args(&json!({ "margins": v })));
+        let m = margins(json!({ "left": "0.25in", "bottom": 9, "right": "2.54cm", "top": "6pt" })).unwrap().unwrap();
+        assert_eq!((m.left, m.bottom, m.top), (18.0, 9.0, 6.0));
+        assert!((m.right - 72.0).abs() < 1e-9);
+        assert!(margins(json!({ "left": "3in", "bottom": 0, "right": 0, "top": 0 })).is_err(), "past the 144 pt limit");
+        assert!(margins(json!({ "left": "1 lightyear", "bottom": 0, "right": 0, "top": 0 })).is_err());
     }
 
     #[test]

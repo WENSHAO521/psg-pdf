@@ -315,6 +315,23 @@ maintenance cost; P3 tidy-up.
   the window's thread. `a_cancel_accepted_as_the_save_finishes_writes_nothing` and
   `quitting_waits_for_a_save_as_pdf_being_built` fail with their parts taken out. The integration tests that save through the dialog now wait for the job.
 
+## UI-026 — The Print dialog ran past the window's edges
+
+- **Source:** UI-07 renders of the print dialog at 1400, 900, 640 and 480 points wide, light and
+  dark. **Platform:** all.
+- **Actual:** with no printer installed, the note saying so sat on one line and widened the
+  dialog from 820 to about 1040 points; on a window narrower than that, the dialog was centred
+  off both edges, its title and labels cut off on the left. The settings and the preview stayed
+  side by side however narrow the window was.
+- **Fix:** the note wraps within the settings column. The dialog is 820 points wide, or the
+  window's width less a margin; where that leaves no room for the preview beside the settings,
+  the preview goes under them, inside the dialog's scrolling area.
+- **Test:** `print::the_no_printers_note_keeps_to_the_settings_column` and
+  `print::the_print_dialog_fits_a_narrow_window`; both fail with the fix taken out.
+- **Left for UI-08:** at the 480-point minimum window the printer row (picker and Properties…)
+  is still wider than the dialog; the settings rows need a narrow layout of their own, and the
+  other wide dialogs (About, Preferences) the same width rule.
+
 ## UI-04 audit: checked and found working
 
 Checked with kittest at 1400×900, 800×600 and the minimum window (480×520), with and without a
