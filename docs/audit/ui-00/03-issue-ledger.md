@@ -307,10 +307,13 @@ maintenance cost; P3 tidy-up.
 - **Fix:** Save as PDF runs as a print job too: the card reads "Getting the print to Save as PDF
   ready…", Cancel stops the build and nothing is written, and the file is written once the job
   is done ("Saved the print-ready PDF to …"). A folder that isn't there is said at once, so the
-  dialog stays open with its settings. Tests that ask for inline work still save at once.
+  dialog stays open with its settings. Tests that ask for inline work still save at once. A
+  Cancel accepted just as the build ends still writes nothing, and closing the window or Quit
+  while a save is being built waits for it (the card's Cancel stops it), then goes ahead.
 - **Test:** `print_ui::tests::save_as_pdf_is_built_away_from_the_window_and_cancel_writes_nothing`
   and `save_as_pdf_writes_the_file_when_its_job_is_done`; both fail with the build put back on
-  the window's thread. The integration tests that save through the dialog now wait for the job.
+  the window's thread. `a_cancel_accepted_as_the_save_finishes_writes_nothing` and
+  `quitting_waits_for_a_save_as_pdf_being_built` fail with their parts taken out. The integration tests that save through the dialog now wait for the job.
 
 ## UI-04 audit: checked and found working
 
