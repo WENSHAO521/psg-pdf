@@ -201,10 +201,11 @@ impl PdfCraftApp {
     }
 
     /// Request a normal application exit, preserving every unsaved document until answered.
-    /// Returns false while the existing save/discard/cancel prompt needs a decision, or while an
-    /// OCR review is still to be accepted or rejected.
+    /// Returns false while the existing save/discard/cancel prompt needs a decision, while an
+    /// OCR review is still to be accepted or rejected, or while a Save as PDF from the Print
+    /// dialog is still being built (the quit goes ahead once it is written or cancelled).
     pub(crate) fn request_quit(&mut self, ctx: &egui::Context) -> bool {
-        if self.hold_for_any_ocr_review() {
+        if self.hold_quit_for_print_saves() || self.hold_for_any_ocr_review() {
             ctx.request_repaint();
             false
         } else if self.first_dirty().is_some() {
@@ -260,7 +261,10 @@ impl PdfCraftApp {
         if !ctx.input(|i| i.viewport().close_requested()) {
             return;
         }
-        if !self.allow_quit && self.hold_for_any_ocr_review() {
+        if !self.allow_quit && self.hold_quit_for_print_saves() {
+            // The print-ready PDF being built would be lost: the window closes once it is written.
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        } else if !self.allow_quit && self.hold_for_any_ocr_review() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         } else if !self.allow_quit && self.first_dirty().is_some() {
             // `first_dirty` counts text typed into a field as an unsaved change.
