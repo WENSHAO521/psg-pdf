@@ -319,3 +319,11 @@ brand lockup	Pagewise	Pagewise
 	The accessibility check fails: {rule}	La comprobación de accesibilidad falla: {rule}
 	Fix the problems listed first; nothing was changed	Corrija primero los problemas de la lista; no se cambió nada
 	The accessibility check couldn't finish: {rule}	La comprobación de accesibilidad no pudo terminar: {rule}
+	Document actions…	Acciones del documento…
+	Set document action	Definir acción del documento
+	Remove document action	Quitar acción del documento
+	Document will close	El documento se cerrará
+	Document will save	El documento se guardará
+	Document did save	El documento se guardó
+	Document will print	El documento se imprimirá
+	Document did print	El documento se imprimió

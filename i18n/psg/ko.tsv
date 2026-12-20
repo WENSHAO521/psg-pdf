@@ -419,3 +419,11 @@ brand lockup	Pagewise	Pagewise
 	The accessibility check fails: {rule}	접근성 검사 실패: {rule}
 	Fix the problems listed first; nothing was changed	먼저 목록의 문제를 해결하세요. 아무것도 변경되지 않았습니다
 	The accessibility check couldn't finish: {rule}	접근성 검사를 끝내지 못했습니다: {rule}
+	Document actions…	문서 동작…
+	Set document action	문서 동작 설정
+	Remove document action	문서 동작 제거
+	Document will close	문서를 닫기 전
+	Document will save	문서를 저장하기 전
+	Document did save	문서를 저장한 후
+	Document will print	문서를 인쇄하기 전
+	Document did print	문서를 인쇄한 후

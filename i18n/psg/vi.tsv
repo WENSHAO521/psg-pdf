@@ -401,3 +401,11 @@ brand lockup	Pagewise	Pagewise
 	The accessibility check fails: {rule}	Kiểm tra trợ năng không đạt: {rule}
 	Fix the problems listed first; nothing was changed	Hãy sửa các vấn đề được liệt kê trước; chưa có gì thay đổi
 	The accessibility check couldn't finish: {rule}	Không thể hoàn tất kiểm tra trợ năng: {rule}
+	Document actions…	Hành động tài liệu…
+	Set document action	Đặt hành động tài liệu
+	Remove document action	Xóa hành động tài liệu
+	Document will close	Tài liệu sắp đóng
+	Document will save	Tài liệu sắp lưu
+	Document did save	Tài liệu đã lưu
+	Document will print	Tài liệu sắp in
+	Document did print	Tài liệu đã in

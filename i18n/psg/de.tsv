@@ -305,3 +305,11 @@ brand lockup	Pagewise	Pagewise
 	The accessibility check fails: {rule}	Die Barrierefreiheitsprüfung schlägt fehl: {rule}
 	Fix the problems listed first; nothing was changed	Beheben Sie zuerst die aufgeführten Probleme; nichts wurde geändert
 	The accessibility check couldn't finish: {rule}	Die Barrierefreiheitsprüfung konnte nicht abgeschlossen werden: {rule}
+	Document actions…	Dokumentaktionen…
+	Set document action	Dokumentaktion festlegen
+	Remove document action	Dokumentaktion entfernen
+	Document will close	Dokument wird geschlossen
+	Document will save	Dokument wird gespeichert
+	Document did save	Dokument wurde gespeichert
+	Document will print	Dokument wird gedruckt
+	Document did print	Dokument wurde gedruckt

@@ -519,6 +519,11 @@ impl crate::Document {
         self.editor.as_ref().and_then(|e| pdfcraft_forms::field_action_chains(&e.cos, name).ok()).unwrap_or_default()
     }
 
+    /// Document actions: the JavaScript run on each document event that has one.
+    pub fn document_actions(&self) -> Vec<(pdfcraft_forms::DocumentEvent, String)> {
+        self.editor.as_ref().map(|e| pdfcraft_forms::document_actions(&e.cos)).unwrap_or_default()
+    }
+
     /// Document JavaScripts (name, source), in name order.
     pub fn document_scripts(&self) -> Vec<(String, String)> {
         self.editor.as_ref().map(|e| document_scripts(&e.cos)).unwrap_or_default()
@@ -671,17 +676,53 @@ impl Session {
                 ..Default::default()
             });
         }
-        let runner = JsRunner::new(&cos, &doc.name, self.field_highlight);
-        let fields = pdfcraft_forms::fields(&cos);
-        let states = std::sync::Arc::new(fields.iter().map(|f| field_state(&cos, f)).collect::<Vec<_>>());
         let event = match target {
             Some(t) => pdfcraft_js::Event { will_commit: false, ..pdfcraft_js::Event::field("Mouse Up", t, "") },
             None => pdfcraft_js::Event::doc("Console"),
         };
+        let name = doc.name.clone();
+        self.run_script(id, &cos, &name, script, &event)
+    }
+
+    /// Run document `id`'s script for `event` (Document actions, the catalog's `/AA`): before it
+    /// closes, before and after it is saved, before and after it is printed. `Ok(false)`, with
+    /// nothing changed, when it has none or JavaScript is off. Field changes are one undoable
+    /// step; what the script said or asked for is in [`Session::take_js_output`].
+    pub fn run_document_event(&mut self, id: DocId, event: pdfcraft_forms::DocumentEvent) -> Result<bool, EditError> {
+        if self.js_off {
+            return Ok(false);
+        }
+        let doc = self.get(id).ok_or(EditError::NoDocument)?;
+        let Some(cos) = doc.editor.as_ref().map(|e| e.cos.clone()) else { return Ok(false) };
+        let Some((_, script)) = pdfcraft_forms::document_actions(&cos).into_iter().find(|(e, _)| *e == event) else { return Ok(false) };
+        let name = doc.name.clone();
+        let o = self.run_script(id, &cos, &name, &script, &pdfcraft_js::Event::doc(event.name()))?;
+        let said =
+            JsOutput { alerts: o.alerts, console: o.console, requests: o.requests, errors: o.error.into_iter().collect(), doc_errors: Vec::new() };
+        if let Some(d) = self.docs.iter_mut().find(|d| d.id == id) {
+            d.js_output.append(said);
+        }
+        Ok(true)
+    }
+
+    /// Run `script` for `event` on `cos` (document `id`'s working copy): field changes and
+    /// `resetForm` are applied as one undoable step; everything else it asked for is returned.
+    fn run_script(
+        &mut self,
+        id: DocId,
+        cos: &pdfcraft_cos::Document,
+        name: &str,
+        script: &str,
+        event: &pdfcraft_js::Event,
+    ) -> Result<Outcome, EditError> {
+        let cos = cos.clone();
+        let runner = JsRunner::new(&cos, name, self.field_highlight);
+        let fields = pdfcraft_forms::fields(&cos);
+        let states = std::sync::Arc::new(fields.iter().map(|f| field_state(&cos, f)).collect::<Vec<_>>());
         let calculations = calculations_for_script(&cos, &fields, script, &runner.doc_scripts);
         let mut o = pdfcraft_js::run_shared_calculations_shared(
             script,
-            &event,
+            event,
             &runner.doc,
             std::sync::Arc::clone(&states),
             &runner.doc_scripts,

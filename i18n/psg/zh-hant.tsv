@@ -464,3 +464,11 @@ brand lockup	Pagewise	Pagewise 頁衡
 	The accessibility check fails: {rule}	無障礙檢查未通過：{rule}
 	Fix the problems listed first; nothing was changed	請先修正列出的問題；沒有做任何變更
 	The accessibility check couldn't finish: {rule}	無障礙檢查未能完成：{rule}
+	Document actions…	文件動作…
+	Set document action	設定文件動作
+	Remove document action	移除文件動作
+	Document will close	文件即將關閉
+	Document will save	文件即將存檔
+	Document did save	文件已存檔
+	Document will print	文件即將列印
+	Document did print	文件已列印

@@ -320,3 +320,11 @@ brand lockup	Pagewise	Pagewise
 	The accessibility check fails: {rule}	La vérification d'accessibilité échoue : {rule}
 	Fix the problems listed first; nothing was changed	Corrigez d'abord les problèmes listés ; rien n'a été modifié
 	The accessibility check couldn't finish: {rule}	La vérification d'accessibilité n'a pas pu aboutir : {rule}
+	Document actions…	Actions du document…
+	Set document action	Définir une action du document
+	Remove document action	Supprimer une action du document
+	Document will close	Le document va se fermer
+	Document will save	Le document va être enregistré
+	Document did save	Le document a été enregistré
+	Document will print	Le document va être imprimé
+	Document did print	Le document a été imprimé

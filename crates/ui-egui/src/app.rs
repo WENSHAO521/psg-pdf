@@ -260,6 +260,7 @@ impl PdfCraftApp {
             compare: None,
             js_console: Default::default(),
             doc_js: Default::default(),
+            doc_actions: Default::default(),
             a11y: a11y_ui::A11yState::default(),
             tags_state: Default::default(),
             a11y_skipped: Default::default(),

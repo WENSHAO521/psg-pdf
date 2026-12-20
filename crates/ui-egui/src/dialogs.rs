@@ -472,6 +472,11 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
             req.close = crate::js_ui::document_js_body(ui, app, &t);
             return false;
         }
+        Dialog::DocumentActions => {
+            ui.set_width(640.0);
+            req.close = crate::js_ui::document_actions_body(ui, app, &t);
+            return false;
+        }
         Dialog::Preferences => {
             if !dialog_preferences(ui, app, req) {
                 return false;

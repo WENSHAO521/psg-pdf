@@ -460,3 +460,11 @@ brand lockup	Pagewise	Pagewise
 	The accessibility check fails: {rule}	アクセシビリティチェックで不合格：{rule}
 	Fix the problems listed first; nothing was changed	先に一覧の問題を修正してください。何も変更されていません
 	The accessibility check couldn't finish: {rule}	アクセシビリティチェックを完了できませんでした：{rule}
+	Document actions…	文書アクション…
+	Set document action	文書アクションを設定
+	Remove document action	文書アクションを削除
+	Document will close	文書を閉じる前
+	Document will save	文書を保存する前
+	Document did save	文書を保存した後
+	Document will print	文書を印刷する前
+	Document did print	文書を印刷した後

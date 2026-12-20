@@ -462,3 +462,11 @@ brand lockup	Pagewise	Pagewise 页衡
 	The accessibility check fails: {rule}	辅助功能检查未通过：{rule}
 	Fix the problems listed first; nothing was changed	请先修正列出的问题；未做任何更改
 	The accessibility check couldn't finish: {rule}	辅助功能检查未能完成：{rule}
+	Document actions…	文档动作…
+	Set document action	设置文档动作
+	Remove document action	删除文档动作
+	Document will close	文档即将关闭
+	Document will save	文档即将保存
+	Document did save	文档已保存
+	Document will print	文档即将打印
+	Document did print	文档已打印
