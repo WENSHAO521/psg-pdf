@@ -777,6 +777,20 @@ pub fn remove_standard_id(doc: &mut Document, standard: Standard) -> Result<(), 
     Ok(())
 }
 
+/// The title the catalog's XMP packet gives (`dc:title`), `None` without one or when the packet
+/// can't be read safely.
+pub fn xmp_title(doc: &Document) -> Option<String> {
+    xmp::info_value(doc, "Title")
+}
+
+/// Save as PDF/UA: identify the document as PDF/UA-`part` in its XMP metadata (`pdfuaid:part`),
+/// with its title mirrored as `dc:title` where the packet has none. Only the identification:
+/// whether the document meets ISO 14289-1 is for the caller to check first.
+pub fn declare_pdfua(doc: &mut Document, part: u8) -> Result<(), OrganizeError> {
+    let title = info(doc, "Title");
+    xmp::declare_pdfua(doc, part, title.as_deref())
+}
+
 #[cfg(test)]
 thread_local! {
     /// Steps taken on this thread by loops whose cost follows the input's shape, so a test can

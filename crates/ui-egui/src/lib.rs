@@ -690,6 +690,8 @@ pub struct PdfCraftApp {
     pub action_files_override: Option<Vec<String>>,
     /// Standards ▸ PDF/A: level and last result.
     pub pdfa: standards_ui::PdfaState,
+    /// Standards ▸ PDF/UA: the last check's problems (`None`: not checked yet).
+    pub pdfua: Option<Vec<pdfcraft_engine::pdfua::Issue>>,
     /// Certificates ▸ Timestamp: the request on its way, if any.
     pub timestamp: timestamp_ui::TimestampState,
     /// Preferences: the timestamp server's address (empty until the user gives one).

@@ -454,6 +454,9 @@ pub enum Edit {
     ConvertPdfA {
         level: pdfcraft_preflight::Level,
     },
+    /// Standards ▸ Save as PDF/UA: mark a tagged document as tagged, have the window show its
+    /// title, and identify it as PDF/UA-1 when nothing else remains (refused otherwise).
+    ConvertPdfUa,
     /// Remove what identifies the document as meeting `standard` (PDF/A or PDF/X).
     RemoveStandardId {
         standard: Standard,

@@ -863,6 +863,8 @@ impl Automation {
             "doc_export_office" => self.doc_export_office(&a)?,
             "doc_export_outlined_pdf" => self.doc_export_outlined_pdf(&a)?,
             "pdfa_convert" => self.pdfa_convert(&a)?,
+            "pdfua_verify" => self.pdfua_verify(&a)?,
+            "pdfua_convert" => self.pdfua_convert(&a)?,
             "standards_remove_id" => {
                 let standard = match a.str("standard")? {
                     "pdfa" => pdfcraft_engine::Standard::PdfA,

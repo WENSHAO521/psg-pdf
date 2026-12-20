@@ -252,6 +252,7 @@ impl PdfCraftApp {
             action_run: None,
             action_files_override: None,
             pdfa: Default::default(),
+            pdfua: None,
             timestamp: Default::default(),
             timestamp_server: String::new(),
             compare_old: None,

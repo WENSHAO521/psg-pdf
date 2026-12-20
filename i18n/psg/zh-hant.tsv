@@ -455,6 +455,15 @@ brand lockup	Pagewise	Pagewise 頁衡
 	Set tab order from structure	依結構設定 Tab 鍵順序
 	{name}: {failed} failed, {manual} need a manual check	{name}：{failed} 項未通過，{manual} 項需要人工檢驗
 	; accessibility check: {list}	；無障礙偵測：{list}
+	PDF/UA…	PDF/UA…
+	The document isn't tagged (Make accessible adds tags)	文件沒有標籤（「建立無障礙支援」可加上標籤）
+	The document doesn't say it is tagged (MarkInfo)	文件沒有標明已加標籤（MarkInfo）
+	The document's tags are marked as suspect	文件的標籤被標為可疑
+	The title isn't in the XMP metadata	標題不在 XMP 中繼資料裡
+	The window doesn't show the document's title	視窗沒有顯示文件標題
+	The accessibility check fails: {rule}	無障礙檢查未通過：{rule}
+	Fix the problems listed first; nothing was changed	請先修正列出的問題；沒有做任何變更
+	The accessibility check couldn't finish: {rule}	無障礙檢查未能完成：{rule}
 	Document actions…	文件動作…
 	Set document action	設定文件動作
 	Remove document action	移除文件動作

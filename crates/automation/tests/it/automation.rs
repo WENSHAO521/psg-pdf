@@ -10349,6 +10349,54 @@ fn pdfa_through_tools() {
     assert!(matches!(a.call("standards_remove_id", &json!({ "doc": doc, "standard": "pdfa" })), Err(ToolError::Failed(_))), "nothing left");
 }
 
+/// A tagged page with nothing on it, in English: all PDF/UA-1 needs besides a title is what
+/// Save as PDF/UA fixes.
+fn tagged_blank_pdf() -> Vec<u8> {
+    let objs = [
+        "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 4 0 R /Lang (en-US) >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] /StructParents 0 >>",
+        "<< /Type /StructTreeRoot /K 5 0 R >>",
+        "<< /Type /StructElem /S /Document /P 4 0 R /K [] >>",
+    ];
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, o) in objs.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = out.len();
+    out.extend_from_slice(b"xref\n0 6\n0000000000 65535 f \n");
+    for o in offsets {
+        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(format!("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").as_bytes());
+    out
+}
+
+#[test]
+fn pdfua_through_tools() {
+    let dir = workdir("pdfua");
+    let mut a = auto(&dir);
+    // Untagged text in a font the file doesn't embed: refused, nothing identified.
+    let plain = ok(&mut a, "doc_create", json!({ "from": "text", "text": "Read me" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "pdfua_verify", json!({ "doc": plain }));
+    assert_eq!(r["no_problems_found"], false);
+    assert!(r["issues"].as_array().unwrap().iter().any(|i| i["message"].as_str().unwrap().contains("isn't tagged")), "{r}");
+    assert!(matches!(a.call("pdfua_convert", &json!({ "doc": plain })), Err(ToolError::Failed(_))));
+    assert!(ok(&mut a, "pdfua_verify", json!({ "doc": plain }))["declared"].is_null());
+
+    let path = dir.join("tagged.pdf");
+    std::fs::write(&path, tagged_blank_pdf()).unwrap();
+    let doc = ok(&mut a, "doc_open", json!({ "path": path.to_string_lossy() }))["doc"].as_u64().unwrap();
+    ok(&mut a, "doc_set_info", json!({ "doc": doc, "key": "Title", "value": "Annual report" }));
+    let r = ok(&mut a, "pdfua_verify", json!({ "doc": doc }));
+    assert!(r["issues"].as_array().unwrap().iter().all(|i| i["fixable"] == true), "{r}");
+    let r = ok(&mut a, "pdfua_convert", json!({ "doc": doc }));
+    assert_eq!(r["no_problems_found"], true, "{r}");
+    assert_eq!(r["declared"], 1, "{r}");
+}
+
 #[test]
 fn print_readiness_through_tools() {
     let dir = workdir("print-readiness");

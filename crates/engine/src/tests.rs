@@ -8104,6 +8104,129 @@ fn archive_documents_passes_only_files_that_meet_pdfa() {
     assert!(actions::run_on(&bad, "x.pdf", blank, true, |_, _| {}).unwrap_err().contains("9z"));
 }
 
+/// Standards ▸ PDF/UA: a tagged document with a title and a language needs only what Save as
+/// PDF/UA fixes (MarkInfo, the window showing the title, the title in XMP), and is then
+/// identified as PDF/UA-1 with nothing left; a document whose font isn't embedded is refused,
+/// naming the font, and changes nothing.
+#[test]
+fn save_as_pdfua_fixes_what_it_can_and_identifies_only_a_clean_document() {
+    // A tagged page with nothing on it, in English.
+    let objs = [
+        "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 4 0 R /Lang (en-US) >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] /StructParents 0 >>",
+        "<< /Type /StructTreeRoot /K 5 0 R >>",
+        "<< /Type /StructElem /S /Document /P 4 0 R /K [] >>",
+    ];
+    let mut tagged = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, o) in objs.iter().enumerate() {
+        offsets.push(tagged.len());
+        tagged.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = tagged.len();
+    tagged.extend_from_slice(b"xref\n0 6\n0000000000 65535 f \n");
+    for o in offsets {
+        tagged.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    tagged.extend_from_slice(format!("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").as_bytes());
+    let mut s = Session::new();
+    let id = s.open("x.pdf", None, Arc::new(tagged), None).unwrap();
+    s.apply(id, Edit::SetInfo { key: "Title".into(), value: "Annual report".into() }).unwrap();
+    let before = s.get(id).unwrap().pdfua_verify();
+    assert!(before.iter().any(|i| i.pattern.contains("show the document's title") && i.fixable), "{before:?}");
+    assert!(before.iter().all(|i| i.fixable), "only fixable problems: {before:?}");
+    s.apply(id, Edit::ConvertPdfUa).unwrap();
+    let d = s.get(id).unwrap();
+    assert!(d.pdfua_verify().is_empty(), "{:?}", d.pdfua_verify());
+    assert_eq!(d.standards().pdfua, Some(1));
+    // Saved and reopened, the identification and the title in XMP are still there.
+    let mut again = Session::new();
+    let reopened = again.open("x.pdf", None, s.save_full_bytes(id).unwrap(), None).unwrap();
+    assert_eq!(again.get(reopened).unwrap().standards().pdfua, Some(1));
+    assert!(again.get(reopened).unwrap().pdfua_verify().is_empty());
+
+    // Text in a font the file doesn't embed: refused by name, nothing identified.
+    let tag = actions::Action { name: "Tag".into(), description: String::new(), steps: vec![actions::Step::TagDocument], builtin: false };
+    let text = Session::new().create_from_text("t", "Quarterly numbers").unwrap();
+    let text = actions::run_on(&tag, "t.pdf", text, true, |_, _| {}).unwrap().bytes;
+    let t = s.open("t.pdf", None, text, None).unwrap();
+    s.apply(t, Edit::SetInfo { key: "Title".into(), value: "Numbers".into() }).unwrap();
+    let issues = s.get(t).unwrap().pdfua_verify();
+    assert!(issues.iter().any(|i| i.value.as_deref().is_some_and(|v| v.contains("Helvetica")) && !i.fixable), "{issues:?}");
+    let why = s.apply(t, Edit::ConvertPdfUa).unwrap_err().to_string();
+    assert!(why.contains("PDF/UA-1"), "{why}");
+    assert_eq!(s.get(t).unwrap().standards().pdfua, None);
+    // An untagged document is told to add tags first.
+    let plain = s.create_blank(200.0, 300.0, 1).unwrap();
+    let p = s.open("p.pdf", None, plain, None).unwrap();
+    assert!(s.get(p).unwrap().pdfua_verify().iter().any(|i| i.pattern.contains("isn't tagged")));
+}
+
+/// A one-page PDF of `catalog` (object 1), the page tree and page (2, 3), a structure tree
+/// root (4) and `extra` objects from 5.
+fn pdfua_fixture(catalog: &str, extra: &[&str]) -> Arc<Vec<u8>> {
+    let mut objs = vec![
+        catalog,
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] /StructParents 0 >>",
+        "<< /Type /StructTreeRoot /K [] >>",
+    ];
+    objs.extend_from_slice(extra);
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, o) in objs.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+    for o in offsets {
+        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
+    Arc::new(out)
+}
+
+/// PDF/UA reads MarkInfo and DisplayDocTitle through references, as a reader would: an
+/// indirect `/Suspects true` is found and blocks Save as PDF/UA, and indirect `true`s pass. A
+/// `/StructTreeRoot` that isn't a dictionary is no structure tree. An XMP packet declaring the
+/// PDF/UA namespace under another prefix is refused rather than given a second, disagreeing
+/// identification.
+#[test]
+fn pdfua_reads_references_and_refuses_a_hollow_tree_or_a_second_identification() {
+    let mut s = Session::new();
+    let title = |s: &mut Session, id| s.apply(id, Edit::SetInfo { key: "Title".into(), value: "T".into() }).unwrap();
+    let suspect = s
+        .open("s.pdf", None, pdfua_fixture("<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 4 0 R /Lang (en) /MarkInfo << /Marked 5 0 R /Suspects 6 0 R >> /ViewerPreferences << /DisplayDocTitle 5 0 R >> >>", &["true", "true"]), None)
+        .unwrap();
+    title(&mut s, suspect);
+    let issues = s.get(suspect).unwrap().pdfua_verify();
+    assert!(issues.iter().any(|i| i.pattern.contains("suspect")), "{issues:?}");
+    assert!(!issues.iter().any(|i| i.pattern.contains("MarkInfo") || i.pattern.contains("show the document's title")), "{issues:?}");
+    assert!(s.apply(suspect, Edit::ConvertPdfUa).is_err());
+
+    let hollow = s.open("h.pdf", None, pdfua_fixture("<< /Type /Catalog /Pages 2 0 R /StructTreeRoot null /Lang (en) >>", &[]), None).unwrap();
+    title(&mut s, hollow);
+    assert!(s.get(hollow).unwrap().pdfua_verify().iter().any(|i| i.pattern.contains("isn't tagged")));
+    assert!(s.apply(hollow, Edit::ConvertPdfUa).is_err());
+    assert_eq!(s.get(hollow).unwrap().standards().pdfua, None);
+
+    let packet = "<?xpacket begin='' id='W5M0MpCehiHzreSzNTczkc9d'?><x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'><rdf:Description rdf:about='' xmlns:u='http://www.aiim.org/pdfua/ns/id/'><u:part>2</u:part></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end='w'?>";
+    let md = format!("<< /Type /Metadata /Subtype /XML /Length {} >>\nstream\n{packet}\nendstream", packet.len());
+    let other = s
+        .open(
+            "o.pdf",
+            None,
+            pdfua_fixture("<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 4 0 R /Lang (en) /Metadata 5 0 R >>", &[md.as_str()]),
+            None,
+        )
+        .unwrap();
+    title(&mut s, other);
+    assert!(s.apply(other, Edit::ConvertPdfUa).is_err(), "a second identification would disagree");
+    assert_eq!(s.get(other).unwrap().standards().pdfua, Some(2), "the file's own claim stays");
+}
+
 /// Document actions: a script set for a document event is listed and saved with the file, runs
 /// for that event only (and not with JavaScript off), and removing the last one leaves the
 /// catalog without an /AA.

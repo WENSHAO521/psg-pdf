@@ -451,6 +451,15 @@ brand lockup	Pagewise	Pagewise
 	Set tab order from structure	タブ順序を構造に合わせる
 	{name}: {failed} failed, {manual} need a manual check	{name}: 失敗 {failed} 件、手動チェックが必要 {manual} 件
 	; accessibility check: {list}	、アクセシビリティチェック: {list}
+	PDF/UA…	PDF/UA…
+	The document isn't tagged (Make accessible adds tags)	文書にタグがありません（「アクセシビリティに対応」でタグを追加できます）
+	The document doesn't say it is tagged (MarkInfo)	文書がタグ付きであることを示していません（MarkInfo）
+	The document's tags are marked as suspect	文書のタグが疑わしいとマークされています
+	The title isn't in the XMP metadata	タイトルが XMP メタデータにありません
+	The window doesn't show the document's title	ウィンドウに文書のタイトルが表示されません
+	The accessibility check fails: {rule}	アクセシビリティチェックで不合格：{rule}
+	Fix the problems listed first; nothing was changed	先に一覧の問題を修正してください。何も変更されていません
+	The accessibility check couldn't finish: {rule}	アクセシビリティチェックを完了できませんでした：{rule}
 	Document actions…	文書アクション…
 	Set document action	文書アクションを設定
 	Remove document action	文書アクションを削除

@@ -45,6 +45,7 @@ pub mod open_parameters;
 pub mod optimizer;
 mod outline_export;
 mod page_filter;
+pub mod pdfua;
 mod pictures;
 pub mod print_raster;
 mod print_source;
