@@ -326,3 +326,10 @@ brand lockup	Pagewise	Pagewise
 	Document did save	O documento foi salvo
 	Document will print	O documento será impresso
 	Document did print	O documento foi impresso
+	The document has no PDF/X output intent	O documento não tem intenção de saída PDF/X
+	Page {} has both a trim box and an art box	A página {} tem uma caixa de corte e uma caixa de arte ao mesmo tempo
+	Page {} has no trim box	A página {} não tem caixa de corte
+	Page {}'s trim box isn't inside its media box	A caixa de corte da página {} não está dentro da caixa de mídia
+	The document doesn't say whether it is trapped	O documento não indica se tem trapping
+	The document has no file identifier	O documento não tem identificador de arquivo
+	The document has JavaScript or additional actions	O documento tem JavaScript ou ações adicionais

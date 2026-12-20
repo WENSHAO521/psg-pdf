@@ -427,3 +427,10 @@ brand lockup	Pagewise	Pagewise
 	Document did save	문서를 저장한 후
 	Document will print	문서를 인쇄하기 전
 	Document did print	문서를 인쇄한 후
+	The document has no PDF/X output intent	문서에 PDF/X 출력 인텐트가 없습니다
+	Page {} has both a trim box and an art box	{}쪽에 재단 상자와 아트 상자가 모두 있습니다
+	Page {} has no trim box	{}쪽에 재단 상자가 없습니다
+	Page {}'s trim box isn't inside its media box	{}쪽의 재단 상자가 미디어 상자 안에 있지 않습니다
+	The document doesn't say whether it is trapped	문서에 트래핑 여부가 표시되어 있지 않습니다
+	The document has no file identifier	문서에 파일 식별자가 없습니다
+	The document has JavaScript or additional actions	문서에 JavaScript 또는 추가 동작이 있습니다

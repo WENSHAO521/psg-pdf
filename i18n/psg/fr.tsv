@@ -328,3 +328,10 @@ brand lockup	Pagewise	Pagewise
 	Document did save	Le document a été enregistré
 	Document will print	Le document va être imprimé
 	Document did print	Le document a été imprimé
+	The document has no PDF/X output intent	Le document n'a pas de mode de sortie PDF/X
+	Page {} has both a trim box and an art box	La page {} a à la fois une zone de rognage et une zone de graphisme
+	Page {} has no trim box	La page {} n'a pas de zone de rognage
+	Page {}'s trim box isn't inside its media box	La zone de rognage de la page {} n'est pas dans sa zone de support
+	The document doesn't say whether it is trapped	Le document n'indique pas s'il est grossi-maigri
+	The document has no file identifier	Le document n'a pas d'identifiant de fichier
+	The document has JavaScript or additional actions	Le document contient du JavaScript ou des actions supplémentaires

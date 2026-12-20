@@ -133,6 +133,19 @@ impl Automation {
         Ok(with_warnings(self.pdfua_verify(a)?, warnings))
     }
 
+    pub(crate) fn pdfx_verify(&self, a: &Args) -> Result<Value> {
+        let doc = self.doc(a)?;
+        let issues: Vec<Value> =
+            doc.pdfx_verify().iter().map(|i| json!({ "clause": i.clause, "message": i.said(&|s| s.to_string()), "fixable": i.fixable })).collect();
+        Ok(json!({ "standard": pdfcraft_engine::pdfx::VERSION, "no_problems_found": issues.is_empty(), "issues": issues }))
+    }
+
+    pub(crate) fn pdfx_convert(&mut self, a: &Args) -> Result<Value> {
+        let id = self.doc(a)?.id;
+        let warnings = self.apply_with_warnings(id, pdfcraft_engine::Edit::ConvertPdfX)?;
+        Ok(with_warnings(self.pdfx_verify(a)?, warnings))
+    }
+
     pub(crate) fn action_list(&self) -> Result<Value> {
         use pdfcraft_engine::actions::{Step, builtin};
         let step_json = |s: &Step| json!({ "step": s.id(), "arg": s.arg() });

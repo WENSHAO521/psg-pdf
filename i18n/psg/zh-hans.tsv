@@ -470,3 +470,10 @@ brand lockup	Pagewise	Pagewise 页衡
 	Document did save	文档已保存
 	Document will print	文档即将打印
 	Document did print	文档已打印
+	The document has no PDF/X output intent	文档没有 PDF/X 输出意图
+	Page {} has both a trim box and an art box	第 {} 页同时有裁切框和作品框
+	Page {} has no trim box	第 {} 页没有裁切框
+	Page {}'s trim box isn't inside its media box	第 {} 页的裁切框不在媒体框内
+	The document doesn't say whether it is trapped	文档没有说明是否已陷印
+	The document has no file identifier	文档没有文件标识符
+	The document has JavaScript or additional actions	文档含有 JavaScript 或附加动作

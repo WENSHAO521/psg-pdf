@@ -1587,6 +1587,13 @@ pub fn tools() -> Vec<ToolDef> {
         t("pdfua_convert", "Save as PDF/UA", "Standards ▸ Save as PDF/UA: mark a tagged document as tagged, have the window show its title, mirror the title into XMP and identify the document as PDF/UA-1 (pdfuaid:part). Fails, changing nothing, while anything Save as PDF/UA can't fix remains (pdfua_verify lists it; make_accessible-style steps such as tagging and setting the language come first). Undoable; save the document to keep it.")
             .cmd("standards.pdfua")
             .with(schema(json!({ "doc": doc() }), &["doc"])),
+        t("pdfx_verify", "Verify PDF/X", "Standards ▸ PDF/X ▸ Verify: what the document needs for PDF/X-4 (ISO 15930-7) as far as it can be decided from the file: no encryption, a GTS_PDFX output intent with a profile, a trim or art box on each page inside its media box, Trapped, a title, a file identifier, no JavaScript or additional actions, embedded fonts. Each issue has its clause, message and whether Save as PDF/X fixes it. Not a validator: colour use, transparency and overprint are not checked.")
+            .ro()
+            .cmd("standards.pdfx")
+            .with(schema(json!({ "doc": doc() }), &["doc"])),
+        t("pdfx_convert", "Save as PDF/X", "Standards ▸ Save as PDF/X: add a FOGRA39 output intent where there is no PDF/X one, a trim box the size of each page that has none, Trapped False (unless it says True) and a file identifier, remove JavaScript and additional actions, and identify the document as PDF/X-4 (GTS_PDFXVersion and pdfxid:). Fails, changing nothing, while anything it can't fix remains (pdfx_verify lists it). Undoable; save the document to keep it.")
+            .cmd("standards.pdfx")
+            .with(schema(json!({ "doc": doc() }), &["doc"])),
         t("standards_remove_id", "Remove PDF/A or PDF/X identification", "Remove what identifies the document as PDF/A (its pdfaid: XMP properties) or PDF/X (GTS_PDFXVersion and GTS_PDFXConformance, in the document information and as pdfxid: or pdfx: XMP properties), e.g. after edits it no longer meets. Output intents and other metadata stay. Fails when the document declares nothing of the kind. Undoable.")
             .with(schema(json!({ "doc": doc(), "standard": { "type": "string", "enum": ["pdfa", "pdfx"] } }), &["doc", "standard"])),
         t("action_list", "List actions", "Action Wizard: the built-in actions (name, description, steps) and every step an action can use (id, label, whether it takes a text argument).")
