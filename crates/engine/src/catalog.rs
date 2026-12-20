@@ -527,7 +527,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
             items: &[
                 item("Console", "braces", "tools.js_console", Ready),
                 item("Document JavaScripts", "file-text", "tools.document_js", Ready),
-                item("Document actions", "list-checks", "js.actions", Planned("M6")),
+                item("Document actions", "list-checks", "js.actions", Ready),
             ],
         }],
     },

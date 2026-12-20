@@ -128,6 +128,7 @@ impl PdfCraftApp {
             if !self.flatten_fill_sign_for_save(id) {
                 return false;
             }
+            self.document_event(id, pdfcraft_engine::DocumentEvent::WillSave);
             let bytes = match self.session.save_bytes(id) {
                 Ok(b) => b,
                 Err(e) => {
@@ -147,6 +148,7 @@ impl PdfCraftApp {
                     // As the native save does: what was saved isn't asked about again (#2149).
                     if self.session.mark_saved(id, bytes, None).is_ok() {
                         self.placed_signatures.remove(&id);
+                        self.document_event(id, pdfcraft_engine::DocumentEvent::DidSave);
                     }
                     if let Some(doc) = self.session.get(id)
                         && let Some(view) = self.views.get_mut(index)
@@ -279,6 +281,9 @@ impl PdfCraftApp {
         if !self.commit_typing_in(id) || !self.flatten_fill_sign_for_save(id) {
             return false;
         }
+        // Document actions: the document's own script runs before it is saved, and what it
+        // changes is saved too.
+        self.document_event(id, pdfcraft_engine::DocumentEvent::WillSave);
         let recovered = self.recovered_paths.contains(&id);
         let Some((name, full)) = self.session.get(id).map(|d| {
             // Save As to another file and a recovered document are clean copies, without earlier
@@ -327,6 +332,7 @@ impl PdfCraftApp {
                 self.notify_fmt("Saved {name}", &[("name", &short_name(dest))]);
                 #[cfg(target_os = "macos")]
                 crate::macos_association::repair(std::path::Path::new(dest));
+                self.document_event(id, pdfcraft_engine::DocumentEvent::DidSave);
                 true
             }
             Err(e) => {

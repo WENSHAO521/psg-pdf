@@ -20,6 +20,13 @@ impl PdfCraftApp {
         if self.hold_close_for_ocr_review(index) {
             return;
         }
+        // Document actions: the document's script runs before its last tab closes, so what it
+        // changes is asked about with the rest.
+        if !self.has_twin(index)
+            && let Some(id) = self.views.get(index).map(|v| v.id)
+        {
+            self.document_event(id, pdfcraft_engine::DocumentEvent::WillClose);
+        }
         // Text typed into a field counts as an unsaved change. Another tab of the document (split
         // view) keeps the document's changes open, so closing this one asks only about its own.
         if self.asks_before_closing(index)
@@ -41,6 +48,7 @@ impl PdfCraftApp {
         if self.hold_for_any_ocr_review() {
             return;
         }
+        self.will_close_every_document();
         for i in (0..self.views.len()).rev() {
             if !self.has_unsaved_work(i) {
                 self.close_tab(i);
@@ -71,6 +79,20 @@ impl PdfCraftApp {
     /// were held.
     fn hold_for_any_ocr_review(&mut self) -> bool {
         self.ocr_review_index().is_some_and(|i| self.hold_close_for_ocr_review(i))
+    }
+
+    /// Document actions: Close all and Quit close every document, so each open document's
+    /// will-close script runs first, once, and what it changes is asked about with the rest.
+    fn will_close_every_document(&mut self) {
+        let mut ids: Vec<pdfcraft_engine::DocId> = Vec::new();
+        for v in &self.views {
+            if !ids.contains(&v.id) {
+                ids.push(v.id);
+            }
+        }
+        for id in ids {
+            self.document_event(id, pdfcraft_engine::DocumentEvent::WillClose);
+        }
     }
 
     /// The tab of the document whose OCR review is still open, if any.
@@ -158,9 +180,18 @@ impl PdfCraftApp {
                 // document open.
                 let ctx = ctx.clone();
                 self.save_then(index, SaveTarget::InPlace, move |app| {
-                    if let Some(i) = app.asking_tab(id) {
-                        app.close_and_continue(&ctx, i, req);
+                    let Some(i) = app.asking_tab(id) else { return };
+                    // A did-save script may have changed the document after it was written:
+                    // those changes are asked about again rather than closed away unseen.
+                    if app.has_unsaved_work(i) {
+                        if app.close_request.is_none() {
+                            app.active = Some(i);
+                            app.save_prompt_seen = false;
+                            app.close_request = Some(req);
+                        }
+                        return;
                     }
+                    app.close_and_continue(&ctx, i, req);
                 });
             }
         }
@@ -207,8 +238,10 @@ impl PdfCraftApp {
     pub(crate) fn request_quit(&mut self, ctx: &egui::Context) -> bool {
         if self.hold_quit_for_print_saves() || self.hold_for_any_ocr_review() {
             ctx.request_repaint();
-            false
-        } else if self.first_dirty().is_some() {
+            return false;
+        }
+        self.will_close_every_document();
+        if self.first_dirty().is_some() {
             self.close_request = Some(CloseRequest::Quit);
             ctx.request_repaint();
             false
@@ -266,7 +299,12 @@ impl PdfCraftApp {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         } else if !self.allow_quit && self.hold_for_any_ocr_review() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-        } else if !self.allow_quit && self.first_dirty().is_some() {
+            return;
+        }
+        if !self.allow_quit {
+            self.will_close_every_document();
+        }
+        if !self.allow_quit && self.first_dirty().is_some() {
             // `first_dirty` counts text typed into a field as an unsaved change.
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.close_request = Some(CloseRequest::Quit);

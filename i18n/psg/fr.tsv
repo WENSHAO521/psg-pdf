@@ -311,3 +311,11 @@ brand lockup	Pagewise	Pagewise
 	Set tab order from structure	Définir l'ordre de tabulation selon la structure
 	{name}: {failed} failed, {manual} need a manual check	{name} : {failed} en échec, {manual} à vérifier manuellement
 	; accessibility check: {list}	; vérification de l'accessibilité : {list}
+	Document actions…	Actions du document…
+	Set document action	Définir une action du document
+	Remove document action	Supprimer une action du document
+	Document will close	Le document va se fermer
+	Document will save	Le document va être enregistré
+	Document did save	Le document a été enregistré
+	Document will print	Le document va être imprimé
+	Document did print	Le document a été imprimé

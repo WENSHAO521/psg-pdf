@@ -432,6 +432,12 @@ pub enum Edit {
     },
     /// Document JavaScripts: add, replace (`script`) or remove (`None`) the document-level
     /// script `name`.
+    /// Document actions: set (or remove, with `None`) the JavaScript run on a document event
+    /// (the catalog's `/AA`: before closing, before and after saving or printing).
+    SetDocumentAction {
+        event: pdfcraft_forms::DocumentEvent,
+        script: Option<String>,
+    },
     SetDocumentScript {
         name: String,
         script: Option<String>,

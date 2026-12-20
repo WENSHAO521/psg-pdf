@@ -296,3 +296,11 @@ brand lockup	Pagewise	Pagewise
 	Set tab order from structure	Tab-Reihenfolge nach Struktur festlegen
 	{name}: {failed} failed, {manual} need a manual check	{name}: {failed} fehlgeschlagen, {manual} brauchen eine manuelle Prüfung
 	; accessibility check: {list}	; Barrierefreiheitsprüfung: {list}
+	Document actions…	Dokumentaktionen…
+	Set document action	Dokumentaktion festlegen
+	Remove document action	Dokumentaktion entfernen
+	Document will close	Dokument wird geschlossen
+	Document will save	Dokument wird gespeichert
+	Document did save	Dokument wurde gespeichert
+	Document will print	Dokument wird gedruckt
+	Document did print	Dokument wurde gedruckt

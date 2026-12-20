@@ -10146,6 +10146,27 @@ fn make_accessible_and_archive_through_tools() {
     assert!(!dir.join("out/b.pdf").exists(), "nothing was written for it");
 }
 
+/// Document actions through the tools: set, list, run for their event only, refuse an unknown
+/// event, and remove.
+#[test]
+fn document_actions_through_tools() {
+    let dir = workdir("doc-actions");
+    std::fs::write(dir.join("f.pdf"), form_pdf("name")).unwrap();
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "f.pdf" }))["doc"].as_u64().unwrap();
+    let set = ok(&mut a, "js_set_document_action", json!({ "doc": doc, "event": "will_save", "script": "getField('name').value = 'saved';" }));
+    assert_eq!(set["actions"][0]["event"], "will_save", "{set}");
+    assert!(a.call("js_set_document_action", &json!({ "doc": doc, "event": "on_open", "script": "1" })).is_err());
+    let r = ok(&mut a, "js_document_event", json!({ "doc": doc, "event": "did_save" }));
+    assert_eq!(r["ran"], false);
+    let r = ok(&mut a, "js_document_event", json!({ "doc": doc, "event": "will_save" }));
+    assert_eq!(r["ran"], true, "{r}");
+    let fields = ok(&mut a, "form_fields", json!({ "doc": doc }));
+    assert!(fields.to_string().contains("saved"), "{fields}");
+    let cleared = ok(&mut a, "js_set_document_action", json!({ "doc": doc, "event": "will_save" }));
+    assert_eq!(cleared["actions"].as_array().map(Vec::len), Some(0));
+}
+
 /// sign_timestamp asks the host's transport for a token, saves the timestamped file and lists the
 /// timestamp; a host without a transport, or an address that isn't http(s), is refused and
 /// nothing is written.

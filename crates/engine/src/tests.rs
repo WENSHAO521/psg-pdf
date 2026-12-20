@@ -8104,6 +8104,40 @@ fn archive_documents_passes_only_files_that_meet_pdfa() {
     assert!(actions::run_on(&bad, "x.pdf", blank, true, |_, _| {}).unwrap_err().contains("9z"));
 }
 
+/// Document actions: a script set for a document event is listed and saved with the file, runs
+/// for that event only (and not with JavaScript off), and removing the last one leaves the
+/// catalog without an /AA.
+#[test]
+fn document_actions_are_set_run_and_removed() {
+    use crate::DocumentEvent;
+    let mut s = Session::new();
+    let id = s.open("f.pdf", None, Arc::new(scripted_form()), None).unwrap();
+    let price = |s: &Session| s.get(id).unwrap().form.iter().find(|f| f.name == "price").unwrap().value.clone();
+    let script = "getField('price').value = 5;";
+    s.apply(id, Edit::SetDocumentAction { event: DocumentEvent::WillSave, script: Some(script.into()) }).unwrap();
+    assert_eq!(s.get(id).unwrap().document_actions(), vec![(DocumentEvent::WillSave, script.to_string())]);
+    // Another event has no script: nothing runs.
+    assert!(!s.run_document_event(id, DocumentEvent::DidSave).unwrap());
+    let before = price(&s);
+    s.set_javascript(false);
+    assert!(!s.run_document_event(id, DocumentEvent::WillSave).unwrap(), "JavaScript off: not run");
+    assert_eq!(price(&s), before);
+    s.set_javascript(true);
+    assert!(s.run_document_event(id, DocumentEvent::WillSave).unwrap());
+    assert_eq!(price(&s), ["5"]);
+    // Saved and reopened, the action is still there.
+    let saved = s.save_bytes(id).unwrap();
+    let mut again = Session::new();
+    let reopened = again.open("f.pdf", None, saved, None).unwrap();
+    assert_eq!(again.get(reopened).unwrap().document_actions().len(), 1);
+    s.apply(id, Edit::SetDocumentAction { event: DocumentEvent::WillSave, script: None }).unwrap();
+    assert!(s.get(id).unwrap().document_actions().is_empty());
+    let saved = s.save_full_bytes(id).unwrap();
+    let cos = pdfcraft_cos::Document::open(saved).unwrap();
+    let catalog = cos.get(cos.root().unwrap());
+    assert!(catalog.as_dict().unwrap().get(b"AA").is_none(), "no empty /AA is left");
+}
+
 /// A timestamp server answering in-process, as a host's transport would: a fresh key and a
 /// self-signed certificate. Counts the requests it was sent.
 pub(crate) fn local_timestamp_server() -> (Arc<crate::TimestampTransport>, Arc<std::sync::atomic::AtomicUsize>) {
