@@ -35,6 +35,25 @@ fn job_duplex(value: &str, layout: &Layout, two_sided: impl FnOnce() -> Option<b
     })
 }
 
+/// Whether `doc_print` asks `printer` for colour by name (`color`): never with `grayscale`, which
+/// asks the opposite, and never of a printer that prints black and white only, which would print
+/// in black and white whatever it was asked. `colour` says whether the printer prints in colour
+/// ([`spool::colour`]); it is asked only when colour is.
+fn colour_arg(a: &Args, printer: &str, colour: impl FnOnce() -> Option<bool>) -> Result<bool> {
+    if !a.opt_bool("color")?.unwrap_or(false) {
+        return Ok(false);
+    }
+    if a.opt_bool("grayscale")?.unwrap_or(false) {
+        return Err(bad("color and grayscale ask for opposite things: give one of them"));
+    }
+    if colour() == Some(false) {
+        return Err(bad(format!(
+            "{printer} prints in black and white only, so it can't print in colour; leave color out to print in black and white"
+        )));
+    }
+    Ok(true)
+}
+
 /// `printer` (a name, or "default" for the default printer) in `printers`; `None` when the list
 /// has no such printer.
 fn printer_in(printers: Vec<spool::Printer>, printer: &str) -> Option<spool::Printer> {
@@ -170,6 +189,8 @@ fn spool_job(
         grayscale: print::driver_needs_grayscale(a.opt_bool("grayscale")?.unwrap_or(false), raster),
         // Set when the copy sent is made grey (`spooler_copy`, #5806).
         grey_pages: false,
+        // doc_print sets it once the printer is asked ([`colour_arg`]).
+        color: false,
         title,
         options: {
             let mut options: Vec<(String, String)> = options.into_iter().chain(media.map(|m| ("media".to_string(), m.to_string()))).collect();
@@ -243,7 +264,12 @@ impl Automation {
                 json!({ "key": o.key, "label": o.label, "group": o.group, "default": o.default, "choices": choices })
             })
             .collect();
-        Ok(json!({ "printer": printer, "count": list.len(), "options": list }))
+        let mut out = json!({ "printer": printer, "count": list.len(), "options": list });
+        // Whether it prints in colour, where the driver or the queue says (doc_print's color).
+        if let Some(colour) = spool::colour(printer) {
+            out["color"] = json!(colour);
+        }
+        Ok(out)
     }
 
     /// `printer_papers`: the paper sizes (names and dimensions in points) and default paper
@@ -379,6 +405,15 @@ impl Automation {
             (None, Layout::Label { .. }) => Some(PAPERS[print::LABEL_PAPER].0),
             (name, _) => name,
         };
+        // Colour is checked before the pages are rendered, so a black-and-white printer is said
+        // at once. It is a printer's choice: a saved PDF has no printer to ask.
+        let color = match resolved_printer.as_deref() {
+            Some(p) => colour_arg(a, p, || spool::colour(p))?,
+            None if a.opt_bool("color")?.unwrap_or(false) => {
+                return Err(bad("color asks a printer for colour: give printer, or leave color out when saving to path"));
+            }
+            None => false,
+        };
         let (paper, media) = resolve_paper(paper_name, resolved_printer.as_deref())?;
         // Print as image (Acrobat's Advanced Print Setup): pictures at `dpi`, grey when
         // `grayscale` is also asked for.
@@ -445,12 +480,26 @@ impl Automation {
         match (a.opt_str("path")?, printer) {
             (Some(p), None) => {
                 let path = self.resolve(p, true)?;
+                // Grayscale saves the pages grey, as the Print dialog's Save as PDF does in Black
+                // and white; pictures printed as images are grey already.
+                let bytes = if a.opt_bool("grayscale")?.unwrap_or(false) {
+                    let shared = std::sync::Arc::new(bytes);
+                    match pdfcraft_engine::spooler::greyed(shared.clone()) {
+                        Some(Some(grey)) => grey,
+                        Some(None) => std::sync::Arc::try_unwrap(shared).unwrap_or_else(|still| (*still).clone()),
+                        None => return Err(failed("the pages couldn't be made grey for grayscale; nothing was saved")),
+                    }
+                } else {
+                    bytes
+                };
+                out["bytes"] = json!(bytes.len());
                 write_atomic(&path, &bytes)?;
                 out["path"] = json!(path.to_string_lossy());
             }
             (None, Some(printer)) => {
                 let actual_printer = resolved_printer.as_deref().unwrap_or(printer);
-                let job = spool_job(a, actual_printer, self.doc(a)?.name.clone(), duplex, media.as_deref(), settings.raster.as_ref(), &laid_out)?;
+                let mut job = spool_job(a, actual_printer, self.doc(a)?.name.clone(), duplex, media.as_deref(), settings.raster.as_ref(), &laid_out)?;
+                job.color = color;
                 let background = a.opt_bool("background")?.unwrap_or(false);
                 self.send_print_job(actual_printer, bytes, job, background, &mut out)?;
             }
@@ -881,6 +930,22 @@ mod tests {
         assert!(!job(json!({ "grayscale": true }), Some(grey)), "grey pictures: nothing for the driver to do");
         assert!(job(json!({ "grayscale": true }), Some(colour)), "colour pictures still need the driver");
         assert!(!job(json!({}), None));
+    }
+
+    /// doc_print's color asks the printer for colour by name, never together with grayscale and
+    /// never of a printer that prints black and white only; the printer is asked only when
+    /// colour is.
+    #[test]
+    fn colour_is_asked_for_by_name_and_refused_for_a_black_and_white_printer() {
+        let unread = || -> Option<bool> { panic!("the printer's colour support is read for nothing") };
+        let colour = |args: Value, prints: Option<bool>| colour_arg(&Args(&args), "Office", || prints);
+        assert_eq!(colour_arg(&Args(&json!({})), "Office", unread).ok(), Some(false));
+        assert_eq!(colour_arg(&Args(&json!({ "color": false })), "Office", unread).ok(), Some(false));
+        assert_eq!(colour(json!({ "color": true }), Some(true)).ok(), Some(true));
+        assert_eq!(colour(json!({ "color": true }), None).ok(), Some(true), "a printer that can't tell is asked anyway");
+        let mono = colour(json!({ "color": true }), Some(false)).unwrap_err().to_string();
+        assert!(mono.contains("Office") && mono.contains("black and white only"), "{mono}");
+        assert!(colour_arg(&Args(&json!({ "color": true, "grayscale": true })), "Office", unread).is_err(), "opposite asks");
     }
 
     /// Round 03-b: a length argument is a number of points or a string with its unit.

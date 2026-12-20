@@ -16,7 +16,7 @@ mod draft;
 mod setups;
 
 pub(crate) use body::body;
-pub use draft::{CUSTOM_SCALE, Handling, IMAGE_DPI, PrintDraft, Which};
+pub use draft::{CUSTOM_SCALE, ColourChoice, Handling, IMAGE_DPI, PrintDraft, Which};
 pub use setups::PrinterSetup;
 pub(crate) use setups::{from_json as setups_from_json, to_json as setups_to_json};
 
@@ -74,6 +74,16 @@ pub fn system_two_sided() -> TwoSidedSource {
     std::sync::Arc::new(spool::two_sided)
 }
 
+/// Reads whether one printer prints in colour, off the UI thread, for the printer picked (the
+/// desktop app sets [`PdfCraftApp::colour_source`]): the Print dialog's Color choice offers
+/// colour only where the answer isn't `Some(false)`.
+pub type ColourSource = std::sync::Arc<dyn Fn(&str) -> Option<bool> + Send + Sync>;
+
+/// The system spooler's answer, as the desktop app's [`ColourSource`].
+pub fn system_colour() -> ColourSource {
+    std::sync::Arc::new(spool::colour)
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 type PaperInfo = (Vec<spool::Paper>, Option<spool::Paper>, Vec<spool::PaperMargins>);
 #[cfg(not(target_arch = "wasm32"))]
@@ -88,6 +98,9 @@ pub(crate) struct PrintTasks {
     /// Two-sided support being read, by printer.
     #[cfg(not(target_arch = "wasm32"))]
     two_sided: Vec<(String, std::sync::mpsc::Receiver<Option<bool>>)>,
+    /// Colour support being read, by printer.
+    #[cfg(not(target_arch = "wasm32"))]
+    colours: Vec<(String, std::sync::mpsc::Receiver<Option<bool>>)>,
     #[cfg(not(target_arch = "wasm32"))]
     jobs: print::jobs::PrintJobs,
     /// Jobs whose Cancel came too late, so the card stops offering it (`cancel_print`).
@@ -508,6 +521,7 @@ impl PdfCraftApp {
                 }
             }
             self.poll_two_sided();
+            self.poll_colour();
             let finished = self.print_tasks.jobs.take_finished();
             self.print_tasks.too_late.retain(|id| finished.iter().all(|f| f.id != *id));
             self.show_print_progress();
@@ -673,6 +687,46 @@ impl PdfCraftApp {
             }
         });
         self.print_tasks.two_sided.push((name, rx));
+    }
+
+    /// Pick up colour answers that arrived, and ask for the picked printer's when nobody has yet
+    /// and fewer than [`TWO_SIDED_READS`] reads are running, as [`Self::poll_two_sided`] does.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn poll_colour(&mut self) {
+        let d = &mut self.print_draft;
+        self.print_tasks.colours.retain(|(printer, rx)| match rx.try_recv() {
+            Ok(colour) => {
+                d.colours.insert(printer.clone(), colour);
+                false
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => true,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                d.colours.insert(printer.clone(), None);
+                false
+            }
+        });
+        if self.dialog != Some(crate::Dialog::Print) {
+            return;
+        }
+        let Some(source) = self.colour_source.clone() else { return };
+        let Some(name) = d.printer.clone().filter(|p| d.printers.iter().any(|listed| listed.name == *p)) else { return };
+        if d.colours.contains_key(&name)
+            || self.print_tasks.colours.iter().any(|(n, _)| *n == name)
+            || self.print_tasks.colours.len() >= TWO_SIDED_READS
+        {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let ctx = self.ctx.clone();
+        let asked = name.clone();
+        std::thread::spawn(move || {
+            // The receiver may be gone (the app quit): nothing to report to then.
+            let _ = tx.send(source(&asked));
+            if let Some(ctx) = ctx {
+                ctx.request_repaint();
+            }
+        });
+        self.print_tasks.colours.push((name, rx));
     }
 
     /// Report the outcome of a finished print job to the user.
@@ -880,21 +934,24 @@ impl PdfCraftApp {
     /// job has started, or once the save picker is showing.
     #[cfg(not(target_arch = "wasm32"))]
     fn save_print_pdf(&mut self, name: &str, source: pdfcraft_engine::PrintSource) -> bool {
+        // Black and white saves the pages grey, as the preview shows them.
+        let grey = self.print_draft.grayscale;
         match self.save_override.clone() {
-            Some(p) => self.start_print_save(p.into(), source),
+            Some(p) => self.start_print_save(p.into(), source, grey),
             None => {
                 let stem = name.trim_end_matches(".pdf").trim_end_matches(".PDF");
                 let dialog = rfd::AsyncFileDialog::new().add_filter_any_case("PDF", &["pdf"]).set_file_name(format!("{stem} (print).pdf"));
                 self.ask_one(crate::pickers::Ask::Save(dialog), None, move |app, path| {
-                    app.start_print_save(path, source);
+                    app.start_print_save(path, source, grey);
                 })
             }
         }
     }
 
-    /// Build `source` into `path` on a print job of its own (inline in tests that ask for it).
+    /// Build `source` into `path` on a print job of its own (inline in tests that ask for it),
+    /// with every page made grey when `grey` (Black and white).
     #[cfg(not(target_arch = "wasm32"))]
-    fn start_print_save(&mut self, path: std::path::PathBuf, source: pdfcraft_engine::PrintSource) -> bool {
+    fn start_print_save(&mut self, path: std::path::PathBuf, source: pdfcraft_engine::PrintSource, grey: bool) -> bool {
         // A folder that isn't there can't take the file: said now, so the dialog stays open with
         // its settings, rather than after a build that can't be kept.
         if let Some(folder) = path.parent().filter(|f| !f.as_os_str().is_empty())
@@ -904,7 +961,7 @@ impl PdfCraftApp {
             return false;
         }
         if self.run_inline {
-            return match source.build() {
+            return match source.build().map_err(|e| e.to_string()).and_then(|bytes| greyed_for_save(bytes, grey)) {
                 Ok(bytes) => self.write_print_pdf(&path, &bytes),
                 Err(e) => {
                     self.notify_error(e);
@@ -919,6 +976,7 @@ impl PdfCraftApp {
             if cancel.is_cancelled() {
                 return Err(BUILD_CANCELLED.into());
             }
+            let bytes = greyed_for_save(bytes, grey)?;
             *slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(bytes);
             Ok(String::new())
         });
@@ -985,6 +1043,23 @@ impl PdfCraftApp {
                 false
             }
         }
+    }
+}
+
+/// A print-ready PDF as Save as PDF writes it: with every colour on its pages made grey for
+/// Black and white (`pdfcraft_engine::spooler::greyed`, as a Windows printer job gets), or as it
+/// is. When the pages can't be made grey nothing is saved, rather than a colour file under a
+/// black-and-white choice.
+#[cfg(not(target_arch = "wasm32"))]
+fn greyed_for_save(bytes: Vec<u8>, grey: bool) -> Result<Vec<u8>, String> {
+    if !grey {
+        return Ok(bytes);
+    }
+    let bytes = std::sync::Arc::new(bytes);
+    match pdfcraft_engine::spooler::greyed(bytes.clone()) {
+        Some(Some(grey)) => Ok(grey),
+        Some(None) => Ok(std::sync::Arc::try_unwrap(bytes).unwrap_or_else(|shared| (*shared).clone())),
+        None => Err("the pages couldn't be made grey for Black and white; nothing was saved".into()),
     }
 }
 

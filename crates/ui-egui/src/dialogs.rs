@@ -1471,7 +1471,7 @@ fn dialog_print(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> 
         ui.ctx().input(|i| i.max_texture_side) as f32,
     );
     let view = &mut app.views[i];
-    view.set_print_grayscale(app.print_draft.grayscale);
+    view.set_print_grayscale(app.print_draft.prints_grey());
     view.queue_print_previews(&rasters);
     let (go, cancel) = crate::print_ui::body(ui, &mut app.print_draft, &t, &sizes, &labels, &mut |p| {
         view.need_thumbnail(p, true);

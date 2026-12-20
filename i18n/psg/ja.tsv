@@ -475,3 +475,5 @@ brand lockup	Pagewise	Pagewise
 	The document doesn't say whether it is trapped	文書にトラッピングの有無が示されていません
 	The document has no file identifier	文書にファイル識別子がありません
 	The document has JavaScript or additional actions	文書に JavaScript または追加アクションがあります
+print colour	Color	カラー
+	This printer prints in black and white only.	このプリンターは白黒でのみ印刷します。

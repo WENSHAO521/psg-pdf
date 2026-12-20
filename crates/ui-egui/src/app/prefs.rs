@@ -100,6 +100,7 @@ impl PdfCraftApp {
         let print = serde_json::json!({
             "duplex": print_names::duplex(self.print_draft.duplex),
             "grayscale": self.print_draft.grayscale,
+            "color": self.print_draft.colour,
             "collate": self.print_draft.collate,
             "size": print_names::size_mode(self.print_draft.size),
             "custom_scale": self.print_draft.custom_scale,
@@ -407,6 +408,9 @@ impl PdfCraftApp {
         }
         if let Some(on) = print["grayscale"].as_bool() {
             draft.grayscale = on;
+        }
+        if let Some(on) = print["color"].as_bool() {
+            draft.colour = on;
         }
         if let Some(on) = print["collate"].as_bool() {
             draft.collate = on;

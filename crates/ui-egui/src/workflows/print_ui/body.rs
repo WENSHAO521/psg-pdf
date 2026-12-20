@@ -1,4 +1,4 @@
-use super::draft::{CUSTOM_SCALE, Handling, PrintDraft, Which};
+use super::draft::{CUSTOM_SCALE, ColourChoice, Handling, PrintDraft, Which};
 use super::{
     Binding, BookletSubset, Color32, Content, Orientation, PREVIEW_BOX, PREVIEW_H, PREVIEW_W, PageOrder, Pos2, Rect, SizeMode, Stroke, Subset,
     Tokens, pos2, print, printer_label, spool, still_looking, theme, vec2, widgets,
@@ -108,6 +108,42 @@ fn combo<T: PartialEq + Copy>(ui: &mut egui::Ui, id: &str, name: &str, value: &m
         })
         .response
         .accessible_name(name);
+}
+
+/// The Color choice: the printer's own setting, colour, or black and white. Colour is shown but
+/// can't be chosen for a printer known to print black and white only; a Colour chosen before
+/// (another printer, a saved setting) then reads as the printer's own setting, which is what
+/// such a printer does.
+fn colour_picker(ui: &mut egui::Ui, d: &mut PrintDraft) {
+    let mono = d.printer_colour() == Some(false);
+    let colour = tl_ctx!("print colour", "Color");
+    let choices = [
+        (ColourChoice::PrinterDefault, tl!("Printer default")),
+        (ColourChoice::Colour, colour),
+        (ColourChoice::BlackAndWhite, tl!("Black and white")),
+    ];
+    let current = match d.colour_choice() {
+        ColourChoice::Colour if mono => ColourChoice::PrinterDefault,
+        chosen => chosen,
+    };
+    let shown = choices.iter().find(|c| c.0 == current).map_or("", |c| c.1);
+    let mut picked = None;
+    craft_ui::ComboBox::from_id_salt("colour")
+        .selected_text(shown)
+        .width(150.0)
+        .show_ui(ui, |ui| {
+            for (choice, label) in choices {
+                let enabled = !(mono && choice == ColourChoice::Colour);
+                if ui.add_enabled(enabled, egui::Button::selectable(current == choice, label)).clicked() {
+                    picked = Some(choice);
+                }
+            }
+        })
+        .response
+        .accessible_name(tl!("Color:"));
+    if let Some(choice) = picked {
+        d.set_colour_choice(choice);
+    }
 }
 
 /// A wide, searchable fleet list; filtering never changes the selected destination.
@@ -311,7 +347,11 @@ pub(crate) fn body(
                     ui.horizontal(|ui| {
                         ui.add(egui::DragValue::new(&mut d.copies).range(1..=999)).labelled_by(copies_label.id);
                         ui.add(widgets::checkbox(&mut d.collate, tl!("Collate")));
-                        ui.add(widgets::checkbox(&mut d.grayscale, tl!("Print in grayscale")));
+                        // Colour or black and white shares the row, where Print in grayscale
+                        // was, so the dialog is no taller than before.
+                        ui.add_space(8.0);
+                        ui.label(tl!("Color:"));
+                        colour_picker(ui, d);
                     });
                 });
                 ui.end_row();
@@ -422,6 +462,11 @@ pub(crate) fn body(
             // own setting, even when Two-sided is Off, and for a booklet's both sides.
             if d.printer_two_sided() == Some(false) {
                 ui.label(egui::RichText::new(tl!("This printer's driver doesn't take two-sided settings from other programs, so its own setting applies. Change it in Properties…")).small().color(t.text_muted));
+            }
+            // A black-and-white printer prints so whatever it is asked: Colour isn't offered, and
+            // the dialog says why.
+            if d.printer_colour() == Some(false) {
+                ui.label(egui::RichText::new(tl!("This printer prints in black and white only.")).small().color(t.text_muted));
             }
             if d.printer.as_deref() == Some(crate::web_print::BROWSER_PRINTER) {
                 ui.label(egui::RichText::new(tl!("Copies, two-sided printing and colour are chosen in the browser's print dialog.")).small().color(t.text_muted));
@@ -710,7 +755,7 @@ pub(crate) fn body(
                                     mesh.vertices.push(egui::epaint::Vertex {
                                         pos: *p,
                                         uv: u,
-                                        color: if d.grayscale { Color32::from_gray(235) } else { Color32::WHITE },
+                                        color: if d.prints_grey() { Color32::from_gray(235) } else { Color32::WHITE },
                                     });
                                 }
                                 mesh.indices.extend_from_slice(&[0, 1, 2, 0, 2, 3]);
