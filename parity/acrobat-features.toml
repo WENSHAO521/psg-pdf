@@ -7882,11 +7882,11 @@ title = "Preflight analysis"
 area = "K"
 tier = "P1"
 milestone = "M11"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["preflight.run"]
+tools = ["preflight_run"]
+evidence = ["crates/engine/src/tests.rs::preflight_profiles_run_the_standards_checks_and_their_fixups", "crates/automation/tests/it/automation.rs::preflight_through_tools", "crates/ui-egui/tests/it/compare.rs::preflight_dialog_analyzes_and_fixes"]
+notes = "Prepress ▸ Preflight (also under Standards) runs one of five built-in profiles on the open document and lists each finding with its severity, page and the clause it comes from: PDF/A-2b and PDF/A-3b (the PDF/A check), PDF/UA-1, PDF/X-4 and Print readiness. Not a validator, and not Acrobat's preflight engine: each profile runs the checks its module documents, and there are no custom profiles, single checks or object-level results yet."
 
 [[feature]]
 id = "optimize.preflight-fix"
@@ -7894,11 +7894,11 @@ title = "Preflight analyze and fix"
 area = "K"
 tier = "P1"
 milestone = "M11"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["preflight.run"]
+tools = ["preflight_run"]
+evidence = ["crates/engine/src/tests.rs::preflight_profiles_run_the_standards_checks_and_their_fixups", "crates/automation/tests/it/automation.rs::preflight_through_tools", "crates/ui-egui/tests/it/compare.rs::preflight_dialog_analyzes_and_fixes"]
+notes = "Fix applies the selected profile's fixup, which is that standard's Save as (PDF/A, PDF/UA, PDF/X), as one undo step, and analyzes again; Print readiness only reports. Missing: single fixups, choosing which fixes to apply, and fixups for anything the Save as commands don't fix."
 
 [[feature]]
 id = "optimize.preflight-profiles"
@@ -7906,11 +7906,11 @@ title = "Built-in preflight profiles"
 area = "K"
 tier = "P1"
 milestone = "M11"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["preflight.run"]
+tools = ["preflight_run"]
+evidence = ["crates/engine/src/tests.rs::preflight_profiles_run_the_standards_checks_and_their_fixups", "crates/automation/tests/it/automation.rs::preflight_through_tools", "crates/ui-egui/tests/it/compare.rs::preflight_dialog_analyzes_and_fixes"]
+notes = "Five built-in profiles: PDF/A-2b, PDF/A-3b, PDF/UA-1, PDF/X-4, Print readiness. Missing: PDF/X-1a and X-3, PDF/A-1 and -4, PDF/E and PDF/VT, the press and digital printing profiles Acrobat ships, and profile groups."
 
 [[feature]]
 id = "optimize.preflight-single-checks"
@@ -7990,11 +7990,11 @@ title = "Preflight reports (PDF, XML, text)"
 area = "K"
 tier = "P1"
 milestone = "M11"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["preflight.run"]
+tools = ["preflight_run"]
+evidence = ["crates/engine/src/tests.rs::preflight_profiles_run_the_standards_checks_and_their_fixups", "crates/automation/tests/it/automation.rs::preflight_through_tools", "crates/ui-egui/tests/it/compare.rs::preflight_dialog_analyzes_and_fixes"]
+notes = "Copy report puts a plain-text report (file, profile, counts, each finding with page and clause) on the clipboard, and preflight_run returns the same text. Missing: PDF and XML reports, saving a report to a file, and annotated page images."
 
 [[feature]]
 id = "optimize.preflight-droplets"

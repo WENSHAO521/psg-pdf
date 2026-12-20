@@ -313,6 +313,123 @@ pub(crate) fn pdfx_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) ->
     close
 }
 
+impl PdfCraftApp {
+    /// Prepress ▸ Preflight ▸ Analyze: run the chosen profile.
+    pub fn preflight_analyze(&mut self) {
+        let Some((_, id)) = self.active_ids() else { return };
+        let profile = self.preflight.0;
+        self.preflight.1 = self.session.get(id).map(|d| d.preflight(profile, &crate::i18n::words));
+    }
+
+    /// Prepress ▸ Preflight ▸ Fix: the profile's fixup (that standard's Save as), then a new run.
+    pub fn preflight_fix(&mut self) {
+        let Some(edit) = self.preflight.0.fixup() else { return };
+        if self.apply_edit(edit) {
+            self.preflight_analyze();
+        }
+    }
+
+    /// The last run as a plain-text report.
+    pub fn preflight_report(&self) -> Option<String> {
+        let findings = self.preflight.1.as_ref()?;
+        let name = self.active_ids().and_then(|(_, id)| self.session.get(id)).map(|d| d.name.clone()).unwrap_or_default();
+        Some(pdfcraft_engine::preflight_run::report(&name, self.preflight.0, findings, &crate::i18n::words))
+    }
+}
+
+/// Prepress ▸ Preflight: pick a profile, analyze, fix what the profile's fixup can, copy a
+/// report. Returns `true` to close.
+pub(crate) fn preflight_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
+    use pdfcraft_engine::preflight_run::{Profile, Severity};
+    ui.set_width(600.0);
+    ui.label(egui::RichText::new(tl!("Preflight")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
+    ui.add_space(6.0);
+    let before = app.preflight.0;
+    ui.horizontal(|ui| {
+        ui.label(tl!("Profile:"));
+        craft_ui::ComboBox::from_id_salt("preflight-profile").selected_text(tl!(app.preflight.0.label())).show_ui(ui, |ui| {
+            for p in Profile::ALL {
+                ui.selectable_value(&mut app.preflight.0, p, tl!(p.label()));
+            }
+        });
+    });
+    if app.preflight.0 != before {
+        app.preflight.1 = None;
+    }
+    ui.add_space(6.0);
+    egui::Frame::new().fill(t.hover).corner_radius(egui::CornerRadius::same(crate::theme::radius::CONTROL)).inner_margin(egui::Margin::same(8)).show(
+        ui,
+        |ui| {
+            ui.set_width(ui.available_width());
+            egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
+                ui.set_min_height(140.0);
+                match &app.preflight.1 {
+                    None => {
+                        ui.label(egui::RichText::new(tl!("Verify to see what the document needs.")).color(t.text_muted));
+                    }
+                    Some(v) if v.is_empty() => {
+                        ui.label(crate::i18n::fmt(
+                            tl!("Pagewise's checks found no problems for {level}. This is not a validator result."),
+                            &[("level", tl!(app.preflight.0.label()))],
+                        ));
+                    }
+                    Some(v) => {
+                        for f in v {
+                            let colour = match f.severity {
+                                Severity::Error => t.danger,
+                                Severity::Warning => t.warning,
+                                Severity::Info => t.text_muted,
+                            };
+                            let page = f.page.map(|p| crate::i18n::fmt(tl!(" (page {p})"), &[("p", &p.to_string())])).unwrap_or_default();
+                            ui.horizontal_wrapped(|ui| {
+                                ui.label(egui::RichText::new(tl!(f.severity.label())).color(colour));
+                                ui.label(format!("{}{page}", f.text));
+                            });
+                            let fix =
+                                if f.fixable || app.preflight.0.fixup().is_none() { String::new() } else { tl!("  · not fixable here").to_string() };
+                            if let Some(source) = &f.source {
+                                ui.label(egui::RichText::new(format!("{source}{fix}")).small().color(t.text_muted));
+                            }
+                        }
+                    }
+                }
+            });
+        },
+    );
+    ui.add_space(10.0);
+    let mut close = false;
+    let mut action = None;
+    let can_fix = app.preflight.0.fixup().is_some() && app.preflight.1.as_ref().is_some_and(|v| v.iter().any(|f| f.fixable));
+    ui.horizontal(|ui| {
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if widgets::pill_button(ui, tl!("Analyze"), true).clicked() {
+                action = Some(0);
+            }
+            if can_fix && widgets::pill_button(ui, tl!("Fix"), false).clicked() {
+                action = Some(1);
+            }
+            if app.preflight.1.is_some() && widgets::pill_button(ui, tl!("Copy report"), false).clicked() {
+                action = Some(2);
+            }
+            if widgets::pill_button(ui, tl!("Close"), false).clicked() {
+                close = true;
+            }
+        });
+    });
+    match action {
+        Some(0) => app.preflight_analyze(),
+        Some(1) => app.preflight_fix(),
+        Some(2) => {
+            if let Some(text) = app.preflight_report() {
+                ui.ctx().copy_text(text);
+                app.notify_tr("Copied to the clipboard");
+            }
+        }
+        _ => {}
+    }
+    close
+}
+
 #[cfg(test)]
 mod wording_tests {
     /// The Standards panel reports what PdfCraft's own checks found; only a run of an external
