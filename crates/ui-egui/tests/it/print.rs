@@ -839,6 +839,50 @@ fn an_empty_printer_list_says_none_were_found() {
     assert!(!h.get_by_role_and_label(Role::Button, "Save as PDF").accesskit_node().is_disabled());
 }
 
+/// The note that no printer was found wraps within the settings column: written on one line,
+/// it widened the dialog by a quarter and pushed the preview out to the right.
+#[test]
+fn the_no_printers_note_keeps_to_the_settings_column() {
+    use std::sync::Arc;
+    let mut h = harness();
+    h.state_mut().printer_source = Some(Arc::new(Vec::new));
+    assert!(h.state_mut().execute("print.dialog"));
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while h.state().print_draft.printers_loading && std::time::Instant::now() < deadline {
+        h.run_steps(1);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    h.run_steps(3);
+    let note = h.get_by_label_contains("No printers were found").rect();
+    let sheet = h.get_by_label_contains("Sheet 1 of").rect();
+    assert!(note.right() < sheet.left(), "the note {note:?} stays left of the preview {sheet:?}");
+    let title = h.get_by_label("Print").rect();
+    let save = h.get_by_role_and_label(Role::Button, "Save as PDF").rect();
+    assert!(save.right() - title.left() <= 830.0, "the dialog keeps its width: {title:?} to {save:?}");
+}
+
+/// A window too narrow for the settings beside the preview puts the preview under them, so
+/// the dialog stays inside the window: at 640 points it ran off both edges, title included.
+#[test]
+fn the_print_dialog_fits_a_narrow_window() {
+    let mut h = Harness::builder().with_size(egui::vec2(640.0, 700.0)).build_eframe(|_cc| {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        app.open_bytes("form.pdf", None, include_bytes!("../data/form.pdf").to_vec()).unwrap();
+        app
+    });
+    h.run_steps(4);
+    assert!(h.state_mut().execute("print.dialog"));
+    h.run_steps(6);
+    let title = h.get_by_label("Print").rect();
+    let printer = h.get_by_label("Printer:").rect();
+    let save = h.get_by_role_and_label(Role::Button, "Save as PDF").rect();
+    assert!(title.left() >= 0.0 && printer.left() >= 0.0, "the title {title:?} and labels {printer:?} are inside the window");
+    assert!(save.right() <= 640.0, "Save as PDF {save:?} is inside the window");
+    let sheet = h.get_by_label_contains("Sheet 1 of").rect();
+    assert!(sheet.top() > printer.bottom() && sheet.left() < printer.right() + 200.0, "the preview {sheet:?} is under the settings");
+}
+
 /// `PAPERS` index of the named sheet.
 fn paper(name: &str) -> usize {
     pdfcraft_engine::print::PAPERS.iter().position(|p| p.0 == name).unwrap()
