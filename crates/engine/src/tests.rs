@@ -8391,6 +8391,11 @@ fn preflight_profiles_run_the_standards_checks_and_their_fixups() {
     assert!(Profile::PrintReadiness.fixup().is_none());
     let ua = s.get(id).unwrap().preflight(Profile::PdfUa1, &english);
     assert!(ua.iter().any(|f| f.text.contains("isn't tagged") && f.source.as_deref() == Some("ISO 14289-1 7.1")), "{ua:?}");
+    // Print readiness reports a font the file doesn't embed as an error.
+    let text = s.create_from_text("t", "Proof").unwrap();
+    let t = s.open("t.pdf", None, text, None).unwrap();
+    let pr = s.get(t).unwrap().preflight(Profile::PrintReadiness, &english);
+    assert!(pr.iter().any(|f| f.severity == Severity::Error && f.text.contains("Helvetica") && f.text.contains("isn't embedded")), "{pr:?}");
     let a = s.get(id).unwrap().preflight(Profile::PdfA2b, &english);
     assert!(a.iter().all(|f| f.source.as_deref().is_some_and(|s| s.starts_with("ISO 19005"))), "{a:?}");
 }

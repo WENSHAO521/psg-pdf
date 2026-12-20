@@ -134,22 +134,41 @@ impl crate::Document {
                     fixable: i.fixable,
                 })
                 .collect(),
-            Profile::PrintReadiness => self
-                .print_readiness()
-                .findings
-                .into_iter()
-                .map(|f| Finding {
-                    severity: match f.severity {
-                        "fail" => Severity::Error,
-                        "warn" => Severity::Warning,
-                        _ => Severity::Info,
-                    },
-                    text: f.message,
+            Profile::PrintReadiness => {
+                let report = self.print_readiness();
+                // Fonts that aren't embedded print wrong on a press: errors, as the readiness text
+                // says. The PDF/A structural result rides along for information.
+                let fonts = report.fonts_not_embedded.iter().map(|font| Finding {
+                    severity: Severity::Error,
+                    text: words("The font {} isn't embedded").replace("{}", font),
                     source: None,
-                    page: f.page.map(|p| p as usize),
+                    page: None,
                     fixable: false,
-                })
-                .collect(),
+                });
+                let pdfa = report.pdfa_issues.iter().map(|i| Finding {
+                    severity: Severity::Info,
+                    text: i.said(words),
+                    source: standard("ISO 19005", i.clause),
+                    page: i.page.map(|p| p + 1),
+                    fixable: false,
+                });
+                let found: Vec<Finding> = report
+                    .findings
+                    .into_iter()
+                    .map(|f| Finding {
+                        severity: match f.severity {
+                            "fail" => Severity::Error,
+                            "warn" => Severity::Warning,
+                            _ => Severity::Info,
+                        },
+                        text: f.message,
+                        source: None,
+                        page: f.page.map(|p| p as usize),
+                        fixable: false,
+                    })
+                    .collect();
+                fonts.chain(found).chain(pdfa).collect()
+            }
         }
     }
 }
