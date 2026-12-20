@@ -459,3 +459,4 @@ brand lockup	Pagewise	Pagewise
 	The window doesn't show the document's title	ウィンドウに文書のタイトルが表示されません
 	The accessibility check fails: {rule}	アクセシビリティチェックで不合格：{rule}
 	Fix the problems listed first; nothing was changed	先に一覧の問題を修正してください。何も変更されていません
+	The accessibility check couldn't finish: {rule}	アクセシビリティチェックを完了できませんでした：{rule}

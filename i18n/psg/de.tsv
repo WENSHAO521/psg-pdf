@@ -304,3 +304,4 @@ brand lockup	Pagewise	Pagewise
 	The window doesn't show the document's title	Das Fenster zeigt den Titel des Dokuments nicht an
 	The accessibility check fails: {rule}	Die Barrierefreiheitsprüfung schlägt fehl: {rule}
 	Fix the problems listed first; nothing was changed	Beheben Sie zuerst die aufgeführten Probleme; nichts wurde geändert
+	The accessibility check couldn't finish: {rule}	Die Barrierefreiheitsprüfung konnte nicht abgeschlossen werden: {rule}

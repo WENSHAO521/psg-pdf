@@ -8163,6 +8163,70 @@ fn save_as_pdfua_fixes_what_it_can_and_identifies_only_a_clean_document() {
     assert!(s.get(p).unwrap().pdfua_verify().iter().any(|i| i.pattern.contains("isn't tagged")));
 }
 
+/// A one-page PDF of `catalog` (object 1), the page tree and page (2, 3), a structure tree
+/// root (4) and `extra` objects from 5.
+fn pdfua_fixture(catalog: &str, extra: &[&str]) -> Arc<Vec<u8>> {
+    let mut objs = vec![
+        catalog,
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] /StructParents 0 >>",
+        "<< /Type /StructTreeRoot /K [] >>",
+    ];
+    objs.extend_from_slice(extra);
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, o) in objs.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+    for o in offsets {
+        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
+    Arc::new(out)
+}
+
+/// PDF/UA reads MarkInfo and DisplayDocTitle through references, as a reader would: an
+/// indirect `/Suspects true` is found and blocks Save as PDF/UA, and indirect `true`s pass. A
+/// `/StructTreeRoot` that isn't a dictionary is no structure tree. An XMP packet declaring the
+/// PDF/UA namespace under another prefix is refused rather than given a second, disagreeing
+/// identification.
+#[test]
+fn pdfua_reads_references_and_refuses_a_hollow_tree_or_a_second_identification() {
+    let mut s = Session::new();
+    let title = |s: &mut Session, id| s.apply(id, Edit::SetInfo { key: "Title".into(), value: "T".into() }).unwrap();
+    let suspect = s
+        .open("s.pdf", None, pdfua_fixture("<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 4 0 R /Lang (en) /MarkInfo << /Marked 5 0 R /Suspects 6 0 R >> /ViewerPreferences << /DisplayDocTitle 5 0 R >> >>", &["true", "true"]), None)
+        .unwrap();
+    title(&mut s, suspect);
+    let issues = s.get(suspect).unwrap().pdfua_verify();
+    assert!(issues.iter().any(|i| i.pattern.contains("suspect")), "{issues:?}");
+    assert!(!issues.iter().any(|i| i.pattern.contains("MarkInfo") || i.pattern.contains("show the document's title")), "{issues:?}");
+    assert!(s.apply(suspect, Edit::ConvertPdfUa).is_err());
+
+    let hollow = s.open("h.pdf", None, pdfua_fixture("<< /Type /Catalog /Pages 2 0 R /StructTreeRoot null /Lang (en) >>", &[]), None).unwrap();
+    title(&mut s, hollow);
+    assert!(s.get(hollow).unwrap().pdfua_verify().iter().any(|i| i.pattern.contains("isn't tagged")));
+    assert!(s.apply(hollow, Edit::ConvertPdfUa).is_err());
+    assert_eq!(s.get(hollow).unwrap().standards().pdfua, None);
+
+    let packet = "<?xpacket begin='' id='W5M0MpCehiHzreSzNTczkc9d'?><x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'><rdf:Description rdf:about='' xmlns:u='http://www.aiim.org/pdfua/ns/id/'><u:part>2</u:part></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end='w'?>";
+    let md = format!("<< /Type /Metadata /Subtype /XML /Length {} >>\nstream\n{packet}\nendstream", packet.len());
+    let other = s
+        .open(
+            "o.pdf",
+            None,
+            pdfua_fixture("<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 4 0 R /Lang (en) /Metadata 5 0 R >>", &[md.as_str()]),
+            None,
+        )
+        .unwrap();
+    title(&mut s, other);
+    assert!(s.apply(other, Edit::ConvertPdfUa).is_err(), "a second identification would disagree");
+    assert_eq!(s.get(other).unwrap().standards().pdfua, Some(2), "the file's own claim stays");
+}
+
 /// A timestamp server answering in-process, as a host's transport would: a fresh key and a
 /// self-signed certificate. Counts the requests it was sent.
 pub(crate) fn local_timestamp_server() -> (Arc<crate::TimestampTransport>, Arc<std::sync::atomic::AtomicUsize>) {

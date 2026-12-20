@@ -418,3 +418,4 @@ brand lockup	Pagewise	Pagewise
 	The window doesn't show the document's title	창에 문서 제목이 표시되지 않습니다
 	The accessibility check fails: {rule}	접근성 검사 실패: {rule}
 	Fix the problems listed first; nothing was changed	먼저 목록의 문제를 해결하세요. 아무것도 변경되지 않았습니다
+	The accessibility check couldn't finish: {rule}	접근성 검사를 끝내지 못했습니다: {rule}

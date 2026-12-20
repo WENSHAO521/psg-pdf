@@ -463,3 +463,4 @@ brand lockup	Pagewise	Pagewise 頁衡
 	The window doesn't show the document's title	視窗沒有顯示文件標題
 	The accessibility check fails: {rule}	無障礙檢查未通過：{rule}
 	Fix the problems listed first; nothing was changed	請先修正列出的問題；沒有做任何變更
+	The accessibility check couldn't finish: {rule}	無障礙檢查未能完成：{rule}

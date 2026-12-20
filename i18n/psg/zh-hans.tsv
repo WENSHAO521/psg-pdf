@@ -461,3 +461,4 @@ brand lockup	Pagewise	Pagewise 页衡
 	The window doesn't show the document's title	窗口不显示文档标题
 	The accessibility check fails: {rule}	辅助功能检查未通过：{rule}
 	Fix the problems listed first; nothing was changed	请先修正列出的问题；未做任何更改
+	The accessibility check couldn't finish: {rule}	辅助功能检查未能完成：{rule}

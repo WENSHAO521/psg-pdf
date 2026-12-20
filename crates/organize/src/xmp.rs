@@ -117,6 +117,19 @@ fn binds_prefix_elsewhere(xmp: &str, prefix: &str, ns: &str) -> bool {
     })
 }
 
+/// Whether `xmp` declares namespace `ns` under a prefix other than `prefix` (`xmlns:u="…"`).
+fn namespace_under_other_prefix(xmp: &str, ns: &str, prefix: &str) -> bool {
+    let quoted = [format!("\"{ns}\""), format!("'{ns}'")];
+    quoted.iter().any(|q| {
+        xmp.match_indices(q.as_str()).any(|(i, _)| {
+            // Back over `=` and spaces to the attribute name, then its prefix after `xmlns:`.
+            let before = xmp.get(..i).unwrap_or_default().trim_end().strip_suffix('=').unwrap_or_default().trim_end();
+            let name = before.rsplit(|c: char| c.is_whitespace() || c == '<').next().unwrap_or_default();
+            name.strip_prefix("xmlns:").is_some_and(|p| p != prefix)
+        })
+    })
+}
+
 /// Whether `name` can follow `pdfx:` in an element name: an XML name without a colon (XML 1.0
 /// §2.3 `NameStartChar` then `NameChar`s; Namespaces in XML `NCName`). Custom property names may
 /// hold characters XML names can't (`1st`, `Q&A`, `a:b`); those are not mirrored rather than
@@ -184,7 +197,9 @@ pub(crate) fn declare_pdfua(doc: &mut Document, part: u8, title: Option<&str>) -
     if has_packet {
         let part = part.to_string();
         let edited = edit_packet(doc, |xmp| {
-            if binds_prefix_elsewhere(xmp, "pdfuaid", PDFUA) {
+            // The identification is read by namespace: one under another prefix would stand
+            // beside the new one and disagree with it, so such a packet is refused.
+            if binds_prefix_elsewhere(xmp, "pdfuaid", PDFUA) || namespace_under_other_prefix(xmp, PDFUA, "pdfuaid") {
                 return None;
             }
             let xmp = set_property(xmp, "pdfuaid:part", PDFUA, Shape::Text, &part)?;

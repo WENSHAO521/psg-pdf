@@ -53,23 +53,24 @@ fn sub_dict(doc: &Document, d: &pdfcraft_cos::Dict, key: &[u8]) -> pdfcraft_cos:
     d.get(key).and_then(|o| doc.resolve(o).as_dict().cloned()).unwrap_or_default()
 }
 
-fn is_true(d: &pdfcraft_cos::Dict, key: &[u8]) -> bool {
-    matches!(d.get(key), Some(Object::Bool(true)))
+/// Whether `key` holds `true`, directly or through a reference.
+fn is_true(doc: &Document, d: &pdfcraft_cos::Dict, key: &[u8]) -> bool {
+    d.get(key).is_some_and(|o| matches!(&*doc.resolve(o), Object::Bool(true)))
 }
 
 /// What `doc` needs for PDF/UA-1, in the order a person would fix it.
 pub fn verify(doc: &Document) -> Vec<Issue> {
     let mut out = Vec::new();
     let cat = catalog(doc);
-    let tagged = cat.get(b"StructTreeRoot").is_some();
+    let tagged = pdfcraft_a11y::has_struct_tree(doc);
     if !tagged {
         out.push(Issue::new("7.1", "The document isn't tagged (Make accessible adds tags)", None, false));
     }
     let mark = sub_dict(doc, &cat, b"MarkInfo");
-    if tagged && !is_true(&mark, b"Marked") {
+    if tagged && !is_true(doc, &mark, b"Marked") {
         out.push(Issue::new("7.1", "The document doesn't say it is tagged (MarkInfo)", None, true));
     }
-    if is_true(&mark, b"Suspects") {
+    if is_true(doc, &mark, b"Suspects") {
         out.push(Issue::new("7.1", "The document's tags are marked as suspect", None, false));
     }
     let title = pdfcraft_organize::info(doc, "Title").filter(|t| !t.trim().is_empty());
@@ -78,7 +79,7 @@ pub fn verify(doc: &Document) -> Vec<Issue> {
     } else if !xmp_has_title(doc) {
         out.push(Issue::new("7.1", "The title isn't in the XMP metadata", None, true));
     }
-    if !is_true(&sub_dict(doc, &cat, b"ViewerPreferences"), b"DisplayDocTitle") {
+    if !is_true(doc, &sub_dict(doc, &cat, b"ViewerPreferences"), b"DisplayDocTitle") {
         out.push(Issue::new("7.1", "The window doesn't show the document's title", None, true));
     }
     for i in pdfcraft_preflight::verify(doc, pdfcraft_preflight::Level::A2b) {
@@ -92,8 +93,18 @@ pub fn verify(doc: &Document) -> Vec<Issue> {
     // The tagged-PDF and title rules are the checks above; ISO 14289-1 doesn't ask for bookmarks.
     let skip = [pdfcraft_a11y::Rule::TaggedPdf, pdfcraft_a11y::Rule::Title, pdfcraft_a11y::Rule::Bookmarks];
     let report = pdfcraft_a11y::check(doc, &pdfcraft_a11y::Options::default());
-    for r in report.results.iter().filter(|r| r.status == pdfcraft_a11y::Status::Failed && !skip.contains(&r.rule)) {
-        out.push(Issue::new("7", "The accessibility check fails: {rule}", Some(r.rule.name().to_string()), false));
+    for r in report.results.iter().filter(|r| !skip.contains(&r.rule)) {
+        match r.status {
+            pdfcraft_a11y::Status::Failed => {
+                out.push(Issue::new("7", "The accessibility check fails: {rule}", Some(r.rule.name().to_string()), false))
+            }
+            // A rule a program can decide that came back for a person to check: the checker
+            // couldn't read all it needed (a page past its decoding budget), so it isn't passed.
+            pdfcraft_a11y::Status::Manual if !r.rule.manual() => {
+                out.push(Issue::new("7", "The accessibility check couldn't finish: {rule}", Some(r.rule.name().to_string()), false))
+            }
+            _ => {}
+        }
     }
     out
 }
@@ -109,7 +120,7 @@ fn xmp_has_title(doc: &Document) -> bool {
 pub fn convert(doc: &mut Document) -> Result<(), String> {
     let root = doc.root().ok_or("the PDF has no catalog")?;
     let cat = catalog(doc);
-    let tagged = cat.get(b"StructTreeRoot").is_some();
+    let tagged = pdfcraft_a11y::has_struct_tree(doc);
     let mut mark = sub_dict(doc, &cat, b"MarkInfo");
     let mut prefs = sub_dict(doc, &cat, b"ViewerPreferences");
     if tagged {

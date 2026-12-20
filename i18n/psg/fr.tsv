@@ -319,3 +319,4 @@ brand lockup	Pagewise	Pagewise
 	The window doesn't show the document's title	La fenêtre n'affiche pas le titre du document
 	The accessibility check fails: {rule}	La vérification d'accessibilité échoue : {rule}
 	Fix the problems listed first; nothing was changed	Corrigez d'abord les problèmes listés ; rien n'a été modifié
+	The accessibility check couldn't finish: {rule}	La vérification d'accessibilité n'a pas pu aboutir : {rule}
