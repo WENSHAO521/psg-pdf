@@ -783,6 +783,31 @@ pub fn xmp_title(doc: &Document) -> Option<String> {
     xmp::info_value(doc, "Title")
 }
 
+/// Save as PDF/X: identify the document as `version` ("PDF/X-4") in its document information
+/// (`GTS_PDFXVersion`, and `Trapped` as False unless it says True or False already) and in its
+/// XMP metadata (`pdfxid:GTS_PDFXVersion`, `pdf:Trapped`, the title as `dc:title` where the
+/// packet has none). Only the identification: whether the document meets ISO 15930 is for the
+/// caller to check first.
+pub fn declare_pdfx(doc: &mut Document, version: &str) -> Result<(), OrganizeError> {
+    // /Trapped is a name (a string in some older files); only True is kept as it is.
+    let said_true = doc
+        .trailer()
+        .get(b"Info")
+        .map(|i| doc.resolve(i))
+        .and_then(|i| i.as_dict().and_then(|d| d.get(b"Trapped").map(|t| doc.resolve(t))))
+        .is_some_and(|t| match &*t {
+            Object::Name(n) => n.as_slice() == b"True",
+            Object::String(s) => s.bytes.as_slice() == b"True",
+            _ => false,
+        });
+    let trapped = if said_true { "True" } else { "False" };
+    let title = info(doc, "Title");
+    xmp::declare_pdfx(doc, version, trapped, title.as_deref())?;
+    set_info_entry(doc, b"GTS_PDFXVersion", Some(Object::String(PdfString::text(version))))?;
+    set_info_entry(doc, b"Trapped", Some(Object::name(trapped)))?;
+    Ok(())
+}
+
 /// Save as PDF/UA: identify the document as PDF/UA-`part` in its XMP metadata (`pdfuaid:part`),
 /// with its title mirrored as `dc:title` where the packet has none. Only the identification:
 /// whether the document meets ISO 14289-1 is for the caller to check first.

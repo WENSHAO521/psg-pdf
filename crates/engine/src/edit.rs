@@ -457,6 +457,10 @@ pub enum Edit {
     /// Standards ▸ Save as PDF/UA: mark a tagged document as tagged, have the window show its
     /// title, and identify it as PDF/UA-1 when nothing else remains (refused otherwise).
     ConvertPdfUa,
+    /// Standards ▸ Save as PDF/X: add a FOGRA39 output intent where there is none, trim boxes,
+    /// Trapped and a file identifier, remove JavaScript and additional actions, and identify
+    /// the document as PDF/X-4 when nothing else remains (refused otherwise).
+    ConvertPdfX,
     /// Remove what identifies the document as meeting `standard` (PDF/A or PDF/X).
     RemoveStandardId {
         standard: Standard,

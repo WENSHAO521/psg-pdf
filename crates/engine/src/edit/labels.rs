@@ -287,6 +287,7 @@ impl Edit {
             // The level is the standard's own name ("PDF/A-2b"), so it goes in as it stands.
             Edit::ConvertPdfA { level } => Label::with("Save as {level}", level.label()),
             Edit::ConvertPdfUa => Label::with("Save as {level}", "PDF/UA-1"),
+            Edit::ConvertPdfX => Label::with("Save as {level}", crate::pdfx::VERSION),
             Edit::RemoveStandardId { standard } => Label::with("Remove {standard} identification", standard.label()),
             Edit::SetFieldScript { name, .. } => Label::with("Edit script of {name}", name.as_str()),
             Edit::SetDocumentAction { script: None, .. } => Label::of("Remove document action"),

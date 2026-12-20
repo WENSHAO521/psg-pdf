@@ -313,3 +313,10 @@ brand lockup	Pagewise	Pagewise
 	Document did save	Dokument wurde gespeichert
 	Document will print	Dokument wird gedruckt
 	Document did print	Dokument wurde gedruckt
+	The document has no PDF/X output intent	Das Dokument hat keine PDF/X-Ausgabebedingung
+	Page {} has both a trim box and an art box	Seite {} hat sowohl einen Endformatrahmen als auch einen Objektrahmen
+	Page {} has no trim box	Seite {} hat keinen Endformatrahmen
+	Page {}'s trim box isn't inside its media box	Der Endformatrahmen von Seite {} liegt nicht im Medienrahmen
+	The document doesn't say whether it is trapped	Das Dokument gibt nicht an, ob es überfüllt ist
+	The document has no file identifier	Das Dokument hat keine Dateikennung
+	The document has JavaScript or additional actions	Das Dokument enthält JavaScript oder zusätzliche Aktionen

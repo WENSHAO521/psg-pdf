@@ -10387,6 +10387,25 @@ fn pdfua_through_tools() {
 }
 
 #[test]
+fn pdfx_through_tools() {
+    let dir = workdir("pdfx");
+    let mut a = auto(&dir);
+    let text = ok(&mut a, "doc_create", json!({ "from": "text", "text": "Proof" }))["doc"].as_u64().unwrap();
+    ok(&mut a, "doc_set_info", json!({ "doc": text, "key": "Title", "value": "Proof" }));
+    let r = ok(&mut a, "pdfx_verify", json!({ "doc": text }));
+    assert!(r["issues"].as_array().unwrap().iter().any(|i| i["fixable"] == false), "the font isn't embedded: {r}");
+    assert!(matches!(a.call("pdfx_convert", &json!({ "doc": text })), Err(ToolError::Failed(_))));
+
+    let blank = ok(&mut a, "doc_create", json!({ "from": "blank" }))["doc"].as_u64().unwrap();
+    ok(&mut a, "doc_set_info", json!({ "doc": blank, "key": "Title", "value": "Poster" }));
+    let r = ok(&mut a, "pdfx_verify", json!({ "doc": blank }));
+    assert!(r["issues"].as_array().unwrap().iter().all(|i| i["fixable"] == true), "{r}");
+    let r = ok(&mut a, "pdfx_convert", json!({ "doc": blank }));
+    assert_eq!(r["no_problems_found"], true, "{r}");
+    assert_eq!(r["standard"], "PDF/X-4");
+}
+
+#[test]
 fn print_readiness_through_tools() {
     let dir = workdir("print-readiness");
     let mut a = auto(&dir);

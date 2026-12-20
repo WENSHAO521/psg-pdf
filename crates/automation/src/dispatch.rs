@@ -865,6 +865,8 @@ impl Automation {
             "pdfa_convert" => self.pdfa_convert(&a)?,
             "pdfua_verify" => self.pdfua_verify(&a)?,
             "pdfua_convert" => self.pdfua_convert(&a)?,
+            "pdfx_verify" => self.pdfx_verify(&a)?,
+            "pdfx_convert" => self.pdfx_convert(&a)?,
             "standards_remove_id" => {
                 let standard = match a.str("standard")? {
                     "pdfa" => pdfcraft_engine::Standard::PdfA,

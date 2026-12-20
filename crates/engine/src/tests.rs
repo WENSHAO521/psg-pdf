@@ -8261,6 +8261,49 @@ fn document_actions_are_set_run_and_removed() {
     assert!(catalog.as_dict().unwrap().get(b"AA").is_none(), "no empty /AA is left");
 }
 
+/// Standards ▸ PDF/X: a blank page with a title needs only what Save as PDF/X fixes (an output
+/// intent, a trim box, Trapped), and is then identified as PDF/X-4 with the FOGRA39 intent, a
+/// trim box the size of the page and Trapped False; a document whose font isn't embedded is
+/// refused, naming the font, and changes nothing.
+#[test]
+fn save_as_pdfx_fixes_what_it_can_and_identifies_only_a_clean_document() {
+    let mut s = Session::new();
+    let blank = s.create_blank(200.0, 300.0, 1).unwrap();
+    let id = s.open("x.pdf", None, blank, None).unwrap();
+    s.apply(id, Edit::SetInfo { key: "Title".into(), value: "Poster".into() }).unwrap();
+    let before = s.get(id).unwrap().pdfx_verify();
+    assert!(before.iter().any(|i| i.pattern.contains("output intent")), "{before:?}");
+    assert!(before.iter().any(|i| i.pattern.contains("trim box") && i.value.as_deref() == Some("1")), "{before:?}");
+    assert!(before.iter().all(|i| i.fixable), "{before:?}");
+    s.apply(id, Edit::ConvertPdfX).unwrap();
+    assert!(s.get(id).unwrap().pdfx_verify().is_empty(), "{:?}", s.get(id).unwrap().pdfx_verify());
+    assert_eq!(s.get(id).unwrap().can_undo(), Some("Save as PDF/X-4"));
+    let saved = s.save_full_bytes(id).unwrap();
+    let cos = pdfcraft_cos::Document::open(saved.clone()).unwrap();
+    assert_eq!(pdfcraft_organize::info(&cos, "GTS_PDFXVersion").as_deref(), Some("PDF/X-4"));
+    let page = pdfcraft_model::pages(&cos).remove(0);
+    let trim = cos.resolve(page.dict.get(b"TrimBox").unwrap()).as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect::<Vec<_>>();
+    assert_eq!(trim, [0.0, 0.0, 200.0, 300.0]);
+    let cat = cos.get(cos.root().unwrap()).as_dict().cloned().unwrap();
+    let intents = cos.resolve(cat.get(b"OutputIntents").unwrap()).as_array().cloned().unwrap();
+    let intent = cos.resolve(&intents[0]).as_dict().cloned().unwrap();
+    assert_eq!(intent.name(b"S"), Some(&b"GTS_PDFX"[..]));
+    assert_eq!(cos.resolve(intent.get(b"OutputConditionIdentifier").unwrap()).as_string().unwrap().to_text(), "FOGRA39");
+    let pdfcraft_cos::Object::Stream(md) = &*cos.get(cat.reference(b"Metadata").unwrap()) else { panic!("XMP") };
+    assert!(String::from_utf8(md.decoded_within(1 << 20).unwrap()).unwrap().contains("<pdfxid:GTS_PDFXVersion>PDF/X-4<"));
+    let mut again = Session::new();
+    let reopened = again.open("x.pdf", None, saved, None).unwrap();
+    assert!(again.get(reopened).unwrap().pdfx_verify().is_empty());
+
+    let text = s.create_from_text("t", "Proof").unwrap();
+    let t = s.open("t.pdf", None, text, None).unwrap();
+    s.apply(t, Edit::SetInfo { key: "Title".into(), value: "Proof".into() }).unwrap();
+    assert!(s.get(t).unwrap().pdfx_verify().iter().any(|i| i.value.as_deref().is_some_and(|v| v.contains("Helvetica")) && !i.fixable));
+    let why = s.apply(t, Edit::ConvertPdfX).unwrap_err().to_string();
+    assert!(why.contains("PDF/X-4"), "{why}");
+    assert_eq!(s.get(t).unwrap().can_undo(), Some("Change Title"), "nothing changed but the title");
+}
+
 /// A timestamp server answering in-process, as a host's transport would: a fresh key and a
 /// self-signed certificate. Counts the requests it was sent.
 pub(crate) fn local_timestamp_server() -> (Arc<crate::TimestampTransport>, Arc<std::sync::atomic::AtomicUsize>) {

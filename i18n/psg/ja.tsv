@@ -468,3 +468,10 @@ brand lockup	Pagewise	Pagewise
 	Document did save	文書を保存した後
 	Document will print	文書を印刷する前
 	Document did print	文書を印刷した後
+	The document has no PDF/X output intent	文書に PDF/X の出力インテントがありません
+	Page {} has both a trim box and an art box	{} ページに仕上がりサイズとアートサイズの両方があります
+	Page {} has no trim box	{} ページに仕上がりサイズがありません
+	Page {}'s trim box isn't inside its media box	{} ページの仕上がりサイズがメディアサイズの内側にありません
+	The document doesn't say whether it is trapped	文書にトラッピングの有無が示されていません
+	The document has no file identifier	文書にファイル識別子がありません
+	The document has JavaScript or additional actions	文書に JavaScript または追加アクションがあります
