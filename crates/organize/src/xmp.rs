@@ -171,6 +171,57 @@ fn edit_packet(doc: &mut Document, edit: impl FnOnce(&str) -> Option<String>) ->
     Ok(true)
 }
 
+/// The PDF/UA identification schema (ISO 14289-1 §5).
+const PDFUA: &str = "http://www.aiim.org/pdfua/ns/id/";
+
+/// Save as PDF/UA: declare `pdfuaid:part` in the catalog's XMP packet, with the document's title
+/// as `dc:title` when the packet has none (ISO 14289-1 §7.1 asks for the title there). The
+/// packet is edited where it stands; a file without XMP gets a packet holding only these. Refused
+/// when the packet can't be edited safely, or binds `pdfuaid` to another namespace.
+pub(crate) fn declare_pdfua(doc: &mut Document, part: u8, title: Option<&str>) -> Result<(), OrganizeError> {
+    let refused = || OrganizeError::Invalid("the document's XMP metadata can't be edited safely".into());
+    let has_packet = doc.root().and_then(|r| doc.get(r).as_dict().and_then(|c| c.reference(b"Metadata"))).is_some();
+    if has_packet {
+        let part = part.to_string();
+        let edited = edit_packet(doc, |xmp| {
+            if binds_prefix_elsewhere(xmp, "pdfuaid", PDFUA) {
+                return None;
+            }
+            let xmp = set_property(xmp, "pdfuaid:part", PDFUA, Shape::Text, &part)?;
+            match title {
+                Some(t) if !t.is_empty() && get_property(&xmp, "dc:title", Shape::LangAlt).is_none() => {
+                    set_property(&xmp, "dc:title", DC, Shape::LangAlt, t)
+                }
+                _ => Some(xmp),
+            }
+        })?;
+        return if edited { Ok(()) } else { Err(refused()) };
+    }
+    let root = doc.root().ok_or_else(refused)?;
+    let title = title
+        .filter(|t| !t.is_empty())
+        .map(|t| format!("   <dc:title><rdf:Alt><rdf:li xml:lang=\"x-default\">{}</rdf:li></rdf:Alt></dc:title>\n", esc(t)));
+    let packet = format!(
+        "<?xpacket begin=\"\u{feff}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n\
+<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n\
+ <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n\
+  <rdf:Description rdf:about=\"\" xmlns:dc=\"{DC}\" xmlns:pdfuaid=\"{PDFUA}\">\n\
+   <pdfuaid:part>{part}</pdfuaid:part>\n\
+{}  </rdf:Description>\n\
+ </rdf:RDF>\n\
+</x:xmpmeta>\n\
+<?xpacket end=\"w\"?>",
+        title.unwrap_or_default()
+    );
+    let mut dict = pdfcraft_cos::Dict::new();
+    dict.set(b"Type".to_vec(), Object::name("Metadata"));
+    dict.set(b"Subtype".to_vec(), Object::name("XML"));
+    // Unfiltered, so other tools can find it.
+    let m = doc.add(Object::Stream(Stream::from_raw(dict, packet.into_bytes())));
+    doc.update_dict(root, |c| c.set(b"Metadata".to_vec(), Object::Ref(m)))?;
+    Ok(())
+}
+
 /// The value the catalog's XMP packet gives the document information key `key`, for files that
 /// state their title, author and so on only there (`/Info` is deprecated in PDF 2.0, and some
 /// writers leave it out). A language alternative gives its `x-default` item (else the first),

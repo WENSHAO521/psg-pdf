@@ -296,3 +296,11 @@ brand lockup	Pagewise	Pagewise
 	Set tab order from structure	Tab-Reihenfolge nach Struktur festlegen
 	{name}: {failed} failed, {manual} need a manual check	{name}: {failed} fehlgeschlagen, {manual} brauchen eine manuelle Prüfung
 	; accessibility check: {list}	; Barrierefreiheitsprüfung: {list}
+	PDF/UA…	PDF/UA…
+	The document isn't tagged (Make accessible adds tags)	Das Dokument ist nicht getaggt (Barrierefrei machen fügt Tags hinzu)
+	The document doesn't say it is tagged (MarkInfo)	Das Dokument gibt nicht an, dass es getaggt ist (MarkInfo)
+	The document's tags are marked as suspect	Die Tags des Dokuments sind als fragwürdig markiert
+	The title isn't in the XMP metadata	Der Titel steht nicht in den XMP-Metadaten
+	The window doesn't show the document's title	Das Fenster zeigt den Titel des Dokuments nicht an
+	The accessibility check fails: {rule}	Die Barrierefreiheitsprüfung schlägt fehl: {rule}
+	Fix the problems listed first; nothing was changed	Beheben Sie zuerst die aufgeführten Probleme; nichts wurde geändert

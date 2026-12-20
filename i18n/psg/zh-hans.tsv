@@ -453,3 +453,11 @@ brand lockup	Pagewise	Pagewise 页衡
 	Set tab order from structure	按结构设置 Tab 键顺序
 	{name}: {failed} failed, {manual} need a manual check	{name}：{failed} 项未通过，{manual} 项需人工检查
 	; accessibility check: {list}	；无障碍检查：{list}
+	PDF/UA…	PDF/UA…
+	The document isn't tagged (Make accessible adds tags)	文档没有标签（“设为无障碍”可添加标签）
+	The document doesn't say it is tagged (MarkInfo)	文档没有声明已加标签（MarkInfo）
+	The document's tags are marked as suspect	文档的标签被标记为可疑
+	The title isn't in the XMP metadata	标题不在 XMP 元数据中
+	The window doesn't show the document's title	窗口不显示文档标题
+	The accessibility check fails: {rule}	辅助功能检查未通过：{rule}
+	Fix the problems listed first; nothing was changed	请先修正列出的问题；未做任何更改

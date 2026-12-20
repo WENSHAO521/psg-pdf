@@ -1,5 +1,5 @@
 //! Standards ▸ PDF/A: what the document declares, verifying it against PDF/A-2b or 3b, and
-//! fixing what can be fixed (Save as PDF/A).
+//! fixing what can be fixed (Save as PDF/A). Standards ▸ PDF/UA does the same for PDF/UA-1.
 
 use egui::{Align, Layout};
 use pdfcraft_engine::pdfa::{Issue, Level};
@@ -134,6 +134,92 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
     match action {
         Some(true) => app.pdfa_convert(),
         Some(false) => app.pdfa_verify(),
+        None => {}
+    }
+    close
+}
+
+impl PdfCraftApp {
+    /// Standards ▸ PDF/UA ▸ Verify.
+    pub fn pdfua_verify(&mut self) {
+        let Some((_, id)) = self.active_ids() else { return };
+        self.pdfua = self.session.get(id).map(|d| d.pdfua_verify());
+    }
+
+    /// Standards ▸ Save as PDF/UA: only when nothing it can't fix remains, so the file isn't
+    /// identified as PDF/UA with known problems.
+    pub fn pdfua_convert(&mut self) {
+        self.pdfua_verify();
+        if self.pdfua.as_ref().is_some_and(|v| v.iter().any(|i| !i.fixable)) {
+            self.notify_tr("Fix the problems listed first; nothing was changed");
+            return;
+        }
+        if self.apply_edit(pdfcraft_engine::Edit::ConvertPdfUa) {
+            self.pdfua_verify();
+            self.notify(crate::i18n::fmt(
+                tl!("Pagewise's checks now find no problems for {level}. This is not a validator result. Save to keep the changes."),
+                &[("level", "PDF/UA-1")],
+            ));
+        }
+    }
+}
+
+/// Standards ▸ PDF/UA: what the document declares, the problems found for PDF/UA-1, and Save as
+/// PDF/UA. Returns `true` to close.
+pub(crate) fn pdfua_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
+    ui.set_width(560.0);
+    ui.label(egui::RichText::new("PDF/UA").font(theme::semibold(crate::theme::size::LARGE_HEADING)));
+    ui.add_space(6.0);
+    let declared = app.active_ids().and_then(|(_, id)| app.session.get(id)).map(|d| d.standards()).unwrap_or_default();
+    let shown = declared.pdfua.map(|p| format!("PDF/UA-{p}")).unwrap_or_else(|| tl!("none").to_string());
+    ui.label(crate::i18n::fmt(tl!("Declared conformance: {shown}"), &[("shown", &shown)]));
+    ui.add_space(6.0);
+    egui::Frame::new().fill(t.hover).corner_radius(egui::CornerRadius::same(crate::theme::radius::CONTROL)).inner_margin(egui::Margin::same(8)).show(
+        ui,
+        |ui| {
+            ui.set_width(ui.available_width());
+            egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+                ui.set_min_height(120.0);
+                match &app.pdfua {
+                    None => {
+                        ui.label(egui::RichText::new(tl!("Verify to see what the document needs.")).color(t.text_muted));
+                    }
+                    Some(v) if v.is_empty() => {
+                        ui.label(crate::i18n::fmt(
+                            tl!("Pagewise's checks found no problems for {level}. This is not a validator result."),
+                            &[("level", "PDF/UA-1")],
+                        ));
+                    }
+                    Some(v) => {
+                        for i in v {
+                            let fix = if i.fixable { String::new() } else { tl!("  · not fixable here").to_string() };
+                            ui.label(i.said(&|s| tl!(s).to_string()));
+                            ui.label(egui::RichText::new(format!("ISO 14289-1 {}{fix}", i.clause)).small().color(t.text_muted));
+                        }
+                    }
+                }
+            });
+        },
+    );
+    ui.add_space(10.0);
+    let mut close = false;
+    let mut action = None;
+    ui.horizontal(|ui| {
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if widgets::pill_button(ui, tl!("Save as PDF/UA"), true).clicked() {
+                action = Some(true);
+            }
+            if widgets::pill_button(ui, tl!("Verify"), false).clicked() {
+                action = Some(false);
+            }
+            if widgets::pill_button(ui, tl!("Close"), false).clicked() {
+                close = true;
+            }
+        });
+    });
+    match action {
+        Some(true) => app.pdfua_convert(),
+        Some(false) => app.pdfua_verify(),
         None => {}
     }
     close

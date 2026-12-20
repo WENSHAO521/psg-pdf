@@ -311,3 +311,11 @@ brand lockup	Pagewise	Pagewise
 	Set tab order from structure	Définir l'ordre de tabulation selon la structure
 	{name}: {failed} failed, {manual} need a manual check	{name} : {failed} en échec, {manual} à vérifier manuellement
 	; accessibility check: {list}	; vérification de l'accessibilité : {list}
+	PDF/UA…	PDF/UA…
+	The document isn't tagged (Make accessible adds tags)	Le document n'est pas balisé (Rendre accessible ajoute des balises)
+	The document doesn't say it is tagged (MarkInfo)	Le document n'indique pas qu'il est balisé (MarkInfo)
+	The document's tags are marked as suspect	Les balises du document sont marquées comme douteuses
+	The title isn't in the XMP metadata	Le titre n'est pas dans les métadonnées XMP
+	The window doesn't show the document's title	La fenêtre n'affiche pas le titre du document
+	The accessibility check fails: {rule}	La vérification d'accessibilité échoue : {rule}
+	Fix the problems listed first; nothing was changed	Corrigez d'abord les problèmes listés ; rien n'a été modifié

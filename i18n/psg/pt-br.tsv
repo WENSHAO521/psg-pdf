@@ -309,3 +309,11 @@ brand lockup	Pagewise	Pagewise
 	Set tab order from structure	Definir a ordem de tabulação pela estrutura
 	{name}: {failed} failed, {manual} need a manual check	{name}: {failed} com falha, {manual} requerem verificação manual
 	; accessibility check: {list}	; verificação de acessibilidade: {list}
+	PDF/UA…	PDF/UA…
+	The document isn't tagged (Make accessible adds tags)	O documento não tem tags (Tornar acessível adiciona tags)
+	The document doesn't say it is tagged (MarkInfo)	O documento não indica que tem tags (MarkInfo)
+	The document's tags are marked as suspect	As tags do documento estão marcadas como suspeitas
+	The title isn't in the XMP metadata	O título não está nos metadados XMP
+	The window doesn't show the document's title	A janela não mostra o título do documento
+	The accessibility check fails: {rule}	A verificação de acessibilidade falha: {rule}
+	Fix the problems listed first; nothing was changed	Corrija primeiro os problemas listados; nada foi alterado

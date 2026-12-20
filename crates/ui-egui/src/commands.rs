@@ -248,6 +248,10 @@ impl PdfCraftApp {
             "optimize.advanced" => self.dialog = Some(Dialog::Optimize),
             "doc.compare" => self.dialog = Some(Dialog::CompareFiles),
             "sign.timestamp" => self.dialog = Some(Dialog::Timestamp),
+            "standards.pdfua" => {
+                self.pdfua_verify();
+                self.dialog = Some(Dialog::PdfUa);
+            }
             "standards.pdfa" => {
                 self.pdfa.issues = None;
                 self.dialog = Some(Dialog::PdfA);

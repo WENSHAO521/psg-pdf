@@ -8122,11 +8122,11 @@ title = "Verify PDF/UA-1 and PDF/UA-2"
 area = "K"
 tier = "P1"
 milestone = "M11"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["standards.pdfua"]
+tools = ["pdfua_verify", "pdfua_convert"]
+evidence = ["crates/engine/src/tests.rs::save_as_pdfua_fixes_what_it_can_and_identifies_only_a_clean_document", "crates/automation/tests/it/automation.rs::pdfua_through_tools", "crates/ui-egui/tests/it/compare.rs::pdfua_dialog_verifies_and_saves"]
+notes = "Standards ▸ PDF/UA checks PDF/UA-1 (ISO 14289-1) as far as the file decides it: a structure tree, MarkInfo marked and not suspect, a title in the XMP metadata and DisplayDocTitle, every font embedded (the PDF/A font check), and the accessibility checker's machine-decidable rules (language, tagged content, annotations and fields, tab order, alternate text, tables, lists and the rest; bookmarks are left out, as ISO 14289-1 doesn't require them). Save as PDF/UA sets MarkInfo and DisplayDocTitle, mirrors the title into XMP and writes pdfuaid:part 1, in one undo step, only when nothing it can't fix remains; otherwise nothing changes. Not a validator: the reading order, the tags' meaning, colour and the other Matterhorn manual checks need a person, and most of the Matterhorn Protocol's machine checks (role mapping, heading nesting rules, note IDs, embedded file descriptions, font Unicode mapping beyond the checker's character-encoding rule) are not run. PDF/UA-2 (ISO 14289-2) is neither checked nor declared."
 
 [[feature]]
 id = "optimize.standards-panel"

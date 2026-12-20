@@ -195,6 +195,8 @@ pub enum Dialog {
     ActionWizard,
     /// Standards ▸ PDF/A.
     PdfA,
+    /// Standards ▸ PDF/UA.
+    PdfUa,
     /// Certificates ▸ Timestamp.
     Timestamp,
     /// Custom stamps ▸ Create.

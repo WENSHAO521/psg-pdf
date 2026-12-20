@@ -392,3 +392,11 @@ brand lockup	Pagewise	Pagewise
 	Set tab order from structure	Đặt thứ tự tab theo cấu trúc
 	{name}: {failed} failed, {manual} need a manual check	{name}: {failed} không đạt, {manual} cần kiểm tra thủ công
 	; accessibility check: {list}	; kiểm tra trợ năng: {list}
+	PDF/UA…	PDF/UA…
+	The document isn't tagged (Make accessible adds tags)	Tài liệu chưa được gắn thẻ (Cải thiện khả năng tiếp cận sẽ thêm thẻ)
+	The document doesn't say it is tagged (MarkInfo)	Tài liệu không cho biết đã được gắn thẻ (MarkInfo)
+	The document's tags are marked as suspect	Thẻ của tài liệu bị đánh dấu là đáng ngờ
+	The title isn't in the XMP metadata	Tiêu đề không có trong siêu dữ liệu XMP
+	The window doesn't show the document's title	Cửa sổ không hiển thị tiêu đề tài liệu
+	The accessibility check fails: {rule}	Kiểm tra trợ năng không đạt: {rule}
+	Fix the problems listed first; nothing was changed	Hãy sửa các vấn đề được liệt kê trước; chưa có gì thay đổi

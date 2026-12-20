@@ -252,6 +252,61 @@ fn pdfa_dialog_verifies_and_converts() {
     assert_eq!(h.state().session.get(id).unwrap().can_undo(), Some("Remove PDF/A identification"));
 }
 
+/// A tagged page with nothing on it, in English.
+fn tagged_blank() -> Vec<u8> {
+    let objs = [
+        "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 4 0 R /Lang (en-US) >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] /StructParents 0 >>",
+        "<< /Type /StructTreeRoot /K 5 0 R >>",
+        "<< /Type /StructElem /S /Document /P 4 0 R /K [] >>",
+    ];
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, o) in objs.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = out.len();
+    out.extend_from_slice(b"xref\n0 6\n0000000000 65535 f \n");
+    for o in offsets {
+        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(format!("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").as_bytes());
+    out
+}
+
+/// Standards ▸ PDF/UA lists what the document needs; Save as PDF/UA refuses while a problem it
+/// can't fix remains (no title here), then, with a title, fixes the rest and identifies the
+/// file as PDF/UA-1 in one undo step.
+#[test]
+fn pdfua_dialog_verifies_and_saves() {
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        app.open_bytes("tagged.pdf", None, tagged_blank()).unwrap();
+        app
+    });
+    h.run_steps(4);
+    assert!(h.state_mut().execute("standards.pdfua"));
+    h.run_steps(2);
+    h.get_by_label("Declared conformance: none");
+    h.get_by_label("The document has no title");
+    h.get_by_label("Save as PDF/UA").click();
+    h.run_steps(3);
+    let id = h.state().active_ids().unwrap().1;
+    assert_eq!(h.state().session.get(id).unwrap().can_undo(), None, "nothing was changed");
+    assert!(h.state_mut().apply_edit(pdfcraft_engine::Edit::SetInfo { key: "Title".into(), value: "Annual report".into() }));
+    h.get_by_label("Verify").click();
+    h.run_steps(3);
+    h.get_by_label("The window doesn't show the document's title");
+    h.get_by_label("Save as PDF/UA").click();
+    h.run_steps(3);
+    h.get_by_label("Declared conformance: PDF/UA-1");
+    assert_eq!(h.state().pdfua.as_deref(), Some(&[][..]));
+    assert_eq!(h.state().session.get(id).unwrap().can_undo(), Some("Save as PDF/UA-1"));
+}
+
 /// A one-page PDF whose XMP declares the given `pdfaid`/`pdfuaid` attributes.
 fn declaring(ids: &str) -> Vec<u8> {
     let xmp = format!(
