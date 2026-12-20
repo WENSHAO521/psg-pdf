@@ -4,8 +4,9 @@
 //!
 //! What is checked: no encryption; a PDF/X output intent (`/S /GTS_PDFX`) with an embedded
 //! destination profile; a trim box (or art box, not both) on every page, inside its media box;
-//! `Trapped` said as True or False; a title; a file identifier; no JavaScript or additional
-//! actions; every font embedded (as the PDF/A font check finds it). This is not a validator:
+//! `Trapped` said as True or False; a title; a file identifier; no JavaScript (in the catalog,
+//! actions anywhere, chained ones included) and no additional actions on the document, its pages,
+//! fields or annotations; every font embedded (as the PDF/A font check finds it). This is not a validator:
 //! colour use against the output intent, transparency and overprint, optional content
 //! configurations and the rest of the standard are not checked.
 
@@ -127,11 +128,20 @@ pub fn verify(doc: &Document) -> Vec<Issue> {
         out.push(Issue::new("6.6", "The document has JavaScript or additional actions", None, true));
     }
     for i in pdfcraft_preflight::verify(doc, pdfcraft_preflight::Level::A2b) {
-        if i.clause == "6.2.11.4" {
-            out.push(match i.value {
+        match (i.clause, i.pattern) {
+            ("6.2.11.4", _) => out.push(match i.value {
                 Some(font) => Issue::new("6.3.5", "The font {} isn't embedded", Some(font), false),
                 None => Issue::new("6.3.5", "A font isn't embedded", None, false),
-            });
+            }),
+            // JavaScript anywhere, and additional actions on pages, fields and annotations (which
+            // can run it), as the PDF/A check finds them: Save as PDF/X removes only the
+            // document's own, so these are for a person to take out. The document's own are the
+            // check above.
+            ("6.5.1", "A {} action isn't allowed") if i.value.as_deref() == Some("JavaScript") => {
+                out.push(Issue::new("6.6", "A {} action isn't allowed", i.value, false))
+            }
+            ("6.5.2", p) if p != "The document has additional actions (/AA)" => out.push(Issue::new("6.6", p, i.value, false)),
+            _ => {}
         }
     }
     out

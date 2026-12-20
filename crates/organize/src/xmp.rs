@@ -237,6 +237,14 @@ pub(crate) fn declare_pdfua(doc: &mut Document, part: u8, title: Option<&str>) -
     Ok(())
 }
 
+/// The catalog's XMP `pdf:Trapped` ("True", "False", "Unknown"), `None` without one.
+pub(crate) fn trapped(doc: &Document) -> Option<String> {
+    let root = doc.root()?;
+    let r = doc.get(root).as_dict()?.reference(b"Metadata")?;
+    let xmp = decoded_packet(&doc.get(r))?;
+    get_property(&xmp, "pdf:Trapped", Shape::Text)
+}
+
 /// The PDF/X identification schema (ISO 15930-7 §6.4).
 const PDFXID: &str = "http://www.npes.org/pdfx/ns/id/";
 

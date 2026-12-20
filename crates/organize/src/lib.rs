@@ -800,9 +800,18 @@ pub fn declare_pdfx(doc: &mut Document, version: &str) -> Result<(), OrganizeErr
             Object::String(s) => s.bytes.as_slice() == b"True",
             _ => false,
         });
+    // A file saying True only in its XMP (pdf:Trapped) keeps it.
+    let said_true = said_true || xmp::trapped(doc).as_deref() == Some("True");
     let trapped = if said_true { "True" } else { "False" };
     let title = info(doc, "Title");
     xmp::declare_pdfx(doc, version, trapped, title.as_deref())?;
+    // An earlier identification goes: PDF/X-4 has no conformance level, and the old
+    // version's and level's copies (pdfx: custom properties, XMP) would disagree with it.
+    xmp::remove_properties(doc, &["pdfxid:GTS_PDFXConformance"])?;
+    xmp::remove_custom_properties(doc, &["GTS_PDFXVersion", "GTS_PDFXConformance"])?;
+    if info(doc, "GTS_PDFXConformance").is_some() {
+        set_info_entry(doc, b"GTS_PDFXConformance", None)?;
+    }
     set_info_entry(doc, b"GTS_PDFXVersion", Some(Object::String(PdfString::text(version))))?;
     set_info_entry(doc, b"Trapped", Some(Object::name(trapped)))?;
     Ok(())
