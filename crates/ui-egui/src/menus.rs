@@ -423,14 +423,15 @@ impl PdfCraftApp {
     }
 
     /// View ▸ Tools: the All tools groups, each a submenu of its ready tools that no other menu
-    /// lists, sections apart.
+    /// lists, sections apart. A tool in two groups (Preflight is in Print production and in
+    /// Standards) is listed in the first.
     fn tools_menu(&self, used: &[&str]) -> Vec<Node> {
+        let mut seen: Vec<&str> = Vec::new();
         TOOL_GROUPS
             .iter()
             .filter(|g| g.availability == Availability::Ready)
             .map(|group| {
                 let mut nodes = Vec::new();
-                let mut seen: Vec<&str> = Vec::new();
                 for section in group.sections {
                     nodes.push(Node::Separator);
                     for tool in section.items.iter().filter(|t| t.availability == Availability::Ready) {
