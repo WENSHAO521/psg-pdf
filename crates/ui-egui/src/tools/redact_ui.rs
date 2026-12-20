@@ -437,15 +437,18 @@ pub(crate) fn search_body(ui: &mut egui::Ui, d: &mut SearchDraft, t: &Tokens) ->
 
 /// Redaction Tool Properties. Returns (apply, cancel).
 pub(crate) fn props_body(ui: &mut egui::Ui, d: &mut RedactPrefs, _t: &Tokens) -> (bool, bool) {
-    ui.set_width(780.0);
+    // Two columns where the window has room for them, one above the other where it hasn't.
+    let beside = ui.available_width() >= 780.0;
+    ui.set_width(ui.available_width().min(780.0));
     ui.label(egui::RichText::new(tl!("Redaction Tool Properties")).font(crate::theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     // Two columns, so three colour grids fit a short window: the redacted result and its
     // overlay text on the left, the mark's own look (Acrobat's third group) on
     // the right.
-    ui.horizontal_top(|ui| {
+    let layout = if beside { egui::Layout::left_to_right(egui::Align::Min) } else { egui::Layout::top_down(egui::Align::Min) };
+    ui.with_layout(layout, |ui| {
         ui.vertical(|ui| {
-            ui.set_width(380.0);
+            ui.set_width(380.0_f32.min(ui.available_width()));
             egui::Grid::new("redact-props").num_columns(2).spacing([12.0, 10.0]).show(ui, |ui| {
                 ui.label(tl!("Redacted area fill colour:"));
                 ui.horizontal(|ui| {
@@ -547,9 +550,9 @@ pub(crate) fn props_body(ui: &mut egui::Ui, d: &mut RedactPrefs, _t: &Tokens) ->
             });
         });
         // No separator here: in a horizontal layout it would stretch to the window's bottom.
-        ui.add_space(28.0);
+        ui.add_space(if beside { 28.0 } else { 12.0 });
         ui.vertical(|ui| {
-            ui.set_width(340.0);
+            ui.set_width(340.0_f32.min(ui.available_width()));
             ui.label(egui::RichText::new(tl!("Redaction mark appearance")).strong());
             ui.add_space(6.0);
             egui::Grid::new("redact-mark").num_columns(2).spacing([12.0, 10.0]).show(ui, |ui| {

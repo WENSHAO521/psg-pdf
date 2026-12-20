@@ -33,6 +33,15 @@ pub fn modal(ctx: &egui::Context, id: impl std::hash::Hash + std::fmt::Debug) ->
     egui::Modal::new(egui::Id::unique(id)).frame(dialog_frame(ctx))
 }
 
+/// The most a dialog's contents may take, as (width, height): the window less the card's
+/// padding and a margin around the card, and never less than a small dialog needs.
+pub fn dialog_room(ctx: &egui::Context) -> (f32, f32) {
+    let window = ctx.input(|i| i.viewport_rect().size());
+    let pad = egui::vec2(f32::from(DIALOG_PAD_X), f32::from(DIALOG_PAD_Y)) * 2.0;
+    let margin = 16.0 * 2.0;
+    ((window.x - pad.x - margin).max(240.0), (window.y - pad.y - margin).max(160.0))
+}
+
 /// Show [`modal`], outline its controls, and remember the card rect for layout checks.
 pub fn show_modal<R>(ctx: &egui::Context, id: &str, content: impl FnOnce(&mut egui::Ui) -> R) -> egui::ModalResponse<R> {
     show_modal_sized(ctx, id, false, content)
