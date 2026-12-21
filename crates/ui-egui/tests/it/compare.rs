@@ -335,6 +335,38 @@ fn pdfx_dialog_verifies_and_saves() {
     h.get_by_label("Output intent: FOGRA39");
 }
 
+/// Prepress ▸ Preflight: PDF/X-4 on a blank page with a title finds what Save as PDF/X fixes,
+/// Fix applies it in one undo step and a new run finds nothing; Print readiness offers no Fix.
+#[test]
+fn preflight_dialog_analyzes_and_fixes() {
+    let doc = Session::new().create_blank(200.0, 300.0, 1).unwrap().to_vec();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        app.open_bytes("poster.pdf", None, doc.clone()).unwrap();
+        app
+    });
+    h.run_steps(4);
+    assert!(h.state_mut().apply_edit(pdfcraft_engine::Edit::SetInfo { key: "Title".into(), value: "Poster".into() }));
+    assert!(h.state_mut().execute("preflight.run"));
+    h.run_steps(2);
+    h.state_mut().preflight.0 = pdfcraft_engine::preflight_run::Profile::PdfX4;
+    h.get_by_label("Analyze").click();
+    h.run_steps(3);
+    h.get_by_label("Page 1 has no trim box (page 1)");
+    assert!(h.state().preflight_report().unwrap().contains("PDF/X-4"));
+    h.get_by_label("Fix").click();
+    h.run_steps(3);
+    assert_eq!(h.state().preflight.1.as_deref(), Some(&[][..]));
+    let id = h.state().active_ids().unwrap().1;
+    assert_eq!(h.state().session.get(id).unwrap().can_undo(), Some("Save as PDF/X-4"));
+    h.state_mut().preflight.0 = pdfcraft_engine::preflight_run::Profile::PrintReadiness;
+    h.state_mut().preflight.1 = None;
+    h.get_by_label("Analyze").click();
+    h.run_steps(3);
+    assert!(h.query_by_label("Fix").is_none(), "print readiness only reports");
+}
+
 /// A one-page PDF whose XMP declares the given `pdfaid`/`pdfuaid` attributes.
 fn declaring(ids: &str) -> Vec<u8> {
     let xmp = format!(

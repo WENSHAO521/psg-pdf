@@ -2660,7 +2660,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Interface strings Pagewise adds to the craft-i18n catalog, appended at build time by crates/ui-egui/build.rs"
-sha256 = "7a8ea30977bb0fa12f5d13b581c4c740bc5126c727b207354a4c4809e7a504a3"
+sha256 = "1ac67401213b0ac5695c00f620afff42c6e776d0288bd2fa673389ce3224e9cf"
 
 [[asset]]
 path = "i18n/psg/es.tsv"
@@ -2671,7 +2671,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Interface strings Pagewise adds to the craft-i18n catalog, appended at build time by crates/ui-egui/build.rs"
-sha256 = "bd8613eb77e4b82a5cf4888e07a59d9eed5f3a509acb9e4aa170ba1d19dcb46f"
+sha256 = "487cc3f3cbbf691f83ee3fe85307130a0f4a1d1bed15965bd19e1e8501143d77"
 
 [[asset]]
 path = "i18n/psg/fr.tsv"
@@ -2682,7 +2682,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Interface strings Pagewise adds to the craft-i18n catalog, appended at build time by crates/ui-egui/build.rs"
-sha256 = "3e40536aca716a186e7bda363d803562061d6717407947082e172066e5c2cc7a"
+sha256 = "0ae27d2fdeb1ffe9b8831e255ad8f236ce2b0910e2de4300b705fa99aff627e1"
 
 [[asset]]
 path = "i18n/psg/ja.tsv"
@@ -2693,7 +2693,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Interface strings Pagewise adds to the craft-i18n catalog, appended at build time by crates/ui-egui/build.rs"
-sha256 = "8fea5878276a88227331c5194c05185719bdd03450c66fda830604a66d824b90"
+sha256 = "2f77360d43dbcdfb278ae7b050501d985adb95514ebb0b08b9e2bcb5c9c0f741"
 
 [[asset]]
 path = "i18n/psg/ko.tsv"
@@ -2704,7 +2704,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Interface strings Pagewise adds to the craft-i18n catalog, appended at build time by crates/ui-egui/build.rs"
-sha256 = "395303a494539cf8f91760d6da01c9626247b155e7196c213a322b2a56a330cc"
+sha256 = "91a5b22601b21ef339da7548dfdbb040b49dffc6a833c4f68a09e2d2b3ae434f"
 
 [[asset]]
 path = "i18n/psg/pt-br.tsv"
@@ -2715,7 +2715,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Interface strings Pagewise adds to the craft-i18n catalog, appended at build time by crates/ui-egui/build.rs"
-sha256 = "fbd24bd8b3203113361a9b350344202f247cfacff0d14af785132adee9ac3226"
+sha256 = "c1013c45fad1a59fc2ffd06d993ac21cbd6f4aa670dce5668be339dc29fe3c40"
 
 [[asset]]
 path = "i18n/psg/vi.tsv"
@@ -2726,7 +2726,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Interface strings Pagewise adds to the craft-i18n catalog, appended at build time by crates/ui-egui/build.rs"
-sha256 = "01a2c60088cb17de9f9c7f5410ad5e493dccd8dcac072e02abaa93a3d1a6111d"
+sha256 = "740306d65df373345801f36956929d6e87367176957874d544940cc210978581"
 
 [[asset]]
 path = "i18n/psg/zh-hans.tsv"
@@ -2737,7 +2737,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Interface strings Pagewise adds to the craft-i18n catalog, appended at build time by crates/ui-egui/build.rs"
-sha256 = "47d9c562e1bd75c2b144e79bb77f0b9b2f640422938f60b591e095026c8c01e1"
+sha256 = "564ea0cb521d4d36212e3aaf9597760b1af0d0ecfcae7a94f40871248a0ff1d9"
 
 [[asset]]
 path = "i18n/psg/zh-hant.tsv"
@@ -2748,7 +2748,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Interface strings Pagewise adds to the craft-i18n catalog, appended at build time by crates/ui-egui/build.rs"
-sha256 = "862db4fc9ef5380f1050c5c5d914060900290b868cb0a1825f26c5583d0dab96"
+sha256 = "60a5ebb25002aa37616ff196ce0fba2549189b0f089954ea6775b0236a73a182"
 
 [[asset]]
 path = "i18n/glossary.tsv"

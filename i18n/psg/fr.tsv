@@ -335,5 +335,11 @@ brand lockup	Pagewise	Pagewise
 	The document doesn't say whether it is trapped	Le document n'indique pas s'il est grossi-maigri
 	The document has no file identifier	Le document n'a pas d'identifiant de fichier
 	The document has JavaScript or additional actions	Le document contient du JavaScript ou des actions supplémentaires
+	Analyze	Analyser
+	Copy report	Copier le rapport
+	Preflight…	Contrôle en amont…
+	Profile:	Profil :
+	Copied to the clipboard	Copié dans le presse-papiers
+	Errors	Erreurs
 print colour	Color	Couleur
 	This printer prints in black and white only.	Cette imprimante n’imprime qu’en noir et blanc.

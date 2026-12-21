@@ -320,5 +320,11 @@ brand lockup	Pagewise	Pagewise
 	The document doesn't say whether it is trapped	Das Dokument gibt nicht an, ob es überfüllt ist
 	The document has no file identifier	Das Dokument hat keine Dateikennung
 	The document has JavaScript or additional actions	Das Dokument enthält JavaScript oder zusätzliche Aktionen
+	Analyze	Analysieren
+	Copy report	Bericht kopieren
+	Preflight…	Preflight…
+	Profile:	Profil:
+	Copied to the clipboard	In die Zwischenablage kopiert
+	Errors	Fehler
 print colour	Color	Farbe
 	This printer prints in black and white only.	Dieser Drucker druckt nur in Schwarzweiß.

@@ -8367,6 +8367,39 @@ fn pdfx_finds_javascript_keeps_xmp_trapping_and_clears_an_older_identification()
     assert!(xmp.contains("<pdfxid:GTS_PDFXVersion>PDF/X-4<") && !xmp.contains("GTS_PDFXConformance") && xmp.contains("<pdf:Trapped>True<"), "{xmp}");
 }
 
+/// Prepress ▸ Preflight runs each profile through the standard's own check: a blank page
+/// breaks PDF/X-4 only in ways its fixup fixes, the fixup is that standard's Save as, Print
+/// readiness has none, and the report counts what was found.
+#[test]
+fn preflight_profiles_run_the_standards_checks_and_their_fixups() {
+    use crate::preflight_run::{Profile, Severity, report};
+    let mut s = Session::new();
+    let blank = s.create_blank(200.0, 300.0, 1).unwrap();
+    let id = s.open("p.pdf", None, blank, None).unwrap();
+    s.apply(id, Edit::SetInfo { key: "Title".into(), value: "Poster".into() }).unwrap();
+    let english = |w: &str| w.to_string();
+    for p in Profile::ALL {
+        assert_eq!(Profile::from_id(p.id()), Some(p));
+    }
+    let x = s.get(id).unwrap().preflight(Profile::PdfX4, &english);
+    assert!(!x.is_empty() && x.iter().all(|f| f.fixable && f.severity == Severity::Error), "{x:?}");
+    assert!(x.iter().any(|f| f.page == Some(1)), "the trim box finding names its page: {x:?}");
+    let text = report("p.pdf", Profile::PdfX4, &x, &english);
+    assert!(text.contains("Profile: PDF/X-4") && text.contains(&format!("Errors: {}", x.len())), "{text}");
+    s.apply(id, Profile::PdfX4.fixup().unwrap()).unwrap();
+    assert!(s.get(id).unwrap().preflight(Profile::PdfX4, &english).is_empty());
+    assert!(Profile::PrintReadiness.fixup().is_none());
+    let ua = s.get(id).unwrap().preflight(Profile::PdfUa1, &english);
+    assert!(ua.iter().any(|f| f.text.contains("isn't tagged") && f.source.as_deref() == Some("ISO 14289-1 7.1")), "{ua:?}");
+    // Print readiness reports a font the file doesn't embed as an error.
+    let text = s.create_from_text("t", "Proof").unwrap();
+    let t = s.open("t.pdf", None, text, None).unwrap();
+    let pr = s.get(t).unwrap().preflight(Profile::PrintReadiness, &english);
+    assert!(pr.iter().any(|f| f.severity == Severity::Error && f.text.contains("Helvetica") && f.text.contains("isn't embedded")), "{pr:?}");
+    let a = s.get(id).unwrap().preflight(Profile::PdfA2b, &english);
+    assert!(a.iter().all(|f| f.source.as_deref().is_some_and(|s| s.starts_with("ISO 19005"))), "{a:?}");
+}
+
 /// A timestamp server answering in-process, as a host's transport would: a fresh key and a
 /// self-signed certificate. Counts the requests it was sent.
 pub(crate) fn local_timestamp_server() -> (Arc<crate::TimestampTransport>, Arc<std::sync::atomic::AtomicUsize>) {
