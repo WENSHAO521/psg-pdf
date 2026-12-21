@@ -434,3 +434,5 @@ brand lockup	Pagewise	Pagewise
 	The document doesn't say whether it is trapped	문서에 트래핑 여부가 표시되어 있지 않습니다
 	The document has no file identifier	문서에 파일 식별자가 없습니다
 	The document has JavaScript or additional actions	문서에 JavaScript 또는 추가 동작이 있습니다
+print colour	Color	컬러
+	This printer prints in black and white only.	이 프린터는 흑백으로만 인쇄합니다.

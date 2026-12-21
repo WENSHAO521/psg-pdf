@@ -138,6 +138,7 @@ impl PdfCraftApp {
             printer_margins_source: None,
             spooler: None,
             two_sided_source: None,
+            colour_source: None,
             print_tasks: print_ui::PrintTasks::default(),
             palette_open: false,
             palette_query: String::new(),

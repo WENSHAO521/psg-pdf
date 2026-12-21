@@ -124,6 +124,19 @@ pub fn two_sided(printer: &str) -> Option<bool> {
     craft_print::two_sided(printer)
 }
 
+/// Whether `printer` prints in colour: `Some(false)` for a black-and-white printer, `None` when
+/// it can't be told (craft-print's `colour`: Windows asks the driver's PrintCapabilities, CUPS
+/// the queue's `printer-type`). It can wait on the device, so call it off the UI thread. Unknown
+/// on a Windows installation without the print DLLs: reading it goes through them.
+pub fn colour(printer: &str) -> Option<bool> {
+    if missing_print_dll().is_some() {
+        return None;
+    }
+    #[cfg(windows)]
+    let _provider = print_ticket_provider();
+    craft_print::colour(printer)
+}
+
 /// The driver's job options for a printer (CUPS: its PPD, with the queue's current defaults);
 /// empty when it has none or on other platforms. Reads files and runs `lpoptions`, so call it
 /// when the user asks, not every frame.
