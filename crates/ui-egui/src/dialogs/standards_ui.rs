@@ -167,7 +167,7 @@ impl PdfCraftApp {
 /// Standards ▸ PDF/UA: what the document declares, the problems found for PDF/UA-1, and Save as
 /// PDF/UA. Returns `true` to close.
 pub(crate) fn pdfua_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
-    ui.set_width(560.0);
+    crate::widgets::fit_width(ui, 560.0);
     ui.label(egui::RichText::new("PDF/UA").font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(6.0);
     let declared = app.active_ids().and_then(|(_, id)| app.session.get(id)).map(|d| d.standards()).unwrap_or_default();
@@ -252,7 +252,7 @@ impl PdfCraftApp {
 
 /// Standards ▸ PDF/X: the problems found for PDF/X-4, and Save as PDF/X. Returns `true` to close.
 pub(crate) fn pdfx_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
-    ui.set_width(560.0);
+    crate::widgets::fit_width(ui, 560.0);
     ui.label(egui::RichText::new("PDF/X").font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(6.0);
     let declared = app.active_ids().and_then(|(_, id)| app.session.get(id)).map(|d| d.standards()).unwrap_or_default();

@@ -492,7 +492,7 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
             return false;
         }
         Dialog::ActionWizard => {
-            ui.set_width(620.0);
+            widgets::fit_width(ui, 620.0);
             req.close = crate::actions_ui::body(ui, app, &t);
             return false;
         }
@@ -503,17 +503,17 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
             return false;
         }
         Dialog::JsConsole => {
-            ui.set_width(640.0);
+            widgets::fit_width(ui, 640.0);
             req.close = crate::js_ui::console_body(ui, app, &t);
             return false;
         }
         Dialog::DocumentJs => {
-            ui.set_width(640.0);
+            widgets::fit_width(ui, 640.0);
             req.close = crate::js_ui::document_js_body(ui, app, &t);
             return false;
         }
         Dialog::DocumentActions => {
-            ui.set_width(640.0);
+            widgets::fit_width(ui, 640.0);
             req.close = crate::js_ui::document_actions_body(ui, app, &t);
             return false;
         }
@@ -548,7 +548,7 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
             return false;
         }
         Dialog::Marks(kind) => {
-            ui.set_width(720.0);
+            widgets::fit_width(ui, 720.0);
             let (go, cancel) = crate::marks_ui::body(ui, app, &t, kind);
             req.apply = go;
             req.marks_now = req.apply;
@@ -1369,7 +1369,7 @@ fn dialog_duplicate_field(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pe
 /// `Dialog::CertificateViewer` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_certificate_viewer(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
     let t = Tokens::get(ui.ctx());
-    ui.set_width(700.0);
+    widgets::fit_width(ui, 700.0);
     let trusted = app.session.trusted_certificates().to_vec();
     let Some(v) = app.cert_viewer.as_mut() else {
         req.close = true;
@@ -1754,7 +1754,19 @@ fn dialog_shortcuts(ui: &mut egui::Ui) -> bool {
     ] {
         rows.push((k, v));
     }
-    egui::ScrollArea::vertical().max_height(460.0).show(ui, |ui| {
+    // No taller than the window leaves under the title and Close; on a narrow window each key
+    // goes above what it does, the two side by side being wider than the window.
+    let list_h = (widgets::dialog_room(ui.ctx()).1 - 100.0).min(460.0);
+    let narrow = ui.available_width() < 500.0;
+    egui::ScrollArea::vertical().max_height(list_h).show(ui, |ui| {
+        if narrow {
+            for (k, v) in &rows {
+                ui.label(egui::RichText::new(k).font(egui::FontId::monospace(crate::theme::size::BODY)));
+                ui.add(egui::Label::new(v.as_str()).wrap());
+                ui.add_space(6.0);
+            }
+            return;
+        }
         egui::Grid::new("keys").num_columns(2).spacing([24.0, 6.0]).show(ui, |ui| {
             for (k, v) in &rows {
                 ui.label(egui::RichText::new(k).font(egui::FontId::monospace(crate::theme::size::BODY)));

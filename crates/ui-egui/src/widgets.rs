@@ -38,8 +38,16 @@ pub fn modal(ctx: &egui::Context, id: impl std::hash::Hash + std::fmt::Debug) ->
 pub fn dialog_room(ctx: &egui::Context) -> (f32, f32) {
     let window = ctx.input(|i| i.viewport_rect().size());
     let pad = egui::vec2(f32::from(DIALOG_PAD_X), f32::from(DIALOG_PAD_Y)) * 2.0;
-    let margin = 16.0 * 2.0;
-    ((window.x - pad.x - margin).max(240.0), (window.y - pad.y - margin).max(160.0))
+    // A small window keeps a thinner margin beside the card, so the card has the room it needs.
+    let margin = if window.x < 640.0 { 8.0 } else { 16.0 } * 2.0;
+    ((window.x - pad.x - margin).max(240.0), (window.y - pad.y - 16.0 * 2.0).max(160.0))
+}
+
+/// Set a dialog's (or a part of it) width to `width`, or the window's room for a dialog where
+/// that is less, so a dialog on a small window keeps inside it.
+pub fn fit_width(ui: &mut egui::Ui, width: f32) {
+    let room = dialog_room(ui.ctx()).0;
+    ui.set_width(width.min(room));
 }
 
 /// Show [`modal`], outline its controls, and remember the card rect for layout checks.

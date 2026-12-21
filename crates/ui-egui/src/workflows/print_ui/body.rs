@@ -163,7 +163,8 @@ fn printer_picker(ui: &mut egui::Ui, d: &mut PrintDraft) -> egui::Response {
     let height = 420.0_f32.min(screen.height() * 0.6);
     let response = craft_ui::ComboBox::from_id_salt("printer")
         .selected_text(&shown)
-        .width(260.0)
+        // 260 points, narrower where the dialog leaves less room beside Properties….
+        .width((ui.available_width() - 110.0).clamp(140.0, 260.0))
         .truncate()
         .height(height)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
@@ -384,7 +385,10 @@ pub(crate) fn body(
                 ui.horizontal(|ui| {
                     // A standard size's name is translated; a custom paper keeps the name it was given.
                     let shown = if d.paper_is_custom() { d.paper_name().to_string() } else { tl!(&d.paper_name()).to_string() };
-                    craft_ui::ComboBox::from_id_salt("paper").selected_text(shown).width(180.0).show_ui(ui, |ui| {
+                    // 180 points, narrower where the dialog leaves less room beside Custom… and
+                    // Page Setup….
+                    let paper_w = (ui.available_width() - 210.0).clamp(110.0, 180.0);
+                    craft_ui::ComboBox::from_id_salt("paper").selected_text(shown).width(paper_w).show_ui(ui, |ui| {
                         if detecting {
                             ui.add_enabled(false, egui::Label::new(tl!("Detecting paper…")));
                         }

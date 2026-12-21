@@ -165,7 +165,7 @@ impl PdfCraftApp {
 
 /// The Timestamp dialog. Returns `true` to close.
 pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
-    ui.set_width(460.0);
+    crate::widgets::fit_width(ui, 460.0);
     ui.label(egui::RichText::new(tl!("Add a document timestamp")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(6.0);
     ui.label(
