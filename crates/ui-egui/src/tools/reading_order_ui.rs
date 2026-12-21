@@ -53,6 +53,13 @@ impl OrderView {
         blocks
     }
 
+    /// Read every page's order again: what draws on the pages changed without an edit, as when a
+    /// layer is shown or hidden.
+    pub(crate) fn invalidate(&mut self) {
+        self.cache = None;
+        self.pages.clear();
+    }
+
     /// The tags on `page` as last read, without reading the page again.
     fn cached(&self, page: usize) -> Option<&Arc<Vec<ReadingBlock>>> {
         self.pages.get(&page)
@@ -129,6 +136,14 @@ pub(crate) fn paint_page(cx: PageToolContext<'_>, view: &mut OrderView, press: P
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn invalidating_forgets_every_pages_order() {
+        let mut view = OrderView { cache: Some((DocId(1), 3)), ..OrderView::default() };
+        view.pages.insert(0, Arc::new(Vec::new()));
+        view.invalidate();
+        assert!(view.cached(0).is_none() && view.cache.is_none());
+    }
 
     #[test]
     fn a_badge_sits_on_the_blocks_top_left_corner_at_any_zoom() {

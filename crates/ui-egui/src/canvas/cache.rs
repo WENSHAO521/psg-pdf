@@ -177,6 +177,9 @@ impl DocView {
     pub fn invalidate_content(&mut self) {
         // Undo, redo and other document-wide changes: a released drawing's preview would be a ghost.
         self.comments.settling.clear();
+        // What draws on a page may have changed without an edit (a layer shown or hidden), and with
+        // it the reading order's boxes.
+        self.reading_order.invalidate();
         for p in self.pages.values_mut() {
             p.tag = STALE_TAG;
         }
