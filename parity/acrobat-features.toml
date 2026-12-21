@@ -9207,10 +9207,10 @@ area = "M"
 tier = "P1"
 milestone = "M12"
 status = "partial"
-commands = []
-tools = ["accessibility_move_tag"]
-evidence = ["crates/a11y/src/tests.rs::sibling_tags_move_in_reading_order_without_changing_content", "crates/automation/tests/it/automation.rs::accessibility_check_report_and_fixes_through_tools"]
-notes = "The headless tool can move a reachable indirect tag before or after a direct sibling in their parent's /K array as one undoable edit. It preserves page content and rejects ambiguous children. The visual Reading Order tool, inline tags, arbitrary retagging, and moving across parents remain planned."
+commands = ["a11y.reading_order"]
+tools = ["accessibility_move_tag", "accessibility_reading_order"]
+evidence = ["crates/a11y/src/tests.rs::sibling_tags_move_in_reading_order_without_changing_content", "crates/automation/tests/it/automation.rs::accessibility_check_report_and_fixes_through_tools", "crates/engine/src/reading_order.rs::reading_order_numbers_the_tags_in_structure_order_with_their_boxes", "crates/automation/tests/it/automation.rs::accessibility_reading_order_numbers_a_pages_tags_and_follows_moves", "crates/ui-egui/tests/it/accessibility.rs::fix_reading_order_numbers_the_tags_and_a_number_selects_its_tag"]
+notes = "Accessibility ▸ Fix reading order opens the Tags panel with Show reading order on: every tag that draws on a page gets a box around its glyphs, paths and pictures (from its marked content) and a number in the order a screen reader reaches it; a number's click selects its tag in the panel, where Move tag earlier and Move tag later change the order as one undoable edit each and the numbers follow. accessibility_reading_order lists the same numbers, tags and boxes. A tag whose content draws nothing visible is numbered but has no box. Missing compared with Acrobat's Reading Order tool: drawing a box on the page to tag a region as text, a figure, a table or a heading (retagging), the Order panel's drag-and-drop, moving a tag to another parent, and inline (direct) tags, which have no stable reference to number."
 
 [[feature]]
 id = "a11y.tags-panel"

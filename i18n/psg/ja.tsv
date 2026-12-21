@@ -477,3 +477,5 @@ brand lockup	Pagewise	Pagewise
 	The document has JavaScript or additional actions	文書に JavaScript または追加アクションがあります
 print colour	Color	カラー
 	This printer prints in black and white only.	このプリンターは白黒でのみ印刷します。
+	Show reading order	読み上げ順序を表示
+	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	スクリーンリーダーが読み上げる順にページ上の各タグへ番号を付けます。番号をクリックするとそのタグを選択します。

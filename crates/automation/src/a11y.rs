@@ -516,6 +516,27 @@ impl Automation {
         Ok(json!({ "count": count, "tags": tags, "next": next }))
     }
 
+    pub(crate) fn accessibility_reading_order(&self, a: &Args) -> Result<Value> {
+        let doc = self.doc(a)?;
+        let page = usize::try_from(a.int("page")?)
+            .ok()
+            .and_then(|p| p.checked_sub(1))
+            .filter(|p| *p < doc.info.pages.len())
+            .ok_or_else(|| ToolError::InvalidArgs(format!("page must be from 1 to {}", doc.info.pages.len())))?;
+        let blocks = doc.reading_order(page).map_err(ToolError::Failed)?;
+        let tags: Vec<Value> = blocks
+            .into_iter()
+            .enumerate()
+            .map(|(k, b)| {
+                json!({
+                    "number": k + 1, "object": b.object.num, "generation": b.object.generation,
+                    "type": b.kind, "title": b.title, "rect": b.rect,
+                })
+            })
+            .collect();
+        Ok(json!({ "page": page + 1, "tags": tags }))
+    }
+
     pub(crate) fn accessibility_tag_content(&self, a: &Args) -> Result<Value> {
         let object = u32::try_from(a.int("object")?).map_err(|_| ToolError::InvalidArgs("object must be a positive tag object number".into()))?;
         let generation =

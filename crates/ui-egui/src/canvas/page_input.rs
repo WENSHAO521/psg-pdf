@@ -908,6 +908,7 @@ pub(super) fn page_overlays(ui: &mut egui::Ui, view: &mut DocView, frame: &mut P
         added,
         allowed,
         calc_order,
+        reading_order,
         can_modify,
         comments_hidden,
         doc,
@@ -985,6 +986,9 @@ pub(super) fn page_overlays(ui: &mut egui::Ui, view: &mut DocView, frame: &mut P
     } else {
         crate::forms_ui::paint_page(painter, &xf, i, info, form, view, input.hover.as_ref());
         crate::forms_ui::tooltip(resp, form, input.hover.as_ref());
+    }
+    if reading_order {
+        crate::reading_order_ui::paint_page(tool_cx, &mut view.reading_order);
     }
 
     // Form-field highlight (Acrobat's "Highlight existing fields"); required fields get a

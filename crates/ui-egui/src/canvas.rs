@@ -716,6 +716,8 @@ pub struct DocView {
     pub prepare: crate::prepare::PrepareView,
     /// Prepare a form ▸ Calculation order.
     pub(crate) calc_order: crate::calc_order_ui::CalcOrderView,
+    /// Fix reading order: the tags' boxes and numbers on the pages.
+    pub(crate) reading_order: crate::reading_order_ui::OrderView,
     /// Edit a PDF: the selected added item, the text being typed.
     pub content: crate::content_ui::ContentView,
     /// Edit a PDF ▸ Link tool state.
@@ -1171,6 +1173,7 @@ impl DocView {
             forms: Default::default(),
             prepare: Default::default(),
             calc_order: Default::default(),
+            reading_order: Default::default(),
             content: Default::default(),
             links: Default::default(),
             redact_drag: None,
@@ -1352,6 +1355,8 @@ struct PageEnv<'a> {
     coarse_scroll: Vec2,
     by_line: &'a String,
     calc_order: bool,
+    /// The Tags panel shows the reading order on the pages.
+    reading_order: bool,
     can_copy: bool,
     /// Copied comments wait to be pasted.
     can_paste_comments: bool,
@@ -3240,6 +3245,8 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
     let preparing = app.is_preparing();
     // Prepare a form ▸ Calculation order: the order's steps and links on the page.
     let calc_order = preparing && app.left_open && app.left == crate::LeftPanel::CalculationOrder;
+    // Tags panel ▸ Show reading order: each tag's box and number on the page.
+    let reading_order = app.right == Some(crate::RightPanel::Tags) && app.views[index].reading_order.shown;
     // Edit a PDF: added text and images can be selected, moved and edited.
     let editing_content =
         (app.left_open && app.left == crate::LeftPanel::Tool("edit")) || matches!(app.quick_tool, QuickTool::AddText | QuickTool::EditText);
@@ -3414,6 +3421,7 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
         coarse_scroll,
         by_line: &by_line,
         calc_order,
+        reading_order,
         can_copy,
         can_paste_comments,
         placing,

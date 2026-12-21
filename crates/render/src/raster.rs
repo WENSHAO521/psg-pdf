@@ -547,6 +547,15 @@ impl PageRenderer {
             .map_err(|e| format!("text extraction failed: {}", panic_message(&e)))?
     }
 
+    /// The box each page-local marked-content id draws on `page`, in page view space. Never
+    /// rasterizes or panics.
+    pub fn mark_boxes(&mut self, page: usize) -> Result<std::collections::HashMap<i32, [f32; 4]>, String> {
+        let pdf = self.pdf.as_ref().ok_or("the document could not be parsed")?;
+        self.stats.text_interpretations = self.stats.text_interpretations.saturating_add(1);
+        catch_unwind(AssertUnwindSafe(|| crate::text::mark_boxes(pdf, page, &self.settings)))
+            .map_err(|e| format!("reading the page failed: {}", panic_message(&e)))?
+    }
+
     /// Render one page. Never panics.
     pub fn render(&mut self, req: RenderRequest) -> RenderedPage {
         let start = Stopwatch::start();

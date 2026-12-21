@@ -418,3 +418,5 @@ brand lockup	Pagewise	Pagewise
 	The document has JavaScript or additional actions	Tài liệu có JavaScript hoặc hành động bổ sung
 print colour	Color	Màu
 	This printer prints in black and white only.	Máy in này chỉ in đen trắng.
+	Show reading order	Hiện thứ tự đọc
+	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	Đánh số từng thẻ trên trang theo thứ tự trình đọc màn hình đọc. Bấm vào một số để chọn thẻ đó.

@@ -49,6 +49,8 @@ pub mod pdfua;
 pub mod pdfx;
 mod pictures;
 pub mod print_raster;
+mod reading_order;
+pub use reading_order::ReadingBlock;
 mod print_source;
 pub use print_source::{PRINT_STOPPED, PrintSource};
 /// The most printed pages [`Session::print_label_crops`] reads; the rest print whole.
