@@ -87,6 +87,11 @@ pub struct Job {
     /// it, still prints the job instead of refusing it. Off, a driver that drops `grayscale` is
     /// refused, since the pages would come out in colour. Windows only; CUPS never refuses.
     pub grey_pages: bool,
+    /// Ask the printer for colour (PSG patch): CUPS `print-color-mode=color`, Windows
+    /// `PageOutputColor` `Color`. Off, and with `grayscale` off, the printer's own colour setting
+    /// applies. `grayscale` wins when both are set. A printer that prints black and white only
+    /// ([`colour`] says `Some(false)`) still prints in black and white: ask [`colour`] first.
+    pub color: bool,
     pub title: String,
     /// The printer driver's own job options (a PPD keyword and the chosen value), such as the
     /// paper tray or paper type; see [`printer_options`]. CUPS only.
@@ -103,6 +108,7 @@ impl Default for Job {
             scaling: Scaling::Exact,
             grayscale: false,
             grey_pages: false,
+            color: false,
             title: "Craft".into(),
             options: Vec::new(),
         }
@@ -188,6 +194,8 @@ fn lp_args_for(job: &Job, apple: bool) -> Vec<String> {
     }
     if job.grayscale {
         opt("print-color-mode=monochrome");
+    } else if job.color {
+        opt("print-color-mode=color");
     }
     opt(match job.scaling {
         Scaling::Exact => "fit-to-page=false",
@@ -1053,6 +1061,90 @@ pub fn xps_driver(printer: &str) -> Option<bool> {
     }
 }
 
+/// Whether `printer` prints in colour (PSG patch): `Some(false)` for a black-and-white printer,
+/// `None` when it can't be told or no queue has that name. On Windows that is its driver's
+/// PrintCapabilities: a colour option besides Monochrome and Grayscale. On CUPS it is the queue's
+/// `printer-type` colour bit as `lpoptions -p` reports it (from the PPD's `ColorDevice`, or the
+/// printer's IPP `color-supported`), read within [`COLOUR_LIMIT`]. It can wait on the device or
+/// the scheduler, so a Print dialog asks it for the printer picked, off the UI thread.
+pub fn colour(printer: &str) -> Option<bool> {
+    #[cfg(windows)]
+    {
+        windows::colour_named(printer)
+    }
+    #[cfg(all(unix, not(target_arch = "wasm32")))]
+    {
+        // Queue names never contain `/` or `=`; anything else is not a queue to ask about.
+        if !is_ppd_keyword(printer) {
+            return None;
+        }
+        let mut command = std::process::Command::new("lpoptions");
+        command.args(["-p", printer]).env("LC_ALL", "C").env("LANG", "C");
+        match run_within(&mut command, COLOUR_LIMIT) {
+            Ok((true, out)) => parse_lpoptions_colour(&String::from_utf8_lossy(&out)),
+            _ => None,
+        }
+    }
+    #[cfg(not(any(windows, all(unix, not(target_arch = "wasm32")))))]
+    {
+        let _ = printer;
+        None
+    }
+}
+
+/// How long [`colour`] waits for `lpoptions` on CUPS.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+pub const COLOUR_LIMIT: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// CUPS' `printer-type` bit for a colour printer (`CUPS_PRINTER_COLOR`, cups.h).
+const CUPS_PRINTER_COLOR: u64 = 0x0008;
+
+/// Whether the destination `lpoptions -p <printer>` describes prints in colour, from its
+/// `printer-type` (PSG patch): `None` when the answer has no readable `printer-type`. The answer
+/// is one line of `name=value` pairs, a value with spaces in quotes; only a whole `printer-type`
+/// name counts, never the words inside another option's quoted value.
+pub fn parse_lpoptions_colour(out: &str) -> Option<bool> {
+    // An answer is a few hundred bytes; a longer one is read only as far as this.
+    const MAX: usize = 64 * 1024;
+    let mut type_value = None;
+    let mut token = String::new();
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    let mut finish = |token: &mut String| {
+        if let Some(v) = token.strip_prefix("printer-type=") {
+            type_value = Some(v.to_string());
+        }
+        token.clear();
+    };
+    for c in out.chars().take(MAX) {
+        if escaped {
+            token.push(c);
+            escaped = false;
+        } else if c == '\\' {
+            escaped = true;
+        } else if let Some(q) = quote {
+            if c == q {
+                quote = None;
+            } else {
+                token.push(c);
+            }
+        } else if c == '\'' || c == '"' {
+            quote = Some(c);
+        } else if c.is_whitespace() {
+            finish(&mut token);
+        } else if token.len() < 256 {
+            token.push(c);
+        }
+    }
+    finish(&mut token);
+    let value = type_value?;
+    let bits = match value.strip_prefix("0x").or_else(|| value.strip_prefix("0X")) {
+        Some(hex) => u64::from_str_radix(hex, 16).ok()?,
+        None => value.parse::<u64>().ok()?,
+    };
+    Some(bits & CUPS_PRINTER_COLOR != 0)
+}
+
 /// The Print dialog's printers from lpstat's two answers: the spooler's queues (`-p -d`), then
 /// the driverless destinations of `available` (`-e`) that have no queue — CUPS builds a temporary
 /// queue when `lp` sends them a job. Each destination once, queues first; the default still comes
@@ -1434,7 +1526,14 @@ fn windows_preview(job: &Job) -> Vec<String> {
                 Scaling::ShrinkToFit => "shrink-to-fit",
             }
         ),
-        format!("color={}", if job.grayscale { "monochrome" } else { "(driver default)" }),
+        format!(
+            "color={}",
+            match (job.grayscale, job.color) {
+                (true, _) => "monochrome",
+                (false, true) => "color",
+                (false, false) => "(driver default)",
+            }
+        ),
     ]
 }
 

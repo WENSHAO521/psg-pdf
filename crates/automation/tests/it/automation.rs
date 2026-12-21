@@ -13259,6 +13259,43 @@ fn convert_colours_through_tools() {
     assert!(loses[1].as_str().unwrap().starts_with("output intent "), "{r}");
 }
 
+/// doc_print's colour choice: color reaches the printer's job by name, grayscale saves the
+/// print-ready PDF grey as the Print dialog's Black and white does, and the two together, or
+/// color with nothing to print to, are refused with a reason.
+#[test]
+fn doc_print_asks_for_colour_and_saves_black_and_white_grey() {
+    let dir = workdir("print-colour");
+    let jobs = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let record = std::sync::Arc::clone(&jobs);
+    let spooler: pdfcraft_automation::PrintSpooler = std::sync::Arc::new(move |_pdf, job, _progress, _cancel| {
+        record.lock().unwrap().push((job.color, job.grayscale));
+        Ok(String::new())
+    });
+    let mut a = auto(&dir).with_print_spooler(spooler);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    ok(&mut a, "page_add_text", json!({ "doc": doc, "page": 1, "text": "Red", "at": [20, 20], "color": "#FF0000" }));
+    // No queue is named "Office" here, so its colour support is unknown and it is asked anyway.
+    ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office", "color": true }));
+    ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office", "grayscale": true }));
+    ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office" }));
+    assert_eq!(*jobs.lock().unwrap(), [(true, false), (false, true), (false, false)]);
+    for refused in
+        [json!({ "doc": doc, "printer": "Office", "color": true, "grayscale": true }), json!({ "doc": doc, "path": "c.pdf", "color": true })]
+    {
+        assert!(matches!(err(&mut a, "doc_print", refused.clone()), ToolError::InvalidArgs(_)), "{refused}");
+    }
+    assert_eq!(jobs.lock().unwrap().len(), 3, "nothing more was sent");
+    // The saved print-ready PDF: red as it is, or made grey.
+    ok(&mut a, "doc_print", json!({ "doc": doc, "path": "colour.pdf" }));
+    ok(&mut a, "doc_print", json!({ "doc": doc, "path": "grey.pdf", "grayscale": true }));
+    let colours_left = |a: &mut Automation, path: &str| {
+        let saved = ok(a, "doc_open", json!({ "path": path }))["doc"].as_u64().unwrap();
+        ok(a, "doc_convert_colours", json!({ "doc": saved, "to": "gray" }))["colours"].as_u64().unwrap_or(0)
+    };
+    assert!(colours_left(&mut a, "colour.pdf") >= 1, "the colour print keeps its red");
+    assert_eq!(colours_left(&mut a, "grey.pdf"), 0, "the black and white print has no colour left");
+}
+
 /// Fix hairlines through the tools: counts what changed, and reports zero without an edit.
 #[test]
 fn fix_hairlines_through_tools() {

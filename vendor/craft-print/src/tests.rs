@@ -31,6 +31,38 @@ fn spooler_arguments_and_printer_list() {
     assert_eq!(lp_args(&Job::default())[0], "-n", "no -d: the default printer");
 }
 
+/// PSG patch: a job that asks for colour says so to CUPS, and grayscale wins when both are set;
+/// with neither, the queue's own colour setting applies.
+#[test]
+fn a_colour_job_asks_cups_for_colour() {
+    let args = |job: Job| spool::lp_args_for(&job, false).join(" ");
+    assert!(args(Job { color: true, ..Job::default() }).contains("-o print-color-mode=color"));
+    let both = args(Job { color: true, grayscale: true, ..Job::default() });
+    assert!(both.contains("print-color-mode=monochrome") && !both.contains("print-color-mode=color"), "{both}");
+    assert!(!args(Job::default()).contains("print-color-mode"), "the queue's own setting");
+}
+
+/// PSG patch: `lpoptions -p` names a colour queue by its `printer-type` colour bit, and only the
+/// whole `printer-type` option counts, not words inside another option's quoted value.
+#[test]
+fn lpoptions_says_which_queues_print_in_colour() {
+    // As CUPS 2.4 answers for a colour laser (0x80000c: local, colour, remote off) and a
+    // black-and-white one; the quoted values carry spaces and the other's name.
+    let colour = "copies=1 device-uri=ipp://office.local/ipp/print finishings=3 marker-change-time=0 number-up=1 printer-info='Office Colour' printer-is-accepting-jobs=true printer-location='Room 2' printer-make-and-model='Laser C500 printer-type=4' printer-state=3 printer-type=8388620 printer-uri-supported=ipp://localhost/printers/Office\n";
+    let mono = "copies=1 printer-info=\"Mono printer-type=8388620\" printer-state=3 printer-type=8388612\n";
+    assert_eq!(parse_lpoptions_colour(colour), Some(true));
+    assert_eq!(parse_lpoptions_colour(mono), Some(false));
+    assert_eq!(parse_lpoptions_colour("printer-type=0xC"), Some(true));
+    for unreadable in ["", "lpoptions: Unknown printer or class.", "printer-type=", "printer-type=many", "printer-info='printer-type=8'"] {
+        assert_eq!(parse_lpoptions_colour(unreadable), None, "{unreadable:?}");
+    }
+    // A hostile answer: one long unquoted run and an unterminated quote are read within bounds.
+    let long = format!("printer-type=8 x{}", "y".repeat(1 << 20));
+    assert_eq!(parse_lpoptions_colour(&long), Some(true));
+    assert_eq!(parse_lpoptions_colour("printer-type=8 printer-info='never closed"), Some(true));
+    assert_eq!(spool::colour("not/a queue"), None, "not a queue name: nothing is run");
+}
+
 #[test]
 fn lpstat_output_is_untranslated() {
     // A localized lpstat (here Polish) is unreadable to parse_lpstat...

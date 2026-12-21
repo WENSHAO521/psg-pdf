@@ -219,7 +219,12 @@ maintenance cost; P3 tidy-up.
 - **Actual:** at about 600 pt wide with two documents open, the strip scrolls the active tab to
   its centre, so the tab before it shows the end of its name only ("…cument…").
 - **Expected:** the strip scrolls a whole tab at a time, so a name is never cut at its start.
-- **Fix:** left for UI-08 (narrow windows), with the strip's mirrored layout.
+- **Fix (UI-08):** once the strip scrolls, every tab is the same narrowest width (a short name
+  too), the visible strip is a whole number of tabs wide, and the arrows and the active tab move
+  it a whole tab at a time. A strip narrower than one tab narrows the tab to it, its name ending
+  in "…". Mirrored strips use the same widths.
+- **Test:** `window_layout::scrolled_tabs_are_never_cut_at_the_strip_edges` (700, 800 and 1000
+  points, five long names; fails with the fix taken out).
 
 ## UI-018 — Square egui buttons beside the pills
 
@@ -331,6 +336,48 @@ maintenance cost; P3 tidy-up.
 - **Left for UI-08:** at the 480-point minimum window the printer row (picker and Properties…)
   is still wider than the dialog; the settings rows need a narrow layout of their own, and the
   other wide dialogs (About, Preferences) the same width rule.
+
+## UI-027 — Eight dialogs ran past an 800×600 window
+
+- **Source:** UI-08 measurements of every dialog's card at 800×600 and 480×520, and renders at
+  480, 800 and 1280 points wide, 100 % and 200 %. **Platform:** all.
+- **Actual:** at 800×600, About, Preferences, Add Header and Footer, Bates numbering, Redaction
+  properties, Watermark, Accessibility options and Document Properties (Advanced) ran past the
+  window's edges: some were fixed at 780–900 points wide, and the tall ones were taller than the
+  window with their buttons below its bottom edge.
+- **Fix:** a dialog is as wide as it asks or the window's width less a margin, whichever is less;
+  one taller than the window scrolls its body and buttons inside it. Preferences hides its
+  section list where the cards would have less than their own width beside it, and the cards
+  take the room. Redaction properties stacks its two columns, and Add Header and Footer puts
+  its font and margin rows and its page-number rows one under the other, where the window is
+  narrow. At 1400×900 these dialogs are pixel for pixel as before.
+- **Test:** `window_layout::every_dialog_fits_an_800_by_600_window` (every command that opens a
+  dialog) and `window_layout::a_dialog_taller_than_the_window_scrolls_and_keeps_its_buttons`;
+  both fail with the fix taken out.
+- **Left for a later UI-08 part:** at the 480×520 minimum window 27 dialogs still run past the
+  window (rows of fixed-width fields side by side), and the Print dialog's printer row is wider
+  than the dialog. Each needs a narrow layout of its own; the minimum window stays 480×520.
+
+## UI-028 — Document Properties cut its Advanced tab's last row
+
+- **Source:** UI-08 renders at 1400×900. **Platform:** all.
+- **Actual:** the rows scrolled in a box 460 points tall whatever the window's size, so the
+  Advanced tab's last row (Repairs) was cut in half on a window with room to show it all.
+- **Fix:** the box is as tall as the window leaves under the title, the tabs and Close.
+- **Test:** `window_layout::the_properties_advanced_tab_shows_its_last_row_when_the_window_has_room`
+  (fails with the fix taken out).
+
+## UI-029 — The home page's quick actions ran past the window
+
+- **Source:** UI-08 renders at 800 points wide. **Platform:** all.
+- **Actual:** the five quick-action buttons under "Open file" stayed on one centred row, so at
+  800 points the last ones ran past the right edge of the window.
+- **Fix:** they wrap into centred rows as wide as the page allows; on a wide window they are one
+  row as before.
+- **Test:** `window_layout::the_home_page_quick_actions_stay_in_the_window` (800 and 1280
+  points; fails with the fix taken out).
+- **Left:** at the 480×520 minimum window with the tool list open, the list leaves the home page
+  a narrow column; the list's width at small windows goes with the other 480 layouts.
 
 ## UI-04 audit: checked and found working
 

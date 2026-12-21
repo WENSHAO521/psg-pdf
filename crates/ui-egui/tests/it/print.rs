@@ -681,6 +681,91 @@ fn two_sided_support_is_read_only_for_the_printer_picked() {
     assert_eq!(*asked.lock().unwrap(), ["Office PCL", "Office PS"], "each picked printer once, never the others");
 }
 
+/// The Color choice: the printer's own setting, colour or black and white. Colour reaches the
+/// printer by name; a black-and-white printer (read in the background for the printer picked)
+/// is never offered colour, the dialog says it prints black and white only, its preview is grey,
+/// and a Colour chosen for another printer isn't sent to it.
+#[test]
+fn colour_or_black_and_white_reaches_the_printer_and_a_mono_printer_is_never_offered_colour() {
+    use pdfcraft_engine::print::spool::{self, Printer};
+    use pdfcraft_ui_egui::ColourChoice;
+    use std::sync::{Arc, Mutex};
+    let mut h = harness();
+    h.state_mut().printer_source = Some(Arc::new(|| {
+        vec![
+            Printer { name: "Colour Laser".into(), default: true, two_sided: None, description: String::new() },
+            Printer { name: "Mono Laser".into(), default: false, two_sided: None, description: String::new() },
+        ]
+    }));
+    h.state_mut().colour_source = Some(Arc::new(|name: &str| Some(name != "Mono Laser")));
+    let jobs: Arc<Mutex<Vec<spool::Job>>> = Arc::default();
+    let sent = Arc::clone(&jobs);
+    h.state_mut().spooler = Some(Arc::new(move |_pdf: &[u8], job: &spool::Job| {
+        sent.lock().unwrap().push(job.clone());
+        Ok(String::new())
+    }));
+    let settle = |h: &mut Harness<'static, PdfCraftApp>, done: &dyn Fn(&PdfCraftApp) -> bool| {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !done(h.state()) && std::time::Instant::now() < deadline {
+            h.run_steps(1);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        h.run_steps(2);
+    };
+    let print = |h: &mut Harness<'static, PdfCraftApp>| -> spool::Job {
+        let before = jobs.lock().unwrap().len();
+        h.get_by(|n| n.label().as_deref() == Some("Print") && n.role() == Role::Button).click();
+        for _ in 0..400 {
+            h.run_steps(1);
+            if jobs.lock().unwrap().len() > before {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        jobs.lock().unwrap().last().cloned().expect("the job reached the spooler")
+    };
+    let mono_note = "prints in black and white only";
+
+    // A colour printer: the row offers all three, and Colour goes to the printer by name.
+    assert!(h.state_mut().execute("print.dialog"));
+    settle(&mut h, &|a| a.print_draft.colours.contains_key("Colour Laser"));
+    assert!(h.query_by_label_contains(mono_note).is_none(), "a colour printer");
+    h.get_by_role_and_label(Role::ComboBox, "Color:").click();
+    h.run_steps(2);
+    h.get_by_label("Color").click();
+    h.run_steps(2);
+    assert_eq!(h.state().print_draft.colour_choice(), ColourChoice::Colour);
+    let job = print(&mut h);
+    assert!(job.color && !job.grayscale, "colour asked for by name: {job:?}");
+
+    // Black and white asks for grayscale, never colour as well.
+    assert!(h.state_mut().execute("print.dialog"));
+    settle(&mut h, &|a| a.print_draft.printers.len() == 2);
+    h.get_by_role_and_label(Role::ComboBox, "Color:").click();
+    h.run_steps(2);
+    h.get_by_label("Black and white").click();
+    h.run_steps(2);
+    let job = print(&mut h);
+    assert!(job.grayscale && !job.color, "black and white: {job:?}");
+
+    // A black-and-white printer: Colour is shown but can't be chosen, the dialog says why, and a
+    // Colour chosen before isn't sent to it.
+    assert!(h.state_mut().execute("print.dialog"));
+    settle(&mut h, &|a| a.print_draft.printers.len() == 2);
+    h.state_mut().print_draft.set_colour_choice(ColourChoice::Colour);
+    h.state_mut().print_draft.printer = Some("Mono Laser".into());
+    settle(&mut h, &|a| a.print_draft.colours.contains_key("Mono Laser"));
+    h.get_by_label_contains(mono_note);
+    assert!(h.state().print_draft.prints_grey(), "its preview is grey");
+    h.get_by_role_and_label(Role::ComboBox, "Color:").click();
+    h.run_steps(2);
+    assert!(h.get_by_label("Color").accesskit_node().is_disabled(), "colour isn't offered to a black-and-white printer");
+    h.get_by_role_and_label(Role::ComboBox, "Color:").click();
+    h.run_steps(2);
+    let job = print(&mut h);
+    assert!(!job.color, "colour is never asked of a black-and-white printer: {job:?}");
+}
+
 /// A driver Windows reports without two-sided printing keeps its own setting whatever Two-sided
 /// says (some print both sides with it Off), so the dialog says where to change it.
 #[test]

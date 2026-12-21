@@ -133,23 +133,41 @@ fn hero(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     let groups: Vec<&'static catalog::ToolGroup> = QUICK.iter().filter_map(|id| catalog::group(id)).collect();
     let chip_font = theme::medium(crate::theme::size::BODY);
     let widths: Vec<f32> = groups.iter().map(|g| 14.0 + 16.0 + 8.0 + widgets::text_width(ui, tl!(g.label), &chip_font) + 16.0).collect();
-    let total = widths.iter().sum::<f32>() + 10.0 * (widths.len().saturating_sub(1)) as f32;
-    centred(ui, total, 40.0, &mut |ui| {
-        ui.spacing_mut().item_spacing.x = 10.0;
-        for (g, w) in groups.iter().zip(&widths) {
-            let (rect, resp) = ui.allocate_exact_size(vec2(*w, 36.0), Sense::click());
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!(g.label)));
-            let press = theme::Press::track(ui, &resp);
-            ui.painter().rect_filled(rect, CornerRadius::same(crate::theme::radius::PILL), press.fill(t.card, t.hover, t.pressed));
-            let body = rect.translate(press.offset());
-            let icon = Rect::from_center_size(egui::pos2(body.left() + 14.0 + 8.0, body.center().y), egui::Vec2::splat(16.0));
-            icons::paint(ui, icon, g.icon, 16.0, t.icon);
-            ui.painter().text(egui::pos2(icon.right() + 8.0, body.center().y), Align2::LEFT_CENTER, tl!(g.label), chip_font.clone(), t.text);
-            if theme::hand(resp).clicked() {
-                app.select_tool(g.id);
-            }
+    // As many to a centred row as the page has room for, so a narrow window wraps them rather
+    // than cutting the last ones off at its edge.
+    let room = ui.available_width();
+    let mut rows: Vec<Vec<usize>> = vec![Vec::new()];
+    let mut used = 0.0;
+    for (k, w) in widths.iter().enumerate() {
+        if used > 0.0 && used + 10.0 + w > room {
+            rows.push(Vec::new());
+            used = 0.0;
         }
-    });
+        used += if used > 0.0 { 10.0 + w } else { *w };
+        if let Some(row) = rows.last_mut() {
+            row.push(k);
+        }
+    }
+    for row in rows {
+        let total = row.iter().map(|k| widths[*k]).sum::<f32>() + 10.0 * (row.len().saturating_sub(1)) as f32;
+        centred(ui, total, 40.0, &mut |ui| {
+            ui.spacing_mut().item_spacing.x = 10.0;
+            for &k in &row {
+                let (g, w) = (groups[k], widths[k]);
+                let (rect, resp) = ui.allocate_exact_size(vec2(w, 36.0), Sense::click());
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!(g.label)));
+                let press = theme::Press::track(ui, &resp);
+                ui.painter().rect_filled(rect, CornerRadius::same(crate::theme::radius::PILL), press.fill(t.card, t.hover, t.pressed));
+                let body = rect.translate(press.offset());
+                let icon = Rect::from_center_size(egui::pos2(body.left() + 14.0 + 8.0, body.center().y), egui::Vec2::splat(16.0));
+                icons::paint(ui, icon, g.icon, 16.0, t.icon);
+                ui.painter().text(egui::pos2(icon.right() + 8.0, body.center().y), Align2::LEFT_CENTER, tl!(g.label), chip_font.clone(), t.text);
+                if theme::hand(resp).clicked() {
+                    app.select_tool(g.id);
+                }
+            }
+        });
+    }
 }
 
 pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
