@@ -5,7 +5,7 @@
 //! `/PieceInfo` gets an entry `/PanopageIndex` with `/LastModified` and a `/Private` stream. The
 //! stream is Flate-compressed UTF-8: a first line `panopage-index 1`, then one line per page,
 //! `<fingerprint in hex>\t<the page's text, case folded, white space as single spaces>`. A
-//! page's fingerprint is a hash of what draws it (its content streams and its annotations), so a
+//! page's fingerprint is a hash of what draws it (its content, resources and annotations), so a
 //! page changed since the index was made can be told apart. Other applications ignore the entry;
 //! PDF Optimizer's Discard embedded search index removes it, as it does other indexes.
 
@@ -57,41 +57,61 @@ fn fnv(hash: u64, bytes: &[u8]) -> u64 {
     bytes.iter().fold(hash, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3))
 }
 
-fn hash_object(doc: &Cos, o: &Object, hash: u64, depth: usize) -> u64 {
-    if depth > 8 {
+/// Objects a page's fingerprint reads at most: past this, the rest of its resources aren't
+/// followed (a fingerprint only tells a changed page from an unchanged one).
+const MAX_FINGERPRINT_OBJECTS: usize = 4096;
+
+/// Hash `o` and what it refers to, each referenced object once, at most 16 levels deep and
+/// [`MAX_FINGERPRINT_OBJECTS`] objects in all. Dictionary keys are hashed in order, so the hash
+/// doesn't depend on how a writer ordered them. `/Parent` and `/P` lead back up the page tree and
+/// aren't followed.
+fn hash_object(doc: &Cos, o: &Object, hash: u64, depth: usize, seen: &mut std::collections::HashSet<pdfcraft_cos::ObjRef>) -> u64 {
+    if depth > 16 || seen.len() >= MAX_FINGERPRINT_OBJECTS {
         return hash;
     }
-    match &*doc.resolve(o) {
-        Object::Stream(s) => fnv(hash, &s.raw),
-        Object::Array(a) => a.iter().fold(fnv(hash, b"["), |h, x| hash_object(doc, x, h, depth + 1)),
-        Object::Dict(d) => {
-            let mut h = fnv(hash, b"<<");
-            for key in [&b"AP"[..], b"N", b"V", b"Contents", b"Rect", b"F"] {
-                if let Some(v) = d.get(key) {
-                    h = hash_object(doc, v, fnv(h, key), depth + 1);
-                }
-            }
-            h
+    if let Object::Ref(r) = o {
+        if !seen.insert(*r) {
+            return fnv(hash, b"seen");
         }
+        let target = doc.get(*r);
+        return hash_object(doc, &target, hash, depth + 1, seen);
+    }
+    match o {
+        Object::Stream(s) => {
+            let h = hash_dict(doc, &s.dict, fnv(hash, b"stream"), depth, seen);
+            fnv(h, &s.raw)
+        }
+        Object::Array(a) => a.iter().fold(fnv(hash, b"["), |h, x| hash_object(doc, x, h, depth + 1, seen)),
+        Object::Dict(d) => hash_dict(doc, d, fnv(hash, b"<<"), depth, seen),
         Object::String(s) => fnv(hash, &s.bytes),
         Object::Int(n) => fnv(hash, &n.to_le_bytes()),
         Object::Real(r) => fnv(hash, &r.to_le_bytes()),
-        Object::Name(n) => fnv(hash, n),
-        _ => hash,
+        Object::Name(n) => fnv(fnv(hash, b"/"), n),
+        Object::Bool(b) => fnv(hash, &[u8::from(*b)]),
+        _ => fnv(hash, b"null"),
     }
 }
 
-/// The fingerprint of each page: what its content streams and annotations hold.
+fn hash_dict(doc: &Cos, d: &Dict, hash: u64, depth: usize, seen: &mut std::collections::HashSet<pdfcraft_cos::ObjRef>) -> u64 {
+    let mut entries: Vec<(&[u8], &Object)> =
+        d.iter().map(|(k, v)| (k.as_slice(), v)).filter(|(k, _)| !matches!(*k, b"Parent" | b"P" | b"Length")).collect();
+    entries.sort_by(|a, b| a.0.cmp(b.0));
+    entries.into_iter().fold(hash, |h, (k, v)| hash_object(doc, v, fnv(h, k), depth + 1, seen))
+}
+
+/// The fingerprint of each page: what its content streams, resources and annotations hold.
 pub fn fingerprints(doc: &Cos) -> Vec<u64> {
     pdfcraft_model::pages(doc)
         .iter()
         .map(|p| {
+            // What the page's text is read from: its content, the fonts and forms its resources
+            // name (a font's /ToUnicode decides its text), and its annotations.
+            let mut seen = std::collections::HashSet::new();
             let mut h = 0xcbf2_9ce4_8422_2325u64;
-            if let Some(c) = p.dict.get(b"Contents") {
-                h = hash_object(doc, c, h, 0);
-            }
-            if let Some(a) = p.dict.get(b"Annots") {
-                h = hash_object(doc, a, fnv(h, b"Annots"), 0);
+            for key in [&b"Contents"[..], b"Resources", b"Annots"] {
+                if let Some(o) = p.dict.get(key) {
+                    h = hash_object(doc, o, fnv(h, key), 0, &mut seen);
+                }
             }
             h
         })
@@ -113,7 +133,12 @@ pub fn build(source: ExportSource, fingerprints: Vec<u64>, made: String, mut pro
             }
             let res =
                 renderer.render(pdfcraft_render::RenderRequest { page, kind: pdfcraft_render::RequestKind::Text, scale: 1.0, ..Default::default() });
-            let text = res.text.map(|t| normalize(&t.plain_text())).unwrap_or_default();
+            // A page whose text couldn't be read is no empty page: an index that said so would
+            // be reported complete and current.
+            if let Some(error) = res.error {
+                return Err(format!("page {}: {error}", page + 1));
+            }
+            let text = res.text.map(|t| normalize(&t.plain_text())).ok_or_else(|| format!("page {}: its text could not be read", page + 1))?;
             pages.push((fingerprint, text));
         }
         progress(pages.len());
@@ -271,6 +296,23 @@ mod tests {
         s.apply(id, Edit::RemoveSearchIndex).unwrap();
         assert_eq!(s.get(id).unwrap().search_index_status(), None);
         assert!(s.apply(id, Edit::RemoveSearchIndex).is_err());
+    }
+
+    #[test]
+    fn a_changed_font_changes_the_fingerprint_and_an_unreadable_page_fails_the_build() {
+        let mut doc = pdfcraft_cos::Document::open(Arc::new(crate::tests::fixture(2))).unwrap();
+        let before = fingerprints(&doc);
+        assert_ne!(before[0], before[1], "pages with other text differ");
+        // A font's mapping to Unicode changes the text read from the page, not its content.
+        let font = pdfcraft_cos::ObjRef { num: 3, generation: 0 };
+        doc.update_dict(font, |d| d.set(b"Encoding".to_vec(), Object::name("MacRomanEncoding"))).unwrap();
+        let after = fingerprints(&doc);
+        assert_ne!(before[0], after[0]);
+        assert_ne!(before[1], after[1]);
+
+        let broken = ExportSource { bytes: Arc::new(b"not a pdf".to_vec()), config: Default::default(), pages: 1, sizes: vec![(100.0, 100.0)] };
+        let error = build(broken, vec![0], "D:20260101000000Z".into(), |_| true).unwrap_err();
+        assert!(error.starts_with("page 1:"), "{error}");
     }
 
     #[test]

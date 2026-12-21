@@ -32,12 +32,29 @@ pub(crate) struct Draft {
     job: Option<Job>,
     /// The last thing to tell: the index was made, or what went wrong.
     note: Option<Result<String, String>>,
+    /// The index's status for one (document, edit generation): reading it decompresses the index
+    /// and fingerprints every page, too much for every frame.
+    status: Option<(DocId, u64, Option<pdfcraft_engine::search_index::IndexStatus>)>,
 }
 
 impl Draft {
     pub(crate) fn cancel(&mut self) {
         self.job = None;
         self.note = None;
+        self.status = None;
+    }
+
+    /// The document's index status, read again only after an edit.
+    fn status(&mut self, doc: &pdfcraft_engine::Document) -> Option<pdfcraft_engine::search_index::IndexStatus> {
+        let generation = doc.edit_generation();
+        match &self.status {
+            Some((id, g, status)) if *id == doc.id && *g == generation => status.clone(),
+            _ => {
+                let status = doc.search_index_status();
+                self.status = Some((doc.id, generation, status.clone()));
+                status
+            }
+        }
     }
 
     pub(crate) fn clear_note(&mut self) {
@@ -120,7 +137,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp) -> bool {
     }
     ui.label(tl!("An embedded index keeps the text of every page inside the PDF, so Find goes to the pages that hold a word first."));
     ui.add_space(6.0);
-    let status = doc.search_index_status();
+    let status = app.search_index_draft.status(doc);
     let editable = doc.allows_modification() && doc.read_only_reason.is_none();
     match &status {
         None => {

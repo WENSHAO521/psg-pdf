@@ -115,6 +115,10 @@ fn dialogs(app: &mut PdfCraftApp, ctx: &egui::Context) {
     if app.dialog != Some(Dialog::WordCount) {
         app.word_count_draft.cancel();
     }
+    // Closing Manage embedded index stops an index being made: nothing is added once it's gone.
+    if app.dialog != Some(Dialog::SearchIndex) {
+        app.search_index_draft.cancel();
+    }
     if app.dialog != Some(Dialog::FieldTable) {
         app.field_table_draft = None;
     }
