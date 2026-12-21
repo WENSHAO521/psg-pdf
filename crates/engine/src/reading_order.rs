@@ -92,6 +92,35 @@ mod tests {
         ])
     }
 
+    /// A figure whose property list is named in the page's resources (`/Figure /P0 BDC`), and a
+    /// large one clipped to a small window: each box is what the page shows.
+    #[test]
+    fn named_property_lists_and_clips_shape_the_boxes() {
+        let content = "/Figure /P0 BDC 0 0 1 rg 20 20 30 30 re f EMC \
+                       /Figure << /MCID 1 >> BDC q 100 100 20 20 re W n 0 1 0 rg 0 0 200 200 re f Q EMC \
+                       /Figure << /MCID 2 >> BDC q 0 0 1 1 re W n 1 0 0 rg 150 150 40 40 re f Q EMC";
+        let stream = format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len());
+        let bytes = pdf(&[
+            "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200] >>",
+            "<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Properties << /P0 << /MCID 0 >> >> >> >>",
+            &stream,
+            "<< /Type /StructTreeRoot /K [6 0 R 7 0 R 8 0 R] >>",
+            "<< /S /Figure /Pg 3 0 R /K 0 >>",
+            "<< /S /Figure /Pg 3 0 R /K 1 >>",
+            "<< /S /Figure /Pg 3 0 R /K 2 >>",
+        ]);
+        let mut s = Session::new();
+        let id = s.open("clip.pdf", None, Arc::new(bytes), None).unwrap();
+        let blocks = s.get(id).unwrap().reading_order(0).unwrap();
+        assert_eq!(blocks.len(), 3);
+        let named = blocks[0].rect.expect("the named property list's MCID has its box");
+        assert!((named[0] - 20.0).abs() < 0.5 && (named[3] - 50.0).abs() < 0.5, "{named:?}");
+        let clipped = blocks[1].rect.unwrap();
+        assert!((clipped[0] - 100.0).abs() < 0.5 && (clipped[2] - 120.0).abs() < 0.5 && (clipped[3] - 120.0).abs() < 0.5, "{clipped:?}");
+        assert_eq!(blocks[2].rect, None, "content clipped away entirely draws nothing");
+    }
+
     #[test]
     fn reading_order_numbers_the_tags_in_structure_order_with_their_boxes() {
         let mut s = Session::new();

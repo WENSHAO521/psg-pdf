@@ -129,9 +129,10 @@ pub(crate) fn panel(
     content: &[TagContentItem],
     state: &mut State,
     order: &mut crate::reading_order_ui::OrderView,
+    numbers: &HashMap<ObjRef, usize>,
     can_edit: bool,
 ) -> (Option<usize>, Option<Edit>) {
-    let (page, edit) = panel_inner(ui, t, doc, tags, content, state, order, can_edit);
+    let (page, edit) = panel_inner(ui, t, doc, tags, content, state, order, numbers, can_edit);
     order.selected = state.selected;
     (page, edit)
 }
@@ -145,6 +146,7 @@ fn panel_inner(
     content: &[TagContentItem],
     state: &mut State,
     order: &mut crate::reading_order_ui::OrderView,
+    numbers: &HashMap<ObjRef, usize>,
     can_edit: bool,
 ) -> (Option<usize>, Option<Edit>) {
     if state.doc != Some(doc) {
@@ -180,7 +182,12 @@ fn panel_inner(
     egui::ScrollArea::vertical().max_height(100.0).show_rows(ui, 26.0, matching.len(), |ui, range| {
         for tag in &matching[range] {
             let title = tag.title.as_deref().filter(|s| !s.is_empty()).unwrap_or(&tag.kind);
-            let label = format!("{title} · {}", tag.object.num);
+            // With the reading order shown, a tag on the page carries the number it has there, so
+            // the list says what the numbers on the page say, to the keyboard and screen readers too.
+            let label = match order.shown.then(|| numbers.get(&tag.object)).flatten() {
+                Some(n) => format!("{n}. {title} · {}", tag.object.num),
+                None => format!("{title} · {}", tag.object.num),
+            };
             ui.horizontal(|ui| {
                 ui.add_space((tag.depth.min(8) as f32) * 12.0);
                 if parents.contains(&tag.object) && query.is_empty() {

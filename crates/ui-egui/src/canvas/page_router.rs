@@ -43,6 +43,8 @@ pub(crate) enum Owner {
     Added { index: usize, corner: Option<(bool, bool)> },
     /// Enhance ▸ Camera image: a corner of the quadrilateral (0 left top, then clockwise).
     CameraCorner { corner: usize },
+    /// Tags panel ▸ Show reading order: a tag's number, by its place in the page's order.
+    ReadingOrder { index: usize },
 }
 
 /// The part of a picture a hit is on.

@@ -59,6 +59,7 @@ pub(super) fn page_tool_input(ui: &mut egui::Ui, view: &mut DocView, frame: &mut
     let PageEnv {
         added,
         allowed,
+        reading_order,
         can_fill,
         can_modify,
         comments_hidden,
@@ -114,6 +115,7 @@ pub(super) fn page_tool_input(ui: &mut egui::Ui, view: &mut DocView, frame: &mut
         clip: ui.clip_rect(),
         text_links,
         tabs: &tabs,
+        reading_order,
     };
     if let Some(o) = ptr.pressed() {
         // A press with Shift or ⌘ in Edit text is the objects', whatever lies under it
@@ -506,6 +508,8 @@ struct PageHits<'a> {
     /// The sign tabs on empty signature fields, with the field each one signs: drawn over every
     /// field, so the pointer on one is on its own field.
     tabs: &'a [(&'a str, SignTab)],
+    /// Tags panel ▸ Show reading order: the tags' numbers are on the page, over everything else.
+    reading_order: bool,
 }
 
 impl PageHits<'_> {
@@ -589,6 +593,7 @@ impl PageHits<'_> {
             clip,
             text_links,
             tabs,
+            reading_order,
         } = *self;
         // A press with Shift or ⌘ is the objects' (`object_ui::modified_hit`), off crop mode's page.
         if let Some(objects) = objects {
@@ -647,7 +652,9 @@ impl PageHits<'_> {
         let text_link = (text_links && link.is_none()).then(|| text_link_hit(view, info, xf, page, p)).flatten();
         let on_link = link.is_some() || text_link.is_some();
         let comment = if context { comments::context_hit(pcx, p) } else { comments::hit(pcx, view, p, on_link) };
-        [link, text_link, comment, pictures, paragraphs, added, objects, grips, corner, fields].into_iter().flatten().collect()
+        // The reading order's numbers are drawn over everything else on the page.
+        let number = (reading_order && !context).then(|| crate::reading_order_ui::hit(xf, info, page, &view.reading_order, p)).flatten();
+        [link, text_link, comment, pictures, paragraphs, added, objects, grips, corner, fields, number].into_iter().flatten().collect()
     }
 }
 
@@ -988,7 +995,7 @@ pub(super) fn page_overlays(ui: &mut egui::Ui, view: &mut DocView, frame: &mut P
         crate::forms_ui::tooltip(resp, form, input.hover.as_ref());
     }
     if reading_order {
-        crate::reading_order_ui::paint_page(tool_cx, &mut view.reading_order);
+        crate::reading_order_ui::paint_page(tool_cx, &mut view.reading_order, input.press);
     }
 
     // Form-field highlight (Acrobat's "Highlight existing fields"); required fields get a

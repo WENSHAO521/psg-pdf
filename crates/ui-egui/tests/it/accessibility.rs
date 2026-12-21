@@ -362,6 +362,9 @@ fn fix_reading_order_numbers_the_tags_and_a_number_selects_its_tag() {
     assert_eq!(h.state().right, Some(RightPanel::Tags));
     assert_eq!(h.get_by_label("Show reading order").accesskit_node().toggled(), Some(egui::accesskit::Toggled::True));
     h.get_by_label("6 0 R");
+    // The list carries the numbers the page shows, for the keyboard and screen readers.
+    h.get_by_label("1. Figure · 7");
+    h.get_by_label("2. Photo · 8");
     let id = h.state().views[0].id;
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
     let info = h.state().session.get(id).unwrap().info.pages[0].clone();

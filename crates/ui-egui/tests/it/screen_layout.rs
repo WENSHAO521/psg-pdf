@@ -52,7 +52,14 @@ fn a_planned_tool_is_greyed_and_does_nothing_when_pressed() {
             assert!(h.state().toast.is_none(), "{}: pressing {label} said {:?}", group.id, h.state().toast);
         }
     }
-    assert!(checked > 5, "the group panels listed planned tools ({checked})");
+    // The planned tools left, as the catalog lists them: the test checks every one it can see.
+    let left = TOOL_GROUPS
+        .iter()
+        .flat_map(|g| g.sections.iter())
+        .flat_map(|s| s.items.iter())
+        .filter(|i| matches!(i.availability, Availability::Planned(_)))
+        .count();
+    assert!(checked > 0 || left == 0, "the group panels listed no planned tools, though {left} are planned");
 }
 
 /// Every command's window or bar: where Cancel sits beside the action it cancels, Cancel comes

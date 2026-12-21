@@ -341,7 +341,7 @@ impl PdfCraftApp {
 /// report. Returns `true` to close.
 pub(crate) fn preflight_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
     use pdfcraft_engine::preflight_run::{Profile, Severity};
-    ui.set_width(600.0);
+    crate::widgets::fit_width(ui, 600.0);
     ui.label(egui::RichText::new(tl!("Preflight")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(6.0);
     let before = app.preflight.0;

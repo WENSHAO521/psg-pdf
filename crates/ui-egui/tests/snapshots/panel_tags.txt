@@ -1,5 +1,6 @@
 Label = "Tags"
 Button "Close" [off]
+CheckBox "Show reading order" [off]
 Label = "Find a tag"
 TextInput "Find a tag"
 Label = "1 tags"

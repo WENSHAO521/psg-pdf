@@ -17,6 +17,8 @@ struct MarkDevice {
     open: Vec<Option<i32>>,
     boxes: HashMap<i32, Rect>,
     page: Rect,
+    /// The visible area under each clip pushed, innermost last (view space).
+    clips: Vec<Rect>,
 }
 
 impl MarkDevice {
@@ -30,8 +32,9 @@ impl MarkDevice {
         if !(b.x0.is_finite() && b.y0.is_finite() && b.x1.is_finite() && b.y1.is_finite()) {
             return;
         }
-        // What lies wholly off the page isn't seen, so it marks nothing.
-        let clipped = Rect::new(b.x0.max(self.page.x0), b.y0.max(self.page.y0), b.x1.min(self.page.x1), b.y1.min(self.page.y1));
+        // What lies wholly off the page, or outside the clip, isn't seen, so it marks nothing.
+        let visible = self.clips.last().copied().unwrap_or(self.page);
+        let clipped = Rect::new(b.x0.max(visible.x0), b.y0.max(visible.y0), b.x1.min(visible.x1), b.y1.min(visible.y1));
         if clipped.x0 > clipped.x1 || clipped.y0 > clipped.y1 {
             return;
         }
@@ -63,7 +66,17 @@ impl<'a> Device<'a> for MarkDevice {
             }
         }
     }
-    fn push_clip_path(&mut self, _: &ClipPath) {}
+    fn push_clip_path(&mut self, clip: &ClipPath) {
+        // Clip paths arrive in view space. A damaged clip (NaN edges) leaves the area as it was.
+        let b = clip.path.bounding_box();
+        let outer = self.clips.last().copied().unwrap_or(self.page);
+        let visible = if [b.x0, b.y0, b.x1, b.y1].iter().all(|v| v.is_finite()) {
+            Rect::new(outer.x0.max(b.x0), outer.y0.max(b.y0), outer.x1.min(b.x1), outer.y1.min(b.y1))
+        } else {
+            outer
+        };
+        self.clips.push(visible);
+    }
     fn push_transparency_group(&mut self, _: f32, _: Option<SoftMask<'a>>, _: BlendMode) {}
     fn draw_glyph(&mut self, glyph: &Glyph<'a>, transform: Affine, glyph_transform: Affine, _: &Paint<'a>, _: &GlyphDrawMode) {
         if self.current().is_none() {
@@ -95,7 +108,9 @@ impl<'a> Device<'a> for MarkDevice {
             self.add(r);
         }
     }
-    fn pop_clip_path(&mut self) {}
+    fn pop_clip_path(&mut self) {
+        self.clips.pop();
+    }
     fn pop_transparency_group(&mut self) {}
     fn begin_marked_content(&mut self, _: &[u8], mcid: Option<i32>) {
         self.open.push(mcid);
