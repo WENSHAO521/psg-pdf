@@ -412,6 +412,33 @@ maintenance cost; P3 tidy-up.
 - **Left:** at 480 points the tab strip has room for one tab with its icon and close button
   only, its name shown as "…".
 
+## UI-032 — On the dark theme unticked checkboxes and radio buttons were all but invisible
+
+- **Source:** UI-09 renders of all 58 dialogs in the light and dark themes. **Platform:** all.
+- **Actual:** on the dark theme an unticked checkbox's box and a radio button's circle were drawn
+  in the hairline border colour, about 1.3:1 on a dialog card, so only their labels showed (Word
+  count, Extract pages, Recognize text, Protect, Convert colours and others).
+- **Fix:** on the dark theme the shared checkbox and radio drawing mixes that outline toward the
+  muted text, 3.4:1 or more on the card. Ticked controls, hover, the light theme and every other
+  control are unchanged.
+- **Test:** `theme::unticked_checkboxes_and_radio_buttons_show_their_outline_on_the_dark_theme`
+  (fails with the fix taken out).
+- **Left:** on the light theme the same outline is about 1.5:1 on a white card; it is visible
+  but under 3:1, recorded for UI-13 (accessibility) rather than changed here.
+
+## UI-09 audit: checked and found working
+
+- Text: on both themes every dialog's labels, values, hints and buttons are readable; the low
+  readings an automatic scan gave were empty fields, disabled rows and colour swatches.
+- Live switching: with no dialog, Preferences, Document Properties, Print, Watermark, Fill and
+  Sign or Recognize Text open, switching light to dark and dark to light draws exactly what
+  starting in that theme draws, so no old colour is left
+  (`theme::switching_theme_with_a_dialog_open_matches_starting_in_that_theme`).
+- The document: switching through dark, system and light leaves the saved document's bytes,
+  its comments and what Print ▸ Save as PDF writes byte for byte the same
+  (`theme::switching_theme_changes_neither_the_document_nor_what_is_printed`). Reading colours
+  stay their own setting (`reading_colors::reading_presets_follow_appearance_and_do_not_change_the_interface_theme`).
+
 ## UI-04 audit: checked and found working
 
 Checked with kittest at 1400×900, 800×600 and the minimum window (480×520), with and without a
