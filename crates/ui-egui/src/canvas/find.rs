@@ -31,6 +31,9 @@ pub struct Find {
     pub replacement: String,
     /// Focus the Replace field on the next frame.
     pub focus_replace: bool,
+    /// The pages the document's embedded index says hold the query, read before the others,
+    /// for the (document generation, query) they were found for.
+    pub index_first: Option<(u64, String, Vec<usize>)>,
 }
 
 /// What a text layer arriving after a search began may do with the automatic choice.
@@ -45,6 +48,22 @@ pub(super) enum Follow {
 }
 
 impl Find {
+    /// Look the query up in the document's embedded index, again only when the query or the
+    /// document changed.
+    pub(crate) fn refresh_index(&mut self, doc: &pdfcraft_engine::Document) {
+        let generation = doc.edit_generation();
+        if self.index_first.as_ref().is_some_and(|(g, q, _)| *g == generation && *q == self.case_query) {
+            return;
+        }
+        let pages = if self.case_query.trim().is_empty() { Vec::new() } else { doc.search_index_pages(&self.case_query).unwrap_or_default() };
+        self.index_first = Some((generation, self.case_query.clone(), pages));
+    }
+
+    /// The pages to read first: those the embedded index found the query on.
+    pub(crate) fn index_pages(&self) -> &[usize] {
+        self.index_first.as_ref().map_or(&[], |(_, _, pages)| pages.as_slice())
+    }
+
     /// The first match at or after `page`, or the first match when none follows (the search
     /// wraps round the document).
     pub(super) fn first_at_or_after(&self, page: usize) -> Option<usize> {

@@ -344,3 +344,18 @@ print colour	Color	Color
 	This printer prints in black and white only.	Esta impresora solo imprime en blanco y negro.
 	Show reading order	Mostrar orden de lectura
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	Numerar cada etiqueta de la página en el orden en que la lee un lector de pantalla. Haga clic en un número para seleccionar su etiqueta.
+	An embedded index keeps the text of every page inside the PDF, so Find goes to the pages that hold a word first.	Un índice incrustado guarda el texto de cada página dentro del PDF, para que Buscar vaya primero a las páginas que contienen una palabra.
+	Embed index	Incrustar índice
+	Embed search index	Incrustar índice de búsqueda
+	Making the index stopped unexpectedly.	La creación del índice se detuvo inesperadamente.
+	Reading page {n} of {total}…	Leyendo la página {n} de {total}…
+	Remove index	Quitar índice
+	Remove search index	Quitar índice de búsqueda
+	The document changed while its index was being made. Make it again.	El documento cambió mientras se creaba su índice. Vuelva a crearlo.
+	The embedded index covers all {n} pages.	El índice incrustado abarca las {n} páginas.
+	The embedded index is out of date: {n} pages changed since it was made. Find reads those pages as usual.	El índice incrustado está desactualizado: {n} páginas cambiaron desde que se creó. Buscar lee esas páginas como siempre.
+	The embedded index was removed. Save the document to keep the change.	Se quitó el índice incrustado. Guarde el documento para conservar el cambio.
+	The index couldn't be added to the document.	No se pudo añadir el índice al documento.
+	The index of {n} pages is in the document. Save it to keep the index.	El índice de {n} páginas está en el documento. Guárdelo para conservar el índice.
+	This document has no embedded index.	Este documento no tiene un índice incrustado.
+	Update index	Actualizar índice

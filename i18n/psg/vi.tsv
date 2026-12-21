@@ -426,3 +426,18 @@ print colour	Color	Màu
 	This printer prints in black and white only.	Máy in này chỉ in đen trắng.
 	Show reading order	Hiện thứ tự đọc
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	Đánh số từng thẻ trên trang theo thứ tự trình đọc màn hình đọc. Bấm vào một số để chọn thẻ đó.
+	An embedded index keeps the text of every page inside the PDF, so Find goes to the pages that hold a word first.	Chỉ mục nhúng lưu văn bản của mọi trang trong PDF, để Tìm đến trước những trang có chứa từ cần tìm.
+	Embed index	Nhúng chỉ mục
+	Embed search index	Nhúng chỉ mục tìm kiếm
+	Making the index stopped unexpectedly.	Việc tạo chỉ mục đã dừng bất ngờ.
+	Reading page {n} of {total}…	Đang đọc trang {n} / {total}…
+	Remove index	Xóa chỉ mục
+	Remove search index	Xóa chỉ mục tìm kiếm
+	The document changed while its index was being made. Make it again.	Tài liệu đã thay đổi trong khi tạo chỉ mục. Hãy tạo lại.
+	The embedded index covers all {n} pages.	Chỉ mục nhúng bao gồm cả {n} trang.
+	The embedded index is out of date: {n} pages changed since it was made. Find reads those pages as usual.	Chỉ mục nhúng đã cũ: {n} trang đã thay đổi kể từ khi tạo. Tìm sẽ đọc các trang đó như bình thường.
+	The embedded index was removed. Save the document to keep the change.	Đã xóa chỉ mục nhúng. Hãy lưu tài liệu để giữ thay đổi.
+	The index couldn't be added to the document.	Không thể thêm chỉ mục vào tài liệu.
+	The index of {n} pages is in the document. Save it to keep the index.	Chỉ mục {n} trang đã có trong tài liệu. Hãy lưu để giữ chỉ mục.
+	This document has no embedded index.	Tài liệu này không có chỉ mục nhúng.
+	Update index	Cập nhật chỉ mục

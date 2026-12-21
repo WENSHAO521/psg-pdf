@@ -371,6 +371,7 @@ impl PdfCraftApp {
             replace_draft: None,
             number_draft: NumberDraft { from: 1, to: 1, style: pdfcraft_engine::LabelStyle::Decimal, prefix: String::new(), start: 1 },
             word_count_draft: word_count_ui::Draft::default(),
+            search_index_draft: search_index_ui::Draft::default(),
             ai: Default::default(),
             printer_marks_draft: Default::default(),
             convert_colours_draft: Default::default(),
