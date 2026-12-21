@@ -405,6 +405,26 @@ fn switching_theme_with_a_dialog_open_matches_starting_in_that_theme() {
     }
 }
 
+/// A PDF's bytes with every date string, such as the ModDate stamped at each save, cut to `(D:)`,
+/// so two saves a second apart compare equal when nothing else differs.
+fn without_dates(bytes: Vec<u8>) -> Vec<u8> {
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i..].starts_with(b"(D:") {
+            out.extend_from_slice(b"(D:");
+            i += 3;
+            while i < bytes.len() && bytes[i] != b')' {
+                i += 1;
+            }
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
 /// The interface theme is only the interface's: switching it leaves the document's saved bytes,
 /// its comments' colours and what Save as PDF from the Print dialog writes exactly as they were.
 #[test]
@@ -426,7 +446,7 @@ fn switching_theme_changes_neither_the_document_nor_what_is_printed() {
         app
     });
     h.run_steps(4);
-    let saved = |h: &Harness<'static, PdfCraftApp>| h.state().session.save_bytes(h.state().views[0].id).unwrap().to_vec();
+    let saved = |h: &Harness<'static, PdfCraftApp>| without_dates(h.state().session.save_bytes(h.state().views[0].id).unwrap().to_vec());
     let printed = |h: &mut Harness<'static, PdfCraftApp>, name: &str| {
         let out = std::env::temp_dir().join(format!("pdfcraft-theme-print-{name}-{}.pdf", std::process::id()));
         h.state_mut().save_override = Some(out.to_string_lossy().into_owned());
@@ -439,7 +459,7 @@ fn switching_theme_changes_neither_the_document_nor_what_is_printed() {
         crate::print::wait_for_print_save(h);
         let bytes = std::fs::read(&out).expect("saved");
         let _ = std::fs::remove_file(out);
-        bytes
+        without_dates(bytes)
     };
     let before = saved(&h);
     let printed_before = printed(&mut h, "light");
