@@ -141,7 +141,20 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 if overflow {
                     tabs_width = (tabs_width - 2.0 * (TAB_ARROW + gap)).max(0.0);
                 }
-                let cap = tab_cap(&natural, tabs_width, gap, TAB_MIN_WIDTH);
+                let mut cap = tab_cap(&natural, tabs_width, gap, TAB_MIN_WIDTH);
+                // Scrolling, every tab is the same narrowest width, a short name too: the strip
+                // shows whole tabs only, and the arrows and the active tab move it a whole tab at a
+                // time, so a name is never cut at either edge (UI-017). A strip narrower than one
+                // tab narrows the tabs to it, their names ending in "…".
+                if overflow {
+                    if tabs_width >= TAB_MIN_WIDTH {
+                        let pitch = TAB_MIN_WIDTH + gap;
+                        tabs_width = ((tabs_width + gap) / pitch).floor() * pitch - gap;
+                    } else {
+                        cap = Some(tabs_width.max(TAB_ARROW));
+                    }
+                }
+                let pitch = cap.unwrap_or(TAB_MIN_WIDTH) + gap;
                 // Where the tabs were scrolled to last frame, and how far they can go.
                 let scroll_id = ui.scope_id().with("tab_scroll");
                 let (offset, max_offset) = ui.data(|d| d.get_temp::<(f32, f32)>(scroll_id)).unwrap_or((0.0, 0.0));
@@ -189,7 +202,7 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             let mut order = app.tabs_in(Place::Main);
                             if mirrored {
                                 order.reverse();
-                                combine_tab(app, ui, &t, cap, tab_h, changed);
+                                combine_tab(app, ui, &t, cap, overflow, tab_h, changed);
                             }
                             for i in order {
                                 let Some(doc) = app.session.get(app.views[i].id) else { continue };
@@ -209,6 +222,7 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                         active: app.pane_front(Place::Main) == Some(i),
                                         index: i,
                                         cap,
+                                        exact: overflow,
                                         height: tab_h,
                                         draggable: true,
                                     },
@@ -219,7 +233,7 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                     dragged = Some((i, response.drag_stopped()));
                                 }
                                 if changed && app.active == Some(i) && !app.combine_showing() {
-                                    response.scroll_to_me(Some(Align::Center));
+                                    response.scroll_to_me(None);
                                 }
                                 response.context_menu(|ui| tab_menu(app, ui, i, &mut action));
                                 if response.clicked() {
@@ -241,7 +255,7 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                 app.tab_action(action);
                             }
                             if !mirrored {
-                                combine_tab(app, ui, &t, cap, tab_h, changed);
+                                combine_tab(app, ui, &t, cap, overflow, tab_h, changed);
                             }
                         });
                     });
@@ -283,10 +297,10 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 }
                 let mut scroll_to = None;
                 if left_clicked {
-                    scroll_to = Some((offset - (TAB_MIN_WIDTH + gap)).max(0.0));
+                    scroll_to = Some((offset - pitch).max(0.0));
                 }
                 if right_clicked {
-                    scroll_to = Some((offset + TAB_MIN_WIDTH + gap).min(max_offset));
+                    scroll_to = Some((offset + pitch).min(max_offset));
                 }
                 if let Some(x) = scroll_to {
                     ui.data_mut(|d| d.insert_temp(scroll_id.with("to"), x));
@@ -348,7 +362,7 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
 
 /// The Combine files tab, when it is open: after the document tabs in reading order (drawn first
 /// when they read from the right). Its index can't clash with theirs.
-fn combine_tab(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, cap: Option<f32>, height: f32, changed: bool) {
+fn combine_tab(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, cap: Option<f32>, exact: bool, height: f32, changed: bool) {
     if !app.combine_tab.open {
         return;
     }
@@ -365,13 +379,14 @@ fn combine_tab(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, cap: Option
             active: app.combine_showing(),
             index: usize::MAX,
             cap,
+            exact,
             height,
             draggable: false,
         },
         &mut close,
     );
     if changed && app.combine_showing() {
-        response.scroll_to_me(Some(Align::Center));
+        response.scroll_to_me(None);
     }
     if response.clicked() {
         app.open_combine_tab();
@@ -509,6 +524,7 @@ pub(crate) fn pane_tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui, strip: Re
             active: front == Some(i),
             index: i,
             cap,
+            exact: false,
             height: inner.height(),
             draggable: true,
         };
@@ -652,12 +668,14 @@ struct TabSpec<'a> {
     active: bool,
     index: usize,
     cap: Option<f32>,
+    /// Exactly `cap` wide, a short name too: a scrolling strip steps a whole tab at a time.
+    exact: bool,
     height: f32,
     draggable: bool,
 }
 
 fn tab(ui: &mut egui::Ui, spec: TabSpec<'_>, close: &mut Option<usize>) -> egui::Response {
-    let TabSpec { id, theme: t, icon, name, file, dirty, active, index, cap, height, draggable } = spec;
+    let TabSpec { id, theme: t, icon, name, file, dirty, active, index, cap, exact, height, draggable } = spec;
     let font = theme::regular(crate::theme::size::BODY);
     let mut label = tab_name(name);
     // A shrunk tab shows as much of its name as fits (the tooltip has all of it).
@@ -670,7 +688,7 @@ fn tab(ui: &mut egui::Ui, spec: TabSpec<'_>, close: &mut Option<usize>) -> egui:
     let label_color = if active { t.text } else { t.text_muted };
     let label_galley = crate::bidi::layout_ltr(ui, label.clone(), font.clone(), label_color);
     let text_w = label_galley.size().x;
-    let width = cap.map_or(text_w + TAB_CHROME, |cap| (text_w + TAB_CHROME).min(cap));
+    let width = cap.map_or(text_w + TAB_CHROME, |cap| if exact { cap } else { (text_w + TAB_CHROME).min(cap) });
     // Full strip height so the active tab sits on the mode bar instead of floating in the title bar.
     let height = ui.available_height().max(height);
     let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());

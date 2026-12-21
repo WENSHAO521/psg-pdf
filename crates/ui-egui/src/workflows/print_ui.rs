@@ -1069,8 +1069,7 @@ const BUILD_CANCELLED: &str = "the print job was cancelled before anything was s
 /// less the card's padding and a margin on a window too narrow for that, where the preview goes
 /// under the settings (`body`).
 pub(crate) fn dialog_width(ctx: &egui::Context) -> f32 {
-    let window = ctx.input(|i| i.viewport_rect().width());
-    820.0_f32.min(window - 72.0).max(PREVIEW_W)
+    820.0_f32.min(crate::widgets::dialog_room(ctx).0).max(PREVIEW_W)
 }
 
 /// The longest side, in pixels, of one page's print-preview raster (also kept within the GPU's

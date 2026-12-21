@@ -484,7 +484,10 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
     ui.add_space(8.0);
     match kind {
         MarkKind::HeaderFooter => {
-            ui.horizontal(|ui| {
+            // The font and the margins share a row where the dialog has room, and take a row each
+            // where it hasn't.
+            let narrow = ui.available_width() < 780.0;
+            let font_row = |ui: &mut egui::Ui, d: &mut MarksDraft| {
                 // The standard faces a header can be drawn in (#3754).
                 ui.label(tl!("Font:"));
                 craft_ui::ComboBox::from_id_salt("hf-font").selected_text(d.hf.font.label()).width(100.0).show_ui(ui, |ui| {
@@ -496,7 +499,8 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                 ui.add(egui::DragValue::new(&mut d.hf.font_size).range(4.0..=72.0).speed(0.5));
                 ui.add(widgets::checkbox(&mut d.hf.underline, tl!("Underline")));
                 color_button(ui, &mut d.hf.color);
-                ui.add_space(16.0);
+            };
+            let margins_row = |ui: &mut egui::Ui, d: &mut MarksDraft| {
                 ui.label(format!("{} ({})", tl!("Margins"), units.label()));
                 let per = units.per_point();
                 for (label, k) in [(tl!("Top"), 0), (tl!("Bottom"), 1), (tl!("Left"), 2), (tl!("Right"), 3)] {
@@ -508,8 +512,20 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                         d.hf.margins[k] = v / per;
                     }
                 }
-            });
+            };
+            if narrow {
+                ui.horizontal(|ui| font_row(ui, d));
+                ui.horizontal(|ui| margins_row(ui, d));
+            } else {
+                ui.horizontal(|ui| {
+                    font_row(ui, d);
+                    ui.add_space(16.0);
+                    margins_row(ui, d);
+                });
+            }
             ui.add_space(8.0);
+            // Three boxes to a row, each up to 220 pt, narrower where the dialog is.
+            let box_w = ((ui.available_width() - 20.0) / 3.0).clamp(100.0, 220.0);
             egui::Grid::new("hf-boxes").num_columns(3).spacing([10.0, 4.0]).show(ui, |ui| {
                 for row in 0..2 {
                     for col in 0..3 {
@@ -518,7 +534,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                     ui.end_row();
                     for col in 0..3 {
                         let k = row * 3 + col;
-                        let r = ui.add_sized([220.0, 40.0], crate::widgets::block(&mut d.hf.text[k]).desired_rows(2).id_salt(("hf-box", k)));
+                        let r = ui.add_sized([box_w, 40.0], crate::widgets::block(&mut d.hf.text[k]).desired_rows(2).id_salt(("hf-box", k)));
                         if r.gained_focus() || r.has_focus() {
                             d.focused_box = k;
                         }
@@ -526,7 +542,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                     ui.end_row();
                 }
             });
-            ui.horizontal(|ui| {
+            let insert_row = |ui: &mut egui::Ui, d: &mut MarksDraft| {
                 craft_ui::ComboBox::from_id_salt("hf-page-format").selected_text(PAGE_FORMATS[d.page_format].trim_matches(['<', '>'])).show_ui(
                     ui,
                     |ui| {
@@ -550,10 +566,21 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                 if crate::widgets::pill_button(ui, tl!("Insert Date"), false).clicked() {
                     d.hf.text[d.focused_box].push_str(DATE_FORMATS[d.date_format]);
                 }
-                ui.add_space(12.0);
+            };
+            let start_row = |ui: &mut egui::Ui, d: &mut MarksDraft| {
                 ui.label(tl!("Start page number"));
                 ui.add(egui::DragValue::new(&mut d.hf.start_number).range(1..=999_999));
-            });
+            };
+            if narrow {
+                ui.horizontal(|ui| insert_row(ui, d));
+                ui.horizontal(|ui| start_row(ui, d));
+            } else {
+                ui.horizontal(|ui| {
+                    insert_row(ui, d);
+                    ui.add_space(12.0);
+                    start_row(ui, d);
+                });
+            }
             ui.add(widgets::checkbox(&mut d.hf.shrink, tl!("Shrink the page content to make room for the header and footer")));
         }
         MarkKind::Watermark => {

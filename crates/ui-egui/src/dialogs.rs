@@ -157,17 +157,53 @@ fn dialogs(app: &mut PdfCraftApp, ctx: &egui::Context) {
     let remeasure = ctx.data(|d| d.get_temp::<Dialog>(shown)) != Some(kind);
     ctx.data_mut(|d| d.insert_temp(shown, kind));
     let modal = widgets::show_modal_sized(ctx, "dialog", remeasure, |ui| {
-        ui.set_width(match dialog {
+        let want = match dialog {
             Dialog::Properties(_) => 640.0,
             Dialog::Print => crate::print_ui::dialog_width(ctx),
             Dialog::FieldProps | Dialog::BulkFieldProps => 600.0,
-            Dialog::Preferences => 610.0,
+            Dialog::Preferences => PREFERENCES_NAV_WIDTH + 16.0 + 610.0,
             Dialog::About => 820.0,
             Dialog::PinTool => 540.0,
+            Dialog::RedactProps => 780.0,
+            Dialog::Marks(pdfcraft_engine::MarkKind::HeaderFooter) => 820.0,
             _ => 520.0,
-        });
-        if dialog_body(ui, app, dialog, &mut req) {
-            dialog_footer(ui, app, dialog, &mut req);
+        };
+        // A dialog keeps inside the window: no wider than it less the card's padding and a margin,
+        // and no taller, scrolling instead, so neither its title nor its buttons are cut off on a
+        // small window or at a large interface size.
+        let (width, height) = widgets::dialog_room(ctx);
+        ui.set_width(f32::min(want, width));
+        // Drawn as it is while it fits; once taller than the window two frames running, in a
+        // scroll area exactly the window's room high (a scroll area sized by its contents would
+        // size by the modal's last height, which is what it is to fix), until it fits again. One
+        // tall frame is a layout settling, as when a tab changes, and is drawn as it is: scrolling
+        // for it would make the dialog jump for several frames.
+        let tall_id = egui::Id::unique("dialog").with("tall_frames");
+        let tall_frames = if remeasure { 0 } else { ctx.data(|d| d.get_temp::<u8>(tall_id)).unwrap_or(0) };
+        let top = ui.cursor().top();
+        if tall_frames >= 2 {
+            let shown =
+                egui::ScrollArea::vertical().id_salt("dialog-fit").max_height(height).min_scrolled_height(height).auto_shrink([false, true]).show(
+                    ui,
+                    |ui| {
+                        if dialog_body(ui, app, dialog, &mut req) {
+                            dialog_footer(ui, app, dialog, &mut req);
+                        }
+                    },
+                );
+            if shown.content_size.y <= height {
+                ctx.data_mut(|d| d.insert_temp(tall_id, 0u8));
+                ctx.request_repaint();
+            }
+        } else {
+            if dialog_body(ui, app, dialog, &mut req) {
+                dialog_footer(ui, app, dialog, &mut req);
+            }
+            let tall = ui.min_rect().bottom() - top > height + 1.0;
+            ctx.data_mut(|d| d.insert_temp(tall_id, if tall { tall_frames + 1 } else { 0 }));
+            if tall {
+                ctx.request_repaint();
+            }
         }
     });
     finish_dialog(app, dialog, modal.should_close(), &mut req);
@@ -637,7 +673,12 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
         });
         ui.end_row();
     };
-    egui::ScrollArea::vertical().max_height(460.0).auto_shrink([false, true]).show(ui, |ui| {
+    // As tall as the window leaves room for under the title, tabs and Close: a fixed height cut
+    // the Advanced tab's last row in half on a window with room to show it all. The minimum is
+    // the same height so the rows take it at once, not a little more each frame as the dialog
+    // grows to make room (a scroll area is never taller than the room it is given).
+    let rows_h = (crate::widgets::dialog_room(ui.ctx()).1 - 200.0).max(240.0);
+    egui::ScrollArea::vertical().max_height(rows_h).min_scrolled_height(rows_h).auto_shrink([false, true]).show(ui, |ui| {
         if tab == PropsTab::SpaceAudit {
             ui.add_space(4.0);
             crate::optimize_ui::audit_table(ui, &app.space_audit, &t);
@@ -1512,7 +1553,12 @@ fn dialog_signature(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending)
 fn dialog_preferences(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
     // The Pagewise "paper" frame's settings page: the sections listed down the left, their cards
     // scrolling on the right (the cards keep 610 pt, as before).
-    ui.set_width(PREFERENCES_NAV_WIDTH + 16.0 + 610.0);
+    // The cards keep 610 pt where the window has room; on a narrower one they narrow, and below
+    // what a card needs the side list goes, the search staying, so the dialog stays inside.
+    let room = ui.available_width();
+    let beside = room - PREFERENCES_NAV_WIDTH - 16.0;
+    let (nav, cards_w) = if beside >= PREFERENCES_MIN_CARDS { (true, beside.min(610.0)) } else { (false, room) };
+    ui.set_width(if nav { PREFERENCES_NAV_WIDTH + 16.0 + cards_w } else { cards_w });
     let t = Tokens::get(ui.ctx());
     preferences::preferences_header(ui, &t);
     ui.add_space(10.0);
@@ -1526,16 +1572,18 @@ fn dialog_preferences(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pendin
     // A scrollbar of its own: the floating one lies over the right edge of the theme
     // cards and other full-width rows (#3557).
     ui.horizontal_top(|ui| {
-        ui.allocate_ui_with_layout(egui::vec2(PREFERENCES_NAV_WIDTH, max), egui::Layout::top_down(egui::Align::Min), |ui| {
-            ui.set_width(PREFERENCES_NAV_WIDTH);
-            // No taller than the settings beside it, so a short window keeps OK in sight.
-            egui::ScrollArea::vertical().id_salt("preferences-nav-scroll").max_height(max).show(ui, |ui| {
-                preferences::preferences_nav(ui, &t);
+        if nav {
+            ui.allocate_ui_with_layout(egui::vec2(PREFERENCES_NAV_WIDTH, max), egui::Layout::top_down(egui::Align::Min), |ui| {
+                ui.set_width(PREFERENCES_NAV_WIDTH);
+                // No taller than the settings beside it, so a short window keeps OK in sight.
+                egui::ScrollArea::vertical().id_salt("preferences-nav-scroll").max_height(max).show(ui, |ui| {
+                    preferences::preferences_nav(ui, &t);
+                });
             });
-        });
-        ui.add_space(16.0);
+            ui.add_space(16.0);
+        }
         ui.vertical(|ui| {
-            ui.set_width(610.0);
+            ui.set_width(cards_w);
             preferences_scroll(ui, max, |ui| preferences::preferences_body(ui, app, &t));
         });
     });
@@ -1545,6 +1593,9 @@ fn dialog_preferences(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pendin
 
 /// Width of the Preferences dialog's side list of sections.
 const PREFERENCES_NAV_WIDTH: f32 = 200.0;
+/// The narrowest the Preferences cards go beside the side list: their widest rows, the card's
+/// margins and the scroll bar's room.
+const PREFERENCES_MIN_CARDS: f32 = 590.0;
 
 fn preferences_scroll(ui: &mut egui::Ui, max: f32, add_contents: impl FnOnce(&mut egui::Ui)) {
     ui.scope(|ui| {
