@@ -479,6 +479,12 @@ brand lockup	Pagewise	Pagewise 頁衡
 	The document doesn't say whether it is trapped	文件沒有說明是否已補漏白
 	The document has no file identifier	文件沒有檔案識別碼
 	The document has JavaScript or additional actions	文件含有 JavaScript 或附加動作
+	Analyze	分析
+	Copy report	複製報告
+	Preflight…	印前偵測…
+	Profile:	設定檔：
+	Copied to the clipboard	已複製到剪貼簿
+	Errors	錯誤
 print colour	Color	彩色
 	This printer prints in black and white only.	這台印表機只能印黑白。
 	Show reading order	顯示閱讀順序

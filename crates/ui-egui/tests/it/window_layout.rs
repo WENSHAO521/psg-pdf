@@ -4,7 +4,7 @@
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use pdfcraft_engine::commands::COMMANDS;
-use pdfcraft_ui_egui::PdfCraftApp;
+use pdfcraft_ui_egui::{MIN_WINDOW_SIZE, PdfCraftApp};
 
 fn window(width: f32, height: f32, docs: &[&str]) -> Harness<'static, PdfCraftApp> {
     let names: Vec<String> = docs.iter().map(|d| d.to_string()).collect();
@@ -35,13 +35,13 @@ fn open_advanced(h: &mut Harness<'static, PdfCraftApp>) {
     h.run_steps(8);
 }
 
-#[test]
-fn every_dialog_fits_an_800_by_600_window() {
-    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+/// The commands whose dialogs run past a `width` × `height` window.
+fn dialogs_outside(width: f32, height: f32) -> Vec<String> {
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, height));
     let mut outside = Vec::new();
     let mut seen = 0;
     for spec in COMMANDS {
-        let mut h = window(800.0, 600.0, &["doc.pdf"]);
+        let mut h = window(width, height, &["doc.pdf"]);
         h.state_mut().execute(spec.id);
         h.run_steps(6);
         if h.state().dialog.is_none() {
@@ -54,7 +54,43 @@ fn every_dialog_fits_an_800_by_600_window() {
         }
     }
     assert!(seen > 30, "only {seen} dialogs opened");
+    outside
+}
+
+#[test]
+fn every_dialog_fits_an_800_by_600_window() {
+    let outside = dialogs_outside(800.0, 600.0);
     assert!(outside.is_empty(), "dialogs outside an 800×600 window: {outside:#?}");
+}
+
+#[test]
+fn every_dialog_fits_the_smallest_window() {
+    let [width, height] = MIN_WINDOW_SIZE;
+    let outside = dialogs_outside(width, height);
+    assert!(outside.is_empty(), "dialogs outside the {width}×{height} minimum window: {outside:#?}");
+}
+
+#[test]
+fn a_dialog_with_a_list_of_its_own_keeps_its_button_in_the_dialog() {
+    // Keyboard Shortcuts scrolls its list; the list leaves room under it for Close, which stays
+    // clear of the card's bottom padding rather than scrolling with the list.
+    let mut h = window(800.0, 600.0, &["doc.pdf"]);
+    h.state_mut().execute("help.shortcuts");
+    h.run_steps(8);
+    let card = card(&h).expect("the dialog shows");
+    let close = h.get_by(|n| n.role() == egui::accesskit::Role::Button && n.label().as_deref() == Some("Close") && n.bounding_box().is_some()).rect();
+    assert!(card.contains_rect(close) && close.bottom() <= card.bottom() - 8.0, "Close {close:?} clear of the card's edge {card:?}");
+}
+
+#[test]
+fn the_home_page_open_button_stays_in_a_narrow_page() {
+    // At the smallest window, the tool list leaves the home page a narrow column.
+    let [width, height] = MIN_WINDOW_SIZE;
+    let h = window(width, height, &[]);
+    let open =
+        h.get_by(|n| n.role() == egui::accesskit::Role::Button && n.label().as_deref() == Some("Open file") && n.bounding_box().is_some()).rect();
+    let prompt = h.get_by(|n| n.value().as_deref() == Some("Drop a PDF here, or") && n.bounding_box().is_some()).rect();
+    assert!(open.right() <= width && prompt.right() <= width, "Open file {open:?} and its prompt {prompt:?} inside the {width}-point window");
 }
 
 #[test]

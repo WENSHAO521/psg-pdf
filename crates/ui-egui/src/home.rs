@@ -107,26 +107,42 @@ fn hero(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     // The drop zone: a card without an outline (no hairlines in the "paper" frame). A PDF dropped
     // anywhere on the window opens; this says so and holds the Open button.
     let zone_w = full.min(760.0);
-    let (row, _) = ui.allocate_exact_size(vec2(full, 112.0), Sense::hover());
-    let zone = Rect::from_center_size(row.center(), vec2(zone_w, 112.0));
-    ui.painter().rect_filled(zone, CornerRadius::same(psg_brand::radius::SHEET), t.card);
     let font = theme::regular(crate::theme::size::HEADING);
     let prompt = tl!("Drop a PDF here, or");
     let prompt_w = widgets::text_width(ui, prompt, &font);
-    let button_w = widgets::text_width(ui, tl!("Open file"), &theme::medium(crate::theme::size::HEADING)) + 40.0;
-    let content_w = 22.0 + 10.0 + prompt_w + 12.0 + button_w;
-    let content = Rect::from_center_size(zone.center(), vec2(content_w.min(zone_w - 24.0), 44.0));
-    {
-        let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(content).layout(egui::Layout::left_to_right(egui::Align::Center)));
-        ui.spacing_mut().item_spacing.x = 10.0;
-        let (icon, _) = ui.allocate_exact_size(egui::Vec2::splat(22.0), Sense::hover());
-        icons::paint(ui, icon, "cloud-upload", 22.0, t.icon);
-        ui.label(egui::RichText::new(prompt).font(font.clone()).color(t.text_muted));
+    // The button's own width: its label in the button font, its padding, and its least width.
+    let button_w = (widgets::text_width(ui, tl!("Open file"), &theme::semibold(crate::theme::size::BODY)) + 2.0 * ui.spacing().button_padding.x)
+        .max(2.0 * psg_brand::size::CONTROL_LARGE);
+    let content_w = 22.0 + 10.0 + prompt_w + 10.0 + button_w;
+    // Where the page is narrower than the prompt and the button side by side (a small window
+    // with the tool list open), the button goes under the prompt, which wraps.
+    let stacked = content_w > zone_w - 24.0;
+    let zone_h = if stacked { 150.0 } else { 112.0 };
+    let (row, _) = ui.allocate_exact_size(vec2(full, zone_h), Sense::hover());
+    let zone = Rect::from_center_size(row.center(), vec2(zone_w, zone_h));
+    ui.painter().rect_filled(zone, CornerRadius::same(psg_brand::radius::SHEET), t.card);
+    let open_button = |app: &mut PdfCraftApp, ui: &mut egui::Ui| {
         // The page's one primary action (PSG Desktop Design System).
         let open = psg_desktop_ui::widgets::button_large(ui, psg_desktop_ui::widgets::ButtonKind::Primary, tl!("Open file"));
         if theme::hand(open).on_hover_text(crate::commands::command_tip(ui.ctx(), tl!("Open a PDF ({key})"), "file.open")).clicked() {
             app.open_dialog();
         }
+    };
+    if stacked {
+        let content = zone.shrink2(vec2(12.0, 14.0));
+        let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(content).layout(egui::Layout::top_down(egui::Align::Center)));
+        let (icon, _) = ui.allocate_exact_size(egui::Vec2::splat(22.0), Sense::hover());
+        icons::paint(ui, icon, "cloud-upload", 22.0, t.icon);
+        ui.add(egui::Label::new(egui::RichText::new(prompt).font(font.clone()).color(t.text_muted)).wrap());
+        open_button(app, ui);
+    } else {
+        let content = Rect::from_center_size(zone.center(), vec2(content_w.min(zone_w - 24.0), 44.0));
+        let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(content).layout(egui::Layout::left_to_right(egui::Align::Center)));
+        ui.spacing_mut().item_spacing.x = 10.0;
+        let (icon, _) = ui.allocate_exact_size(egui::Vec2::splat(22.0), Sense::hover());
+        icons::paint(ui, icon, "cloud-upload", 22.0, t.icon);
+        ui.label(egui::RichText::new(prompt).font(font.clone()).color(t.text_muted));
+        open_button(app, ui);
     }
     ui.add_space(14.0);
     // Quick actions: each a pill that opens its tool's panel.

@@ -434,6 +434,12 @@ brand lockup	Pagewise	Pagewise
 	The document doesn't say whether it is trapped	문서에 트래핑 여부가 표시되어 있지 않습니다
 	The document has no file identifier	문서에 파일 식별자가 없습니다
 	The document has JavaScript or additional actions	문서에 JavaScript 또는 추가 동작이 있습니다
+	Analyze	분석
+	Copy report	보고서 복사
+	Preflight…	프리플라이트…
+	Profile:	프로필:
+	Copied to the clipboard	클립보드에 복사했습니다
+	Errors	오류
 print colour	Color	컬러
 	This printer prints in black and white only.	이 프린터는 흑백으로만 인쇄합니다.
 	Show reading order	읽기 순서 표시

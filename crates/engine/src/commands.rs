@@ -310,6 +310,7 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("standards.pdfa", "PDF/A…", None, None, Document, "file-check"),
     c("standards.pdfua", "PDF/UA…", None, None, Document, "accessibility"),
     c("standards.pdfx", "PDF/X…", None, None, Document, "file-check"),
+    c("preflight.run", "Preflight…", None, None, Document, "file-check"),
     c("actions.wizard", "Action Wizard…", None, None, Nothing, "list-checks"),
     c("actions.distribution", "Prepare for distribution…", None, None, Nothing, "send"),
     c("actions.optimize_scans", "Optimize scanned documents…", None, None, Nothing, "scan-text"),

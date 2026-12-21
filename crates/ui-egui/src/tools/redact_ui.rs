@@ -382,7 +382,7 @@ pub(crate) fn pages_body(ui: &mut egui::Ui, d: &mut PagesDraft, pages: usize, _t
 
 /// Find text and redact. Returns (search, cancel, import a word list).
 pub(crate) fn search_body(ui: &mut egui::Ui, d: &mut SearchDraft, t: &Tokens) -> (bool, bool, bool) {
-    ui.set_width(420.0);
+    crate::widgets::fit_width(ui, 420.0);
     ui.label(egui::RichText::new(tl!("Find text and redact")).font(crate::theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     widgets::radio_value(ui, &mut d.mode, SearchMode::Phrase, tl!("Single word or phrase"));
@@ -488,7 +488,9 @@ pub(crate) fn props_body(ui: &mut egui::Ui, d: &mut RedactPrefs, _t: &Tokens) ->
                     });
                 });
                 ui.end_row();
-                for row in d.code_set.codes.chunks(4) {
+                // Four codes to a row, three on the smallest window so the row keeps inside it.
+                let per_row = if crate::widgets::dialog_room(ui.ctx()).0 >= 470.0 { 4 } else { 3 };
+                for row in d.code_set.codes.chunks(per_row) {
                     ui.label("");
                     ui.add_enabled_ui(codes_on, |ui| {
                         ui.horizontal(|ui| {
@@ -587,7 +589,7 @@ pub(crate) fn props_body(ui: &mut egui::Ui, d: &mut RedactPrefs, _t: &Tokens) ->
 
 /// Apply redactions confirmation. Returns (apply, cancel).
 pub(crate) fn apply_body(ui: &mut egui::Ui, marks: usize, t: &Tokens) -> (bool, bool) {
-    ui.set_width(420.0);
+    crate::widgets::fit_width(ui, 420.0);
     ui.label(egui::RichText::new(tl!("Apply redactions")).font(crate::theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     ui.label(if marks == 1 {
@@ -637,7 +639,7 @@ impl PdfCraftApp {
 
 /// Returns (remove, cancel).
 pub(crate) fn hidden_body(ui: &mut egui::Ui, d: &mut HiddenDraft, t: &Tokens) -> (bool, bool) {
-    ui.set_width(440.0);
+    crate::widgets::fit_width(ui, 440.0);
     ui.label(egui::RichText::new(tl!("Remove hidden information")).font(crate::theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(4.0);
     ui.label(egui::RichText::new(tl!("Select the items to remove from this document.")).color(t.text_muted));
@@ -673,7 +675,7 @@ pub(crate) fn hidden_body(ui: &mut egui::Ui, d: &mut HiddenDraft, t: &Tokens) ->
 
 /// Sanitize Document confirmation. Returns (sanitize, cancel).
 pub(crate) fn sanitize_body(ui: &mut egui::Ui, t: &Tokens) -> (bool, bool) {
-    ui.set_width(440.0);
+    crate::widgets::fit_width(ui, 440.0);
     ui.label(egui::RichText::new(tl!("Sanitize document")).font(crate::theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     ui.label(tl!("Sanitizing removes hidden information from the document: metadata, file attachments, comments, form fields (flattened), hidden text and layers, bookmarks, links, actions and scripts, and private application data."));

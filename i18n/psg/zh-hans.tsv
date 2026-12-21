@@ -477,6 +477,12 @@ brand lockup	Pagewise	Pagewise 页衡
 	The document doesn't say whether it is trapped	文档没有说明是否已陷印
 	The document has no file identifier	文档没有文件标识符
 	The document has JavaScript or additional actions	文档含有 JavaScript 或附加动作
+	Analyze	分析
+	Copy report	复制报告
+	Preflight…	印前检查…
+	Profile:	配置文件：
+	Copied to the clipboard	已复制到剪贴板
+	Errors	错误
 print colour	Color	彩色
 	This printer prints in black and white only.	这台打印机只能打印黑白。
 	Show reading order	显示阅读顺序

@@ -1599,6 +1599,12 @@ pub fn tools() -> Vec<ToolDef> {
         t("pdfx_convert", "Save as PDF/X", "Standards ▸ Save as PDF/X: add a FOGRA39 output intent where there is no PDF/X one, a trim box the size of each page that has none, Trapped False (unless it says True) and a file identifier, remove JavaScript and additional actions, and identify the document as PDF/X-4 (GTS_PDFXVersion and pdfxid:). Fails, changing nothing, while anything it can't fix remains (pdfx_verify lists it). Undoable; save the document to keep it.")
             .cmd("standards.pdfx")
             .with(schema(json!({ "doc": doc() }), &["doc"])),
+        t("preflight_run", "Run preflight", "Prepress ▸ Preflight: run a profile (pdfa-2b, pdfa-3b, pdfua-1, pdfx-4 or print-readiness) and return each finding (severity error, warning or info; text; source clause; page; whether the profile's fixup fixes it) with a plain-text report. With fix true, first apply the profile's fixup (that standard's Save as; print-readiness has none), undoable, then report what remains.")
+            .cmd("preflight.run")
+            .with(schema(
+                json!({ "doc": doc(), "profile": { "type": "string", "enum": ["pdfa-2b", "pdfa-3b", "pdfua-1", "pdfx-4", "print-readiness"] }, "fix": { "type": "boolean", "default": false } }),
+                &["doc", "profile"],
+            )),
         t("standards_remove_id", "Remove PDF/A or PDF/X identification", "Remove what identifies the document as PDF/A (its pdfaid: XMP properties) or PDF/X (GTS_PDFXVersion and GTS_PDFXConformance, in the document information and as pdfxid: or pdfx: XMP properties), e.g. after edits it no longer meets. Output intents and other metadata stay. Fails when the document declares nothing of the kind. Undoable.")
             .with(schema(json!({ "doc": doc(), "standard": { "type": "string", "enum": ["pdfa", "pdfx"] } }), &["doc", "standard"])),
         t("action_list", "List actions", "Action Wizard: the built-in actions (name, description, steps) and every step an action can use (id, label, whether it takes a text argument).")

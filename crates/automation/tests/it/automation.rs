@@ -10459,6 +10459,21 @@ fn pdfx_through_tools() {
 }
 
 #[test]
+fn preflight_through_tools() {
+    let dir = workdir("preflight");
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_create", json!({ "from": "blank" }))["doc"].as_u64().unwrap();
+    ok(&mut a, "doc_set_info", json!({ "doc": doc, "key": "Title", "value": "Poster" }));
+    let r = ok(&mut a, "preflight_run", json!({ "doc": doc, "profile": "pdfx-4" }));
+    assert!(!r["findings"].as_array().unwrap().is_empty(), "{r}");
+    assert!(r["report"].as_str().unwrap().contains("Profile: PDF/X-4"), "{r}");
+    let r = ok(&mut a, "preflight_run", json!({ "doc": doc, "profile": "pdfx-4", "fix": true }));
+    assert!(r["findings"].as_array().unwrap().is_empty(), "{r}");
+    assert!(matches!(a.call("preflight_run", &json!({ "doc": doc, "profile": "print-readiness", "fix": true })), Err(ToolError::InvalidArgs(_))));
+    assert!(matches!(a.call("preflight_run", &json!({ "doc": doc, "profile": "nope" })), Err(ToolError::InvalidArgs(_))));
+}
+
+#[test]
 fn print_readiness_through_tools() {
     let dir = workdir("print-readiness");
     let mut a = auto(&dir);

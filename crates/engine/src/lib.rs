@@ -48,6 +48,7 @@ mod page_filter;
 pub mod pdfua;
 pub mod pdfx;
 mod pictures;
+pub mod preflight_run;
 pub mod print_raster;
 mod reading_order;
 pub use reading_order::ReadingBlock;

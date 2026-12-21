@@ -145,6 +145,7 @@ impl PdfCraftApp {
                     "pdfa" => Some(Dialog::PdfA),
                     "pdfua" => Some(Dialog::PdfUa),
                     "pdfx" => Some(Dialog::PdfX),
+                    "preflight" => Some(Dialog::Preflight),
                     "timestamp" => Some(Dialog::Timestamp),
                     "signature" => Some(Dialog::Signature),
                     "optimize" => Some(Dialog::Optimize),

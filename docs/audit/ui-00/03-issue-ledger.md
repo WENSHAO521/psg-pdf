@@ -354,9 +354,8 @@ maintenance cost; P3 tidy-up.
 - **Test:** `window_layout::every_dialog_fits_an_800_by_600_window` (every command that opens a
   dialog) and `window_layout::a_dialog_taller_than_the_window_scrolls_and_keeps_its_buttons`;
   both fail with the fix taken out.
-- **Left for a later UI-08 part:** at the 480×520 minimum window 27 dialogs still run past the
-  window (rows of fixed-width fields side by side), and the Print dialog's printer row is wider
-  than the dialog. Each needs a narrow layout of its own; the minimum window stays 480×520.
+- **Fixed in UI-08 part 2:** at the 480×520 minimum window the 28 dialogs that still ran past
+  it fit (UI-030).
 
 ## UI-028 — Document Properties cut its Advanced tab's last row
 
@@ -376,8 +375,42 @@ maintenance cost; P3 tidy-up.
   row as before.
 - **Test:** `window_layout::the_home_page_quick_actions_stay_in_the_window` (800 and 1280
   points; fails with the fix taken out).
-- **Left:** at the 480×520 minimum window with the tool list open, the list leaves the home page
-  a narrow column; the list's width at small windows goes with the other 480 layouts.
+- **Fixed in UI-08 part 2:** the narrow home column beside the tool list (UI-031).
+
+## UI-030 — 28 dialogs ran past the minimum window
+
+- **Source:** UI-08 measurements of every dialog's card at 480×520, the minimum window.
+  **Platform:** all.
+- **Actual:** 28 dialogs ran past the window's edges, by 10 to 140 points a side. Many set a
+  width of their own (440 to 720 points) after the dialog had narrowed to the window; others had
+  a row too wide for it: the page range with its subset (Export, header and footer, watermark,
+  background), the header and footer's font, margin and page-number rows, the redaction codes
+  four to a row, the 460-point signature pad, the text-style pickers, the shortcut list's two
+  columns, the Print dialog's printer and paper pickers, the page-box preview, and in Preferences
+  the language with the interface size, the two panel sides, the five reading-colour choices and
+  each setting's label beside its choices.
+- **Fix:** a dialog's own width is held to the window's room (`widgets::fit_width`), with a
+  thinner margin beside the card below 640 points. Each wide row goes onto two rows, or narrows
+  (the pickers, the pad at its own shape, the preview), only where the dialog is narrower than
+  the row; Preferences puts a setting's choices under its label. At 1400×900 and 800×600 the
+  changed dialogs are pixel for pixel as before, except Keyboard Shortcuts at 800×600, whose list
+  is now short enough to leave Close clear of the dialog's edge.
+- **Test:** `window_layout::every_dialog_fits_the_smallest_window` and
+  `window_layout::a_dialog_with_a_list_of_its_own_keeps_its_button_in_the_dialog`; both fail
+  with the fix taken out.
+
+## UI-031 — The home page cut Open file off beside the tool list
+
+- **Source:** UI-08 renders at 480×520. **Platform:** all.
+- **Actual:** with the tool list open the home page is about 200 points wide; the drop zone's
+  prompt and Open file stayed on one row and ran past the window, Open file cut off.
+- **Fix:** where the page is narrower than the prompt and the button side by side, the button
+  goes under the prompt, which wraps. The row's width is now measured from the button's own font
+  and padding, so on a wide page the row is centred (it sat about 15 points left of centre).
+- **Test:** `window_layout::the_home_page_open_button_stays_in_a_narrow_page` (fails with the
+  fix taken out).
+- **Left:** at 480 points the tab strip has room for one tab with its icon and close button
+  only, its name shown as "…".
 
 ## UI-04 audit: checked and found working
 

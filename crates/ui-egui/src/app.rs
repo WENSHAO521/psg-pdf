@@ -255,6 +255,7 @@ impl PdfCraftApp {
             pdfa: Default::default(),
             pdfua: None,
             pdfx: None,
+            preflight: (pdfcraft_engine::preflight_run::Profile::PdfA2b, None),
             timestamp: Default::default(),
             timestamp_server: String::new(),
             compare_old: None,

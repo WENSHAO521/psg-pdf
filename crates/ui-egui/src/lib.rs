@@ -698,6 +698,8 @@ pub struct PdfCraftApp {
     pub pdfua: Option<Vec<pdfcraft_engine::pdfua::Issue>>,
     /// Standards ▸ PDF/X: the last check's problems (`None`: not checked yet).
     pub pdfx: Option<Vec<pdfcraft_engine::pdfx::Issue>>,
+    /// Prepress ▸ Preflight: the chosen profile and its last run (`None`: not run yet).
+    pub preflight: (pdfcraft_engine::preflight_run::Profile, Option<Vec<pdfcraft_engine::preflight_run::Finding>>),
     /// Certificates ▸ Timestamp: the request on its way, if any.
     pub timestamp: timestamp_ui::TimestampState,
     /// Preferences: the timestamp server's address (empty until the user gives one).

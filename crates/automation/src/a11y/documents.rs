@@ -146,6 +146,29 @@ impl Automation {
         Ok(with_warnings(self.pdfx_verify(a)?, warnings))
     }
 
+    pub(crate) fn preflight_run(&mut self, a: &Args) -> Result<Value> {
+        use pdfcraft_engine::preflight_run::{Profile, report};
+        let id = a.str("profile")?;
+        let profile = Profile::from_id(id).ok_or_else(|| ToolError::InvalidArgs(format!("unknown preflight profile {id:?}")))?;
+        let mut warnings = Vec::new();
+        if a.opt_bool("fix")?.unwrap_or(false) {
+            let Some(edit) = profile.fixup() else {
+                return Err(ToolError::InvalidArgs(format!("{} has no fixup; it only reports", profile.id())));
+            };
+            let doc = self.doc(a)?.id;
+            warnings = self.apply_with_warnings(doc, edit)?;
+        }
+        let doc = self.doc(a)?;
+        let english = |w: &str| w.to_string();
+        let findings = doc.preflight(profile, &english);
+        let list: Vec<Value> = findings
+            .iter()
+            .map(|f| json!({ "severity": f.severity.label().to_lowercase(), "text": f.text, "source": f.source, "page": f.page, "fixable": f.fixable }))
+            .collect();
+        let text = report(&doc.name, profile, &findings, &english);
+        Ok(with_warnings(json!({ "profile": profile.id(), "findings": list, "report": text }), warnings))
+    }
+
     pub(crate) fn action_list(&self) -> Result<Value> {
         use pdfcraft_engine::actions::{Step, builtin};
         let step_json = |s: &Step| json!({ "step": s.id(), "arg": s.arg() });

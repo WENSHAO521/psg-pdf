@@ -699,9 +699,27 @@ pub(crate) fn preferences_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
     }
 }
 
+/// A setting's label and its controls: on one row where the card has room, the controls under
+/// the label on a narrow window.
+fn pref_row<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    if ui.available_width() >= PREF_ROW { ui.horizontal(add).inner } else { ui.vertical(add).inner }
+}
+
+/// The narrowest a card is with its settings' labels and controls side by side: the widest such
+/// row (the default workspace mode, the default page display) fits.
+const PREF_ROW: f32 = 490.0;
+
+/// How wide the interface language and size are on one row.
+const LANGUAGE_AND_SIZE_ROW: f32 = 530.0;
+/// How wide the tools panel's and the navigation rail's sides are on one row.
+const PANEL_SIDES_ROW: f32 = 430.0;
+
 /// Content for Card 1: General & Interface
 fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
-    ui.horizontal(|ui| {
+    // The language and the interface size share a row where the card has room for both, and
+    // take a row each on a narrow window.
+    let one_row = ui.available_width() >= LANGUAGE_AND_SIZE_ROW;
+    let language = |ui: &mut egui::Ui, app: &mut PdfCraftApp, ctx: &mut PrefSearchContext| {
         let label = ctx.label_primary(ui, tl!("Interface language"), t);
         let (selected, picker) = {
             let drawable = |text: &str| picker_text_is_drawable(ui, text);
@@ -732,8 +750,8 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
         if app.language != before {
             crate::i18n::set_current(crate::i18n::Lang::from_pref(&app.language));
         }
-
-        ui.add_space(16.0);
+    };
+    let size = |ui: &mut egui::Ui, app: &mut PdfCraftApp, ctx: &mut PrefSearchContext| {
         use crate::ui_scale;
         let label_size = ctx.label_primary(ui, tl!("Interface size"), t);
         let native = ui.ctx().native_pixels_per_point().unwrap_or(1.0);
@@ -757,19 +775,31 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
             })
             .response
             .labelled_by(label_size.id);
-    });
+    };
+    if one_row {
+        ui.horizontal(|ui| {
+            language(ui, app, ctx);
+            ui.add_space(16.0);
+            size(ui, app, ctx);
+        });
+    } else {
+        ui.horizontal(|ui| language(ui, app, ctx));
+        ui.horizontal(|ui| size(ui, app, ctx));
+    }
     ctx.label_secondary(ui, tl!("Auto follows the system's text size. Pages always render at the display's full resolution."), t);
     ui.add_space(6.0);
 
-    ui.horizontal(|ui| {
+    // The two sides share a row where the card has room, and take a row each where it hasn't.
+    let one_row = ui.available_width() >= PANEL_SIDES_ROW;
+    let tools_side = |ui: &mut egui::Ui, app: &mut PdfCraftApp, ctx: &mut PrefSearchContext| {
         ctx.label_primary(ui, tl!("Tools panel side"), t);
         let right = app.side_panels.tools_on_right();
         let mut side = if right { ToolsSide::Right } else { ToolsSide::Left };
         if ctx.pill_choice(ui, t, &mut side, &[(ToolsSide::Left, tl!("Left")), (ToolsSide::Right, tl!("Right"))]) {
             app.side_panels.tools_side = side;
         }
-
-        ui.add_space(16.0);
+    };
+    let rail_side = |ui: &mut egui::Ui, app: &mut PdfCraftApp, ctx: &mut PrefSearchContext| {
         ctx.label_primary(ui, tl!("Navigation rail side"), t);
         let rail_right = app.side_panels.rail_on_right();
         let mut rside = if rail_right { ToolsSide::Right } else { ToolsSide::Left };
@@ -778,10 +808,20 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
         if ctx.pill_choice_a11y(ui, t, &mut rside, &[(ToolsSide::Left, tl!("Left"), &left_a11y), (ToolsSide::Right, tl!("Right"), &right_a11y)]) {
             app.side_panels.rail_side = rside;
         }
-    });
+    };
+    if one_row {
+        ui.horizontal(|ui| {
+            tools_side(ui, app, ctx);
+            ui.add_space(16.0);
+            rail_side(ui, app, ctx);
+        });
+    } else {
+        ui.horizontal(|ui| tools_side(ui, app, ctx));
+        ui.horizontal(|ui| rail_side(ui, app, ctx));
+    }
     ui.add_space(6.0);
 
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         ctx.label_primary(ui, tl!("Animation effects"), t);
         ctx.pill_choice(
             ui,
@@ -937,7 +977,7 @@ fn apply_view_pref_changes(view: &mut crate::DocView, defaults: &ViewDefaults, c
 
 /// Content for Card 3: Documents and View
 fn card_documents_and_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         ctx.label_primary(ui, tl!("Default workspace mode"), t);
         ctx.pill_choice(
             ui,
@@ -959,7 +999,7 @@ fn card_documents_and_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens,
     let mut continuous = app.view_defaults.continuous;
     let mut layout_changed = false;
     let mut continuous_changed = false;
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         ctx.label_primary(ui, tl!("Default page display"), t);
         if ctx.pill_choice(ui, t, &mut layout_choice, &[(PageLayout::Single, tl!("Single page")), (PageLayout::TwoUp, tl!("Two-page view"))]) {
             app.view_defaults.layout = layout_choice;
@@ -984,7 +1024,7 @@ fn card_documents_and_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens,
 
     let mut fit_changed = false;
     let mut zoom_changed = false;
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         ctx.label_primary(ui, tl!("Default zoom"), t);
         let mut fit = app.view_defaults.fit;
         if ctx.pill_choice(ui, t, &mut fit, &[(Fit::Width, tl!("Fit to width")), (Fit::Page, tl!("Zoom to page level")), (Fit::None, tl!("Custom"))])
@@ -1022,7 +1062,7 @@ fn card_documents_and_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens,
     ctx.label_secondary(ui, tl!("Only web (http, https) and email addresses open, and Pagewise asks first, as for other links."), t);
     ui.add_space(6.0);
 
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         ctx.label_primary(ui, tl!("Units"), t);
         ctx.pill_choice(
             ui,
@@ -1043,7 +1083,7 @@ fn card_documents_and_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens,
 
 /// The scroll speed and the middle button's direction, in Card 3.
 fn scrolling(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         ctx.label_primary(ui, tl!("Scroll speed (mouse wheel and arrow keys)"), t);
         ctx.pill_choice(
             ui,
@@ -1063,7 +1103,7 @@ fn scrolling(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut Pre
 
 /// Content for Card 4: Identity
 fn card_identity(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         let label = ctx.label_primary(ui, tl!("Name on new comments"), t);
         ui.add(crate::widgets::line(&mut app.comment_prefs.author).desired_width(240.0).char_limit(crate::MAX_AUTHOR_CHARS)).labelled_by(label.id);
     });
@@ -1115,7 +1155,7 @@ fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut P
     use pdfcraft_engine::dates::{DATE_FORMATS, DATE_LANGUAGES, MAX_DATE_FORMAT_CHARS};
     ctx.label(ui, tl!("Date format"), theme::semibold(crate::theme::size::BODY), t.text);
     let sample = |app: &PdfCraftApp, f: &str| format!("{}   {f}", app.date_text(Some(f)).unwrap_or_default());
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         let label = ctx.label_primary(ui, tl!("Fill & Sign dates"), t);
         let current = app.session.date_format().to_string();
         let selected = if DATE_FORMATS.contains(&current.as_str()) { sample(app, &current) } else { tl!("Custom").to_string() };
@@ -1133,7 +1173,7 @@ fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut P
             .response
             .labelled_by(label.id);
     });
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         let label = ctx.label_primary(ui, tl!("Pattern"), t);
         let mut text = app.date_format_draft.clone().unwrap_or_else(|| app.session.date_format().to_string());
         let edit = ui.add(egui::TextEdit::singleline(&mut text).desired_width(160.0).char_limit(MAX_DATE_FORMAT_CHARS)).labelled_by(label.id);
@@ -1162,7 +1202,7 @@ fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut P
         );
         ctx.label(ui, &bad_msg, theme::regular(crate::theme::size::BODY), t.danger);
     }
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         let label = ctx.label_primary(ui, tl!("Language"), t);
         let (follow, selected, current, names) = {
             let drawable = |text: &str| picker_text_is_drawable(ui, text);
@@ -1206,36 +1246,42 @@ fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut P
 fn reading_colours_section(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
     ctx.label(ui, tl!("Reading colours"), theme::semibold(crate::theme::size::BODY), t.text);
     let mode = app.reading_colors.mode_name();
-    ui.horizontal_wrapped(|ui| {
-        for (name, label, colors) in [
-            ("off", "Off", pdfcraft_render::ReadingColors::default()),
-            ("black-on-white", "Black on white", pdfcraft_render::ReadingColors::BLACK_ON_WHITE),
-            ("white-on-black", "White on black", pdfcraft_render::ReadingColors::WHITE_ON_BLACK),
-            ("yellow-on-black", "Yellow on black", pdfcraft_render::ReadingColors::YELLOW_ON_BLACK),
-            ("green-on-black", "Green on black", pdfcraft_render::ReadingColors::GREEN_ON_BLACK),
-        ] {
-            let params = colors.params.unwrap_or(pdfcraft_render::ReadingParams {
-                text: [0, 0, 0],
-                background: [255, 255, 255],
-                only_black: false,
-                line_art: true,
-            });
-            ui.vertical(|ui| {
-                ui.set_width(100.0);
-                let sample = RichText::new("Aa").size(20.0).color(Color32::from_rgb(params.text[0], params.text[1], params.text[2])); // page's own size: a sample of the page's text
-                let button = egui::Button::new(sample)
-                    .fill(Color32::from_rgb(params.background[0], params.background[1], params.background[2]))
-                    .min_size(vec2(90.0, 40.0))
-                    .stroke(Stroke::new(if mode == name { 2.0 } else { 1.0 }, if mode == name { t.accent } else { t.border }));
-                let response = ui.add(button);
-                response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, mode == name, tl!(label)));
-                if response.clicked() {
-                    app.set_reading_colors(colors);
-                }
-                ctx.label(ui, tl!(label), theme::regular(crate::theme::size::SMALL), t.text);
-            });
-        }
-    });
+    let choices = [
+        ("off", "Off", pdfcraft_render::ReadingColors::default()),
+        ("black-on-white", "Black on white", pdfcraft_render::ReadingColors::BLACK_ON_WHITE),
+        ("white-on-black", "White on black", pdfcraft_render::ReadingColors::WHITE_ON_BLACK),
+        ("yellow-on-black", "Yellow on black", pdfcraft_render::ReadingColors::YELLOW_ON_BLACK),
+        ("green-on-black", "Green on black", pdfcraft_render::ReadingColors::GREEN_ON_BLACK),
+    ];
+    // As many 100-point choices to a row as the card has room for (a wrapping row does not wrap
+    // the column each choice is drawn in).
+    let per_row = ((ui.available_width() + ui.spacing().item_spacing.x) / (100.0 + ui.spacing().item_spacing.x)).floor().max(1.0) as usize;
+    for row in choices.chunks(per_row) {
+        ui.horizontal(|ui| {
+            for &(name, label, colors) in row {
+                let params = colors.params.unwrap_or(pdfcraft_render::ReadingParams {
+                    text: [0, 0, 0],
+                    background: [255, 255, 255],
+                    only_black: false,
+                    line_art: true,
+                });
+                ui.vertical(|ui| {
+                    ui.set_width(100.0);
+                    let sample = RichText::new("Aa").size(20.0).color(Color32::from_rgb(params.text[0], params.text[1], params.text[2])); // page's own size: a sample of the page's text
+                    let button = egui::Button::new(sample)
+                        .fill(Color32::from_rgb(params.background[0], params.background[1], params.background[2]))
+                        .min_size(vec2(90.0, 40.0))
+                        .stroke(Stroke::new(if mode == name { 2.0 } else { 1.0 }, if mode == name { t.accent } else { t.border }));
+                    let response = ui.add(button);
+                    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, mode == name, tl!(label)));
+                    if response.clicked() {
+                        app.set_reading_colors(colors);
+                    }
+                    ctx.label(ui, tl!(label), theme::regular(crate::theme::size::SMALL), t.text);
+                });
+            }
+        });
+    }
     ui.add_space(4.0);
     if let Some(params) = app.reading_colors.params {
         let text = Color32::from_rgb(params.text[0], params.text[1], params.text[2]);
