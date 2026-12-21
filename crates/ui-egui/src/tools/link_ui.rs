@@ -312,7 +312,7 @@ impl PdfCraftApp {
 
 /// Link Properties. Returns (apply, cancel).
 pub(crate) fn body(ui: &mut egui::Ui, d: &mut LinkDraft, pages: usize, t: &Tokens) -> (bool, bool) {
-    ui.set_width(460.0);
+    crate::widgets::fit_width(ui, 460.0);
     ui.label(
         egui::RichText::new(if d.index.is_some() { tl!("Link Properties") } else { tl!("Create Link") })
             .font(theme::semibold(crate::theme::size::LARGE_HEADING)),

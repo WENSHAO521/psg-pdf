@@ -291,7 +291,7 @@ fn skip_prompt(app: &mut PdfCraftApp, ctx: &egui::Context) {
     }
     let mut choice: Option<bool> = None;
     let modal = egui::Modal::new(egui::Id::unique("combine-skip")).show(ctx, |ui| {
-        ui.set_width(460.0);
+        crate::widgets::fit_width(ui, 460.0);
         ui.horizontal(|ui| {
             ui.add(icons::image("triangle-alert", 22.0, ERROR));
             ui.add(
