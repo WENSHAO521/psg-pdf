@@ -482,13 +482,16 @@ impl Automation {
                 let path = self.resolve(p, true)?;
                 // Grayscale saves the pages grey, as the Print dialog's Save as PDF does in Black
                 // and white; pictures printed as images are grey already.
+                // Sheets with colour Convert colours can't reach (shadings, patterns, some
+                // pictures) are drawn as grey pictures, listed 1-based in `grey_pictures`.
                 let bytes = if a.opt_bool("grayscale")?.unwrap_or(false) {
-                    let shared = std::sync::Arc::new(bytes);
-                    match pdfcraft_engine::spooler::greyed(shared.clone()) {
-                        Some(Some(grey)) => grey,
-                        Some(None) => std::sync::Arc::try_unwrap(shared).unwrap_or_else(|still| (*still).clone()),
-                        None => return Err(failed("the pages couldn't be made grey for grayscale; nothing was saved")),
+                    let Some((grey, pictured)) = pdfcraft_engine::spooler::all_grey(std::sync::Arc::new(bytes)) else {
+                        return Err(failed("the pages couldn't be made grey for grayscale; nothing was saved"));
+                    };
+                    if !pictured.is_empty() {
+                        out["grey_pictures"] = json!(pictured.iter().map(|i| i + 1).collect::<Vec<_>>());
                     }
+                    grey
                 } else {
                     bytes
                 };

@@ -1046,21 +1046,18 @@ impl PdfCraftApp {
     }
 }
 
-/// A print-ready PDF as Save as PDF writes it: with every colour on its pages made grey for
-/// Black and white (`pdfcraft_engine::spooler::greyed`, as a Windows printer job gets), or as it
-/// is. When the pages can't be made grey nothing is saved, rather than a colour file under a
-/// black-and-white choice.
+/// A print-ready PDF as Save as PDF writes it: every page grey for Black and white
+/// (`pdfcraft_engine::spooler::all_grey`: colours converted, and a page with colour Convert
+/// colours can't reach drawn as a grey picture), or as it is. When no grey copy can be made,
+/// nothing is saved, rather than a colour file under a black-and-white choice.
 #[cfg(not(target_arch = "wasm32"))]
 fn greyed_for_save(bytes: Vec<u8>, grey: bool) -> Result<Vec<u8>, String> {
     if !grey {
         return Ok(bytes);
     }
-    let bytes = std::sync::Arc::new(bytes);
-    match pdfcraft_engine::spooler::greyed(bytes.clone()) {
-        Some(Some(grey)) => Ok(grey),
-        Some(None) => Ok(std::sync::Arc::try_unwrap(bytes).unwrap_or_else(|shared| (*shared).clone())),
-        None => Err("the pages couldn't be made grey for Black and white; nothing was saved".into()),
-    }
+    pdfcraft_engine::spooler::all_grey(std::sync::Arc::new(bytes))
+        .map(|(grey, _)| grey)
+        .ok_or_else(|| "the pages couldn't be made grey for Black and white; nothing was saved".to_string())
 }
 
 /// A job cancelled while its print-ready PDF was being built. The job reads as cancelled, so
