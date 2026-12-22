@@ -489,3 +489,18 @@ print colour	Color	彩色
 	This printer prints in black and white only.	這台印表機只能印黑白。
 	Show reading order	顯示閱讀順序
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	依螢幕閱讀器朗讀的順序為頁面上的每個標籤編號。按一下編號即可選取對應的標籤。
+	An embedded index keeps the text of every page inside the PDF, so Find goes to the pages that hold a word first.	嵌入索引會把每頁的文字保存在 PDF 內，讓尋找先讀取含有該詞的頁面。
+	Embed index	嵌入索引
+	Embed search index	嵌入搜尋索引
+	Making the index stopped unexpectedly.	製作索引意外停止。
+	Reading page {n} of {total}…	正在讀取第 {n} 頁，共 {total} 頁…
+	Remove index	移除索引
+	Remove search index	移除搜尋索引
+	The document changed while its index was being made. Make it again.	製作索引期間文件已變更，請重新製作。
+	The embedded index covers all {n} pages.	嵌入索引涵蓋全部 {n} 頁。
+	The embedded index is out of date: {n} pages changed since it was made. Find reads those pages as usual.	嵌入索引已過期：製作後有 {n} 頁已變更。尋找會照常讀取這些頁面。
+	The embedded index was removed. Save the document to keep the change.	已移除嵌入索引。請儲存文件以保留變更。
+	The index couldn't be added to the document.	無法把索引加入文件。
+	The index of {n} pages is in the document. Save it to keep the index.	{n} 頁的索引已加入文件。請儲存以保留索引。
+	This document has no embedded index.	此文件沒有嵌入索引。
+	Update index	更新索引

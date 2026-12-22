@@ -248,6 +248,10 @@ impl PdfCraftApp {
             "optimize.advanced" => self.dialog = Some(Dialog::Optimize),
             "doc.compare" => self.dialog = Some(Dialog::CompareFiles),
             "sign.timestamp" => self.dialog = Some(Dialog::Timestamp),
+            "search.index" => {
+                self.search_index_draft.clear_note();
+                self.dialog = Some(Dialog::SearchIndex);
+            }
             "preflight.run" => {
                 self.preflight.1 = None;
                 self.dialog = Some(Dialog::Preflight);

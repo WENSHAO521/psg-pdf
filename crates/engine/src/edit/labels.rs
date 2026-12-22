@@ -6,6 +6,8 @@ use super::{Edit, FillMark, ImageEdit, Label, LineEnding, MarkKind, Markup, Page
 pub const EDIT_LABELS: &[&str] = &[
     "Rotate page",
     "Change tag properties",
+    "Embed search index",
+    "Remove search index",
     "Rotate pages",
     "Delete page",
     "Delete pages",
@@ -288,6 +290,8 @@ impl Edit {
             Edit::ConvertPdfA { level } => Label::with("Save as {level}", level.label()),
             Edit::ConvertPdfUa => Label::with("Save as {level}", "PDF/UA-1"),
             Edit::ConvertPdfX => Label::with("Save as {level}", crate::pdfx::VERSION),
+            Edit::EmbedSearchIndex { .. } => Label::of("Embed search index"),
+            Edit::RemoveSearchIndex => Label::of("Remove search index"),
             Edit::RemoveStandardId { standard } => Label::with("Remove {standard} identification", standard.label()),
             Edit::SetFieldScript { name, .. } => Label::with("Edit script of {name}", name.as_str()),
             Edit::SetDocumentAction { script: None, .. } => Label::of("Remove document action"),

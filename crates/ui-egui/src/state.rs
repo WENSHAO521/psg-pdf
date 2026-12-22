@@ -102,6 +102,8 @@ pub(crate) type GridFile = (String, Result<Vec<u8>, std::path::PathBuf>);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dialog {
     WordCount,
+    /// Search index ▸ Manage embedded index.
+    SearchIndex,
     CreateImages,
     Properties(PropsTab),
     About,
