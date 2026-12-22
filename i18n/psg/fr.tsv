@@ -346,6 +346,15 @@ print colour	Color	Couleur
 	Show reading order	Afficher l’ordre de lecture
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	Numéroter chaque balise de la page dans l’ordre où un lecteur d’écran la lit. Cliquez sur un numéro pour sélectionner sa balise.
 	Export to spreadsheet…	Exporter vers un tableur…
+	Area: {a}	Aire : {a}
+	Click the first place to begin.	Cliquez sur le premier lieu pour commencer.
+	Coordinate system: {name}	Système de coordonnées : {name}
+	Copy coordinates	Copier les coordonnées
+	Distance: {d}	Distance : {d}
+	Last place: {place}	Dernier lieu : {place}
+	Point at the map to see the latitude and longitude. Click places to measure the distance between them on the earth; three or more give the area. Backspace removes a place, Escape starts again.	Pointez la carte pour voir la latitude et la longitude. Cliquez sur des lieux pour mesurer la distance qui les sépare sur la Terre ; à partir de trois, l’aire s’affiche. Retour arrière retire un lieu, Échap recommence.
+	Pointer: {place}	Pointeur : {place}
+	This page has no map with geographic coordinates.	Cette page n’a pas de carte avec des coordonnées géographiques.
 	An embedded index keeps the text of every page inside the PDF, so Find goes to the pages that hold a word first.	Un index incorporé garde le texte de chaque page dans le PDF, afin que Rechercher aille d’abord aux pages qui contiennent un mot.
 	Embed index	Incorporer l’index
 	Embed search index	Incorporer l’index de recherche

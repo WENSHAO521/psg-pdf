@@ -486,6 +486,15 @@ print colour	Color	カラー
 	Show reading order	読み上げ順序を表示
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	スクリーンリーダーが読み上げる順にページ上の各タグへ番号を付けます。番号をクリックするとそのタグを選択します。
 	Export to spreadsheet…	スプレッドシートに書き出し…
+	Area: {a}	面積: {a}
+	Click the first place to begin.	最初の地点をクリックして始めます。
+	Coordinate system: {name}	座標系: {name}
+	Copy coordinates	座標をコピー
+	Distance: {d}	距離: {d}
+	Last place: {place}	最後の地点: {place}
+	Point at the map to see the latitude and longitude. Click places to measure the distance between them on the earth; three or more give the area. Backspace removes a place, Escape starts again.	地図を指すと緯度と経度が表示されます。地点をクリックすると地球上の距離を測ります。3 点以上で面積も出ます。Backspace で地点を取り消し、Esc でやり直します。
+	Pointer: {place}	ポインター: {place}
+	This page has no map with geographic coordinates.	このページには地理座標付きの地図がありません。
 	An embedded index keeps the text of every page inside the PDF, so Find goes to the pages that hold a word first.	埋め込みインデックスは各ページのテキストを PDF 内に保持し、検索が語を含むページを先に読むようにします。
 	Embed index	インデックスを埋め込む
 	Embed search index	検索インデックスを埋め込む

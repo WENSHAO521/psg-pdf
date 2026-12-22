@@ -14,6 +14,9 @@ pub enum Tool {
     Perimeter,
     Area,
     Calibrate,
+    /// Geospatial location: the latitude and longitude of points on a map, and the distance
+    /// and area between them on the earth.
+    Geo,
 }
 impl Tool {
     pub fn name(self) -> &'static str {
@@ -22,6 +25,7 @@ impl Tool {
             Self::Perimeter => "perimeter",
             Self::Area => "area",
             Self::Calibrate => "calibrate",
+            Self::Geo => "geo",
         }
     }
     pub fn from_name(s: &str) -> Option<Self> {
@@ -30,6 +34,7 @@ impl Tool {
             "perimeter" => Some(Self::Perimeter),
             "area" => Some(Self::Area),
             "calibrate" => Some(Self::Calibrate),
+            "geo" => Some(Self::Geo),
             _ => None,
         }
     }
@@ -78,6 +83,8 @@ pub struct MeasureView {
     pending_paths: Option<(usize, u64, PathsReceiver)>,
     /// Saved measurements per edit generation, for the panel.
     listing: Option<(u64, Result<measure::Listing, String>)>,
+    /// Geospatial location: the places picked, the place under the pointer and the maps read.
+    pub(crate) geo: GeoState,
 }
 impl Default for MeasureView {
     fn default() -> Self {
@@ -106,6 +113,7 @@ impl Default for MeasureView {
             paths: None,
             pending_paths: None,
             listing: None,
+            geo: GeoState::default(),
         }
     }
 }
@@ -173,6 +181,101 @@ impl MeasureView {
         self.page = None;
         self.reading = None;
         self.scale = None;
+        self.geo.places.clear();
+        self.geo.page = None;
+    }
+}
+
+/// Geospatial location's state.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct GeoState {
+    /// The page the places are on.
+    pub(crate) page: Option<usize>,
+    /// The places clicked, in order: where on the page, and where on the earth.
+    pub(crate) places: Vec<(Point, measure::geo::LatLon)>,
+    /// The place under the pointer, when it is over a map.
+    pub(crate) hover: Option<measure::geo::LatLon>,
+    /// Each page's maps, read once per document generation: with several pages on screen every
+    /// page asks each frame, and reading a page's viewports walks the page tree.
+    maps: Option<(u64, PageMaps)>,
+}
+
+/// Each page's geospatial viewports, by page index.
+type PageMaps = std::collections::HashMap<usize, std::sync::Arc<Vec<measure::geo::GeoViewport>>>;
+
+impl GeoState {
+    fn maps(&mut self, doc: &Document, page: usize) -> std::sync::Arc<Vec<measure::geo::GeoViewport>> {
+        let generation = doc.edit_generation();
+        if self.maps.as_ref().is_none_or(|(g, _)| *g != generation) {
+            self.maps = Some((generation, PageMaps::new()));
+        }
+        let Some((_, pages)) = self.maps.as_mut() else { return std::sync::Arc::default() };
+        pages.entry(page).or_insert_with(|| std::sync::Arc::new(doc.geo_viewports(page))).clone()
+    }
+
+    /// The path through the places, in metres, and the area they enclose (three or more).
+    pub(crate) fn readout(&self) -> (f64, Option<f64>) {
+        let places: Vec<_> = self.places.iter().map(|(_, l)| *l).collect();
+        (measure::geo::path_length(&places), (places.len() >= 3).then(|| measure::geo::area(&places)))
+    }
+}
+
+/// Geospatial location on one page: the place under the pointer, places clicked on a map, and
+/// the line through them. Reading a map changes nothing, so it needs no permission to comment.
+fn geo_input(ui: &egui::Ui, clicks: Clicks, doc: &Document, view: &mut DocView, cx: &crate::comments::PageCx<'_>) {
+    let (page, xf) = (cx.page, cx.xf);
+    let Some(info) = doc.info.pages.get(page) else { return };
+    let typing = ui.ctx().egui_wants_keyboard_input();
+    let geo = &mut view.measure.geo;
+    if !typing && cx.keys.pressed(ui.ctx(), egui::Key::Escape) {
+        geo.places.clear();
+        geo.page = None;
+    }
+    let maps = geo.maps(doc, page);
+    let screen = |p: Point| {
+        let v = info.user_to_view(p[0] as f32, p[1] as f32);
+        xf.norm_to_screen(v[0] / xf.pw, v[1] / xf.ph)
+    };
+    let stroke = Stroke::new(1.5, Color32::from_rgb(0, 120, 214));
+    if let Some(pos) = cx.ptr.within(xf.rect) {
+        let (vx, vy) = xf.screen_to_view(pos);
+        let [x, y] = info.view_to_user(vx, vy);
+        let point = [f64::from(x), f64::from(y)];
+        let place = measure::geo::location(&maps, point);
+        view.cursor.claim(Layer::ToolArea, if place.is_some() { egui::CursorIcon::Crosshair } else { egui::CursorIcon::Default });
+        geo.hover = place;
+        if let Some(place) = place {
+            if clicks.single {
+                if geo.page != Some(page) {
+                    geo.places.clear();
+                    geo.page = Some(page);
+                }
+                if geo.places.len() < measure::MAX_POINTS {
+                    geo.places.push((point, place));
+                }
+            }
+            ui.painter().text(
+                pos + egui::vec2(12.0, 12.0),
+                egui::Align2::LEFT_TOP,
+                place.text(),
+                crate::theme::semibold(crate::theme::size::SMALL),
+                stroke.color,
+            );
+        }
+    }
+    if geo.page == Some(page) {
+        if !typing && cx.keys.pressed(ui.ctx(), egui::Key::Backspace) {
+            geo.places.pop();
+        }
+        let positions: Vec<Pos2> = geo.places.iter().map(|(p, _)| screen(*p)).collect();
+        for pair in positions.windows(2) {
+            if let [a, b] = pair {
+                ui.painter().line_segment([*a, *b], stroke);
+            }
+        }
+        for &p in &positions {
+            ui.painter().circle_filled(p, 3.0, stroke.color);
+        }
     }
 }
 /// Snaps `point` to the page's drawn geometry (endpoints, midpoints, intersections, paths),
@@ -317,6 +420,14 @@ pub(crate) fn page_input(
     tool: Tool,
     units: crate::units::Unit,
 ) {
+    if tool == Tool::Geo {
+        if view.measure.tool != Some(tool) {
+            view.measure.cancel();
+            view.measure.tool = Some(tool);
+        }
+        geo_input(ui, clicks, doc, view, cx);
+        return;
+    }
     let page = cx.page;
     let xf = cx.xf;
     let author = &cx.prefs.author;
@@ -480,6 +591,46 @@ fn finish(state: &mut MeasureView, pending: &mut Option<Edit>, doc: &Document, p
         state.cancel();
     }
 }
+/// Geospatial location's part of the panel: the map under the pointer, the places picked and
+/// what lies between them.
+fn geo_panel(ui: &mut egui::Ui, doc: &Document, view: &mut DocView) {
+    ui.label(egui::RichText::new(tl!("Geospatial location")).strong());
+    let maps = view.measure.geo.maps(doc, view.current);
+    if maps.is_empty() {
+        ui.label(tl!("This page has no map with geographic coordinates."));
+        return;
+    }
+    if let Some(system) = maps.iter().find_map(|m| m.system.as_deref()) {
+        ui.label(crate::i18n::fmt(tl!("Coordinate system: {name}"), &[("name", system)]));
+    }
+    ui.label(tl!("Point at the map to see the latitude and longitude. Click places to measure the distance between them on the earth; three or more give the area. Backspace removes a place, Escape starts again."));
+    ui.separator();
+    let geo = &view.measure.geo;
+    if let Some(place) = geo.hover {
+        ui.label(crate::i18n::fmt(tl!("Pointer: {place}"), &[("place", &place.text())]));
+    }
+    let mut copy = None;
+    if let Some((_, last)) = geo.places.last() {
+        ui.label(crate::i18n::fmt(tl!("Last place: {place}"), &[("place", &last.text())]));
+        if crate::widgets::pill_button(ui, tl!("Copy coordinates"), false).clicked() {
+            copy = Some(format!("{:.6}, {:.6}", last.lat, last.lon));
+        }
+    }
+    let (length, area) = geo.readout();
+    if geo.places.len() >= 2 {
+        ui.label(egui::RichText::new(crate::i18n::fmt(tl!("Distance: {d}"), &[("d", &measure::geo::distance_text(length))])).strong());
+    }
+    if let Some(area) = area {
+        ui.label(egui::RichText::new(crate::i18n::fmt(tl!("Area: {a}"), &[("a", &measure::geo::area_text(area))])).strong());
+    }
+    if geo.places.is_empty() {
+        ui.label(tl!("Click the first place to begin."));
+    }
+    if let Some(text) = copy {
+        ui.ctx().copy_text(text);
+    }
+}
+
 pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     egui::ScrollArea::vertical().id_salt("measure-panel").show(ui, |ui| panel_body(app, ui, t));
 }
@@ -499,6 +650,10 @@ fn panel_body(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
         }
     });
     let Some(doc) = app.session.get(id) else { return };
+    if app.quick_tool == QuickTool::Measure(Tool::Geo) {
+        geo_panel(ui, doc, &mut app.views[index]);
+        return;
+    }
     let units = app.units;
     let page = app.views[index].current;
     let info = doc.info.pages.get(page).cloned();

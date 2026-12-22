@@ -331,6 +331,15 @@ print colour	Color	Farbe
 	Show reading order	Lesereihenfolge anzeigen
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	Jedes Tag auf der Seite in der Reihenfolge nummerieren, in der ein Bildschirmleser es liest. Klicken Sie auf eine Nummer, um ihr Tag auszuwählen.
 	Export to spreadsheet…	In Tabelle exportieren…
+	Area: {a}	Fläche: {a}
+	Click the first place to begin.	Klicken Sie auf den ersten Ort, um zu beginnen.
+	Coordinate system: {name}	Koordinatensystem: {name}
+	Copy coordinates	Koordinaten kopieren
+	Distance: {d}	Entfernung: {d}
+	Last place: {place}	Letzter Ort: {place}
+	Point at the map to see the latitude and longitude. Click places to measure the distance between them on the earth; three or more give the area. Backspace removes a place, Escape starts again.	Zeigen Sie auf die Karte, um Breiten- und Längengrad zu sehen. Klicken Sie Orte an, um die Entfernung zwischen ihnen auf der Erde zu messen; ab drei Orten auch die Fläche. Rücktaste entfernt einen Ort, Esc beginnt neu.
+	Pointer: {place}	Zeiger: {place}
+	This page has no map with geographic coordinates.	Diese Seite hat keine Karte mit geografischen Koordinaten.
 	An embedded index keeps the text of every page inside the PDF, so Find goes to the pages that hold a word first.	Ein eingebetteter Index speichert den Text jeder Seite in der PDF, damit die Suche zuerst die Seiten liest, die ein Wort enthalten.
 	Embed index	Index einbetten
 	Embed search index	Suchindex einbetten

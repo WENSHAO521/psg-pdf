@@ -490,6 +490,15 @@ print colour	Color	彩色
 	Show reading order	顯示閱讀順序
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	依螢幕閱讀器朗讀的順序為頁面上的每個標籤編號。按一下編號即可選取對應的標籤。
 	Export to spreadsheet…	匯出為試算表…
+	Area: {a}	面積：{a}
+	Click the first place to begin.	按一下第一個地點開始。
+	Coordinate system: {name}	座標系統：{name}
+	Copy coordinates	複製座標
+	Distance: {d}	距離：{d}
+	Last place: {place}	最後一個地點：{place}
+	Point at the map to see the latitude and longitude. Click places to measure the distance between them on the earth; three or more give the area. Backspace removes a place, Escape starts again.	指向地圖即可看到緯度和經度。按一下地點可測量它們在地球上的距離，三個以上會顯示面積。Backspace 刪除一個地點，Esc 重新開始。
+	Pointer: {place}	指標：{place}
+	This page has no map with geographic coordinates.	此頁面沒有帶地理座標的地圖。
 	An embedded index keeps the text of every page inside the PDF, so Find goes to the pages that hold a word first.	嵌入索引會把每頁的文字保存在 PDF 內，讓尋找先讀取含有該詞的頁面。
 	Embed index	嵌入索引
 	Embed search index	嵌入搜尋索引
