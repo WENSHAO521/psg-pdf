@@ -4535,11 +4535,11 @@ title = "Geospatial location and measuring"
 area = "E"
 tier = "P2"
 milestone = "M12"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["measure.geo"]
+tools = ["measure_geo"]
+evidence = ["crates/measure/src/geo.rs::a_geospatial_viewport_gives_each_point_its_place", "crates/measure/src/geo.rs::distances_follow_the_ellipsoid_and_areas_the_sphere", "crates/automation/tests/it/automation.rs::geospatial_location_reads_places_distance_and_area_through_tools", "crates/ui-egui/tests/it/geo_measure.rs::geospatial_location_shows_places_and_measures_between_them"]
+notes = "Measure ▸ Geospatial location reads a page's geospatial viewports (/VP with /Measure /Subtype /GEO, ISO 32000-2 §12.10): an affine map fitted by least squares from /LPTS to /GPTS gives the latitude and longitude of every point inside the viewport and its /Bounds; the panel names the coordinate system (/GCS EPSG code or the WKT's name), shows the place under the pointer, and clicked places give the distance along them on the WGS 84 ellipsoid (Vincenty) and, from three, the area on a sphere of the earth's surface; Copy coordinates copies the last place. measure_geo reads the same. Missing compared with Acrobat: geospatial images (an image XObject's /Measure), map projections other than the affine fit (a projected system's points are fitted the same way), finding a location by typed coordinates, saving geospatial measurements as annotations, and importing or exporting map data."
 
 [[feature]]
 id = "comment.shared-review"

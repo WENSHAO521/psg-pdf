@@ -48,6 +48,30 @@ impl Automation {
         let reading = measure::reading(kind, &points, &scale).map_err(failed)?;
         Ok(json!({"reading":reading,"scale":scale}))
     }
+    /// `measure_geo`: the page's map viewports, the latitude and longitude of each point (null off
+    /// every map), and the distance and area between the places on the earth.
+    pub(crate) fn measurement_geo(&self, a: &Args) -> Result<Value> {
+        let page = self.page(a)?;
+        let doc = self.doc(a)?;
+        let maps = doc.geo_viewports(page);
+        let points = if a.get("points").is_some() { self.measurement_points(a)?.1 } else { Vec::new() };
+        let places: Vec<Option<measure::geo::LatLon>> = points.iter().map(|p| measure::geo::location(&maps, *p)).collect();
+        let on_map: Option<Vec<measure::geo::LatLon>> = places.iter().copied().collect();
+        let viewports: Vec<Value> = maps.iter().map(|m| json!({ "name": m.name, "bbox": m.bbox, "coordinate_system": m.system })).collect();
+        let mut out = json!({
+            "page": page + 1,
+            "viewports": viewports,
+            "places": places.iter().map(|p| p.map(|l| json!({ "latitude": l.lat, "longitude": l.lon, "text": l.text() }))).collect::<Vec<_>>(),
+        });
+        // Distance and area only when every point is on a map.
+        if let Some(on_map) = on_map.filter(|p| p.len() >= 2) {
+            out["distance_m"] = json!(measure::geo::path_length(&on_map));
+            if on_map.len() >= 3 {
+                out["area_m2"] = json!(measure::geo::area(&on_map));
+            }
+        }
+        Ok(out)
+    }
     pub(crate) fn measurement_list(&self, a: &Args) -> Result<Value> {
         let doc = self.doc(a)?;
         let all = doc.measurements().map_err(failed)?;
