@@ -116,3 +116,24 @@ fn encrypting_a_copy_for_a_certificate_from_its_dialog() {
     assert!(!h.state().session.get(id).unwrap().info.encrypted, "the open document stays as it is");
     let _ = std::fs::remove_file(out);
 }
+
+/// The certificate dialog keeps still once open: its button row once took all the height it was
+/// offered, so the dialog grew every frame and a click landed below the check box it aimed at.
+#[test]
+fn the_certificate_dialog_keeps_still_and_its_check_boxes_take_a_click() {
+    use egui_kittest::kittest::NodeT as _;
+    let mut h = harness();
+    assert!(h.state_mut().execute("protect.certificate"));
+    h.run_steps(3);
+    let top = |h: &Harness<'static, PdfCraftApp>| {
+        h.get_by_label("Enable copying of text, images, and other content").accesskit_node().bounding_box().map_or(f64::NAN, |r| r.y0)
+    };
+    let first = top(&h);
+    h.run_steps(10);
+    // A point of settling as the layout rounds is fine; growing every frame is not.
+    assert!((top(&h) - first).abs() <= 2.0, "the dialog moved while open: {first} then {}", top(&h));
+    h.get_by_label("Enable copying of text, images, and other content").click();
+    h.run_steps(3);
+    let copy = h.get_by_label("Enable copying of text, images, and other content");
+    assert_eq!(copy.accesskit_node().toggled(), Some(egui::accesskit::Toggled::False));
+}

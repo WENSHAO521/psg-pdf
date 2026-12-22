@@ -201,14 +201,19 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp) -> bool {
     ui.add_space(12.0);
     let mut close = false;
     let mut save = false;
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        let ready = !app.certificate_draft.recipients.is_empty();
-        if widgets::pill_button_enabled(ui, ready, tl!("Save encrypted copy…"), true).clicked() {
-            save = true;
-        }
-        if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
-            close = true;
-        }
+    // In a row of its own: a right-to-left layout straight in the dialog takes all the height it
+    // is offered, which grew the dialog a little every frame and moved its controls under the
+    // pointer.
+    ui.horizontal(|ui| {
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let ready = !app.certificate_draft.recipients.is_empty();
+            if widgets::pill_button_enabled(ui, ready, tl!("Save encrypted copy…"), true).clicked() {
+                save = true;
+            }
+            if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
+                close = true;
+            }
+        });
     });
     if save {
         close |= app.save_certificate_protected_copy();
