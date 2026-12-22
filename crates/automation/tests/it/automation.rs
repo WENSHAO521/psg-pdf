@@ -4131,6 +4131,38 @@ fn accessibility_check_report_and_fixes_through_tools() {
 }
 
 #[test]
+fn geospatial_location_reads_places_distance_and_area_through_tools() {
+    let dir = workdir("geo-measure");
+    let mut a = auto(&dir);
+    std::fs::write(
+        dir.join("map.pdf"),
+        b"%PDF-1.7
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /VP [ << /Type /Viewport /BBox [0 0 400 200] /Name (Map) /Measure << /Type /Measure /Subtype /GEO /GCS << /Type /GEOGCS /EPSG 4326 >> /GPTS [0 0 1 0 1 1 0 1] /LPTS [0 0 0 1 1 1 1 0] >> >> ] >> endobj
+trailer << /Root 1 0 R >>
+%%EOF"
+            .as_slice(),
+    )
+    .unwrap();
+    let doc = ok(&mut a, "doc_open", json!({ "path": "map.pdf" }))["doc"].as_u64().unwrap();
+    // The map is the page's lower half; points are in top-left coordinates.
+    let geo = ok(&mut a, "measure_geo", json!({ "doc": doc, "page": 1, "points": [[0, 400], [0, 200], [400, 200], [200, 100]] }));
+    assert_eq!(geo["viewports"][0]["coordinate_system"], "EPSG:4326");
+    assert_eq!(geo["places"][0]["latitude"].as_f64(), Some(0.0));
+    assert_eq!(geo["places"][1]["latitude"].as_f64(), Some(1.0));
+    assert_eq!(geo["places"][2]["longitude"].as_f64(), Some(1.0));
+    assert_eq!(geo["places"][3], Value::Null, "above the map is no place");
+    assert!(geo.get("distance_m").is_none(), "a point off the map gives no distance");
+    let path = ok(&mut a, "measure_geo", json!({ "doc": doc, "page": 1, "points": [[0, 400], [0, 200], [400, 200]] }));
+    let d = path["distance_m"].as_f64().unwrap();
+    assert!((d - (110_574.4 + 111_302.6)).abs() < 300.0, "{d}");
+    assert!(path["area_m2"].as_f64().unwrap() > 6.0e9);
+    // Reading changes nothing.
+    assert!(ok(&mut a, "doc_info", json!({ "doc": doc }))["modified"].as_bool() != Some(true));
+}
+
+#[test]
 fn search_index_is_embedded_saved_updated_and_removed_through_tools() {
     let dir = workdir("search-index");
     let mut a = auto(&dir);
@@ -10524,7 +10556,7 @@ fn exporting_to_word_html_and_rtf() {
     let dir = workdir("office");
     let mut a = auto(&dir);
     let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
-    for ext in ["docx", "pptx", "html", "rtf", "md"] {
+    for ext in ["docx", "pptx", "xlsx", "html", "rtf", "md"] {
         let r = ok(&mut a, "doc_export_office", json!({ "doc": doc, "path": format!("a.{ext}") }));
         assert_eq!(r["format"], ext);
     }
@@ -12362,6 +12394,60 @@ fn table_pdf() -> Vec<u8> {
         "<< /Type /Page /Parent 2 0 R /Rotate 90 /Contents 6 0 R /Resources << /Font << /F1 3 0 R >> >> >>",
         &stream,
     ])
+}
+
+/// A file stored in a zip archive (stored or deflated), read from its local header.
+fn zip_entry(zip: &[u8], name: &str) -> Option<String> {
+    use std::io::Read;
+    let mut at = 0usize;
+    while zip.get(at..at + 4)? == b"PK\x03\x04" {
+        let u16_at = |o: usize| zip.get(at + o..at + o + 2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize);
+        let u32_at = |o: usize| zip.get(at + o..at + o + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize);
+        let (method, size, name_len, extra_len) = (u16_at(8)?, u32_at(18)?, u16_at(26)?, u16_at(28)?);
+        let start = at + 30 + name_len + extra_len;
+        let data = zip.get(start..start + size)?;
+        if zip.get(at + 30..at + 30 + name_len)? == name.as_bytes() {
+            let mut out = String::new();
+            if method == 8 {
+                flate2::read::DeflateDecoder::new(data).read_to_string(&mut out).ok()?;
+            } else {
+                out = String::from_utf8(data.to_vec()).ok()?;
+            }
+            return Some(out);
+        }
+        at = start + size;
+    }
+    None
+}
+
+/// Export a PDF ▸ Spreadsheet: each page is a worksheet, its table a grid of cells whose figures
+/// are numbers.
+#[test]
+fn exporting_a_table_to_a_spreadsheet() {
+    let dir = workdir("xlsx");
+    std::fs::write(dir.join("table.pdf"), table_pdf()).unwrap();
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "table.pdf" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "doc_export_office", json!({ "doc": doc, "path": "table.xlsx" }));
+    assert_eq!(r["format"], "xlsx", "{r}");
+    let bytes = std::fs::read(dir.join("table.xlsx")).unwrap();
+    let workbook = zip_entry(&bytes, "xl/workbook.xml").unwrap();
+    assert!(workbook.contains("name=\"Page 1\"") && workbook.contains("name=\"Page 2\""), "{workbook}");
+    for sheet in ["xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml"] {
+        let xml = zip_entry(&bytes, sheet).unwrap();
+        for text in [">Name<", ">Qty<", ">Apple<", ">Pear<", "<v>12</v>", "<v>7</v>"] {
+            assert!(xml.contains(text), "{sheet} lacks {text}: {xml}");
+        }
+        if sheet.ends_with("sheet2.xml") {
+            // The turned page shows its text sideways, so its rows are not checked.
+            continue;
+        }
+        // Apple and its quantity share a row: A then B.
+        let apple = xml.find(">Apple<").unwrap();
+        let row = &xml[xml[..apple].rfind("<row ").unwrap()..];
+        let row = &row[..row.find("</row>").unwrap()];
+        assert!(row.contains("<v>12</v>") && row.contains("r=\"B"), "{row}");
+    }
 }
 
 /// Issue #740: `text_extract` with `rect` takes what Column select takes, in the displayed-page

@@ -426,6 +426,16 @@ print colour	Color	Màu
 	This printer prints in black and white only.	Máy in này chỉ in đen trắng.
 	Show reading order	Hiện thứ tự đọc
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	Đánh số từng thẻ trên trang theo thứ tự trình đọc màn hình đọc. Bấm vào một số để chọn thẻ đó.
+	Export to spreadsheet…	Xuất sang bảng tính…
+	Area: {a}	Diện tích: {a}
+	Click the first place to begin.	Bấm vào địa điểm đầu tiên để bắt đầu.
+	Coordinate system: {name}	Hệ tọa độ: {name}
+	Copy coordinates	Sao chép tọa độ
+	Distance: {d}	Khoảng cách: {d}
+	Last place: {place}	Địa điểm cuối: {place}
+	Point at the map to see the latitude and longitude. Click places to measure the distance between them on the earth; three or more give the area. Backspace removes a place, Escape starts again.	Trỏ vào bản đồ để xem vĩ độ và kinh độ. Bấm các địa điểm để đo khoảng cách giữa chúng trên Trái Đất; từ ba điểm trở lên sẽ có diện tích. Backspace xóa một điểm, Esc bắt đầu lại.
+	Pointer: {place}	Con trỏ: {place}
+	This page has no map with geographic coordinates.	Trang này không có bản đồ có tọa độ địa lý.
 	An embedded index keeps the text of every page inside the PDF, so Find goes to the pages that hold a word first.	Chỉ mục nhúng lưu văn bản của mọi trang trong PDF, để Tìm đến trước những trang có chứa từ cần tìm.
 	Embed index	Nhúng chỉ mục
 	Embed search index	Nhúng chỉ mục tìm kiếm

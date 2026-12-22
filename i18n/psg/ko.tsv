@@ -444,6 +444,16 @@ print colour	Color	컬러
 	This printer prints in black and white only.	이 프린터는 흑백으로만 인쇄합니다.
 	Show reading order	읽기 순서 표시
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	스크린 리더가 읽는 순서대로 페이지의 각 태그에 번호를 붙입니다. 번호를 클릭하면 해당 태그가 선택됩니다.
+	Export to spreadsheet…	스프레드시트로 내보내기…
+	Area: {a}	면적: {a}
+	Click the first place to begin.	첫 지점을 클릭해 시작하세요.
+	Coordinate system: {name}	좌표계: {name}
+	Copy coordinates	좌표 복사
+	Distance: {d}	거리: {d}
+	Last place: {place}	마지막 지점: {place}
+	Point at the map to see the latitude and longitude. Click places to measure the distance between them on the earth; three or more give the area. Backspace removes a place, Escape starts again.	지도를 가리키면 위도와 경도가 보입니다. 지점을 클릭하면 지구 위 거리를 재고, 세 곳 이상이면 면적도 나옵니다. Backspace는 지점을 지우고 Esc는 처음부터 다시 시작합니다.
+	Pointer: {place}	포인터: {place}
+	This page has no map with geographic coordinates.	이 페이지에는 지리 좌표가 있는 지도가 없습니다.
 	An embedded index keeps the text of every page inside the PDF, so Find goes to the pages that hold a word first.	포함된 색인은 모든 페이지의 텍스트를 PDF 안에 보관하여, 찾기가 단어가 있는 페이지부터 먼저 읽도록 합니다.
 	Embed index	색인 포함
 	Embed search index	검색 색인 포함

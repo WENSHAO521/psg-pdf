@@ -487,6 +487,16 @@ print colour	Color	彩色
 	This printer prints in black and white only.	这台打印机只能打印黑白。
 	Show reading order	显示阅读顺序
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	按屏幕阅读器的朗读顺序为页面上的每个标签编号。点击编号可选中对应标签。
+	Export to spreadsheet…	导出为电子表格…
+	Area: {a}	面积：{a}
+	Click the first place to begin.	点击第一个地点开始。
+	Coordinate system: {name}	坐标系：{name}
+	Copy coordinates	复制坐标
+	Distance: {d}	距离：{d}
+	Last place: {place}	最后一个地点：{place}
+	Point at the map to see the latitude and longitude. Click places to measure the distance between them on the earth; three or more give the area. Backspace removes a place, Escape starts again.	指向地图即可看到纬度和经度。点击地点可测量它们在地球上的距离，三个以上会显示面积。Backspace 删除一个地点，Esc 重新开始。
+	Pointer: {place}	指针：{place}
+	This page has no map with geographic coordinates.	此页面没有带地理坐标的地图。
 	An embedded index keeps the text of every page inside the PDF, so Find goes to the pages that hold a word first.	嵌入索引会把每页的文字保存在 PDF 内，让查找先读取含有该词的页面。
 	Embed index	嵌入索引
 	Embed search index	嵌入搜索索引

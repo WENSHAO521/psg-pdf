@@ -343,6 +343,16 @@ print colour	Color	Colorido
 	This printer prints in black and white only.	Esta impressora imprime somente em preto e branco.
 	Show reading order	Mostrar ordem de leitura
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	Numerar cada tag da página na ordem em que um leitor de tela a lê. Clique em um número para selecionar a tag.
+	Export to spreadsheet…	Exportar para planilha…
+	Area: {a}	Área: {a}
+	Click the first place to begin.	Clique no primeiro local para começar.
+	Coordinate system: {name}	Sistema de coordenadas: {name}
+	Copy coordinates	Copiar coordenadas
+	Distance: {d}	Distância: {d}
+	Last place: {place}	Último local: {place}
+	Point at the map to see the latitude and longitude. Click places to measure the distance between them on the earth; three or more give the area. Backspace removes a place, Escape starts again.	Aponte para o mapa para ver a latitude e a longitude. Clique em locais para medir a distância entre eles na Terra; com três ou mais, aparece a área. Backspace remove um local e Esc recomeça.
+	Pointer: {place}	Ponteiro: {place}
+	This page has no map with geographic coordinates.	Esta página não tem mapa com coordenadas geográficas.
 	An embedded index keeps the text of every page inside the PDF, so Find goes to the pages that hold a word first.	Um índice incorporado guarda o texto de cada página dentro do PDF, para que Localizar vá primeiro às páginas que contêm uma palavra.
 	Embed index	Incorporar índice
 	Embed search index	Incorporar índice de pesquisa
