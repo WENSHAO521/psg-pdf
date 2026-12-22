@@ -426,6 +426,51 @@ maintenance cost; P3 tidy-up.
 - **Left:** on the light theme the same outline is about 1.5:1 on a white card; it is visible
   but under 3:1, recorded for UI-13 (accessibility) rather than changed here.
 
+## UI-033 — Strings craft-i18n carried untranslated showed English in translated interfaces
+
+- **Source:** UI-10 renders of every dialog in the ten languages, built with the craft-i18n
+  catalogs and the craft-fonts faces as releases are. **Platform:** all.
+- **Actual:** Preferences ▸ "Recent files to keep" and its note were English in all nine
+  translated languages, and 45 more strings were English in Korean (the form calculation order,
+  the thumbnail size, list styles, the printer's default), with "Standard Business" in
+  Vietnamese. craft-i18n has rows for them whose translation is the English repeated, and the
+  completeness check counted any row as translated.
+- **Fix:** the rows are translated in `i18n/psg/<code>.tsv`, and a PSG row now replaces
+  craft-i18n's row of the same key (appended alone it was skipped, a catalog keeping the first
+  of two rows). The check counts a row that repeats a sentence of two or more words unchanged
+  as missing; file format names (Microsoft Word, PostScript / EPS, Rich Text Format) stay as
+  written.
+- **Test:** `i18n::tests::psg_languages_are_complete` (fails without the rows: 80 missing).
+- **Left:** Print readiness' report and the About window's credits line are written by the
+  engine or are attributions, and are English in every language.
+
+## UI-034 — Keyboard Shortcuts and Preferences ran past an 800×600 window in long languages
+
+- **Source:** UI-10 renders at 800×600. **Platform:** all.
+- **Actual:** in German, Keyboard Shortcuts' keys and descriptions side by side were wider than
+  the window; in Spanish, Preferences' two panel sides and its workspace mode choices were. The
+  layouts switched at widths measured for English.
+- **Fix:** Keyboard Shortcuts puts each key above what it does where the two columns, measured
+  in the language shown, don't fit; Preferences' paired settings share a row only where their
+  widths in that language fit, and a setting's choices go on to a second line where they don't.
+  In English every dialog is pixel for pixel as before.
+- **Test:** `window_layout::every_dialog_fits_an_800_by_600_window_in_*`, one per translated
+  language (German and Spanish fail with the fixes taken out).
+- **Left:** at the 480-point minimum window, 11 dialogs still run past it in one or more
+  translated languages (Optimize advanced, Redaction properties, Bates, Header and footer,
+  Watermark, Background, Print, Printer marks, Convert colours, Accessibility check), for UI-10's
+  second part.
+
+## UI-035 — A scrolled tab strip cut a few points off the tab at its edge
+
+- **Source:** UI-10, with the release faces. **Platform:** all.
+- **Actual:** bringing the active tab into view scrolled the strip a few points past a whole tab
+  (egui's margin), so that much of the tab at the strip's edge was clipped, and the arrows then
+  stepped from there.
+- **Fix:** while it scrolls, the strip comes to rest on a whole tab.
+- **Test:** `window_layout::scrolled_tabs_are_never_cut_at_the_strip_edges` now checks the tabs
+  against the strip's own edges (fails with the fix taken out).
+
 ## UI-09 audit: checked and found working
 
 - Text: on both themes every dialog's labels, values, hints and buttons are readable; the low

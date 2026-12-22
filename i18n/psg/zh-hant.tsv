@@ -489,3 +489,6 @@ print colour	Color	彩色
 	This printer prints in black and white only.	這台印表機只能印黑白。
 	Show reading order	顯示閱讀順序
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	依螢幕閱讀器朗讀的順序為頁面上的每個標籤編號。按一下編號即可選取對應的標籤。
+# UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
+	Lowering this forgets the oldest files. At 0 there is no list.	調低後會先忘記最早的檔案。設為 0 時沒有清單。
+	Recent files to keep	保留的最近檔案數

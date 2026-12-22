@@ -330,3 +330,6 @@ print colour	Color	Farbe
 	This printer prints in black and white only.	Dieser Drucker druckt nur in Schwarzweiß.
 	Show reading order	Lesereihenfolge anzeigen
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	Jedes Tag auf der Seite in der Reihenfolge nummerieren, in der ein Bildschirmleser es liest. Klicken Sie auf eine Nummer, um ihr Tag auszuwählen.
+# UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
+	Lowering this forgets the oldest files. At 0 there is no list.	Wenn du den Wert senkst, werden die ältesten Dateien vergessen. Bei 0 gibt es keine Liste.
+	Recent files to keep	Anzahl zuletzt geöffneter Dateien

@@ -343,3 +343,6 @@ print colour	Color	Colorido
 	This printer prints in black and white only.	Esta impressora imprime somente em preto e branco.
 	Show reading order	Mostrar ordem de leitura
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	Numerar cada tag da página na ordem em que um leitor de tela a lê. Clique em um número para selecionar a tag.
+# UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
+	Lowering this forgets the oldest files. At 0 there is no list.	Reduzir este valor esquece os arquivos mais antigos. Com 0 não há lista.
+	Recent files to keep	Número de arquivos recentes a manter

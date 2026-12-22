@@ -261,6 +261,17 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     });
                     let max = (out.content_size.x - out.inner_rect.width()).max(0.0);
                     ui.data_mut(|d| d.insert_temp(scroll_id, (out.state.clamped_offset().x, max)));
+                    // Scrolling, the strip rests on a whole tab: bringing the active tab into view
+                    // scrolls a few points past it for egui's margin, which cut that much off the
+                    // tab at the strip's edge and put the next arrow step as far off.
+                    if overflow && drag_x.is_none() && pitch > 0.0 {
+                        let offset = out.state.clamped_offset().x;
+                        let whole = ((offset / pitch).round() * pitch).clamp(0.0, max);
+                        if (whole - offset).abs() > 0.25 {
+                            ui.data_mut(|d| d.insert_temp(scroll_id.with("to"), whole));
+                            ui.ctx().request_repaint();
+                        }
+                    }
                     // The strip just started to scroll: the next frame takes it to its reading start.
                     if mirrored_start(mirrored, max, started).0.is_some() {
                         ui.ctx().request_repaint();

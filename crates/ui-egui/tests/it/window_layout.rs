@@ -7,10 +7,16 @@ use pdfcraft_engine::commands::COMMANDS;
 use pdfcraft_ui_egui::{MIN_WINDOW_SIZE, PdfCraftApp};
 
 fn window(width: f32, height: f32, docs: &[&str]) -> Harness<'static, PdfCraftApp> {
+    window_in("en", width, height, docs)
+}
+
+/// [`window`] with the interface in `language`.
+fn window_in(language: &str, width: f32, height: f32, docs: &[&str]) -> Harness<'static, PdfCraftApp> {
     let names: Vec<String> = docs.iter().map(|d| d.to_string()).collect();
+    let language = language.to_owned();
     let mut h = Harness::builder().with_size(egui::vec2(width, height)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
+        app.set_option("language", &language).unwrap();
         for name in &names {
             app.open_bytes(name, None, crate::support::fixtures::pdf_pages(3)).expect("opens");
         }
@@ -37,11 +43,16 @@ fn open_advanced(h: &mut Harness<'static, PdfCraftApp>) {
 
 /// The commands whose dialogs run past a `width` × `height` window.
 fn dialogs_outside(width: f32, height: f32) -> Vec<String> {
+    dialogs_outside_in("en", width, height)
+}
+
+/// [`dialogs_outside`] with the interface in `language`.
+fn dialogs_outside_in(language: &str, width: f32, height: f32) -> Vec<String> {
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, height));
     let mut outside = Vec::new();
     let mut seen = 0;
     for spec in COMMANDS {
-        let mut h = window(width, height, &["doc.pdf"]);
+        let mut h = window_in(language, width, height, &["doc.pdf"]);
         h.state_mut().execute(spec.id);
         h.run_steps(6);
         if h.state().dialog.is_none() {
@@ -61,6 +72,46 @@ fn dialogs_outside(width: f32, height: f32) -> Vec<String> {
 fn every_dialog_fits_an_800_by_600_window() {
     let outside = dialogs_outside(800.0, 600.0);
     assert!(outside.is_empty(), "dialogs outside an 800×600 window: {outside:#?}");
+}
+
+/// UI-10: every dialog keeps inside an 800×600 window in each translated language too, whose
+/// labels run longer than the English (German, French, Spanish, Portuguese) or are drawn in
+/// other faces (Chinese, Japanese, Korean, Vietnamese). A build without the craft-i18n catalogs
+/// (no `CRAFT_I18N_DIR`) offers English only, and these skip.
+macro_rules! fits_800_by_600_in {
+    ($($name:ident => $code:literal),* $(,)?) => {$(
+        #[test]
+        fn $name() {
+            assert!(psg_i18n::language($code).is_some(), "{} is one of PSG's languages", $code);
+            if PdfCraftApp::new().set_option("language", $code).is_err() {
+                println!("{}: skipped, built without craft-i18n (set CRAFT_I18N_DIR)", stringify!($name));
+                return;
+            }
+            let outside = dialogs_outside_in($code, 800.0, 600.0);
+            assert!(outside.is_empty(), "dialogs outside an 800×600 window in {}: {outside:#?}", $code);
+        }
+    )*};
+}
+
+fits_800_by_600_in! {
+    every_dialog_fits_an_800_by_600_window_in_simplified_chinese => "zh-hans",
+    every_dialog_fits_an_800_by_600_window_in_traditional_chinese => "zh-hant",
+    every_dialog_fits_an_800_by_600_window_in_korean => "ko",
+    every_dialog_fits_an_800_by_600_window_in_japanese => "ja",
+    every_dialog_fits_an_800_by_600_window_in_german => "de",
+    every_dialog_fits_an_800_by_600_window_in_french => "fr",
+    every_dialog_fits_an_800_by_600_window_in_spanish => "es",
+    every_dialog_fits_an_800_by_600_window_in_portuguese => "pt-br",
+    every_dialog_fits_an_800_by_600_window_in_vietnamese => "vi",
+}
+
+/// Every PSG language but English has its test above.
+#[test]
+fn every_translated_language_has_an_800_by_600_test() {
+    let tested = ["zh-hans", "zh-hant", "ko", "ja", "de", "fr", "es", "pt-br", "vi"];
+    for language in psg_i18n::translated() {
+        assert!(tested.contains(&language.code), "{} has no 800×600 dialog test", language.code);
+    }
 }
 
 #[test]
@@ -129,8 +180,9 @@ fn scrolled_tabs_are_never_cut_at_the_strip_edges() {
     for width in [700.0, 800.0, 1000.0] {
         let mut h = window(width, 600.0, &names);
         let check = |h: &Harness<'static, PdfCraftApp>, when: &str| {
-            // A tab shown between the scroll arrows is shown whole; the others end before the
-            // arrows' item gap, where the strip clips them away entirely.
+            // A tab shown between the scroll arrows is shown whole, inside the strip that clips
+            // the tabs an item gap from each arrow; the others end before that gap, where the
+            // strip clips them away entirely.
             let gap = h.ctx.global_style().spacing.item_spacing.x;
             let left = h.get_by_label("Scroll tabs left").rect().right();
             let right = h.get_by_label("Scroll tabs right").rect().left();
@@ -142,7 +194,12 @@ fn scrolled_tabs_are_never_cut_at_the_strip_edges() {
                 let name = tab.accesskit_node().label();
                 if (left..right).contains(&r.center().x) {
                     shown += 1;
-                    assert!(r.left() >= left && r.right() <= right, "{width} {when}: {name:?} {r:?} cut by the arrows at {left} and {right}");
+                    // The tab strip's row keeps 4 points between its items.
+                    let strip_gap = 4.0;
+                    assert!(
+                        r.left() >= left + strip_gap - 1.0 && r.right() <= right - strip_gap + 1.0,
+                        "{width} {when}: {name:?} {r:?} cut by the strip's edges beside the arrows at {left} and {right}"
+                    );
                 } else {
                     assert!(
                         r.right() <= left + gap || r.left() >= right - gap,
