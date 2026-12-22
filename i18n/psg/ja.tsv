@@ -486,3 +486,18 @@ print colour	Color	カラー
 	Show reading order	読み上げ順序を表示
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	スクリーンリーダーが読み上げる順にページ上の各タグへ番号を付けます。番号をクリックするとそのタグを選択します。
 	Export to spreadsheet…	スプレッドシートに書き出し…
+	An embedded index keeps the text of every page inside the PDF, so Find goes to the pages that hold a word first.	埋め込みインデックスは各ページのテキストを PDF 内に保持し、検索が語を含むページを先に読むようにします。
+	Embed index	インデックスを埋め込む
+	Embed search index	検索インデックスを埋め込む
+	Making the index stopped unexpectedly.	インデックスの作成が予期せず停止しました。
+	Reading page {n} of {total}…	{total} ページ中 {n} ページ目を読み込み中…
+	Remove index	インデックスを削除
+	Remove search index	検索インデックスを削除
+	The document changed while its index was being made. Make it again.	インデックスの作成中に文書が変更されました。もう一度作成してください。
+	The embedded index covers all {n} pages.	埋め込みインデックスは全 {n} ページを含みます。
+	The embedded index is out of date: {n} pages changed since it was made. Find reads those pages as usual.	埋め込みインデックスは古くなっています。作成後に {n} ページが変更されました。それらのページは通常どおり検索されます。
+	The embedded index was removed. Save the document to keep the change.	埋め込みインデックスを削除しました。変更を残すには文書を保存してください。
+	The index couldn't be added to the document.	インデックスを文書に追加できませんでした。
+	The index of {n} pages is in the document. Save it to keep the index.	{n} ページ分のインデックスを文書に追加しました。インデックスを残すには保存してください。
+	This document has no embedded index.	この文書には埋め込みインデックスがありません。
+	Update index	インデックスを更新

@@ -146,6 +146,39 @@ impl Automation {
         Ok(with_warnings(self.pdfx_verify(a)?, warnings))
     }
 
+    pub(crate) fn search_index_status(&self, a: &Args) -> Result<Value> {
+        let doc = self.doc(a)?;
+        let status = doc.search_index_status();
+        let mut out = match &status {
+            None => json!({ "embedded": false }),
+            Some(s) => json!({
+                "embedded": true, "made": s.made, "pages": s.pages, "current": s.is_current(),
+                "changed_pages": s.changed.iter().map(|p| p + 1).collect::<Vec<_>>(),
+            }),
+        };
+        if let Some(query) = a.opt_str("query")? {
+            out["pages_with_query"] = json!(doc.search_index_pages(query).map(|p| p.into_iter().map(|p| p + 1).collect::<Vec<_>>()));
+        }
+        Ok(out)
+    }
+
+    pub(crate) fn search_index_embed(&mut self, a: &Args) -> Result<Value> {
+        let doc = self.doc(a)?;
+        doc.check_copying().map_err(|e| ToolError::Failed(e.to_string()))?;
+        let (id, source, fingerprints) = (doc.id, doc.export_source(), doc.page_fingerprints());
+        let index = pdfcraft_engine::search_index::build(source, fingerprints, self.session.pdf_date_now(), |_| true).map_err(ToolError::Failed)?;
+        self.session
+            .apply(id, pdfcraft_engine::Edit::EmbedSearchIndex { index: std::sync::Arc::new(index) })
+            .map_err(|e| ToolError::Failed(e.to_string()))?;
+        self.search_index_status(a)
+    }
+
+    pub(crate) fn search_index_remove(&mut self, a: &Args) -> Result<Value> {
+        let id = self.doc(a)?.id;
+        self.session.apply(id, pdfcraft_engine::Edit::RemoveSearchIndex).map_err(|e| ToolError::Failed(e.to_string()))?;
+        self.search_index_status(a)
+    }
+
     pub(crate) fn preflight_run(&mut self, a: &Args) -> Result<Value> {
         use pdfcraft_engine::preflight_run::{Profile, report};
         let id = a.str("profile")?;

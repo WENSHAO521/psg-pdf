@@ -36,17 +36,29 @@ struct XCell {
     span: usize,
 }
 
-/// A worksheet: rows of cells (`None` is an empty cell), and its widest text per column.
+/// A worksheet: rows of cells (`None` is an empty cell), and whether some of the page's text
+/// was past what a worksheet holds.
 #[derive(Default)]
 struct Sheet {
     rows: Vec<Vec<Option<XCell>>>,
+    truncated: bool,
 }
 
 impl Sheet {
     fn push(&mut self, row: Vec<Option<XCell>>) {
         if self.rows.len() < MAX_ROWS {
             self.rows.push(row);
+        } else if row.iter().any(Option::is_some) {
+            self.truncated = true;
         }
+    }
+
+    /// `text` cut to what one cell holds; a cut is recorded.
+    fn cell_text(&mut self, text: &str) -> String {
+        let mut chars = text.chars();
+        let kept: String = chars.by_ref().take(MAX_CELL_CHARS).collect();
+        self.truncated |= chars.next().is_some();
+        kept
     }
 
     fn gap(&mut self) {
@@ -66,8 +78,27 @@ fn value(text: &str) -> Value {
     match number(body) {
         Some(n) if percent => Value::Percent(n / 100.0),
         Some(n) => Value::Number(n),
-        None => Value::Text(t.chars().take(MAX_CELL_CHARS).collect()),
+        None => Value::Text(t.to_string()),
     }
+}
+
+/// Text as a SpreadsheetML string: a literal `_xHHHH_` would be read as an escaped character,
+/// so its underscore is itself escaped (`_x005F_`). XML escaping comes after.
+fn sml_text(t: &str) -> String {
+    let b = t.as_bytes();
+    let mut out = String::with_capacity(t.len());
+    for (i, c) in t.char_indices() {
+        let escape = c == '_'
+            && b.get(i + 1) == Some(&b'x')
+            && b.get(i + 2..i + 6).is_some_and(|h| h.iter().all(u8::is_ascii_hexdigit))
+            && b.get(i + 6) == Some(&b'_');
+        if escape {
+            out.push_str("_x005F_");
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// `s` as a number: an optional minus sign, digits (grouped in threes by commas or not), and
@@ -134,7 +165,7 @@ fn page_sheet(page: &Page, body: f64) -> Sheet {
                 if !text.is_empty() {
                     // A paragraph is text even when it reads as a number (a page number, a year
                     // on its own line): only a table's cells are figures.
-                    let value = Value::Text(text.chars().take(MAX_CELL_CHARS).collect());
+                    let value = Value::Text(sheet.cell_text(&text));
                     sheet.push(vec![Some(XCell { value, bold, span: 1 })]);
                 }
             }
@@ -144,11 +175,19 @@ fn page_sheet(page: &Page, body: f64) -> Sheet {
                     let mut out: Vec<Option<XCell>> = Vec::new();
                     for c in row {
                         if out.len() >= MAX_COLUMNS {
-                            break;
+                            sheet.truncated |= !c.text.trim().is_empty();
+                            continue;
                         }
                         let span = c.span.clamp(1, MAX_COLUMNS - out.len());
                         let text = c.text.trim();
-                        out.push((!text.is_empty()).then(|| XCell { value: value(text), bold: c.bold, span }));
+                        let cell = (!text.is_empty()).then(|| {
+                            let value = match value(text) {
+                                Value::Text(t) => Value::Text(sheet.cell_text(&t)),
+                                v => v,
+                            };
+                            XCell { value, bold: c.bold, span }
+                        });
+                        out.push(cell);
                         // The columns a merged cell covers stay empty.
                         out.extend(std::iter::repeat_n(None, span - 1));
                     }
@@ -232,7 +271,7 @@ fn sheet_xml(sheet: &Sheet) -> String {
             let s = if style > 0 { format!(" s=\"{style}\"") } else { String::new() };
             match &cell.value {
                 Value::Text(t) => {
-                    x.push_str(&format!("<c r=\"{at}\" t=\"inlineStr\"{s}><is><t xml:space=\"preserve\">{}</t></is></c>", esc(t)));
+                    x.push_str(&format!("<c r=\"{at}\" t=\"inlineStr\"{s}><is><t xml:space=\"preserve\">{}</t></is></c>", esc(&sml_text(t))));
                 }
                 Value::Number(n) | Value::Percent(n) => x.push_str(&format!("<c r=\"{at}\"{s}><v>{}</v></c>", format_number(*n))),
             }
@@ -267,8 +306,15 @@ const STYLES: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\
 
 /// The document as a spreadsheet, one worksheet per page (named "Page 1", "Page 2", …).
 pub fn xlsx(pages: &[Page], title: &str) -> Vec<u8> {
+    xlsx_checked(pages, title).0
+}
+
+/// [`xlsx`], and the pages (0-based) whose text went past what a worksheet holds (a cell's
+/// 32,767 characters, its rows or columns): that text is missing from the file.
+pub fn xlsx_checked(pages: &[Page], title: &str) -> (Vec<u8>, Vec<usize>) {
     let body = body_size(pages);
     let mut sheets: Vec<Sheet> = pages.iter().map(|p| page_sheet(p, body)).collect();
+    let truncated: Vec<usize> = sheets.iter().enumerate().filter(|(_, s)| s.truncated).map(|(i, _)| i).collect();
     // A workbook needs at least one worksheet.
     if sheets.is_empty() {
         sheets.push(Sheet::default());
@@ -330,7 +376,7 @@ pub fn xlsx(pages: &[Page], title: &str) -> Vec<u8> {
     for (i, sheet) in sheets.iter().enumerate() {
         zip.add(&format!("xl/worksheets/sheet{}.xml", i + 1), sheet_xml(sheet).as_bytes(), true);
     }
-    zip.finish()
+    (zip.finish(), truncated)
 }
 
 #[cfg(test)]
@@ -402,6 +448,18 @@ mod tests {
     }
 
     #[test]
+    fn escape_like_text_and_overlong_cells_are_kept_honest() {
+        assert_eq!(sml_text("id_x0041_ and _x12_"), "id_x005F_x0041_ and _x12_");
+        let page = Page { blocks: vec![block("A_x0041_", 50.0, 700.0, false)], ..Page::default() };
+        let xml = sheet_xml(&page_sheet(&page, 10.0));
+        assert!(xml.contains(">A_x005F_x0041_<"), "{xml}");
+        let long = "x".repeat(MAX_CELL_CHARS + 5);
+        let pages = [Page::default(), Page { blocks: vec![block(&long, 50.0, 700.0, false)], ..Page::default() }];
+        let (_, truncated) = xlsx_checked(&pages, "Long");
+        assert_eq!(truncated, vec![1], "the page with the cut cell is reported");
+    }
+
+    #[test]
     fn a_spanning_header_cell_is_merged() {
         let sheet = Sheet {
             rows: vec![
@@ -411,6 +469,7 @@ mod tests {
                     Some(XCell { value: Value::Number(2.0), bold: false, span: 1 }),
                 ],
             ],
+            truncated: false,
         };
         let xml = sheet_xml(&sheet);
         assert!(xml.contains("<mergeCells count=\"1\"><mergeCell ref=\"A1:B1\"/></mergeCells>"), "{xml}");

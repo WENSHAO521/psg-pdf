@@ -15,7 +15,7 @@ mod xlsx;
 mod zip;
 
 pub use pptx::pptx;
-pub use xlsx::xlsx;
+pub use xlsx::{xlsx, xlsx_checked};
 pub use zip::Zip;
 
 mod as_docx;

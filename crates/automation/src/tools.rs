@@ -1596,6 +1596,16 @@ pub fn tools() -> Vec<ToolDef> {
             .ro()
             .cmd("standards.pdfx")
             .with(schema(json!({ "doc": doc() }), &["doc"])),
+        t("search_index_status", "Embedded index status", "Whether the document has an embedded search index (Panopage's own, in the catalog's /PieceInfo /PanopageIndex): when it was made (PDF date), how many pages it holds, whether it is current, and the 1-based pages changed since. With query, also the pages the index finds it on (case folded, white space as single spaces), leaving out changed pages; null with no index.")
+            .ro()
+            .cmd("search.index")
+            .with(schema(json!({ "doc": doc(), "query": { "type": "string" } }), &["doc"])),
+        t("search_index_embed", "Embed search index", "Read the text of every page and keep it inside the PDF as an embedded search index, replacing one Panopage embedded before. Find then reads the pages that hold a word first. Undoable; save the document to keep it. Returns the status as search_index_status does.")
+            .cmd("search.index")
+            .with(schema(json!({ "doc": doc() }), &["doc"])),
+        t("search_index_remove", "Remove search index", "Remove the embedded search index Panopage added. Other applications' page-piece data stays. Undoable. Returns the status as search_index_status does.")
+            .cmd("search.index")
+            .with(schema(json!({ "doc": doc() }), &["doc"])),
         t("pdfx_convert", "Save as PDF/X", "Standards ▸ Save as PDF/X: add a FOGRA39 output intent where there is no PDF/X one, a trim box the size of each page that has none, Trapped False (unless it says True) and a file identifier, remove JavaScript and additional actions, and identify the document as PDF/X-4 (GTS_PDFXVersion and pdfxid:). Fails, changing nothing, while anything it can't fix remains (pdfx_verify lists it). Undoable; save the document to keep it.")
             .cmd("standards.pdfx")
             .with(schema(json!({ "doc": doc() }), &["doc"])),

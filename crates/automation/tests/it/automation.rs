@@ -4131,6 +4131,29 @@ fn accessibility_check_report_and_fixes_through_tools() {
 }
 
 #[test]
+fn search_index_is_embedded_saved_updated_and_removed_through_tools() {
+    let dir = workdir("search-index");
+    let mut a = auto(&dir);
+    let bytes = pdfcraft_engine::Session::new().create_from_text("Index", "Alpha beta\u{c}Gamma delta\u{c}beta again").unwrap();
+    std::fs::write(dir.join("index.pdf"), bytes.as_slice()).unwrap();
+    let doc = ok(&mut a, "doc_open", json!({ "path": "index.pdf" }))["doc"].as_u64().unwrap();
+    assert_eq!(ok(&mut a, "search_index_status", json!({ "doc": doc })), json!({ "embedded": false }));
+    let status = ok(&mut a, "search_index_embed", json!({ "doc": doc }));
+    assert_eq!((status["embedded"].as_bool(), status["pages"].as_u64(), status["current"].as_bool()), (Some(true), Some(3), Some(true)));
+    let found = ok(&mut a, "search_index_status", json!({ "doc": doc, "query": "BETA" }));
+    assert_eq!(found["pages_with_query"], json!([1, 3]));
+    assert_eq!(ok(&mut a, "edit_undo", json!({ "doc": doc }))["undone"], "Embed search index");
+    assert_eq!(ok(&mut a, "search_index_status", json!({ "doc": doc, "query": "beta" }))["pages_with_query"], Value::Null);
+    ok(&mut a, "search_index_embed", json!({ "doc": doc }));
+    ok(&mut a, "doc_save", json!({ "doc": doc, "path": "indexed.pdf" }));
+    let again = ok(&mut a, "doc_open", json!({ "path": "indexed.pdf" }))["doc"].as_u64().unwrap();
+    assert_eq!(ok(&mut a, "search_index_status", json!({ "doc": again, "query": "gamma" }))["pages_with_query"], json!([2]));
+    let removed = ok(&mut a, "search_index_remove", json!({ "doc": again }));
+    assert_eq!(removed, json!({ "embedded": false }));
+    assert!(matches!(a.call("search_index_remove", &json!({ "doc": again })), Err(ToolError::Failed(_))));
+}
+
+#[test]
 fn accessibility_reading_order_numbers_a_pages_tags_and_follows_moves() {
     let dir = workdir("a11y-reading-order");
     let mut a = auto(&dir);

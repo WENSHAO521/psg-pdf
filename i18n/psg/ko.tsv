@@ -445,3 +445,18 @@ print colour	Color	컬러
 	Show reading order	읽기 순서 표시
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	스크린 리더가 읽는 순서대로 페이지의 각 태그에 번호를 붙입니다. 번호를 클릭하면 해당 태그가 선택됩니다.
 	Export to spreadsheet…	스프레드시트로 내보내기…
+	An embedded index keeps the text of every page inside the PDF, so Find goes to the pages that hold a word first.	포함된 색인은 모든 페이지의 텍스트를 PDF 안에 보관하여, 찾기가 단어가 있는 페이지부터 먼저 읽도록 합니다.
+	Embed index	색인 포함
+	Embed search index	검색 색인 포함
+	Making the index stopped unexpectedly.	색인 만들기가 예기치 않게 중단되었습니다.
+	Reading page {n} of {total}…	{total}페이지 중 {n}페이지 읽는 중…
+	Remove index	색인 제거
+	Remove search index	검색 색인 제거
+	The document changed while its index was being made. Make it again.	색인을 만드는 동안 문서가 변경되었습니다. 다시 만드세요.
+	The embedded index covers all {n} pages.	포함된 색인이 {n}페이지 전체를 다룹니다.
+	The embedded index is out of date: {n} pages changed since it was made. Find reads those pages as usual.	포함된 색인이 오래되었습니다. 만든 뒤 {n}페이지가 바뀌었습니다. 찾기는 그 페이지들을 평소처럼 읽습니다.
+	The embedded index was removed. Save the document to keep the change.	포함된 색인을 제거했습니다. 변경을 유지하려면 문서를 저장하세요.
+	The index couldn't be added to the document.	색인을 문서에 추가하지 못했습니다.
+	The index of {n} pages is in the document. Save it to keep the index.	{n}페이지의 색인이 문서에 들어갔습니다. 색인을 유지하려면 저장하세요.
+	This document has no embedded index.	이 문서에는 포함된 색인이 없습니다.
+	Update index	색인 업데이트
