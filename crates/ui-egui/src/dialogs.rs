@@ -20,6 +20,7 @@ pub(super) mod preferences;
 pub(super) mod printer_marks_ui;
 mod prompts;
 pub(super) mod protect;
+pub(super) mod search_index_ui;
 pub(super) mod standards_ui;
 pub(super) mod word_count_ui;
 
@@ -113,6 +114,10 @@ fn dialogs(app: &mut PdfCraftApp, ctx: &egui::Context) {
     crate::updates::dialog(app, ctx);
     if app.dialog != Some(Dialog::WordCount) {
         app.word_count_draft.cancel();
+    }
+    // Closing Manage embedded index stops an index being made: nothing is added once it's gone.
+    if app.dialog != Some(Dialog::SearchIndex) {
+        app.search_index_draft.cancel();
     }
     if app.dialog != Some(Dialog::FieldTable) {
         app.field_table_draft = None;
@@ -215,6 +220,10 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
     match dialog {
         Dialog::WordCount => {
             req.close = crate::word_count_ui::body(ui, app);
+        }
+        Dialog::SearchIndex => {
+            widgets::fit_width(ui, 520.0);
+            req.close = crate::search_index_ui::body(ui, app);
         }
         Dialog::CreateImages => {
             let (go, cancel) = crate::create_ui::image_import_body(ui, app);

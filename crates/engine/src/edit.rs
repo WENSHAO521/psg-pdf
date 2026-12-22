@@ -461,6 +461,13 @@ pub enum Edit {
     /// Trapped and a file identifier, remove JavaScript and additional actions, and identify
     /// the document as PDF/X-4 when nothing else remains (refused otherwise).
     ConvertPdfX,
+    /// Search index ▸ Embed index: keep each page's text inside the PDF, replacing an index
+    /// Panopage embedded before.
+    EmbedSearchIndex {
+        index: crate::search_index::SharedIndex,
+    },
+    /// Search index ▸ Remove index.
+    RemoveSearchIndex,
     /// Remove what identifies the document as meeting `standard` (PDF/A or PDF/X).
     RemoveStandardId {
         standard: Standard,

@@ -1523,11 +1523,11 @@ title = "Embedded search index"
 area = "B"
 tier = "P2"
 milestone = "M12"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["search.index"]
+tools = ["search_index_status", "search_index_embed", "search_index_remove"]
+evidence = ["crates/engine/src/search_index.rs::an_embedded_index_finds_pages_survives_saving_and_notices_changes", "crates/engine/src/search_index.rs::another_applications_piece_data_stays", "crates/automation/tests/it/automation.rs::search_index_is_embedded_saved_updated_and_removed_through_tools", "crates/ui-egui/src/dialogs/search_index_ui.rs::the_index_is_embedded_and_removed_from_its_dialog"]
+notes = "Search index ▸ Manage embedded index reads every page's text on a worker (Stop cancels) and keeps it inside the PDF as one undoable edit: Panopage's own format, catalog /PieceInfo /PanopageIndex with /LastModified and a Flate /Private stream of each page's fingerprint and case-folded text. The dialog says whether the index covers every page or how many changed since it was made; Update index makes it again, Remove index takes it out, and other applications' page-piece data stays. Find reads the pages the index finds a query on before the rest, so their matches come first on a long document; changed pages are read as usual and matches are always taken from the page itself. PDF Optimizer's Discard embedded search index removes it. Missing compared with Acrobat: Acrobat Catalog's .pdx index format (not readable or written), an index across several files (view.search-index), and searching from the index alone without reading the pages."
 
 [[feature]]
 id = "view.text-select"

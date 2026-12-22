@@ -345,6 +345,21 @@ print colour	Color	Couleur
 	This printer prints in black and white only.	Cette imprimante n’imprime qu’en noir et blanc.
 	Show reading order	Afficher l’ordre de lecture
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	Numéroter chaque balise de la page dans l’ordre où un lecteur d’écran la lit. Cliquez sur un numéro pour sélectionner sa balise.
+	An embedded index keeps the text of every page inside the PDF, so Find goes to the pages that hold a word first.	Un index incorporé garde le texte de chaque page dans le PDF, afin que Rechercher aille d’abord aux pages qui contiennent un mot.
+	Embed index	Incorporer l’index
+	Embed search index	Incorporer l’index de recherche
+	Making the index stopped unexpectedly.	La création de l’index s’est arrêtée de manière inattendue.
+	Reading page {n} of {total}…	Lecture de la page {n} sur {total}…
+	Remove index	Supprimer l’index
+	Remove search index	Supprimer l’index de recherche
+	The document changed while its index was being made. Make it again.	Le document a changé pendant la création de son index. Recréez-le.
+	The embedded index covers all {n} pages.	L’index incorporé couvre les {n} pages.
+	The embedded index is out of date: {n} pages changed since it was made. Find reads those pages as usual.	L’index incorporé n’est plus à jour : {n} pages ont changé depuis sa création. Rechercher lit ces pages comme d’habitude.
+	The embedded index was removed. Save the document to keep the change.	L’index incorporé a été supprimé. Enregistrez le document pour conserver la modification.
+	The index couldn't be added to the document.	L’index n’a pas pu être ajouté au document.
+	The index of {n} pages is in the document. Save it to keep the index.	L’index de {n} pages est dans le document. Enregistrez-le pour conserver l’index.
+	This document has no embedded index.	Ce document n’a pas d’index incorporé.
+	Update index	Mettre à jour l’index
 # UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
 	Lowering this forgets the oldest files. At 0 there is no list.	Diminuer cette valeur oublie les fichiers les plus anciens. À 0, il n’y a pas de liste.
 	Recent files to keep	Nombre de fichiers récents à conserver

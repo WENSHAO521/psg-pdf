@@ -52,6 +52,11 @@ impl Session {
         self.now().unwrap_or(0)
     }
 
+    /// The current time as a PDF date (`D:YYYYMMDDHHmmSSZ`), from the session's clock.
+    pub fn pdf_date_now(&self) -> String {
+        pdfcraft_cos::pdf_date(self.now().unwrap_or(0))
+    }
+
     pub(crate) fn now(&self) -> Option<i64> {
         if let Some(c) = self.clock {
             return Some(c());
