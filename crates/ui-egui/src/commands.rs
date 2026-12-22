@@ -248,6 +248,10 @@ impl PdfCraftApp {
             "optimize.advanced" => self.dialog = Some(Dialog::Optimize),
             "doc.compare" => self.dialog = Some(Dialog::CompareFiles),
             "sign.timestamp" => self.dialog = Some(Dialog::Timestamp),
+            "protect.certificate" => {
+                self.certificate_draft = Default::default();
+                self.dialog = Some(Dialog::CertificateEncrypt);
+            }
             "search.index" => {
                 self.search_index_draft.clear_note();
                 self.dialog = Some(Dialog::SearchIndex);

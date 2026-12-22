@@ -82,3 +82,37 @@ fn editing_restrictions_via_advanced_options() {
     // Remove security is disabled for nobody here: this session set it.
     assert!(h.state().session.get(id).unwrap().allows_security_change());
 }
+
+/// Protect ▸ Encrypt with certificate: recipients come from certificate files (one without an RSA
+/// key is turned away with a notice), and the copy saved is encrypted for them while the open
+/// document stays as it is.
+#[test]
+fn encrypting_a_copy_for_a_certificate_from_its_dialog() {
+    let data = concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/");
+    let mut h = harness();
+    assert!(h.state_mut().execute("protect.certificate"));
+    h.run_steps(2);
+    assert_eq!(h.state().dialog, Some(Dialog::CertificateEncrypt));
+    h.get_by_label("No recipients yet.");
+    assert!(h.query_by(|n| n.label().as_deref() == Some("Save encrypted copy…") && n.is_disabled()).is_some(), "nothing to save for yet");
+    let ec = pdfcraft_engine::sign::pkcs12::open(&std::fs::read(format!("{data}ec-p256.p12")).unwrap(), "test").unwrap();
+    h.state_mut().use_files(pdfcraft_ui_egui::FilePurpose::RecipientCertificates, vec![("ec.cer".into(), ec.certificate.raw.clone())]);
+    h.run_steps(2);
+    assert!(h.state().toast.as_ref().is_some_and(|t| t.0.contains("has no RSA key")), "{:?}", h.state().toast);
+    h.get_by_label("No recipients yet.");
+    let pem = std::fs::read(format!("{data}rsa.crt.pem")).unwrap();
+    h.state_mut().use_files(pdfcraft_ui_egui::FilePurpose::RecipientCertificates, vec![("rsa.pem".into(), pem.clone()), ("again.pem".into(), pem)]);
+    h.run_steps(2);
+    h.get_by_label("Test Signer RSA");
+    assert_eq!(h.query_all_by_label("Remove").count(), 1, "the same certificate is listed once");
+    let out = std::env::temp_dir().join(format!("panopage-cert-{}.pdf", std::process::id()));
+    h.state_mut().save_override = Some(out.to_string_lossy().into_owned());
+    h.get_by_label("Save encrypted copy…").click();
+    h.run_steps(3);
+    assert_eq!(h.state().dialog, None, "the dialog closes once saved: {:?}", h.state().toast);
+    let bytes = std::fs::read(&out).unwrap();
+    assert!(String::from_utf8_lossy(&bytes).contains("/Adobe.PubSec"));
+    let id = h.state().views[0].id;
+    assert!(!h.state().session.get(id).unwrap().info.encrypted, "the open document stays as it is");
+    let _ = std::fs::remove_file(out);
+}

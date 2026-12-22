@@ -1280,6 +1280,25 @@ pub fn tools() -> Vec<ToolDef> {
             }),
             &["doc"],
         )),
+        t(
+            "doc_encrypt_certificate",
+            "Encrypt with certificate",
+            "Write a copy of the document at path that only the holders of the given certificates' private keys can open (certificate security, AES-256; each recipient's certificate must have an RSA key). certificates are files of the recipients' certificates (.cer, .crt, .pem, .der, .p7b; a bundle's first certificate is used). printing/changes/copy/accessibility are what the recipients may do (default: everything). The open document is unchanged, and this application can't open the copy: the recipients open it in a reader that has their digital ID. Signed documents are refused, as encrypting them again would invalidate their signatures.",
+        )
+        .cmd("protect.certificate")
+        .with(schema(
+            json!({
+                "doc": doc(),
+                "certificates": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Certificate files of the recipients." },
+                "path": { "type": "string", "description": "Where to write the protected copy." },
+                "printing": { "type": "string", "enum": ["none", "low", "high"], "description": "Default high." },
+                "changes": { "type": "string", "enum": ["none", "pages", "fill-sign", "comment-fill-sign", "any-except-extract"], "description": "Default any-except-extract." },
+                "copy": { "type": "boolean", "description": "Allow copying text and images (default true)." },
+                "accessibility": { "type": "boolean", "description": "Allow screen readers to read the text (default true)." },
+                "encrypt_metadata": { "type": "boolean", "description": "Default true." },
+            }),
+            &["doc", "certificates", "path"],
+        )),
         t("doc_unprotect", "Remove security", "Remove password security (the document must have been opened with its permissions password, or have none). Applied by the next doc_save. Undoable.")
             .cmd("protect.remove")
             .destructive()

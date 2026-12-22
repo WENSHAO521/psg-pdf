@@ -502,3 +502,14 @@ print colour	Color	彩色
 	The index of {n} pages is in the document. Save it to keep the index.	{n} 页的索引已加入文档。请保存以保留索引。
 	This document has no embedded index.	此文档没有嵌入索引。
 	Update index	更新索引
+	Add certificate…	添加证书…
+	Issued by {issuer}	颁发者：{issuer}
+	Only these recipients can open the copy, with their digital IDs. The document you have open stays as it is.	只有这些收件人能用自己的数字身份证打开副本。你打开的文档保持不变。
+	Save encrypted copy	保存加密副本
+	Save encrypted copy…	保存加密副本…
+	{name} (encrypted).pdf	{name}（已加密）.pdf
+	No certificate could be read from {name}.	无法从 {name} 读取证书。
+	{name} has no RSA key, which certificate encryption needs.	{name} 没有证书加密所需的 RSA 密钥。
+	Saved an encrypted copy to {path}	已将加密副本保存到 {path}
+	No recipients yet.	还没有收件人。
+	Encrypt with certificate…	用证书加密…

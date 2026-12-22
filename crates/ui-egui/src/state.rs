@@ -104,6 +104,8 @@ pub enum Dialog {
     WordCount,
     /// Search index ▸ Manage embedded index.
     SearchIndex,
+    /// Protect ▸ Encrypt with certificate.
+    CertificateEncrypt,
     CreateImages,
     Properties(PropsTab),
     About,

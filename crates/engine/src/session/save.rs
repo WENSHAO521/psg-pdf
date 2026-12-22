@@ -4,6 +4,46 @@ use super::{
 };
 
 impl Session {
+    /// A copy of the document protected for the holders of certificates (Encrypt with
+    /// certificate, ISO 32000-2 §7.6.5): only someone with one recipient's private key can open
+    /// it, with `protection`'s permissions. The document itself is left as it is: the copy is
+    /// for sending, and this application doesn't open certificate-protected files for viewing.
+    pub fn certificate_protected_copy(&self, id: DocId, protection: &crate::CertificateProtection) -> Result<Vec<u8>, EditError> {
+        protection.validate()?;
+        let doc = self.get(id).ok_or(EditError::NoDocument)?;
+        let editor = doc.editor.as_ref().ok_or_else(|| EditError::Protection("this document can't be rewritten".into()))?;
+        if !doc.allows_security_change() {
+            return Err(EditError::NotPermitted("changing security"));
+        }
+        if doc.is_signed() {
+            return Err(EditError::Protection("a signed document can't be encrypted again without invalidating its signatures".into()));
+        }
+        let mut certs = Vec::with_capacity(protection.recipients.len());
+        for der in &protection.recipients {
+            let cert =
+                pdfcraft_sign::Certificate::parse(der).map_err(|e| EditError::Protection(format!("a recipient certificate can't be read: {e}")))?;
+            if !pdfcraft_sign::envelope::can_receive(&cert) {
+                return Err(EditError::Protection(format!("{} has no RSA key, which certificate security needs", cert.subject.display_name())));
+            }
+            certs.push(cert);
+        }
+        let mut seed = [0u8; 20];
+        getrandom::fill(&mut seed).map_err(|e| EditError::Protection(format!("no secure randomness available: {e}")))?;
+        // The envelope's content: the seed, then the permissions, most significant byte first.
+        let mut content = seed.to_vec();
+        content.extend_from_slice(&protection.permission_bits().to_be_bytes());
+        let mut fill = |b: &mut [u8]| getrandom::fill(b).map_err(|e| e.to_string());
+        let envelope = pdfcraft_sign::envelope::enveloped_data(&certs, &content, &mut fill);
+        content.fill(0);
+        let envelope = envelope.map_err(|e| EditError::Protection(e.to_string()))?;
+        let mut cos = writable(&editor.cos)?.into_owned();
+        let set = cos.set_certificate_encryption(vec![envelope], &seed, protection.encrypt_metadata);
+        seed.fill(0);
+        set.map_err(|e| EditError::Protection(e.to_string()))?;
+        let opts = SaveOptions { mod_date: self.now().map(pdfcraft_cos::pdf_date), drop_unlinked: true, ..SaveOptions::default() };
+        guard(|| write_full(&cos, &opts)).map_err(EditError::Write)?.map_err(|e| EditError::Write(e.to_string()))
+    }
+
     /// The bytes to write for Save: an incremental update of the file as opened/last saved,
     /// with `/ModDate` stamped. Call `mark_saved` after writing them successfully.
     ///

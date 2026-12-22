@@ -74,6 +74,14 @@ impl Document {
         Self::open_as(data, Credentials::Password(password), stream_limit)
     }
 
+    /// Open a document protected with certificate security (`/Adobe.PubSec`, ISO 32000-2
+    /// §7.6.5). `unlock` is given the `/Recipients` envelopes and returns the content of the
+    /// first one the caller's digital ID opens (the 20-byte seed and the 4 permission bytes), or
+    /// `None`. A document that isn't certificate-protected opens as with [`open`](Self::open).
+    pub fn open_with_certificate(data: Arc<Vec<u8>>, unlock: crate::security::CertificateUnlock<'_>) -> Result<Self, CosError> {
+        Self::open_as(data, Credentials::Certificate(unlock), crate::object::MAX_DECODED)
+    }
+
     /// Open `data`, an earlier revision of this file (the bytes a signature covers) or another
     /// save of it, with this document's credentials: an encrypted one must have the same
     /// `/Encrypt` dictionary and `/ID` as this document, whose file key is then reused, so no
@@ -249,6 +257,14 @@ impl Document {
                 Arc::clone(handler)
             }
             Credentials::Handler { .. } => return Err(CosError::NeedsPassword),
+            Credentials::Certificate(unlock) => match crate::security::certificate_handler(self, &dict, params.clone(), *unlock)? {
+                Some(handler) => Arc::new(handler),
+                None => match pdfcraft_crypt::SecurityHandler::open(params.clone(), &id0, None) {
+                    // Not certificate security: what opens without a password still opens.
+                    Ok(handler) if params.filter != b"Adobe.PubSec" => Arc::new(handler),
+                    _ => return Err(CosError::NeedsPassword),
+                },
+            },
         };
         self.security = Some(handler);
         self.encrypt_num = num;
@@ -410,6 +426,71 @@ impl Document {
     /// `remove_encryption`, otherwise the security the document was opened with.
     pub fn output_handler(&self) -> Option<&pdfcraft_crypt::SecurityHandler> {
         self.output_security().0
+    }
+
+    /// Protect the document for the holders of certificates (ISO 32000-2 §7.6.5, public-key
+    /// security with AES-256): `recipients` are the PKCS #7 envelopes that carry the seed and the
+    /// permissions for each group of recipients, `seed` the 20 bytes they carry. Takes effect on
+    /// the next save, which is a full rewrite.
+    pub fn set_certificate_encryption(&mut self, recipients: Vec<Vec<u8>>, seed: &[u8; 20], encrypt_metadata: bool) -> Result<(), CosError> {
+        if recipients.is_empty() {
+            return Err(CosError::Security("no recipient".into()));
+        }
+        if !matches!(self.trailer.get(b"ID").map(|id| self.resolve(id)).as_deref(), Some(Object::Array(a)) if a.len() == 2) {
+            let mut fresh = [0u8; 32];
+            fresh[..20].copy_from_slice(seed);
+            let id = pdfcraft_crypt::file_id(&fresh);
+            let s = Object::String(crate::PdfString { bytes: id, hex: true });
+            self.trailer.set(b"ID".to_vec(), Object::Array(vec![s.clone(), s]));
+        }
+        let key = pdfcraft_crypt::public_key_file_key(seed, &recipients, encrypt_metadata);
+        let filter = b"DefaultCryptFilter".to_vec();
+        let dict = pdfcraft_crypt::EncryptDict {
+            filter: b"Adobe.PubSec".to_vec(),
+            v: 5,
+            r: 5,
+            length_bits: 256,
+            p: -1,
+            encrypt_metadata,
+            crypt_filters: vec![(filter.clone(), pdfcraft_crypt::Method::Aes256)],
+            stm_f: filter.clone(),
+            str_f: filter,
+            ..Default::default()
+        };
+        let mut cf = Dict::new();
+        cf.set(b"Type".to_vec(), Object::name("CryptFilter"));
+        cf.set(b"CFM".to_vec(), Object::name("AESV3"));
+        cf.set(b"Length".to_vec(), Object::Int(32));
+        cf.set(b"AuthEvent".to_vec(), Object::name("DocOpen"));
+        cf.set(
+            b"Recipients".to_vec(),
+            Object::Array(recipients.into_iter().map(|r| Object::String(crate::PdfString { bytes: r, hex: true })).collect()),
+        );
+        if !encrypt_metadata {
+            cf.set(b"EncryptMetadata".to_vec(), Object::Bool(false));
+        }
+        let mut filters = Dict::new();
+        filters.set(b"DefaultCryptFilter".to_vec(), Object::Dict(cf));
+        let mut e = Dict::new();
+        e.set(b"Filter".to_vec(), Object::name("Adobe.PubSec"));
+        e.set(b"SubFilter".to_vec(), Object::name("adbe.pkcs7.s5"));
+        e.set(b"V".to_vec(), Object::Int(5));
+        e.set(b"Length".to_vec(), Object::Int(256));
+        e.set(b"CF".to_vec(), Object::Dict(filters));
+        e.set(b"StmF".to_vec(), Object::name("DefaultCryptFilter"));
+        e.set(b"StrF".to_vec(), Object::name("DefaultCryptFilter"));
+        if !encrypt_metadata {
+            e.set(b"EncryptMetadata".to_vec(), Object::Bool(false));
+        }
+        if let Some(Object::Ref(old)) = self.trailer.get(b"Encrypt").cloned() {
+            self.free(old);
+        }
+        let r = self.add(e);
+        self.trailer.set(b"Encrypt".to_vec(), Object::Ref(r));
+        self.out_security = Some(Arc::new(pdfcraft_crypt::SecurityHandler::with_file_key(dict, key, pdfcraft_crypt::Auth::Owner)));
+        self.out_encrypt_num = Some(r.num);
+        self.encryption_changed = true;
+        Ok(())
     }
 
     /// Protect the document with a password (§7.6.4). Takes effect on the next save, which is

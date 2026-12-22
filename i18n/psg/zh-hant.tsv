@@ -504,3 +504,14 @@ print colour	Color	彩色
 	The index of {n} pages is in the document. Save it to keep the index.	{n} 頁的索引已加入文件。請儲存以保留索引。
 	This document has no embedded index.	此文件沒有嵌入索引。
 	Update index	更新索引
+	Add certificate…	加入憑證…
+	Issued by {issuer}	發行者：{issuer}
+	Only these recipients can open the copy, with their digital IDs. The document you have open stays as it is.	只有這些收件人能用自己的數位識別碼開啟副本。你開啟的文件保持不變。
+	Save encrypted copy	儲存加密副本
+	Save encrypted copy…	儲存加密副本…
+	{name} (encrypted).pdf	{name}（已加密）.pdf
+	No certificate could be read from {name}.	無法從 {name} 讀取憑證。
+	{name} has no RSA key, which certificate encryption needs.	{name} 沒有憑證加密所需的 RSA 金鑰。
+	Saved an encrypted copy to {path}	已將加密副本儲存到 {path}
+	No recipients yet.	還沒有收件人。
+	Encrypt with certificate…	用憑證加密…

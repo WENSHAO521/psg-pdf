@@ -459,3 +459,14 @@ print colour	Color	컬러
 	The index of {n} pages is in the document. Save it to keep the index.	{n}페이지의 색인이 문서에 들어갔습니다. 색인을 유지하려면 저장하세요.
 	This document has no embedded index.	이 문서에는 포함된 색인이 없습니다.
 	Update index	색인 업데이트
+	Add certificate…	인증서 추가…
+	Issued by {issuer}	발급자: {issuer}
+	Only these recipients can open the copy, with their digital IDs. The document you have open stays as it is.	이 사본은 디지털 ID가 있는 이 수신자들만 열 수 있습니다. 열려 있는 문서는 그대로 유지됩니다.
+	Save encrypted copy	암호화된 사본 저장
+	Save encrypted copy…	암호화된 사본 저장…
+	{name} (encrypted).pdf	{name} (암호화됨).pdf
+	No certificate could be read from {name}.	{name}에서 인증서를 읽을 수 없습니다.
+	{name} has no RSA key, which certificate encryption needs.	{name}에는 인증서 암호화에 필요한 RSA 키가 없습니다.
+	Saved an encrypted copy to {path}	암호화된 사본을 {path}에 저장했습니다
+	No recipients yet.	아직 수신자가 없습니다.
+	Encrypt with certificate…	인증서로 암호화…

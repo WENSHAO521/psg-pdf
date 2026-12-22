@@ -441,3 +441,14 @@ print colour	Color	Màu
 	The index of {n} pages is in the document. Save it to keep the index.	Chỉ mục {n} trang đã có trong tài liệu. Hãy lưu để giữ chỉ mục.
 	This document has no embedded index.	Tài liệu này không có chỉ mục nhúng.
 	Update index	Cập nhật chỉ mục
+	Add certificate…	Thêm chứng chỉ…
+	Issued by {issuer}	Do {issuer} cấp
+	Only these recipients can open the copy, with their digital IDs. The document you have open stays as it is.	Chỉ những người nhận này mới mở được bản sao, bằng ID số của họ. Tài liệu đang mở vẫn giữ nguyên.
+	Save encrypted copy	Lưu bản sao đã mã hóa
+	Save encrypted copy…	Lưu bản sao đã mã hóa…
+	{name} (encrypted).pdf	{name} (đã mã hóa).pdf
+	No certificate could be read from {name}.	Không đọc được chứng chỉ nào từ {name}.
+	{name} has no RSA key, which certificate encryption needs.	{name} không có khóa RSA mà mã hóa bằng chứng chỉ cần.
+	Saved an encrypted copy to {path}	Đã lưu bản sao đã mã hóa vào {path}
+	No recipients yet.	Chưa có người nhận.
+	Encrypt with certificate…	Mã hóa bằng chứng chỉ…
