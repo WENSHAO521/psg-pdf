@@ -1500,6 +1500,10 @@ pub fn tools() -> Vec<ToolDef> {
                 }),
                 &["doc"],
             )),
+        t("accessibility_reading_order", "List reading order", "List the structure tags that draw content on one page, numbered in the order a screen reader reads them, with each one's box on the page in user space ([x0, y0, x1, y1], null when its content draws nothing visible). The numbers are the ones Fix reading order shows on the page. Use accessibility_move_tag with the object and generation to change the order.")
+            .ro()
+            .cmd("a11y.reading_order")
+            .with(schema(json!({ "doc": doc(), "page": { "type": "integer", "minimum": 1 } }), &["doc", "page"])),
         t("accessibility_tag_content", "List tag content", "List the marked-content references directly owned by one reachable indirect structure tag, including page, MCID and extracted text.")
             .ro()
             .cmd("a11y.tags")

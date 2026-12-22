@@ -66,7 +66,7 @@ fn fixture_with_rotation_and_user_unit(rotate: i64, user_unit: f64) -> Vec<u8> {
     out
 }
 
-fn session_with(n: usize) -> (Session, DocId) {
+pub(crate) fn session_with(n: usize) -> (Session, DocId) {
     let mut s = Session::new().with_clock(|| 1_700_000_000);
     let id = s.open("fixture.pdf", None, Arc::new(fixture(n)), None).expect("opens");
     (s, id)

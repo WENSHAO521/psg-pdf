@@ -4131,6 +4131,48 @@ fn accessibility_check_report_and_fixes_through_tools() {
 }
 
 #[test]
+fn accessibility_reading_order_numbers_a_pages_tags_and_follows_moves() {
+    let dir = workdir("a11y-reading-order");
+    let mut a = auto(&dir);
+    std::fs::write(
+        dir.join("order.pdf"),
+        b"%PDF-1.7
+1 0 obj << /Type /Catalog /Pages 2 0 R /MarkInfo << /Marked true >> /StructTreeRoot 5 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /StructParents 0 >> endobj
+4 0 obj << /Length 74 >> stream
+/Figure << /MCID 0 >> BDC 10 150 40 20 re f EMC /Figure << /MCID 1 >> BDC 100 100 50 30 re f EMC
+endstream endobj
+5 0 obj << /Type /StructTreeRoot /K 6 0 R /ParentTree 9 0 R >> endobj
+6 0 obj << /S /Document /P 5 0 R /K [7 0 R 8 0 R] >> endobj
+7 0 obj << /S /Figure /P 6 0 R /Pg 3 0 R /K 0 /T (Top) >> endobj
+8 0 obj << /S /Figure /P 6 0 R /Pg 3 0 R /K 1 >> endobj
+9 0 obj << /Nums [0 [7 0 R 8 0 R]] >> endobj
+trailer << /Root 1 0 R >>
+%%EOF"
+            .as_slice(),
+    )
+    .unwrap();
+    let doc = ok(&mut a, "doc_open", json!({ "path": "order.pdf" }))["doc"].as_u64().unwrap();
+    let order = ok(&mut a, "accessibility_reading_order", json!({ "doc": doc, "page": 1 }));
+    assert_eq!(order["page"], 1);
+    let tags = order["tags"].as_array().unwrap();
+    assert_eq!(tags.len(), 2, "the Document tag draws nothing of its own");
+    assert_eq!((tags[0]["number"].as_u64(), tags[0]["object"].as_u64(), tags[0]["title"].as_str()), (Some(1), Some(7), Some("Top")));
+    assert_eq!(tags[1]["type"], "Figure");
+    let rect: Vec<f64> = tags[0]["rect"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    assert!(rect.iter().zip([10.0, 150.0, 50.0, 170.0]).all(|(a, b)| (a - b).abs() < 0.5), "{rect:?}");
+    ok(
+        &mut a,
+        "accessibility_move_tag",
+        json!({ "doc": doc, "object": 8, "generation": 0, "anchor": 7, "anchor_generation": 0, "placement": "before" }),
+    );
+    let moved = ok(&mut a, "accessibility_reading_order", json!({ "doc": doc, "page": 1 }));
+    assert_eq!((moved["tags"][0]["object"].as_u64(), moved["tags"][1]["object"].as_u64()), (Some(8), Some(7)));
+    assert!(matches!(a.call("accessibility_reading_order", &json!({ "doc": doc, "page": 2 })), Err(ToolError::InvalidArgs(_))));
+}
+
+#[test]
 fn accessibility_figure_tags_and_alternative_text_through_tools() {
     let dir = workdir("a11y-figures");
     let mut a = auto(&dir);

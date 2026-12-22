@@ -120,6 +120,7 @@ impl State {
 }
 
 /// The chosen page and an edit to apply after the panel releases its document borrow.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn panel(
     ui: &mut Ui,
     t: &Tokens,
@@ -127,6 +128,25 @@ pub(crate) fn panel(
     tags: &[TagInfo],
     content: &[TagContentItem],
     state: &mut State,
+    order: &mut crate::reading_order_ui::OrderView,
+    numbers: &HashMap<ObjRef, usize>,
+    can_edit: bool,
+) -> (Option<usize>, Option<Edit>) {
+    let (page, edit) = panel_inner(ui, t, doc, tags, content, state, order, numbers, can_edit);
+    order.selected = state.selected;
+    (page, edit)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn panel_inner(
+    ui: &mut Ui,
+    t: &Tokens,
+    doc: DocId,
+    tags: &[TagInfo],
+    content: &[TagContentItem],
+    state: &mut State,
+    order: &mut crate::reading_order_ui::OrderView,
+    numbers: &HashMap<ObjRef, usize>,
     can_edit: bool,
 ) -> (Option<usize>, Option<Edit>) {
     if state.doc != Some(doc) {
@@ -140,10 +160,16 @@ pub(crate) fn panel(
         ui.label(tl!("This document has no editable structure tags."));
         return (None, None);
     }
+    // A number clicked on the page selects its tag.
+    if let Some(object) = order.picked.take() {
+        state.select(doc, tags, object);
+    }
     if state.selected.is_none_or(|r| !tags.iter().any(|t| t.object == r)) {
         state.selected = Some(tags[0].object);
         state.draft = Draft::from_tag(&tags[0]);
     }
+    ui.add(widgets::checkbox(&mut order.shown, tl!("Show reading order")))
+        .on_hover_text(tl!("Number each tag on the page in the order a screen reader reads it. Click a number to select its tag."));
     let search_label = ui.label(tl!("Find a tag"));
     ui.add(egui::TextEdit::singleline(&mut state.query).hint_text(tl!("Find a tag"))).labelled_by(search_label.id);
     ui.add_space(4.0);
@@ -156,7 +182,12 @@ pub(crate) fn panel(
     egui::ScrollArea::vertical().max_height(100.0).show_rows(ui, 26.0, matching.len(), |ui, range| {
         for tag in &matching[range] {
             let title = tag.title.as_deref().filter(|s| !s.is_empty()).unwrap_or(&tag.kind);
-            let label = format!("{title} · {}", tag.object.num);
+            // With the reading order shown, a tag on the page carries the number it has there, so
+            // the list says what the numbers on the page say, to the keyboard and screen readers too.
+            let label = match order.shown.then(|| numbers.get(&tag.object)).flatten() {
+                Some(n) => format!("{n}. {title} · {}", tag.object.num),
+                None => format!("{title} · {}", tag.object.num),
+            };
             ui.horizontal(|ui| {
                 ui.add_space((tag.depth.min(8) as f32) * 12.0);
                 if parents.contains(&tag.object) && query.is_empty() {

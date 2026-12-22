@@ -442,3 +442,5 @@ brand lockup	Pagewise	Pagewise
 	Errors	오류
 print colour	Color	컬러
 	This printer prints in black and white only.	이 프린터는 흑백으로만 인쇄합니다.
+	Show reading order	읽기 순서 표시
+	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	스크린 리더가 읽는 순서대로 페이지의 각 태그에 번호를 붙입니다. 번호를 클릭하면 해당 태그가 선택됩니다.

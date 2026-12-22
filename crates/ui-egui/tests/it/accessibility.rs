@@ -3,7 +3,7 @@
 
 use egui::accesskit::Role;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use pdfcraft_engine::a11y::{Rule, Status};
 use pdfcraft_ui_egui::{Dialog, PdfCraftApp, RightPanel};
 
@@ -346,6 +346,54 @@ fn tags_panel_edits_a_tag_property_and_undoes_it() {
     h.get_by_label("Document · 6");
     h.get_by_label("Photo · 8");
     assert!(h.query_by_label("First figure · 7").is_none());
+}
+
+#[test]
+fn fix_reading_order_numbers_the_tags_and_a_number_selects_its_tag() {
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        app.open_bytes("figures.pdf", None, FIGURES.to_vec()).unwrap();
+        app
+    });
+    h.run_steps(4);
+    assert!(h.state_mut().execute("a11y.reading_order"));
+    h.run_steps(3);
+    assert_eq!(h.state().right, Some(RightPanel::Tags));
+    assert_eq!(h.get_by_label("Show reading order").accesskit_node().toggled(), Some(egui::accesskit::Toggled::True));
+    h.get_by_label("6 0 R");
+    // The list carries the numbers the page shows, for the keyboard and screen readers.
+    h.get_by_label("1. Figure · 7");
+    h.get_by_label("2. Photo · 8");
+    let id = h.state().views[0].id;
+    let r = h.state().views[0].page_screen_rect(0).expect("on screen");
+    let info = h.state().session.get(id).unwrap().info.pages[0].clone();
+    let at = |u: [f32; 2]| {
+        let v = info.user_to_view(u[0], u[1]);
+        let scale = r.width() / info.width;
+        egui::pos2(r.left() + v[0] * scale, r.top() + v[1] * scale)
+    };
+    // The second number sits on the Photo's top-left corner.
+    let badge = at([100.0, 130.0]);
+    h.hover_at(badge);
+    h.run_steps(1);
+    h.drag_at(badge);
+    h.run_steps(1);
+    h.drop_at(badge);
+    h.run_steps(3);
+    h.get_by_label("8 0 R");
+    // Hidden, the numbers pick nothing.
+    h.get_by_label("Show reading order").click();
+    h.run_steps(2);
+    h.get_by_label("Figure · 7").click();
+    h.run_steps(2);
+    h.hover_at(badge);
+    h.run_steps(1);
+    h.drag_at(badge);
+    h.run_steps(1);
+    h.drop_at(badge);
+    h.run_steps(3);
+    h.get_by_label("7 0 R");
 }
 
 #[test]

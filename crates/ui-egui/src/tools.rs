@@ -11,6 +11,7 @@ pub(super) mod link_ui;
 pub(super) mod measure_ui;
 pub(super) mod object_ui;
 pub mod prepare;
+pub(super) mod reading_order_ui;
 pub(super) mod redact_ui;
 pub(super) mod replace_ui;
 pub(super) mod sign_ui;

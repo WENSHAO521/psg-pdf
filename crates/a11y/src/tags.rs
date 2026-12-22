@@ -202,6 +202,43 @@ pub fn tags(doc: &Document) -> Vec<TagInfo> {
         .collect()
 }
 
+/// A tag that draws content on one page, as a screen reader reaches it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReadingItem {
+    pub object: ObjRef,
+    pub kind: String,
+    pub title: Option<String>,
+    /// The page-local marked-content ids the tag owns directly on this page.
+    pub mcids: Vec<i64>,
+}
+
+/// The tags that own marked content on the 0-based `page`, in structure (reading) order. A tag
+/// whose content is past [`tag_content`]'s limits is left out rather than listed in part.
+pub fn reading_order(doc: &Document, page: usize) -> Vec<ReadingItem> {
+    let pages = pdfcraft_model::pages(doc);
+    let Some(target) = pages.get(page).map(|p| p.obj) else { return Vec::new() };
+    alt::elements(doc)
+        .into_iter()
+        .filter_map(|e| {
+            let kids = e.dict.get(b"K")?;
+            let mut marks = Vec::new();
+            direct_marks(doc, kids, e.page, &mut std::collections::HashSet::new(), &mut marks).ok()?;
+            let mut mcids: Vec<i64> = marks.into_iter().filter(|(p, _)| *p == Some(target)).map(|(_, mcid)| mcid).collect();
+            let mut seen = std::collections::HashSet::new();
+            mcids.retain(|m| seen.insert(*m));
+            if mcids.is_empty() {
+                return None;
+            }
+            Some(ReadingItem {
+                object: e.object,
+                kind: String::from_utf8_lossy(&tag_type_name(doc, &e.dict)?).into_owned(),
+                title: text(doc, &e.dict, b"T"),
+                mcids,
+            })
+        })
+        .collect()
+}
+
 /// List marked-content references directly owned by an indirect tag.
 /// Returns `ContentLimit` rather than a partial list beyond 65,536 marks or 512 child/reference
 /// levels. Child structure elements do not count as direct marks.

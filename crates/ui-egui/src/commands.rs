@@ -805,6 +805,12 @@ impl PdfCraftApp {
             "a11y.alt_text" => self.start_alt_text(),
             "a11y.autotag_fields" => self.autotag_form_fields(),
             "a11y.tags" => self.choose_right_panel(Some(RightPanel::Tags)),
+            "a11y.reading_order" => {
+                self.choose_right_panel(Some(RightPanel::Tags));
+                if let Some(view) = active.and_then(|i| self.views.get_mut(i)) {
+                    view.reading_order.shown = true;
+                }
+            }
             "a11y.reading_options" => self.dialog = Some(Dialog::Properties(crate::PropsTab::Advanced)),
             "redact.mark" => {
                 self.quick_tool = crate::QuickTool::Redact;

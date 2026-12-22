@@ -307,7 +307,21 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     RightPanel::Tags => {
                         let tags = tags_state.tags(doc);
                         let content = tags_state.content(doc);
-                        let (page, edit) = crate::tags_ui::panel(ui, &t, id, &tags, &content, tags_state, doc.allows_modification());
+                        let (page, edit) = {
+                            // The numbers of the page in view, as the page shows them.
+                            let numbers = if view.reading_order.shown { view.reading_order.numbers(doc, view.current) } else { Default::default() };
+                            crate::tags_ui::panel(
+                                ui,
+                                &t,
+                                id,
+                                &tags,
+                                &content,
+                                tags_state,
+                                &mut view.reading_order,
+                                &numbers,
+                                doc.allows_modification(),
+                            )
+                        };
                         if let Some(page) = page {
                             nav = Some(Nav::Page(page));
                         }

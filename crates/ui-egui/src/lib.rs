@@ -207,6 +207,7 @@ use tools::link_ui;
 use tools::measure_ui;
 use tools::object_ui;
 pub use tools::prepare;
+use tools::reading_order_ui;
 use tools::redact_ui;
 use tools::sign_ui;
 use tools::stamps_ui;
