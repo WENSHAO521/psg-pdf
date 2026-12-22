@@ -219,6 +219,37 @@ fn scrolled_tabs_are_never_cut_at_the_strip_edges() {
     }
 }
 
+/// A wheel or trackpad moves the scrolling tab strip by as little as it is turned: the strip
+/// rests on a whole tab only after the active tab is brought into view, not after every scroll.
+#[test]
+fn a_small_wheel_turn_moves_the_scrolling_tabs() {
+    let names = [
+        "Quarterly report draft one.pdf",
+        "Quarterly report draft two.pdf",
+        "Quarterly report draft three.pdf",
+        "Quarterly report draft four.pdf",
+        "Quarterly report draft five.pdf",
+    ];
+    let mut h = window(700.0, 600.0, &names);
+    h.run_steps(8);
+    let tab = |h: &Harness<'static, PdfCraftApp>| {
+        h.get_by(|n| n.role() == egui::accesskit::Role::Tab && n.label().as_deref() == Some("Quarterly report draft five.pdf")).rect()
+    };
+    let before = tab(&h);
+    h.hover_at(before.center());
+    h.run_steps(1);
+    h.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, 30.0),
+        phase: egui::TouchPhase::Move,
+        modifiers: egui::Modifiers::NONE,
+        source: egui::MouseWheelSource::Unknown,
+    });
+    h.run_steps(20);
+    let moved = tab(&h).left() - before.left();
+    assert!((10.0..60.0).contains(&moved), "a 30-point turn moved the tabs {moved} points");
+}
+
 #[test]
 fn the_home_page_quick_actions_stay_in_the_window() {
     for width in [800.0, 1280.0] {

@@ -467,9 +467,23 @@ maintenance cost; P3 tidy-up.
 - **Actual:** bringing the active tab into view scrolled the strip a few points past a whole tab
   (egui's margin), so that much of the tab at the strip's edge was clipped, and the arrows then
   stepped from there.
-- **Fix:** while it scrolls, the strip comes to rest on a whole tab.
+- **Fix:** once bringing the active tab into view has settled, the strip comes to rest on a whole
+  tab, and the arrows step to the next whole tab. A wheel or trackpad still moves it freely.
 - **Test:** `window_layout::scrolled_tabs_are_never_cut_at_the_strip_edges` now checks the tabs
-  against the strip's own edges (fails with the fix taken out).
+  against the strip's own edges (fails with the fix taken out);
+  `window_layout::a_small_wheel_turn_moves_the_scrolling_tabs` (fails if the strip snaps after
+  every scroll).
+
+## UI-036 — With the release faces, one pixel of text keeps its light shading after a switch
+
+- **Source:** UI-10, running the UI-09 theme tests with the craft-fonts faces. **Platform:** all.
+- **Actual:** after switching light to dark with no dialog open, one antialiased pixel of the
+  status bar's zoom text is one level off in one channel from starting in dark, on beta too.
+  egui rasterizes glyphs into its atlas with a coverage curve that differs between the light and
+  dark styles, which points to a glyph kept from the light theme.
+- **Left:** `theme::switching_theme_with_a_dialog_open_matches_starting_in_that_theme` keeps its
+  exact comparison and fails in a build with the release faces until the atlas is rebuilt on a
+  theme switch; CI builds without those faces pass it. For UI-14.
 
 ## UI-09 audit: checked and found working
 

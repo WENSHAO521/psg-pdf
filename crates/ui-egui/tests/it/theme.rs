@@ -399,10 +399,7 @@ fn switching_theme_with_a_dialog_open_matches_starting_in_that_theme() {
             };
             let fresh = shot(to, None);
             let switched = shot(from, Some(command));
-            // A leftover colour of the other theme is tens of levels off; a level or two in one
-            // channel is the renderer's rounding, which the release faces show in one pixel.
-            let differing =
-                fresh.pixels().zip(switched.pixels()).filter(|(a, b)| a.0.iter().zip(b.0.iter()).any(|(x, y)| x.abs_diff(*y) > 2)).count();
+            let differing = fresh.pixels().zip(switched.pixels()).filter(|(a, b)| a != b).count();
             assert_eq!(differing, 0, "{from} to {to} with {dialog:?} open: {differing} pixels differ from starting in {to}");
         }
     }
