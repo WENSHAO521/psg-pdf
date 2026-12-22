@@ -468,3 +468,11 @@ print colour	Color	컬러
 	The index of {n} pages is in the document. Save it to keep the index.	{n}페이지의 색인이 문서에 들어갔습니다. 색인을 유지하려면 저장하세요.
 	This document has no embedded index.	이 문서에는 포함된 색인이 없습니다.
 	Update index	색인 업데이트
+	EPS (.eps), first page only	EPS(.eps), 첫 페이지만
+	Each page becomes a picture at this resolution, so its text can't be searched or copied in the PostScript.	각 페이지가 이 해상도의 그림이 되므로 PostScript에서 텍스트를 검색하거나 복사할 수 없습니다.
+	Export to PostScript	PostScript로 내보내기
+	Export to PostScript…	PostScript로 내보내기…
+	Exported page {n} as EPS	{n}페이지를 EPS로 내보냈습니다
+	PostScript (.ps)	PostScript(.ps)
+	Exported 1 page as PostScript	1페이지를 PostScript로 내보냈습니다
+	Exported {n} pages as PostScript	{n}페이지를 PostScript로 내보냈습니다

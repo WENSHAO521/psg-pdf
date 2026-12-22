@@ -450,3 +450,11 @@ print colour	Color	Màu
 	The index of {n} pages is in the document. Save it to keep the index.	Chỉ mục {n} trang đã có trong tài liệu. Hãy lưu để giữ chỉ mục.
 	This document has no embedded index.	Tài liệu này không có chỉ mục nhúng.
 	Update index	Cập nhật chỉ mục
+	EPS (.eps), first page only	EPS (.eps), chỉ trang đầu
+	Each page becomes a picture at this resolution, so its text can't be searched or copied in the PostScript.	Mỗi trang thành một hình ảnh ở độ phân giải này, nên không thể tìm hay sao chép chữ trong tệp PostScript.
+	Export to PostScript	Xuất sang PostScript
+	Export to PostScript…	Xuất sang PostScript…
+	Exported page {n} as EPS	Đã xuất trang {n} thành EPS
+	PostScript (.ps)	PostScript (.ps)
+	Exported 1 page as PostScript	Đã xuất 1 trang thành PostScript
+	Exported {n} pages as PostScript	Đã xuất {n} trang thành PostScript

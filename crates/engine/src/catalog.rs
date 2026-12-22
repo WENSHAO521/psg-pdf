@@ -92,7 +92,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                 item("Rich Text Format (.rtf)", "file-text", "export.rtf", Ready),
                 item("Text (plain)", "type", "export.text", Ready),
                 item("Export PDF with outlined text…", "type", "export.outline_pdf", Ready),
-                item("PostScript / EPS", "file-down", "export.ps", Planned("M10")),
+                item("PostScript / EPS", "file-down", "export.ps", Ready),
             ],
         }],
     },

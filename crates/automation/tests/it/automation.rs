@@ -15682,3 +15682,58 @@ fn ai_translate_translates_every_page_and_writes_a_bilingual_markdown_file() {
     let e = err(&mut bare, "ai_translate", json!({ "doc": doc, "provider": provider }));
     assert!(matches!(&e, ToolError::Failed(m) if m.contains("no network access")), "{e}");
 }
+
+/// Export to PostScript / EPS: a Level 3 program with one picture per page, or one page as EPS;
+/// each picture decodes to the page's pixels.
+#[test]
+fn exporting_to_postscript_and_eps() {
+    let dir = workdir("postscript");
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "doc_export_postscript", json!({ "doc": doc, "path": "a.ps", "dpi": 72 }));
+    assert_eq!((r["format"].as_str(), r["pages"].as_u64()), (Some("ps"), Some(3)), "{r}");
+    let ps = std::fs::read_to_string(dir.join("a.ps")).unwrap();
+    assert!(
+        ps.starts_with("%!PS-Adobe-3.0\n") && ps.contains("%%Pages: 3") && ps.contains("%%LanguageLevel: 3") && ps.ends_with("%%EOF\n"),
+        "{}",
+        &ps[..300]
+    );
+    assert_eq!(ps.matches("showpage").count(), 3);
+    assert_eq!(ps.matches("setpagedevice").count(), 3);
+    assert!(ps.lines().all(|l| l.len() <= 255 && l.is_ascii()), "clean 7-bit lines");
+    // The first page's picture: Width × Height RGB samples once decoded.
+    let header = &ps[ps.find("/Width ").unwrap()..];
+    let num = |key: &str| -> usize { header[header.find(key).unwrap() + key.len()..].split_whitespace().next().unwrap().parse().unwrap() };
+    let (w, h) = (num("/Width "), num("/Height "));
+    let data = &header[header.find("image\n").unwrap() + 6..header.find("~>").unwrap()];
+    let mut packed = Vec::new();
+    let mut group = Vec::new();
+    for b in data.bytes().filter(|b| !b.is_ascii_whitespace()) {
+        if b == b'z' {
+            packed.extend_from_slice(&[0; 4]);
+            continue;
+        }
+        group.push(u32::from(b - b'!'));
+        if group.len() == 5 {
+            packed.extend_from_slice(&group.iter().fold(0u32, |n, d| n * 85 + d).to_be_bytes());
+            group.clear();
+        }
+    }
+    if !group.is_empty() {
+        let k = group.len() - 1;
+        group.resize(5, 84);
+        packed.extend_from_slice(&group.iter().fold(0u32, |n, d| n.wrapping_mul(85).wrapping_add(*d)).to_be_bytes()[..k]);
+    }
+    let mut rgb = Vec::new();
+    std::io::Read::read_to_end(&mut flate2::read::ZlibDecoder::new(&packed[..]), &mut rgb).unwrap();
+    assert_eq!(rgb.len(), w * h * 3);
+    assert!(rgb.iter().any(|v| *v < 128), "the page's text is drawn");
+    let r = ok(&mut a, "doc_export_postscript", json!({ "doc": doc, "path": "two.eps", "pages": [2], "dpi": 72 }));
+    assert_eq!(r["pages"], 1, "{r}");
+    let eps = std::fs::read_to_string(dir.join("two.eps")).unwrap();
+    assert!(
+        eps.starts_with("%!PS-Adobe-3.0 EPSF-3.0\n") && eps.contains("%%Pages: 1") && eps.contains("%%Page: 2 1") && !eps.contains("setpagedevice")
+    );
+    assert!(a.call("doc_export_postscript", &json!({ "doc": doc, "path": "a.pdf2" })).is_err());
+    assert!(a.call("doc_export_postscript", &json!({ "doc": doc, "path": "b.ps", "dpi": 2000 })).is_err());
+}

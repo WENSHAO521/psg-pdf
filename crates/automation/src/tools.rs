@@ -1399,6 +1399,9 @@ pub fn tools() -> Vec<ToolDef> {
         t("doc_remove_marks", "Remove header & footer, watermark, background or printer marks", "Remove every header and footer, watermark, background or printer marks Pagewise (or a compatible tool) added. Undoable.")
             .destructive()
             .with(schema(json!({ "doc": doc(), "kind": { "type": "string", "enum": ["header_footer", "watermark", "background", "printer_marks"] } }), &["doc", "kind"])),
+        t("doc_export_postscript", "Export to PostScript or EPS", "Write pages as a PostScript Language Level 3 program (.ps) or one page as Encapsulated PostScript (.eps, the first of pages), chosen by path's extension. Each page is drawn as the viewer shows it at dpi (72 to 600, default 300) and placed as an RGB picture, so its text can't be searched or copied in the PostScript. Includes unsaved edits. Fails past 1 GB of output.")
+            .cmd("export.ps")
+            .with(schema(json!({ "doc": doc(), "path": { "type": "string" }, "pages": pages("to export (default all)"), "dpi": { "type": "number", "minimum": 72, "maximum": 600, "default": 300 } }), &["doc", "path"])),
         t("doc_export_images", "Export pages as images", "Write pages as PNG, JPEG or TIFF files (`<name>_page_<n>.png|jpg|tif`) into a folder, at a resolution (default 150 dpi). JPEG and TIFF are flattened onto white paper. A page too large for the renderer at that resolution is drawn at the most it allows, listed in `lower_dpi` ({page, dpi}). Includes unsaved edits.")
             .cmd("export.image")
             .with(schema(
