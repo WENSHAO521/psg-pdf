@@ -155,11 +155,13 @@ impl Session {
     }
 }
 
-/// Export a PDF ▸ Word, PowerPoint, HTML or RTF.
+/// Export a PDF ▸ Word, PowerPoint, spreadsheet, HTML or RTF.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OfficeFormat {
     Docx,
     Pptx,
+    /// A spreadsheet (.xlsx): a worksheet per page, its tables as grids of cells.
+    Xlsx,
     Html,
     /// CSS-free HTML that preserves text and inline images but drops colours and layout styling.
     HtmlSimple,
@@ -172,6 +174,7 @@ impl OfficeFormat {
         match self {
             OfficeFormat::Docx => "docx",
             OfficeFormat::Pptx => "pptx",
+            OfficeFormat::Xlsx => "xlsx",
             OfficeFormat::Html => "html",
             OfficeFormat::HtmlSimple => "html",
             OfficeFormat::Rtf => "rtf",
@@ -183,6 +186,7 @@ impl OfficeFormat {
         match ext.to_ascii_lowercase().as_str() {
             "docx" => Some(OfficeFormat::Docx),
             "pptx" => Some(OfficeFormat::Pptx),
+            "xlsx" => Some(OfficeFormat::Xlsx),
             "html" | "htm" => Some(OfficeFormat::Html),
             "rtf" => Some(OfficeFormat::Rtf),
             "md" | "markdown" => Some(OfficeFormat::Markdown),
@@ -331,13 +335,21 @@ impl crate::Document {
     /// ([`OfficeExport::truncated_pages`]).
     pub fn export_office_checked(&self, format: OfficeFormat) -> OfficeExport {
         let image_budget = if matches!(format, OfficeFormat::Rtf) { MAX_RTF_IMAGE_BYTES } else { MAX_EXPORT_IMAGE_BYTES };
-        let (pages, mut truncated_pages) = self.export_pages_checked(!matches!(format, OfficeFormat::Markdown), image_budget);
+        // Markdown and spreadsheets leave pictures out, so none is prepared.
+        let (pages, mut truncated_pages) = self.export_pages_checked(!matches!(format, OfficeFormat::Markdown | OfficeFormat::Xlsx), image_budget);
         let title = self.info.title.clone().unwrap_or_else(|| self.name.trim_end_matches(".pdf").to_string());
         // Word and HTML name the document's language (`/Lang`), so spelling is checked in it.
         let language = self.initial_view().language;
         let bytes = match format {
             OfficeFormat::Docx => pdfcraft_export::docx_with_language(&pages, &title, language.as_deref()),
             OfficeFormat::Pptx => pdfcraft_export::pptx(&pages, &title),
+            OfficeFormat::Xlsx => {
+                let (xlsx, omitted) = pdfcraft_export::xlsx_checked(&pages, &title);
+                truncated_pages.extend(omitted);
+                truncated_pages.sort_unstable();
+                truncated_pages.dedup();
+                xlsx
+            }
             OfficeFormat::Html => pdfcraft_export::html_with_language(&pages, &title, language.as_deref()).into_bytes(),
             OfficeFormat::HtmlSimple => pdfcraft_export::html_simple_with_language(&pages, &title, language.as_deref()).into_bytes(),
             OfficeFormat::Rtf => {

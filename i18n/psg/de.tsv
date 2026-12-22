@@ -330,6 +330,7 @@ print colour	Color	Farbe
 	This printer prints in black and white only.	Dieser Drucker druckt nur in Schwarzweiß.
 	Show reading order	Lesereihenfolge anzeigen
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	Jedes Tag auf der Seite in der Reihenfolge nummerieren, in der ein Bildschirmleser es liest. Klicken Sie auf eine Nummer, um ihr Tag auszuwählen.
+	Export to spreadsheet…	In Tabelle exportieren…
 	Area: {a}	Fläche: {a}
 	Click the first place to begin.	Klicken Sie auf den ersten Ort, um zu beginnen.
 	Coordinate system: {name}	Koordinatensystem: {name}
