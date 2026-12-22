@@ -144,6 +144,7 @@ use dialogs::convert_colours_ui;
 use dialogs::credits;
 use dialogs::hairlines_ui;
 use dialogs::marks_ui;
+use dialogs::output_preview_ui;
 use dialogs::pageboxes;
 use dialogs::palette;
 use dialogs::printer_marks_ui;
@@ -854,6 +855,8 @@ pub struct PdfCraftApp {
     pub(crate) word_count_draft: word_count_ui::Draft,
     /// Search index ▸ Manage embedded index: the index being made.
     pub(crate) search_index_draft: search_index_ui::Draft,
+    /// Output preview: the plates shown, the ink limit and the separation drawn.
+    pub(crate) output_preview_draft: output_preview_ui::Draft,
     /// The AI assistant: the providers people added (Preferences) and each document's conversation.
     pub(crate) ai: panels::ai::AiState,
     pub printer_marks_draft: printer_marks_ui::PrinterMarksDraft,

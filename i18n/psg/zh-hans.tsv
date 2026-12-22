@@ -511,3 +511,13 @@ print colour	Color	彩色
 	The index of {n} pages is in the document. Save it to keep the index.	{n} 页的索引已加入文档。请保存以保留索引。
 	This document has no embedded index.	此文档没有嵌入索引。
 	Update index	更新索引
+	Above {limit}%: {share}% of the page	超过 {limit}%：占页面 {share}%
+	C {c}%  M {m}%  Y {y}%  K {k}%  Total {t}%	C {c}%  M {m}%  Y {y}%  K {k}%  合计 {t}%
+	Highest total ink: {t}%	最高总墨量：{t}%
+	Mark total ink above	标示总墨量超过
+	Output preview…	输出预览…
+	Page average: {ink}	页面平均：{ink}
+	Page {n}, separated for {condition}.	第 {n} 页，按 {condition} 分色。
+	Point at the page to read its ink.	指向页面即可读取墨量。
+	Simulated from the page as shown: spot inks appear through their process equivalents.	依显示的页面模拟：专色以印刷四色的等效颜色显示。
+	Under the pointer: {ink}	指针处：{ink}

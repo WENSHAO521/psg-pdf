@@ -354,3 +354,13 @@ print colour	Color	Farbe
 	The index of {n} pages is in the document. Save it to keep the index.	Der Index für {n} Seiten ist im Dokument. Speichern Sie es, um den Index zu behalten.
 	This document has no embedded index.	Dieses Dokument hat keinen eingebetteten Index.
 	Update index	Index aktualisieren
+	Above {limit}%: {share}% of the page	Über {limit} %: {share} % der Seite
+	C {c}%  M {m}%  Y {y}%  K {k}%  Total {t}%	C {c} %  M {m} %  Y {y} %  K {k} %  Gesamt {t} %
+	Highest total ink: {t}%	Höchster Gesamtfarbauftrag: {t} %
+	Mark total ink above	Gesamtfarbauftrag markieren über
+	Output preview…	Ausgabevorschau…
+	Page average: {ink}	Seitendurchschnitt: {ink}
+	Page {n}, separated for {condition}.	Seite {n}, separiert für {condition}.
+	Point at the page to read its ink.	Zeigen Sie auf die Seite, um den Farbauftrag zu lesen.
+	Simulated from the page as shown: spot inks appear through their process equivalents.	Simuliert aus der angezeigten Seite: Schmuckfarben erscheinen als ihre Prozessfarben-Entsprechung.
+	Under the pointer: {ink}	Unter dem Zeiger: {ink}

@@ -367,3 +367,13 @@ print colour	Color	Colorido
 	The index of {n} pages is in the document. Save it to keep the index.	O índice de {n} páginas está no documento. Salve-o para manter o índice.
 	This document has no embedded index.	Este documento não tem índice incorporado.
 	Update index	Atualizar índice
+	Above {limit}%: {share}% of the page	Acima de {limit}%: {share}% da página
+	C {c}%  M {m}%  Y {y}%  K {k}%  Total {t}%	C {c}%  M {m}%  Y {y}%  K {k}%  Total {t}%
+	Highest total ink: {t}%	Tinta total máxima: {t}%
+	Mark total ink above	Marcar tinta total acima de
+	Output preview…	Visualização de saída…
+	Page average: {ink}	Média da página: {ink}
+	Page {n}, separated for {condition}.	Página {n}, separada para {condition}.
+	Point at the page to read its ink.	Aponte para a página para ler a tinta.
+	Simulated from the page as shown: spot inks appear through their process equivalents.	Simulado a partir da página exibida: cores especiais aparecem pelo equivalente em cores de processo.
+	Under the pointer: {ink}	Sob o ponteiro: {ink}

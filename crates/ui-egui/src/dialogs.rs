@@ -14,6 +14,7 @@ pub(super) mod convert_colours_ui;
 pub(super) mod credits;
 pub(super) mod hairlines_ui;
 pub(super) mod marks_ui;
+pub(super) mod output_preview_ui;
 pub(super) mod pageboxes;
 pub(super) mod palette;
 pub(super) mod preferences;
@@ -118,6 +119,10 @@ fn dialogs(app: &mut PdfCraftApp, ctx: &egui::Context) {
     // Closing Manage embedded index stops an index being made: nothing is added once it's gone.
     if app.dialog != Some(Dialog::SearchIndex) {
         app.search_index_draft.cancel();
+    }
+    // The separation is drawn again when the dialog opens next.
+    if app.dialog != Some(Dialog::OutputPreview) {
+        app.output_preview_draft.clear();
     }
     if app.dialog != Some(Dialog::FieldTable) {
         app.field_table_draft = None;
@@ -224,6 +229,10 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
         Dialog::SearchIndex => {
             widgets::fit_width(ui, 520.0);
             req.close = crate::search_index_ui::body(ui, app);
+        }
+        Dialog::OutputPreview => {
+            widgets::fit_width(ui, 560.0);
+            req.close = crate::output_preview_ui::body(ui, app);
         }
         Dialog::CreateImages => {
             let (go, cancel) = crate::create_ui::image_import_body(ui, app);

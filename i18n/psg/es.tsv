@@ -368,3 +368,13 @@ print colour	Color	Color
 	The index of {n} pages is in the document. Save it to keep the index.	El índice de {n} páginas está en el documento. Guárdelo para conservar el índice.
 	This document has no embedded index.	Este documento no tiene un índice incrustado.
 	Update index	Actualizar índice
+	Above {limit}%: {share}% of the page	Por encima del {limit} %: {share} % de la página
+	C {c}%  M {m}%  Y {y}%  K {k}%  Total {t}%	C {c} %  M {m} %  Y {y} %  K {k} %  Total {t} %
+	Highest total ink: {t}%	Tinta total máxima: {t} %
+	Mark total ink above	Marcar tinta total por encima de
+	Output preview…	Vista previa de salida…
+	Page average: {ink}	Media de la página: {ink}
+	Page {n}, separated for {condition}.	Página {n}, separada para {condition}.
+	Point at the page to read its ink.	Señale la página para leer su tinta.
+	Simulated from the page as shown: spot inks appear through their process equivalents.	Simulado a partir de la página mostrada: las tintas planas aparecen con su equivalente de cuatricromía.
+	Under the pointer: {ink}	Bajo el puntero: {ink}

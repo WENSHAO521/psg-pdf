@@ -46,3 +46,43 @@ fn export_dialogs_write_images_and_text() {
     h.run_steps(4);
     h.get_by_label_contains("Exported 0 images");
 }
+
+/// Output preview: the page's ink is read off its separation, plate by plate, and the total-ink
+/// limit can be marked.
+#[test]
+fn output_preview_shows_the_pages_ink() {
+    let body = "0 0 0 rg 10 10 50 50 re f 1 0 0 rg 100 10 50 50 re f";
+    let pdf = format!(
+        "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n\
+         3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents 4 0 R >> endobj\n\
+         4 0 obj << /Length {} >> stream\n{body}\nendstream endobj\ntrailer << /Root 1 0 R >>\n%%EOF",
+        body.len()
+    );
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        app.open_bytes("ink.pdf", None, pdf.into_bytes()).unwrap();
+        app
+    });
+    h.run_steps(4);
+    assert!(h.state_mut().execute("prepress.output_preview"));
+    h.run_steps(12);
+    assert_eq!(h.state().dialog, Some(pdfcraft_ui_egui::Dialog::OutputPreview));
+    h.get_by_label("Output preview");
+    h.get_by_label_contains("Page 1, separated for Coated offset press");
+    for plate in ["Cyan", "Magenta", "Yellow", "Black"] {
+        h.get_by_label(plate);
+    }
+    h.get_by_label_contains("Highest total ink: ");
+    h.get_by_label("Point at the page to read its ink.");
+    h.get_by_label("Mark total ink above").click();
+    h.run_steps(3);
+    use egui_kittest::kittest::NodeT as _;
+    assert_eq!(h.get_by_label("Mark total ink above").accesskit_node().toggled(), Some(egui::accesskit::Toggled::True));
+    let texts: Vec<String> =
+        h.query_all(egui_kittest::kittest::By::new()).filter_map(|n| n.accesskit_node().label().or_else(|| n.accesskit_node().value())).collect();
+    assert!(texts.iter().any(|t| t.starts_with("Above 300%:") && t.ends_with("of the page")), "{texts:?}");
+    h.query_all_by_label("Close").last().unwrap().click();
+    h.run_steps(2);
+    assert_eq!(h.state().dialog, None);
+}

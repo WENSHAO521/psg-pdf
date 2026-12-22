@@ -15682,3 +15682,29 @@ fn ai_translate_translates_every_page_and_writes_a_bilingual_markdown_file() {
     let e = err(&mut bare, "ai_translate", json!({ "doc": doc, "provider": provider }));
     assert!(matches!(&e, ToolError::Failed(m) if m.contains("no network access")), "{e}");
 }
+
+/// Output preview: the ink a page lays down, plate by plate, without changing the document.
+#[test]
+fn output_preview_reports_ink_coverage() {
+    let dir = workdir("output-preview");
+    let body = "0 0 0 rg 10 10 50 50 re f 1 0 0 rg 100 10 50 50 re f";
+    let pdf = format!(
+        "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n\
+         3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents 4 0 R >> endobj\n\
+         4 0 obj << /Length {} >> stream\n{body}\nendstream endobj\ntrailer << /Root 1 0 R >>\n%%EOF",
+        body.len()
+    );
+    std::fs::write(dir.join("ink.pdf"), pdf).unwrap();
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "ink.pdf" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "output_preview", json!({ "doc": doc, "page": 1, "points": [[35, 65], [125, 65], [180, 90], [500, 10]] }));
+    assert!(r["condition"].as_str().unwrap().contains("built in"), "{r}");
+    assert!(r["points"][0]["black"].as_f64().unwrap() > 80.0, "{r}");
+    assert!(r["points"][1]["magenta"].as_f64().unwrap() > 70.0 && r["points"][1]["cyan"].as_f64().unwrap() < 15.0, "{r}");
+    assert!(r["points"][2]["total"].as_f64().unwrap() < 2.0, "{r}");
+    assert!(r["points"][3].is_null(), "off the page");
+    assert!(r["max_total"].as_f64().unwrap() > 200.0 && r["share_over_limit"].as_f64().is_some(), "{r}");
+    assert!(ok(&mut a, "doc_info", json!({ "doc": doc }))["modified"].as_bool() != Some(true));
+    assert!(a.call("output_preview", &json!({ "doc": doc, "page": 2 })).is_err());
+    assert!(a.call("output_preview", &json!({ "doc": doc, "page": 1, "limit": 900 })).is_err());
+}

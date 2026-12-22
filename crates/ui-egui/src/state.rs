@@ -104,6 +104,8 @@ pub enum Dialog {
     WordCount,
     /// Search index ▸ Manage embedded index.
     SearchIndex,
+    /// Print production ▸ Output preview.
+    OutputPreview,
     CreateImages,
     Properties(PropsTab),
     About,

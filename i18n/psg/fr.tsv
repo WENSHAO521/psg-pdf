@@ -369,3 +369,13 @@ print colour	Color	Couleur
 	The index of {n} pages is in the document. Save it to keep the index.	L’index de {n} pages est dans le document. Enregistrez-le pour conserver l’index.
 	This document has no embedded index.	Ce document n’a pas d’index incorporé.
 	Update index	Mettre à jour l’index
+	Above {limit}%: {share}% of the page	Au-dessus de {limit} % : {share} % de la page
+	C {c}%  M {m}%  Y {y}%  K {k}%  Total {t}%	C {c} %  M {m} %  J {y} %  N {k} %  Total {t} %
+	Highest total ink: {t}%	Encrage total maximal : {t} %
+	Mark total ink above	Marquer l’encrage total au-dessus de
+	Output preview…	Aperçu de la sortie…
+	Page average: {ink}	Moyenne de la page : {ink}
+	Page {n}, separated for {condition}.	Page {n}, séparée pour {condition}.
+	Point at the page to read its ink.	Pointez la page pour lire son encrage.
+	Simulated from the page as shown: spot inks appear through their process equivalents.	Simulé à partir de la page affichée : les tons directs apparaissent par leur équivalent en quadrichromie.
+	Under the pointer: {ink}	Sous le pointeur : {ink}

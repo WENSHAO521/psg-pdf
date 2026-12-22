@@ -63,6 +63,42 @@ impl Automation {
         }))
     }
 
+    /// Output preview: a page separated into cyan, magenta, yellow and black ink.
+    pub(crate) fn output_preview(&self, a: &Args) -> Result<Value> {
+        let page = self.page(a)?;
+        let limit = a.opt_num("limit")?.unwrap_or(300.0);
+        if !(0.0..=400.0).contains(&limit) {
+            return Err(ToolError::InvalidArgs("limit must be from 0 to 400 percent".into()));
+        }
+        let doc = self.doc(a)?;
+        let preview = doc.output_preview(page, a.opt_num("dpi")?.unwrap_or(72.0)).map_err(failed)?;
+        let (w, h) = doc.info.pages.get(page).map_or((1.0, 1.0), |p| (f64::from(p.width).max(1.0), f64::from(p.height).max(1.0)));
+        let round = |v: f64| (v * 10.0).round() / 10.0;
+        let plates = |c: [f64; 4]| json!({ "cyan": round(c[0]), "magenta": round(c[1]), "yellow": round(c[2]), "black": round(c[3]), "total": round(c.iter().sum()) });
+        let mut points = Vec::new();
+        if let Some(list) = a.get("points").and_then(Value::as_array) {
+            for p in list.iter().take(1000) {
+                let xy = p.as_array().and_then(|v| Some((v.first()?.as_f64()?, v.get(1)?.as_f64()?)));
+                let Some((x, y)) = xy else { return Err(ToolError::InvalidArgs("each point is [x, y] in points".into())) };
+                // Points from the top-left of the displayed page, as the picture's rows run.
+                let px = (x / w * f64::from(preview.width)).floor();
+                let py = (y / h * f64::from(preview.height)).floor();
+                let at = (px >= 0.0 && py >= 0.0).then(|| preview.coverage_at(px as u32, py as u32)).flatten();
+                points.push(at.map_or(Value::Null, plates));
+            }
+        }
+        Ok(json!({
+            "page": page + 1,
+            "condition": preview.condition,
+            "max_total": round(preview.max_total()),
+            "limit": limit,
+            "share_over_limit": (preview.share_over(limit) * 1000.0).round() / 1000.0,
+            "plate_averages": plates(preview.plate_averages()),
+            "points": points,
+            "note": "Simulated from the page as it is shown: spot inks appear through their process equivalents, and CMYK in the file is converted through screen colour like the rest.",
+        }))
+    }
+
     pub(crate) fn print_readiness(&self, a: &Args) -> Result<Value> {
         let report = self.doc(a)?.print_readiness();
         let findings: Vec<Value> =

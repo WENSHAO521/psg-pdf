@@ -15249,3 +15249,29 @@ fn a_print_being_built_stops_when_asked() {
     assert_eq!(asked.get(), 3);
     assert!(s.print_source(id, &pictures).unwrap().build_unless(&|| false).is_ok());
 }
+
+/// Output preview: a black square goes mostly to the black plate, a red one to magenta and yellow,
+/// and white paper takes no ink.
+#[test]
+fn output_preview_separates_a_page_into_ink() {
+    let body = "0 0 0 rg 10 10 50 50 re f 1 0 0 rg 100 10 50 50 re f";
+    let pdf = format!(
+        "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n\
+         3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents 4 0 R >> endobj\n\
+         4 0 obj << /Length {} >> stream\n{body}\nendstream endobj\ntrailer << /Root 1 0 R >>\n%%EOF",
+        body.len()
+    );
+    let mut s = Session::new();
+    let id = s.open("ink.pdf", None, Arc::new(pdf.into_bytes()), None).unwrap();
+    let p = s.get(id).unwrap().output_preview(0, 72.0).unwrap();
+    assert_eq!((p.width, p.height), (200, 100));
+    assert!(p.condition.contains("built in"), "{}", p.condition);
+    let black = p.coverage_at(35, 65).unwrap();
+    assert!(black[3] > 80.0, "{black:?}");
+    let red = p.coverage_at(125, 65).unwrap();
+    assert!(red[1] > 70.0 && red[2] > 70.0 && red[0] < 15.0, "{red:?}");
+    let paper = p.coverage_at(180, 10).unwrap();
+    assert!(paper.iter().all(|v| *v < 2.0), "{paper:?}");
+    assert!(p.max_total() > 200.0 && p.share_over(400.0) == 0.0);
+    assert!(s.get(id).unwrap().output_preview(3, 72.0).is_err());
+}

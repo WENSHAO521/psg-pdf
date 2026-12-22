@@ -450,3 +450,13 @@ print colour	Color	Màu
 	The index of {n} pages is in the document. Save it to keep the index.	Chỉ mục {n} trang đã có trong tài liệu. Hãy lưu để giữ chỉ mục.
 	This document has no embedded index.	Tài liệu này không có chỉ mục nhúng.
 	Update index	Cập nhật chỉ mục
+	Above {limit}%: {share}% of the page	Trên {limit}%: {share}% trang
+	C {c}%  M {m}%  Y {y}%  K {k}%  Total {t}%	C {c}%  M {m}%  Y {y}%  K {k}%  Tổng {t}%
+	Highest total ink: {t}%	Tổng mực cao nhất: {t}%
+	Mark total ink above	Đánh dấu tổng mực trên
+	Output preview…	Xem trước đầu ra…
+	Page average: {ink}	Trung bình trang: {ink}
+	Page {n}, separated for {condition}.	Trang {n}, tách màu cho {condition}.
+	Point at the page to read its ink.	Trỏ vào trang để xem lượng mực.
+	Simulated from the page as shown: spot inks appear through their process equivalents.	Mô phỏng từ trang đang hiển thị: màu pha hiện qua màu quy trình tương đương.
+	Under the pointer: {ink}	Dưới con trỏ: {ink}

@@ -8506,11 +8506,14 @@ title = "Output preview"
 area = "L"
 tier = "P1"
 milestone = "M11"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["prepress.output_preview"]
+tools = ["output_preview"]
+evidence = ["crates/engine/src/output_preview.rs::coverage_totals_and_plates_are_read_from_the_separation",
+    "crates/engine/src/tests.rs::output_preview_separates_a_page_into_ink",
+    "crates/automation/tests/it/automation.rs::output_preview_reports_ink_coverage",
+    "crates/ui-egui/tests/it/export.rs::output_preview_shows_the_pages_ink"]
+notes = "Print production ▸ Output preview… separates the current page into cyan, magenta, yellow and black for a printing condition (the document's CMYK output intent profile, else a built-in coated offset press) with the colour engine; each plate can be shown or hidden, the ink under the pointer and the page averages are read out, and areas above a total-ink limit (260 to 340%) are marked. output_preview reports the same for a page and points. It is a simulation from the page as shown: missing against Acrobat are spot-colour plates (spot inks appear through their process equivalents), keeping CMYK that is already in the file, the object inspector, rich-black and overprint previews, and the colour warnings for a chosen ink."
 
 [[feature]]
 id = "print.separations"

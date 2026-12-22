@@ -513,3 +513,13 @@ print colour	Color	彩色
 	The index of {n} pages is in the document. Save it to keep the index.	{n} 頁的索引已加入文件。請儲存以保留索引。
 	This document has no embedded index.	此文件沒有嵌入索引。
 	Update index	更新索引
+	Above {limit}%: {share}% of the page	超過 {limit}%：佔頁面 {share}%
+	C {c}%  M {m}%  Y {y}%  K {k}%  Total {t}%	C {c}%  M {m}%  Y {y}%  K {k}%  合計 {t}%
+	Highest total ink: {t}%	最高總墨量：{t}%
+	Mark total ink above	標示總墨量超過
+	Output preview…	輸出預覽…
+	Page average: {ink}	頁面平均：{ink}
+	Page {n}, separated for {condition}.	第 {n} 頁，依 {condition} 分色。
+	Point at the page to read its ink.	指向頁面即可讀取墨量。
+	Simulated from the page as shown: spot inks appear through their process equivalents.	依顯示的頁面模擬：特別色以印刷四色的等效顏色顯示。
+	Under the pointer: {ink}	指標處：{ink}
