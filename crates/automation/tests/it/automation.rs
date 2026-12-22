@@ -4131,6 +4131,38 @@ fn accessibility_check_report_and_fixes_through_tools() {
 }
 
 #[test]
+fn geospatial_location_reads_places_distance_and_area_through_tools() {
+    let dir = workdir("geo-measure");
+    let mut a = auto(&dir);
+    std::fs::write(
+        dir.join("map.pdf"),
+        b"%PDF-1.7
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /VP [ << /Type /Viewport /BBox [0 0 400 200] /Name (Map) /Measure << /Type /Measure /Subtype /GEO /GCS << /Type /GEOGCS /EPSG 4326 >> /GPTS [0 0 1 0 1 1 0 1] /LPTS [0 0 0 1 1 1 1 0] >> >> ] >> endobj
+trailer << /Root 1 0 R >>
+%%EOF"
+            .as_slice(),
+    )
+    .unwrap();
+    let doc = ok(&mut a, "doc_open", json!({ "path": "map.pdf" }))["doc"].as_u64().unwrap();
+    // The map is the page's lower half; points are in top-left coordinates.
+    let geo = ok(&mut a, "measure_geo", json!({ "doc": doc, "page": 1, "points": [[0, 400], [0, 200], [400, 200], [200, 100]] }));
+    assert_eq!(geo["viewports"][0]["coordinate_system"], "EPSG:4326");
+    assert_eq!(geo["places"][0]["latitude"].as_f64(), Some(0.0));
+    assert_eq!(geo["places"][1]["latitude"].as_f64(), Some(1.0));
+    assert_eq!(geo["places"][2]["longitude"].as_f64(), Some(1.0));
+    assert_eq!(geo["places"][3], Value::Null, "above the map is no place");
+    assert!(geo.get("distance_m").is_none(), "a point off the map gives no distance");
+    let path = ok(&mut a, "measure_geo", json!({ "doc": doc, "page": 1, "points": [[0, 400], [0, 200], [400, 200]] }));
+    let d = path["distance_m"].as_f64().unwrap();
+    assert!((d - (110_574.4 + 111_302.6)).abs() < 300.0, "{d}");
+    assert!(path["area_m2"].as_f64().unwrap() > 6.0e9);
+    // Reading changes nothing.
+    assert!(ok(&mut a, "doc_info", json!({ "doc": doc }))["modified"].as_bool() != Some(true));
+}
+
+#[test]
 fn accessibility_reading_order_numbers_a_pages_tags_and_follows_moves() {
     let dir = workdir("a11y-reading-order");
     let mut a = auto(&dir);

@@ -367,6 +367,11 @@ impl Document {
     }
     /// [`Self::measurement_scale`], measuring true size in `unit` (`per_point` of them in a
     /// point) where the page sets no scale.
+    /// Geospatial location: the page's map viewports, in `/VP` order (none on a page without one).
+    pub fn geo_viewports(&self, page: usize) -> Vec<measure::geo::GeoViewport> {
+        self.editor.as_ref().map(|e| measure::geo::viewports(&e.cos, page)).unwrap_or_default()
+    }
+
     pub fn measurement_scale_or(&self, page: usize, at: measure::Point, per_point: f64, unit: &str) -> Result<measure::Scale, String> {
         let e = self.editor.as_ref().ok_or("the document can't be read")?;
         measure::scale_at_or(&e.cos, page, at, per_point, unit).map_err(|e| e.to_string())

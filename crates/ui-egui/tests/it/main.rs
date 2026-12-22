@@ -51,6 +51,7 @@ mod folders;
 mod fonts;
 mod forms;
 mod frame_controls;
+mod geo_measure;
 mod identity;
 mod javascript;
 mod layer_actions;
