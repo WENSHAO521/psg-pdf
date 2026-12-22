@@ -7248,11 +7248,17 @@ title = "Export to Excel (.xlsx) with table detection"
 area = "J"
 tier = "P1"
 milestone = "M10"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["export.xlsx"]
+tools = ["doc_export_office"]
+evidence = ["crates/export/src/xlsx.rs::numbers_read_as_numbers_and_ids_stay_text",
+    "crates/export/src/xlsx.rs::a_table_becomes_a_grid_and_paragraphs_take_rows",
+    "crates/export/src/xlsx.rs::the_workbook_has_a_sheet_per_page_and_one_when_empty",
+    "crates/export/src/xlsx.rs::a_spanning_header_cell_is_merged",
+    "crates/export/src/xlsx.rs::escape_like_text_and_overlong_cells_are_kept_honest",
+    "crates/automation/tests/it/automation.rs::exporting_a_table_to_a_spreadsheet",
+    "crates/ui-egui/tests/it/compare.rs::export_to_word_html_and_rtf"]
+notes = "File ▸ Export ▸ Export to spreadsheet… (and doc_export_office with an .xlsx path) writes one worksheet per page, named Page 1, Page 2 and so on. The tables the export's layout model infers (the same ones Word export uses) become grids of cells, with a header cell that spans sub-columns merged across them; the other paragraphs take one row each in column A, in reading order. Cell text that reads as a number (1,234.50, -7, 12%) is stored as a number, percentages formatted as percentages; text with leading zeros, currency signs or more than 15 significant digits stays text. Bold text stays bold, and columns are sized to their text. Text past what a worksheet holds (32,767 characters a cell, its rows and columns) is cut, and the page is listed in truncated_pages and named in the export notice. Missing against Acrobat: pictures, cell colours and borders, one sheet for the whole document, dates read as dates, locale-specific number formats (1.234,50), and tables on turned pages, whose text reads sideways."
 
 [[feature]]
 id = "create.export-pptx"

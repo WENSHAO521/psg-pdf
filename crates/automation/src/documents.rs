@@ -701,11 +701,16 @@ impl Automation {
             return Err(ToolError::InvalidArgs("dpi must be from 72 to 600".into()));
         }
         let title = doc.info.title.clone().unwrap_or_else(|| doc.name.clone());
-        let bytes = postscript(&doc.export_source(), &pages, dpi, kind, &title, &|| false).map_err(failed)?;
-        write_atomic(&path, &bytes)?;
+        let ps = postscript(&doc.export_source(), &pages, dpi, kind, &title, &|| false).map_err(failed)?;
+        write_atomic(&path, &ps.bytes)?;
         let written = if kind == PsKind::Eps { pages.len().min(1) } else { pages.len() };
-        Ok(json!({ "path": path.to_string_lossy(), "bytes": bytes.len(), "format": ext, "pages": written, "dpi": dpi,
-            "note": "Each page is a picture in the PostScript: its text can't be searched or copied there." }))
+        let mut out = json!({ "path": path.to_string_lossy(), "bytes": ps.bytes.len(), "format": ext, "pages": written, "dpi": dpi,
+            "note": "Each page is a picture in the PostScript: its text can't be searched or copied there." });
+        // A page too large for the renderer at `dpi` is drawn at the most it allows.
+        if !ps.lowered.is_empty() {
+            out["lower_dpi"] = ps.lowered.iter().map(|(p, d)| json!({ "page": p + 1, "dpi": d })).collect();
+        }
+        Ok(out)
     }
 
     pub(crate) fn export(&mut self, tool: &str, a: &Args) -> Result<Value> {

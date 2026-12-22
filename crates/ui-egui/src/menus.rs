@@ -130,6 +130,7 @@ const EXPORT: &[&str] = &[
     SEP,
     "export.docx",
     "export.pptx",
+    "export.xlsx",
     "export.rtf",
     "export.html",
     "export.text",

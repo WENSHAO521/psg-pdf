@@ -702,21 +702,26 @@ pub(crate) fn items(pages: &[Page]) -> Vec<Item<'_>> {
         if i > 0 {
             out.push(Item::PageBreak);
         }
-        let (tables, consumed) = tables(&p.blocks, &p.rules);
-        // A paragraph sits where its first run does: its other runs follow along its line and the
-        // lines it wraps onto.
-        let mut parts: Vec<([f64; 4], f64, Item)> = flowing_paragraphs(&p.blocks, &consumed, body)
-            .into_iter()
-            .filter_map(|runs| {
-                let first = runs.first()?.block;
-                let x1 = runs.iter().map(|r| r.block.rect[2]).fold(first.rect[2], f64::max);
-                let lvl = para_level(&runs, body);
-                Some(([first.rect[0], first.rect[1], x1, first.rect[3]], first.size, Item::Para(runs, lvl)))
-            })
-            .collect();
-        parts.extend(tables.into_iter().map(|t| (t.rect, body, Item::Table(t))));
-        parts.extend(p.images.iter().map(|im| (im.rect, (im.rect[3] - im.rect[1]).max(body), Item::Img(im))));
-        out.extend(reading_order(p, parts));
+        out.extend(page_items(p, body));
     }
     out
+}
+
+/// One page's paragraphs, tables and images in reading order ([`items`] without page breaks).
+pub(crate) fn page_items(p: &Page, body: f64) -> Vec<Item<'_>> {
+    let (tables, consumed) = tables(&p.blocks, &p.rules);
+    // A paragraph sits where its first run does: its other runs follow along its line and the
+    // lines it wraps onto.
+    let mut parts: Vec<([f64; 4], f64, Item)> = flowing_paragraphs(&p.blocks, &consumed, body)
+        .into_iter()
+        .filter_map(|runs| {
+            let first = runs.first()?.block;
+            let x1 = runs.iter().map(|r| r.block.rect[2]).fold(first.rect[2], f64::max);
+            let lvl = para_level(&runs, body);
+            Some(([first.rect[0], first.rect[1], x1, first.rect[3]], first.size, Item::Para(runs, lvl)))
+        })
+        .collect();
+    parts.extend(tables.into_iter().map(|t| (t.rect, body, Item::Table(t))));
+    parts.extend(p.images.iter().map(|im| (im.rect, (im.rect[3] - im.rect[1]).max(body), Item::Img(im))));
+    reading_order(p, parts)
 }

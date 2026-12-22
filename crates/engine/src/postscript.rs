@@ -11,6 +11,14 @@ use crate::print_raster::over_white;
 /// What an export may take, compressed, before it stops rather than take the computer's memory.
 pub const POSTSCRIPT_LIMIT: usize = 1 << 30;
 
+/// What [`postscript`] wrote: the file, and the pages (0-based) drawn below the resolution asked
+/// for because the renderer can't draw them that large, with the resolution each was drawn at.
+#[derive(Debug)]
+pub struct PostScript {
+    pub bytes: Vec<u8>,
+    pub lowered: Vec<(usize, f64)>,
+}
+
 /// PostScript or Encapsulated PostScript.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PsKind {
@@ -63,7 +71,14 @@ fn dsc_text(s: &str) -> String {
 /// The pages `pages` (0-based) of `src` as PostScript or EPS (only the first page for EPS),
 /// drawn at `dpi` (72 to 600). Stops with an error past [`POSTSCRIPT_LIMIT`] bytes, or once
 /// `stopped` says so before the next page.
-pub fn postscript(src: &ExportSource, pages: &[usize], dpi: f64, kind: PsKind, title: &str, stopped: &dyn Fn() -> bool) -> Result<Vec<u8>, String> {
+pub fn postscript(
+    src: &ExportSource,
+    pages: &[usize],
+    dpi: f64,
+    kind: PsKind,
+    title: &str,
+    stopped: &dyn Fn() -> bool,
+) -> Result<PostScript, String> {
     let pages: Vec<usize> = match kind {
         PsKind::Eps => pages.iter().copied().take(1).collect(),
         PsKind::PostScript => pages.to_vec(),
@@ -89,14 +104,19 @@ pub fn postscript(src: &ExportSource, pages: &[usize], dpi: f64, kind: PsKind, t
         max_h.ceil() as i64,
     );
     out.extend_from_slice(header.as_bytes());
-    let mut config = src.config.clone();
-    config.hide_comments = false;
-    let mut renderer = PageRenderer::new(src.bytes.clone(), config);
+    // The pages as the viewer shows them, comments hidden or not.
+    let mut renderer = PageRenderer::new(src.bytes.clone(), src.config.clone());
+    let mut lowered = Vec::new();
     for (n, (&page, &(w, h))) in pages.iter().zip(&sizes).enumerate() {
         if stopped() {
             return Err(crate::PRINT_STOPPED.into());
         }
         let scale = pdfcraft_render::effective_scale(w, h, (dpi / 72.0) as f32);
+        // A page too large for the renderer at `dpi` is drawn at the most it allows: say which.
+        let used = f64::from(scale) * 72.0;
+        if used < dpi - 0.5 {
+            lowered.push((page, used.floor()));
+        }
         let r = renderer.render(RenderRequest { page, scale, ..Default::default() });
         if let Some(e) = r.error {
             return Err(format!("page {}: {e}", page + 1));
@@ -129,7 +149,7 @@ pub fn postscript(src: &ExportSource, pages: &[usize], dpi: f64, kind: PsKind, t
         }
     }
     out.extend_from_slice(b"%%Trailer\n%%EOF\n");
-    Ok(out)
+    Ok(PostScript { bytes: out, lowered })
 }
 
 #[cfg(test)]

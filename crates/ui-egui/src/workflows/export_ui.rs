@@ -207,13 +207,30 @@ fn run(task: ExportTask<'_>, mut sink: impl FnMut(&str, Vec<u8>) -> Result<(), S
         set(0, None);
         use pdfcraft_engine::postscript::{PsKind, postscript};
         let (ps_kind, ext) = if eps { (PsKind::Eps, "eps") } else { (PsKind::PostScript, "ps") };
-        let written = postscript(&src, &pages, dpi, ps_kind, &stem, &|| false).and_then(|bytes| sink(&format!("{stem}.{ext}"), bytes));
-        return match written {
-            Err(e) => crate::i18n::fmt(tl!("Export stopped: {e}"), &[("e", &e)]),
-            Ok(()) if eps => crate::i18n::fmt(tl!("Exported page {n} as EPS"), &[("n", &pages.first().map_or(1, |p| p + 1).to_string())]),
-            Ok(()) if total == 1 => crate::i18n::fmt(tl!("Exported 1 page as PostScript"), &[]),
-            Ok(()) => crate::i18n::fmt(tl!("Exported {n} pages as PostScript"), &[("n", &total.to_string())]),
+        let written = postscript(&src, &pages, dpi, ps_kind, &stem, &|| false).and_then(|ps| {
+            let lowered = ps.lowered;
+            sink(&format!("{stem}.{ext}"), ps.bytes).map(|()| lowered)
+        });
+        let lowered = match written {
+            Err(e) => return crate::i18n::fmt(tl!("Export stopped: {e}"), &[("e", &e)]),
+            Ok(lowered) => lowered,
         };
+        let mut msg = if eps {
+            crate::i18n::fmt(tl!("Exported page {n} as EPS"), &[("n", &pages.first().map_or(1, |p| p + 1).to_string())])
+        } else if total == 1 {
+            crate::i18n::fmt(tl!("Exported 1 page as PostScript"), &[])
+        } else {
+            crate::i18n::fmt(tl!("Exported {n} pages as PostScript"), &[("n", &total.to_string())])
+        };
+        // Pages too large for the renderer at the chosen resolution are drawn at the most it
+        // allows: say so, as image export does.
+        if let Some(lowest) = lowered.iter().map(|(_, d)| *d).reduce(f64::min) {
+            msg.push_str(&crate::i18n::fmt(
+                tl!(" ({n} at {dpi} dpi, the largest size they can be drawn at)"),
+                &[("n", &lowered.len().to_string()), ("dpi", &format!("{lowest}"))],
+            ));
+        }
+        return msg;
     }
     let mut ex = Exporter::from_source(src);
     match kind {

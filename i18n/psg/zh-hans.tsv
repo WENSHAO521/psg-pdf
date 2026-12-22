@@ -487,6 +487,7 @@ print colour	Color	彩色
 	This printer prints in black and white only.	这台打印机只能打印黑白。
 	Show reading order	显示阅读顺序
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	按屏幕阅读器的朗读顺序为页面上的每个标签编号。点击编号可选中对应标签。
+	Export to spreadsheet…	导出为电子表格…
 	Area: {a}	面积：{a}
 	Click the first place to begin.	点击第一个地点开始。
 	Coordinate system: {name}	坐标系：{name}
