@@ -284,3 +284,189 @@ fn preferences_theme_cards_and_use_system_setting_stay_in_sync() {
     assert_theme(&h, ThemePreference::Dark, ThemeKind::Dark);
     assert_eq!(mode_shown(&h), "Dark");
 }
+
+/// WCAG relative luminance of an sRGB pixel.
+fn luminance(p: [u8; 3]) -> f64 {
+    let f = |c: u8| {
+        let c = c as f64 / 255.0;
+        if c <= 0.03928 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    };
+    0.2126 * f(p[0]) + 0.7152 * f(p[1]) + 0.0722 * f(p[2])
+}
+
+fn contrast(a: [u8; 3], b: [u8; 3]) -> f64 {
+    let (x, y) = (luminance(a), luminance(b));
+    (x.max(y) + 0.05) / (x.min(y) + 0.05)
+}
+
+fn themed_harness(theme: &str, size: egui::Vec2) -> Harness<'static, PdfCraftApp> {
+    let theme = theme.to_string();
+    let mut h = Harness::builder().with_size(size).wgpu().build_eframe(move |_cc| {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        app.set_option("theme", &theme).unwrap();
+        app.open_bytes("doc.pdf", None, crate::support::fixtures::pdf_pages(3)).expect("opens");
+        app
+    });
+    h.run_steps(6);
+    h
+}
+
+/// On the dark theme an unticked checkbox's box and a radio button's circle stand out from the
+/// dialog card at 3:1 or more, as a control's edge should; drawn in the plain border colour they
+/// were all but invisible (about 1.3:1), so only their labels showed.
+#[test]
+fn unticked_checkboxes_and_radio_buttons_show_their_outline_on_the_dark_theme() {
+    use egui::accesskit::{Role, Toggled};
+    use egui_kittest::kittest::NodeT;
+    let _gpu = crate::gpu();
+    let size = egui::vec2(1400.0, 900.0);
+    let (mut boxes, mut radios) = (0, 0);
+    for id in ["page.extract", "file.word_count", "ocr.recognize", "protect.password", "prepress.convert_colors"] {
+        let mut h = themed_harness("dark", size);
+        assert!(h.state_mut().execute(id), "{id} runs");
+        h.run_steps(8);
+        let card = h.ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::unique("dialog").with("card"))).unwrap_or_else(|| panic!("{id} opens a dialog"));
+        let img = h.render().unwrap();
+        let ppp = img.width() as f32 / size.x;
+        let controls: Vec<(egui::Rect, Role, String)> = h
+            .query_all_by(|n| n.bounding_box().is_some())
+            .filter(|n| {
+                let a = n.accesskit_node();
+                matches!(a.role(), Role::CheckBox | Role::RadioButton) && a.toggled() == Some(Toggled::False)
+            })
+            .map(|n| (n.rect(), n.accesskit_node().role(), n.accesskit_node().label().unwrap_or_default().to_string()))
+            .filter(|(r, ..)| card.contains_rect(*r))
+            .collect();
+        for (r, role, label) in controls {
+            // The dialog card behind the control, read just inside its right edge, past the label.
+            let px = |x: f32, y: f32| {
+                let p = img.get_pixel((x * ppp) as u32, (y * ppp) as u32);
+                [p[0], p[1], p[2]]
+            };
+            let card_bg = px(card.right() - 6.0, r.center().y);
+            // The box or circle: egui draws it icon-wide at the left of the row, centred
+            // on it, with the label after a gap; only that square is read.
+            let side = h.ctx.global_style().spacing.icon_width;
+            let mut seen: Vec<f64> = Vec::new();
+            let top = r.center().y - side / 2.0;
+            for y in (top * ppp) as u32..((top + side) * ppp) as u32 {
+                for x in (r.left() * ppp) as u32..((r.left() + side) * ppp) as u32 {
+                    let p = img.get_pixel(x, y);
+                    seen.push(contrast([p[0], p[1], p[2]], card_bg));
+                }
+            }
+            seen.sort_by(|a, b| b.total_cmp(a));
+            // The outline, not one stray pixel: the strongest among the top few percent.
+            let outline = seen[(seen.len() / 30).max(1)];
+            assert!(outline >= 3.0, "{id}: {role:?} {label:?} shows its edge at {outline:.2}:1 on the card");
+            match role {
+                Role::CheckBox => boxes += 1,
+                _ => radios += 1,
+            }
+        }
+    }
+    assert!(boxes > 0 && radios > 0, "checked {boxes} boxes and {radios} radio buttons");
+}
+
+/// Switching theme with a dialog open draws exactly what starting in that theme draws: no
+/// colour of the old theme is left on the dialog, the window behind it or the document.
+#[test]
+fn switching_theme_with_a_dialog_open_matches_starting_in_that_theme() {
+    let _gpu = crate::gpu();
+    let size = egui::vec2(1200.0, 800.0);
+    for (from, to, command) in [("light", "dark", "view.theme.dark"), ("dark", "light", "view.theme.light")] {
+        for dialog in [
+            None,
+            Some("app.preferences"),
+            Some("file.properties"),
+            Some("print.dialog"),
+            Some("edit.watermark"),
+            Some("sign.fill.signature"),
+            Some("ocr.recognize"),
+        ] {
+            let shot = |start: &str, switch: Option<&str>| {
+                let mut h = themed_harness(start, size);
+                if let Some(id) = dialog {
+                    assert!(h.state_mut().execute(id), "{id} runs");
+                }
+                h.run_steps(6);
+                if let Some(c) = switch {
+                    assert!(h.state_mut().execute(c));
+                }
+                h.run_steps(10);
+                h.render().unwrap()
+            };
+            let fresh = shot(to, None);
+            let switched = shot(from, Some(command));
+            let differing = fresh.pixels().zip(switched.pixels()).filter(|(a, b)| a != b).count();
+            assert_eq!(differing, 0, "{from} to {to} with {dialog:?} open: {differing} pixels differ from starting in {to}");
+        }
+    }
+}
+
+/// A PDF's bytes with every date string, such as the ModDate stamped at each save, cut to `(D:)`,
+/// so two saves a second apart compare equal when nothing else differs.
+fn without_dates(bytes: Vec<u8>) -> Vec<u8> {
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i..].starts_with(b"(D:") {
+            out.extend_from_slice(b"(D:");
+            i += 3;
+            while i < bytes.len() && bytes[i] != b')' {
+                i += 1;
+            }
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+/// The interface theme is only the interface's: switching it leaves the document's saved bytes,
+/// its comments' colours and what Save as PDF from the Print dialog writes exactly as they were.
+#[test]
+fn switching_theme_changes_neither_the_document_nor_what_is_printed() {
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        app.set_option("theme", "light").unwrap();
+        app.open_bytes("form.pdf", None, include_bytes!("../data/form.pdf").to_vec()).unwrap();
+        let shape = pdfcraft_engine::Shape::Rectangle { rect: [40.0, 40.0, 160.0, 120.0] };
+        let style = pdfcraft_engine::Style::default_for(&shape);
+        assert!(app.apply_edit(pdfcraft_engine::Edit::AddAnnotation(pdfcraft_engine::NewAnnotation {
+            page: 0,
+            shape,
+            style,
+            contents: "Note".into(),
+            author: String::new(),
+        })));
+        app
+    });
+    h.run_steps(4);
+    let saved = |h: &Harness<'static, PdfCraftApp>| without_dates(h.state().session.save_bytes(h.state().views[0].id).unwrap().to_vec());
+    let printed = |h: &mut Harness<'static, PdfCraftApp>, name: &str| {
+        let out = std::env::temp_dir().join(format!("pdfcraft-theme-print-{name}-{}.pdf", std::process::id()));
+        h.state_mut().save_override = Some(out.to_string_lossy().into_owned());
+        assert!(h.state_mut().execute("print.dialog"));
+        h.run_steps(3);
+        h.state_mut().print_draft.printer = None;
+        h.run_steps(1);
+        h.get_by_label("Save as PDF").click();
+        h.run_steps(3);
+        crate::print::wait_for_print_save(h);
+        let bytes = std::fs::read(&out).expect("saved");
+        let _ = std::fs::remove_file(out);
+        without_dates(bytes)
+    };
+    let before = saved(&h);
+    let printed_before = printed(&mut h, "light");
+    for command in ["view.theme.dark", "view.theme.system", "view.theme.light", "view.theme.dark"] {
+        assert!(h.state_mut().execute(command));
+        h.run_steps(3);
+        assert_eq!(saved(&h), before, "{command} changed the document's bytes");
+    }
+    assert_eq!(printed(&mut h, "dark"), printed_before, "the dark theme changed what was printed");
+}
