@@ -10501,7 +10501,7 @@ fn exporting_to_word_html_and_rtf() {
     let dir = workdir("office");
     let mut a = auto(&dir);
     let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
-    for ext in ["docx", "pptx", "html", "rtf", "md"] {
+    for ext in ["docx", "pptx", "xlsx", "html", "rtf", "md"] {
         let r = ok(&mut a, "doc_export_office", json!({ "doc": doc, "path": format!("a.{ext}") }));
         assert_eq!(r["format"], ext);
     }
@@ -12339,6 +12339,60 @@ fn table_pdf() -> Vec<u8> {
         "<< /Type /Page /Parent 2 0 R /Rotate 90 /Contents 6 0 R /Resources << /Font << /F1 3 0 R >> >> >>",
         &stream,
     ])
+}
+
+/// A file stored in a zip archive (stored or deflated), read from its local header.
+fn zip_entry(zip: &[u8], name: &str) -> Option<String> {
+    use std::io::Read;
+    let mut at = 0usize;
+    while zip.get(at..at + 4)? == b"PK\x03\x04" {
+        let u16_at = |o: usize| zip.get(at + o..at + o + 2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize);
+        let u32_at = |o: usize| zip.get(at + o..at + o + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize);
+        let (method, size, name_len, extra_len) = (u16_at(8)?, u32_at(18)?, u16_at(26)?, u16_at(28)?);
+        let start = at + 30 + name_len + extra_len;
+        let data = zip.get(start..start + size)?;
+        if zip.get(at + 30..at + 30 + name_len)? == name.as_bytes() {
+            let mut out = String::new();
+            if method == 8 {
+                flate2::read::DeflateDecoder::new(data).read_to_string(&mut out).ok()?;
+            } else {
+                out = String::from_utf8(data.to_vec()).ok()?;
+            }
+            return Some(out);
+        }
+        at = start + size;
+    }
+    None
+}
+
+/// Export a PDF ▸ Spreadsheet: each page is a worksheet, its table a grid of cells whose figures
+/// are numbers.
+#[test]
+fn exporting_a_table_to_a_spreadsheet() {
+    let dir = workdir("xlsx");
+    std::fs::write(dir.join("table.pdf"), table_pdf()).unwrap();
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "table.pdf" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "doc_export_office", json!({ "doc": doc, "path": "table.xlsx" }));
+    assert_eq!(r["format"], "xlsx", "{r}");
+    let bytes = std::fs::read(dir.join("table.xlsx")).unwrap();
+    let workbook = zip_entry(&bytes, "xl/workbook.xml").unwrap();
+    assert!(workbook.contains("name=\"Page 1\"") && workbook.contains("name=\"Page 2\""), "{workbook}");
+    for sheet in ["xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml"] {
+        let xml = zip_entry(&bytes, sheet).unwrap();
+        for text in [">Name<", ">Qty<", ">Apple<", ">Pear<", "<v>12</v>", "<v>7</v>"] {
+            assert!(xml.contains(text), "{sheet} lacks {text}: {xml}");
+        }
+        if sheet.ends_with("sheet2.xml") {
+            // The turned page shows its text sideways, so its rows are not checked.
+            continue;
+        }
+        // Apple and its quantity share a row: A then B.
+        let apple = xml.find(">Apple<").unwrap();
+        let row = &xml[xml[..apple].rfind("<row ").unwrap()..];
+        let row = &row[..row.find("</row>").unwrap()];
+        assert!(row.contains("<v>12</v>") && row.contains("r=\"B"), "{row}");
+    }
 }
 
 /// Issue #740: `text_extract` with `rect` takes what Column select takes, in the displayed-page
