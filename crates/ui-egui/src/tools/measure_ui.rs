@@ -195,21 +195,22 @@ pub(crate) struct GeoState {
     pub(crate) places: Vec<(Point, measure::geo::LatLon)>,
     /// The place under the pointer, when it is over a map.
     pub(crate) hover: Option<measure::geo::LatLon>,
-    /// A page's maps, for one (document generation, page).
-    maps: Option<(u64, usize, std::sync::Arc<Vec<measure::geo::GeoViewport>>)>,
+    /// Each page's maps, read once per document generation: with several pages on screen every
+    /// page asks each frame, and reading a page's viewports walks the page tree.
+    maps: Option<(u64, PageMaps)>,
 }
+
+/// Each page's geospatial viewports, by page index.
+type PageMaps = std::collections::HashMap<usize, std::sync::Arc<Vec<measure::geo::GeoViewport>>>;
 
 impl GeoState {
     fn maps(&mut self, doc: &Document, page: usize) -> std::sync::Arc<Vec<measure::geo::GeoViewport>> {
         let generation = doc.edit_generation();
-        match &self.maps {
-            Some((g, p, maps)) if *g == generation && *p == page => maps.clone(),
-            _ => {
-                let maps = std::sync::Arc::new(doc.geo_viewports(page));
-                self.maps = Some((generation, page, maps.clone()));
-                maps
-            }
+        if self.maps.as_ref().is_none_or(|(g, _)| *g != generation) {
+            self.maps = Some((generation, PageMaps::new()));
         }
+        let Some((_, pages)) = self.maps.as_mut() else { return std::sync::Arc::default() };
+        pages.entry(page).or_insert_with(|| std::sync::Arc::new(doc.geo_viewports(page))).clone()
     }
 
     /// The path through the places, in metres, and the area they enclose (three or more).

@@ -68,6 +68,14 @@ impl GeoViewport {
     }
 }
 
+/// `lon` moved by whole turns to within half a turn of `near`.
+fn unwrap_near(lon: f64, near: f64) -> f64 {
+    if !lon.is_finite() || !near.is_finite() {
+        return lon;
+    }
+    near + wrap(lon - near)
+}
+
 fn wrap(lon: f64) -> f64 {
     let l = (lon + 180.0).rem_euclid(360.0) - 180.0;
     if l == -180.0 && lon > 0.0 { 180.0 } else { l }
@@ -174,12 +182,16 @@ fn viewport(doc: &Document, vp: &Dict) -> Option<GeoViewport> {
     }
     let mut lat = Vec::with_capacity(pairs);
     let mut lon = Vec::with_capacity(pairs);
+    // A map across the antimeridian has corners at 179° and −179°: each longitude is taken on the
+    // branch nearest the first one (−179° as 181°), so the fit runs across the map and not round
+    // the other side of the earth. `location` wraps the result back into −180°..180°.
+    let first_lon = gpts.get(1).copied().unwrap_or(0.0);
     for i in 0..pairs {
         let uv = [lpts[2 * i], lpts[2 * i + 1]];
         lat.push((uv, gpts[2 * i]));
-        lon.push((uv, gpts[2 * i + 1]));
+        lon.push((uv, unwrap_near(gpts[2 * i + 1], first_lon)));
     }
-    let bounds: Vec<[f64; 2]> = numbers(doc, &measure, b"Bounds").chunks_exact(2).map(|p| [p[0], p[1]]).collect();
+    let bounds: Vec<[f64; 2]> = numbers(doc, &measure, b"Bounds").as_chunks::<2>().0.to_vec();
     let name = vp.get(b"Name").map(|o| doc.resolve(o)).and_then(|o| o.as_string().map(pdfcraft_cos::PdfString::to_text));
     Some(GeoViewport { bbox, name, system: system(doc, &measure), bounds, lat: fit(&lat)?, lon: fit(&lon)? })
 }
@@ -269,7 +281,12 @@ pub fn area(places: &[LatLon]) -> f64 {
         }
         sum += dl * (2.0 + p.lat.to_radians().sin() + q.lat.to_radians().sin());
     }
-    (sum * AUTHALIC_RADIUS * AUTHALIC_RADIUS / 2.0).abs()
+    // The sum measures one of the two regions the ring splits the sphere into; which one depends
+    // on its direction and on whether it winds round a pole. The places a person marks on a map
+    // enclose the smaller region.
+    let sphere = 4.0 * std::f64::consts::PI * AUTHALIC_RADIUS * AUTHALIC_RADIUS;
+    let a = (sum * AUTHALIC_RADIUS * AUTHALIC_RADIUS / 2.0).abs().rem_euclid(sphere);
+    a.min(sphere - a)
 }
 
 /// A distance as people read it: metres below a kilometre, else kilometres.
@@ -339,5 +356,29 @@ mod tests {
         assert_eq!(distance_text(950.04), "950.0 m");
         assert_eq!(distance_text(12_345.0), "12.345 km");
         assert_eq!(area_text(2_500_000.0), "2.500 km²");
+        // Round the north pole: the small cap the places mark, not the rest of the earth.
+        let cap = [(89.0, -120.0), (89.0, 0.0), (89.0, 120.0)].map(|(lat, lon)| LatLon { lat, lon });
+        let km2 = area(&cap) / 1e6;
+        assert!(km2 > 30_000.0 && km2 < 40_000.0, "{km2}");
+        let reversed: Vec<LatLon> = cap.iter().rev().copied().collect();
+        assert!((area(&reversed) / 1e6 - km2).abs() < 1.0, "the direction doesn't matter");
+    }
+
+    #[test]
+    fn a_map_across_the_antimeridian_reads_across_it() {
+        let bytes = "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n\
+             2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n\
+             3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /VP [ << /Type /Viewport /BBox [0 0 400 200] \
+             /Measure << /Type /Measure /Subtype /GEO /GPTS [-17 179 -15 179 -15 -179 -17 -179] /LPTS [0 0 0 1 1 1 1 0] >> >> ] >> endobj\n\
+             trailer << /Root 1 0 R >>\n%%EOF";
+        let doc = Document::open(std::sync::Arc::new(bytes.as_bytes().to_vec())).unwrap();
+        let vps = viewports(&doc, 0);
+        let centre = location(&vps, [200.0, 100.0]).unwrap();
+        assert!((centre.lat + 16.0).abs() < 1e-9 && (centre.lon.abs() - 180.0).abs() < 1e-9, "{centre:?}");
+        let east = location(&vps, [300.0, 100.0]).unwrap();
+        assert!((east.lon + 179.5).abs() < 1e-9, "{east:?}");
+        // Two degrees of longitude apart across the line, not 358.
+        let d = distance(location(&vps, [0.0, 100.0]).unwrap(), location(&vps, [400.0, 100.0]).unwrap());
+        assert!(d > 200_000.0 && d < 220_000.0, "{d}");
     }
 }

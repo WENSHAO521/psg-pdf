@@ -512,8 +512,8 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
         icon: "file-search",
         hue: GREEN,
         badge: None,
-        availability: Planned("M12"),
-        sections: &[ToolSection { title: "Index", items: &[item("Manage embedded index", "file-search", "search.index", Planned("M12"))] }],
+        availability: Ready,
+        sections: &[ToolSection { title: "Index", items: &[item("Manage embedded index", "file-search", "search.index", Ready)] }],
     },
     ToolGroup {
         id: "javascript",

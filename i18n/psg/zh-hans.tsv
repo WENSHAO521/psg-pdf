@@ -496,3 +496,18 @@ print colour	Color	彩色
 	Point at the map to see the latitude and longitude. Click places to measure the distance between them on the earth; three or more give the area. Backspace removes a place, Escape starts again.	指向地图即可看到纬度和经度。点击地点可测量它们在地球上的距离，三个以上会显示面积。Backspace 删除一个地点，Esc 重新开始。
 	Pointer: {place}	指针：{place}
 	This page has no map with geographic coordinates.	此页面没有带地理坐标的地图。
+	An embedded index keeps the text of every page inside the PDF, so Find goes to the pages that hold a word first.	嵌入索引会把每页的文字保存在 PDF 内，让查找先读取含有该词的页面。
+	Embed index	嵌入索引
+	Embed search index	嵌入搜索索引
+	Making the index stopped unexpectedly.	制作索引意外停止。
+	Reading page {n} of {total}…	正在读取第 {n} 页，共 {total} 页…
+	Remove index	移除索引
+	Remove search index	移除搜索索引
+	The document changed while its index was being made. Make it again.	制作索引期间文档已更改，请重新制作。
+	The embedded index covers all {n} pages.	嵌入索引涵盖全部 {n} 页。
+	The embedded index is out of date: {n} pages changed since it was made. Find reads those pages as usual.	嵌入索引已过期：制作后有 {n} 页已更改。查找会照常读取这些页面。
+	The embedded index was removed. Save the document to keep the change.	已移除嵌入索引。请保存文档以保留更改。
+	The index couldn't be added to the document.	无法把索引加入文档。
+	The index of {n} pages is in the document. Save it to keep the index.	{n} 页的索引已加入文档。请保存以保留索引。
+	This document has no embedded index.	此文档没有嵌入索引。
+	Update index	更新索引

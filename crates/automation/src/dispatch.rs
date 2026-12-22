@@ -868,6 +868,9 @@ impl Automation {
             "pdfua_convert" => self.pdfua_convert(&a)?,
             "pdfx_verify" => self.pdfx_verify(&a)?,
             "pdfx_convert" => self.pdfx_convert(&a)?,
+            "search_index_status" => self.search_index_status(&a)?,
+            "search_index_embed" => self.search_index_embed(&a)?,
+            "search_index_remove" => self.search_index_remove(&a)?,
             "preflight_run" => self.preflight_run(&a)?,
             "standards_remove_id" => {
                 let standard = match a.str("standard")? {

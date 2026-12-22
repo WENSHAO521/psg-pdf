@@ -352,3 +352,18 @@ print colour	Color	Colorido
 	Point at the map to see the latitude and longitude. Click places to measure the distance between them on the earth; three or more give the area. Backspace removes a place, Escape starts again.	Aponte para o mapa para ver a latitude e a longitude. Clique em locais para medir a distância entre eles na Terra; com três ou mais, aparece a área. Backspace remove um local e Esc recomeça.
 	Pointer: {place}	Ponteiro: {place}
 	This page has no map with geographic coordinates.	Esta página não tem mapa com coordenadas geográficas.
+	An embedded index keeps the text of every page inside the PDF, so Find goes to the pages that hold a word first.	Um índice incorporado guarda o texto de cada página dentro do PDF, para que Localizar vá primeiro às páginas que contêm uma palavra.
+	Embed index	Incorporar índice
+	Embed search index	Incorporar índice de pesquisa
+	Making the index stopped unexpectedly.	A criação do índice parou inesperadamente.
+	Reading page {n} of {total}…	Lendo a página {n} de {total}…
+	Remove index	Remover índice
+	Remove search index	Remover índice de pesquisa
+	The document changed while its index was being made. Make it again.	O documento mudou enquanto o índice era criado. Crie-o novamente.
+	The embedded index covers all {n} pages.	O índice incorporado abrange todas as {n} páginas.
+	The embedded index is out of date: {n} pages changed since it was made. Find reads those pages as usual.	O índice incorporado está desatualizado: {n} páginas mudaram desde que foi criado. Localizar lê essas páginas normalmente.
+	The embedded index was removed. Save the document to keep the change.	O índice incorporado foi removido. Salve o documento para manter a alteração.
+	The index couldn't be added to the document.	Não foi possível adicionar o índice ao documento.
+	The index of {n} pages is in the document. Save it to keep the index.	O índice de {n} páginas está no documento. Salve-o para manter o índice.
+	This document has no embedded index.	Este documento não tem índice incorporado.
+	Update index	Atualizar índice

@@ -339,3 +339,18 @@ print colour	Color	Farbe
 	Point at the map to see the latitude and longitude. Click places to measure the distance between them on the earth; three or more give the area. Backspace removes a place, Escape starts again.	Zeigen Sie auf die Karte, um Breiten- und Längengrad zu sehen. Klicken Sie Orte an, um die Entfernung zwischen ihnen auf der Erde zu messen; ab drei Orten auch die Fläche. Rücktaste entfernt einen Ort, Esc beginnt neu.
 	Pointer: {place}	Zeiger: {place}
 	This page has no map with geographic coordinates.	Diese Seite hat keine Karte mit geografischen Koordinaten.
+	An embedded index keeps the text of every page inside the PDF, so Find goes to the pages that hold a word first.	Ein eingebetteter Index speichert den Text jeder Seite in der PDF, damit die Suche zuerst die Seiten liest, die ein Wort enthalten.
+	Embed index	Index einbetten
+	Embed search index	Suchindex einbetten
+	Making the index stopped unexpectedly.	Das Erstellen des Index wurde unerwartet beendet.
+	Reading page {n} of {total}…	Seite {n} von {total} wird gelesen…
+	Remove index	Index entfernen
+	Remove search index	Suchindex entfernen
+	The document changed while its index was being made. Make it again.	Das Dokument wurde geändert, während sein Index erstellt wurde. Erstellen Sie ihn erneut.
+	The embedded index covers all {n} pages.	Der eingebettete Index umfasst alle {n} Seiten.
+	The embedded index is out of date: {n} pages changed since it was made. Find reads those pages as usual.	Der eingebettete Index ist veraltet: {n} Seiten wurden seit seiner Erstellung geändert. Die Suche liest diese Seiten wie gewohnt.
+	The embedded index was removed. Save the document to keep the change.	Der eingebettete Index wurde entfernt. Speichern Sie das Dokument, um die Änderung zu behalten.
+	The index couldn't be added to the document.	Der Index konnte dem Dokument nicht hinzugefügt werden.
+	The index of {n} pages is in the document. Save it to keep the index.	Der Index für {n} Seiten ist im Dokument. Speichern Sie es, um den Index zu behalten.
+	This document has no embedded index.	Dieses Dokument hat keinen eingebetteten Index.
+	Update index	Index aktualisieren

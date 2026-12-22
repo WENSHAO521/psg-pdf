@@ -51,6 +51,7 @@ mod pictures;
 pub mod preflight_run;
 pub mod print_raster;
 mod reading_order;
+pub mod search_index;
 pub use reading_order::ReadingBlock;
 mod print_source;
 pub use print_source::{PRINT_STOPPED, PrintSource};
