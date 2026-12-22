@@ -426,6 +426,7 @@ print colour	Color	Màu
 	This printer prints in black and white only.	Máy in này chỉ in đen trắng.
 	Show reading order	Hiện thứ tự đọc
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	Đánh số từng thẻ trên trang theo thứ tự trình đọc màn hình đọc. Bấm vào một số để chọn thẻ đó.
+	Export to spreadsheet…	Xuất sang bảng tính…
 	Area: {a}	Diện tích: {a}
 	Click the first place to begin.	Bấm vào địa điểm đầu tiên để bắt đầu.
 	Coordinate system: {name}	Hệ tọa độ: {name}

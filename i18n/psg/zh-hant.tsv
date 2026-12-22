@@ -489,6 +489,7 @@ print colour	Color	彩色
 	This printer prints in black and white only.	這台印表機只能印黑白。
 	Show reading order	顯示閱讀順序
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	依螢幕閱讀器朗讀的順序為頁面上的每個標籤編號。按一下編號即可選取對應的標籤。
+	Export to spreadsheet…	匯出為試算表…
 	Area: {a}	面積：{a}
 	Click the first place to begin.	按一下第一個地點開始。
 	Coordinate system: {name}	座標系統：{name}
