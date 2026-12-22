@@ -77,7 +77,8 @@ fn every_dialog_fits_an_800_by_600_window() {
 /// UI-10: every dialog keeps inside an 800×600 window in each translated language too, whose
 /// labels run longer than the English (German, French, Spanish, Portuguese) or are drawn in
 /// other faces (Chinese, Japanese, Korean, Vietnamese). A build without the craft-i18n catalogs
-/// (no `CRAFT_I18N_DIR`) offers English only, and these skip.
+/// (no `CRAFT_I18N_DIR`) offers English only, and these skip, as one without a face for a
+/// language's script skips that language.
 macro_rules! fits_800_by_600_in {
     ($($name:ident => $code:literal),* $(,)?) => {$(
         #[test]
@@ -85,6 +86,17 @@ macro_rules! fits_800_by_600_in {
             assert!(psg_i18n::language($code).is_some(), "{} is one of PSG's languages", $code);
             if PdfCraftApp::new().set_option("language", $code).is_err() {
                 println!("{}: skipped, built without craft-i18n (set CRAFT_I18N_DIR)", stringify!($name));
+                return;
+            }
+            // A build without a face for the language's script (Korean's comes with the release
+            // faces, packaging/fetch-psg-fonts.sh) can't draw it, and egui stops a test at a
+            // missing glyph.
+            let native = psg_i18n::language($code).map_or("", |l| l.native_name);
+            let drawable = window(800.0, 600.0, &[])
+                .ctx
+                .fonts_mut(|f| native.chars().filter(|c| c.is_alphabetic()).all(|c| f.has_glyph(&egui::FontId::proportional(14.0), c)));
+            if !drawable {
+                println!("{}: skipped, built without a face for {}", stringify!($name), $code);
                 return;
             }
             let outside = dialogs_outside_in($code, 800.0, 600.0);
