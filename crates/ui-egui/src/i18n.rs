@@ -4,8 +4,9 @@
 //! unaffected. A string without a translation is shown in English, so coverage can grow
 //! incrementally, and a missing translation never fails a build, a test or a release.
 //!
-//! The catalogs live in [storytold/craft-i18n](https://github.com/storytold/craft-i18n)
-//! (`locales/<code>/common.tsv`, shared by the Crafting Apps, and `pdfcraft.tsv`), not in this
+//! The catalogs live in [WENSHAO521/craft-i18n](https://github.com/WENSHAO521/craft-i18n),
+//! Panopage's fork of storytold/craft-i18n (`locales/<code>/common.tsv`, shared by the Crafting
+//! Apps, and `pdfcraft.tsv`, which also holds the strings only Panopage has), not in this
 //! repository. `build.rs` embeds them from `CRAFT_I18N_DIR` (CI and releases check out the commit
 //! in `craft-i18n.rev`); without it the build is English only. Lookup, fallback (PdfCraft's rows
 //! over shared ones), plural forms (CLDR) and language names are the `craft-i18n` crate's

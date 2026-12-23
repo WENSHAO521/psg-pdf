@@ -20,9 +20,8 @@
 //! source, bibliographies, metadata, file names, command ids and log output never pass through
 //! here, so switching the interface language can't change a document.
 //!
-//! Pagewise's large engine catalog stays in craft-i18n (see `crates/ui-egui/src/i18n.rs`), which
-//! it shares with upstream; the strings PSG adds sit in `i18n/psg/<code>.tsv`, checked against
-//! [`LANGUAGES`] and the glossary (`i18n/glossary.tsv`) by Pagewise's tests. PSG Academic PDF and
+//! Pagewise's catalog, the strings only it has included, is in its craft-i18n fork (see
+//! `crates/ui-egui/src/i18n.rs`); its tests check it against [`LANGUAGES`]. PSG Academic PDF and
 //! its catalogs were withdrawn (docs/academic.md).
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Check out the craft-i18n interface catalogs at the commit pinned in craft-i18n.rev, so a build
+# (Panopage's fork of storytold/craft-i18n, which also carries the strings only Panopage has),
 # embeds the translations and the tests that need them run instead of being skipped.
 #
 # Usage: packaging/fetch-craft-i18n.sh [dir]     (default: target/craft-i18n)
@@ -10,7 +11,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIR="${1:-$ROOT/target/craft-i18n}"
 REV="$(tr -d '[:space:]' <"$ROOT/craft-i18n.rev")"
-URL="${CRAFT_I18N_URL:-https://github.com/storytold/craft-i18n}"
+URL="${CRAFT_I18N_URL:-https://github.com/WENSHAO521/craft-i18n}"
 mkdir -p "$DIR"
 cd "$DIR"
 [[ -d .git ]] || git init -q
