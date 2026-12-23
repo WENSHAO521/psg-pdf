@@ -285,8 +285,9 @@ pub(crate) fn body(
                 let before = d.printer.clone();
                 // The browser's print dialog sets copies, two-sided printing and colour itself.
                 let browser = d.printer.as_deref() == Some(crate::web_print::BROWSER_PRINTER);
-                ui.horizontal(|ui| {
-                    printer_picker(ui, d).labelled_by(printer_caption.id);
+                // Properties… goes under the printer where the two don't fit side by side.
+                let split = crate::widgets::ran_wide(ui, "print printer");
+                let properties = |ui: &mut egui::Ui, d: &mut PrintDraft| {
                     let tip = if spool::HAS_PRINTER_PREFERENCES {
                         tl!("Opens the printer driver's preferences. They are saved for every print from this computer; the copies, two-sided, grayscale and paper chosen here still apply.")
                     } else {
@@ -309,7 +310,16 @@ pub(crate) fn body(
                             d.show_driver_options = !d.show_driver_options;
                         }
                     }
+                };
+                let row = ui.horizontal(|ui| {
+                    printer_picker(ui, d).labelled_by(printer_caption.id);
+                    if !split {
+                        properties(ui, d);
+                    }
                 });
+                if !split {
+                    crate::widgets::check_row(ui, "print printer", row.response.rect);
+                }
                 if d.printer != before {
                     d.printer_picked = true;
                     d.show_driver_options = false;
@@ -323,6 +333,11 @@ pub(crate) fn body(
                     }
                 }
                 ui.end_row();
+                if split {
+                    ui.label("");
+                    properties(ui, d);
+                    ui.end_row();
+                }
                 // The spooler answered with no printer at all (#160): say so, rather than
                 // leaving Save as PDF looking like the only thing PdfCraft can do.
                 if !d.printers_loading && d.printers.is_empty() {
@@ -344,18 +359,29 @@ pub(crate) fn body(
                     ui.end_row();
                 }
                 let copies_label = ui.label(tl!("Copies:"));
+                // Colour or black and white shares the row, where Print in grayscale was, so the
+                // dialog is no taller than before; it takes a row of its own where it doesn't fit.
+                let split = crate::widgets::ran_wide(ui, "print copies");
                 ui.add_enabled_ui(!browser, |ui| {
-                    ui.horizontal(|ui| {
+                    let row = ui.horizontal(|ui| {
                         ui.add(egui::DragValue::new(&mut d.copies).range(1..=999)).labelled_by(copies_label.id);
                         ui.add(widgets::checkbox(&mut d.collate, tl!("Collate")));
-                        // Colour or black and white shares the row, where Print in grayscale
-                        // was, so the dialog is no taller than before.
-                        ui.add_space(8.0);
-                        ui.label(tl!("Color:"));
-                        colour_picker(ui, d);
+                        if !split {
+                            ui.add_space(8.0);
+                            ui.label(tl!("Color:"));
+                            colour_picker(ui, d);
+                        }
                     });
+                    if !split {
+                        crate::widgets::check_row(ui, "print copies", row.response.rect);
+                    }
                 });
                 ui.end_row();
+                if split {
+                    ui.label(tl!("Color:"));
+                    ui.add_enabled_ui(!browser, |ui| colour_picker(ui, d));
+                    ui.end_row();
+                }
                 // A booklet decides two-sided itself (#2707), so the choice is hidden meanwhile, as
                 // in Acrobat's Print dialog; it is kept for the other layouts.
                 if d.handling != Handling::Booklet {
@@ -382,7 +408,44 @@ pub(crate) fn body(
                 let before = d.paper;
                 let mut paper_clicked = false;
                 let detecting = d.papers_loading();
-                ui.horizontal(|ui| {
+                // Custom…, Remove and Page Setup… go under the paper where they don't fit beside it.
+                let split = crate::widgets::ran_wide(ui, "print paper");
+                let paper_buttons = |ui: &mut egui::Ui, d: &mut PrintDraft, paper_clicked: &mut bool| {
+                    if crate::widgets::pill_button(ui, tl!("Custom…"), false).on_hover_text(tl!("Add a paper size of your own to the list")).clicked() {
+                        d.custom_new = match d.custom_new {
+                            Some(_) => None,
+                            None => Some((String::new(), String::new(), String::new())),
+                        };
+                    }
+                    if d.paper_is_custom() && crate::widgets::pill_button(ui, tl!("Remove"), false).on_hover_text(tl!("Take this paper size off the list")).clicked() {
+                        d.remove_custom_paper();
+                        *paper_clicked = true;
+                    }
+                    let page_setup_tip = if spool::HAS_PRINTER_PREFERENCES {
+                        tl!("Selects paper size and orientation from the printer driver. For paper tray, print quality or other driver defaults, use Properties…")
+                    } else {
+                        tl!("Page setup dialog is not available on this system.")
+                    };
+                    let page_setup = crate::widgets::pill_button_enabled(ui, d.printer.is_some() && !browser && spool::HAS_PRINTER_PREFERENCES, tl!("Page Setup…"), false)
+                        .on_hover_text(page_setup_tip);
+                    if page_setup.clicked()
+                        && let Some(p) = d.printer.clone()
+                    {
+                        d.driver_error = None;
+                        #[cfg(windows)]
+                        let parent = winsafe::HWND::GetActiveWindow().map(|h| h.ptr() as isize);
+                        #[cfg(not(windows))]
+                        let parent = None;
+                        match spool::show_printer_properties(&p, parent) {
+                            Ok(Some((name, size))) => {
+                                d.apply_driver_paper(name, size);
+                            }
+                            Ok(None) => {}
+                            Err(e) => d.driver_error = Some(e.to_string()),
+                        }
+                    }
+                };
+                let row = ui.horizontal(|ui| {
                     // A standard size's name is translated; a custom paper keeps the name it was given.
                     let shown = if d.paper_is_custom() { d.paper_name().to_string() } else { tl!(&d.paper_name()).to_string() };
                     // 180 points, narrower where the dialog leaves less room beside Custom… and
@@ -412,40 +475,13 @@ pub(crate) fn body(
                     if detecting {
                         ui.label(egui::RichText::new(tl!("Detecting…")).small().color(t.text_muted));
                     }
-                    if crate::widgets::pill_button(ui, tl!("Custom…"), false).on_hover_text(tl!("Add a paper size of your own to the list")).clicked() {
-                        d.custom_new = match d.custom_new {
-                            Some(_) => None,
-                            None => Some((String::new(), String::new(), String::new())),
-                        };
-                    }
-                    if d.paper_is_custom() && crate::widgets::pill_button(ui, tl!("Remove"), false).on_hover_text(tl!("Take this paper size off the list")).clicked() {
-                        d.remove_custom_paper();
-                        paper_clicked = true;
-                    }
-                    let page_setup_tip = if spool::HAS_PRINTER_PREFERENCES {
-                        tl!("Selects paper size and orientation from the printer driver. For paper tray, print quality or other driver defaults, use Properties…")
-                    } else {
-                        tl!("Page setup dialog is not available on this system.")
-                    };
-                    let page_setup = crate::widgets::pill_button_enabled(ui, d.printer.is_some() && !browser && spool::HAS_PRINTER_PREFERENCES, tl!("Page Setup…"), false)
-                        .on_hover_text(page_setup_tip);
-                    if page_setup.clicked()
-                        && let Some(p) = d.printer.clone()
-                    {
-                        d.driver_error = None;
-                        #[cfg(windows)]
-                        let parent = winsafe::HWND::GetActiveWindow().map(|h| h.ptr() as isize);
-                        #[cfg(not(windows))]
-                        let parent = None;
-                        match spool::show_printer_properties(&p, parent) {
-                            Ok(Some((name, size))) => {
-                                d.apply_driver_paper(name, size);
-                            }
-                            Ok(None) => {}
-                            Err(e) => d.driver_error = Some(e.to_string()),
-                        }
+                    if !split {
+                        paper_buttons(ui, d, &mut paper_clicked);
                     }
                 });
+                if !split {
+                    crate::widgets::check_row(ui, "print paper", row.response.rect);
+                }
                 if paper_clicked || d.paper != before {
                     d.paper_overridden = true;
                 }
@@ -456,6 +492,15 @@ pub(crate) fn body(
                     d.sheet = 0;
                 }
                 ui.end_row();
+                if split {
+                    ui.label("");
+                    let mut clicked = false;
+                    ui.horizontal(|ui| paper_buttons(ui, d, &mut clicked));
+                    if clicked {
+                        d.paper_overridden = true;
+                    }
+                    ui.end_row();
+                }
                 if d.custom_new.is_some() {
                     ui.label("");
                     custom_paper_row(ui, d, t);
@@ -505,7 +550,7 @@ pub(crate) fn body(
             }
             ui.add_space(6.0);
             widgets::section_title(ui, tl!("Pages to Print"));
-            ui.horizontal(|ui| {
+            crate::widgets::row_or_wrap(ui, |ui| {
                 widgets::radio_value(ui, &mut d.which, Which::All, tl!("All"));
                 widgets::radio_value(ui, &mut d.which, Which::Current, tl!("Current page"));
                 let pages = widgets::radio_value(ui, &mut d.which, Which::Range, tl!("Pages"));
@@ -533,7 +578,7 @@ pub(crate) fn body(
                 let label = format!("{} ({})", tl!("Selected pages"), d.selected.len());
                 widgets::radio_value(ui, &mut d.which, Which::Selected, label);
             }
-            ui.horizontal(|ui| {
+            crate::widgets::row_or_wrap(ui, |ui| {
                 ui.label(tl!("More options:"));
                 combo(
                     ui,
@@ -565,12 +610,12 @@ pub(crate) fn body(
             ui.add_space(4.0);
             match d.handling {
                 Handling::Size => {
-                    ui.horizontal(|ui| {
+                    crate::widgets::row_or_wrap(ui, |ui| {
                         widgets::radio_value(ui, &mut d.size, SizeMode::Fit, tl!("Fit"));
                         widgets::radio_value(ui, &mut d.size, SizeMode::Actual, tl!("Actual size"));
                         widgets::radio_value(ui, &mut d.size, SizeMode::Shrink, tl!("Shrink oversized pages"));
                     });
-                    ui.horizontal(|ui| {
+                    crate::widgets::row_or_wrap(ui, |ui| {
                         let custom = matches!(d.size, SizeMode::Custom(_));
                         if ui.add(widgets::radio(custom, tl!("Custom scale:"))).clicked() {
                             d.size = SizeMode::Custom(d.custom_scale);
@@ -588,7 +633,7 @@ pub(crate) fn body(
                     );
                 }
                 Handling::Poster => {
-                    ui.horizontal(|ui| {
+                    crate::widgets::row_or_wrap(ui, |ui| {
                         let scale_label = ui.label(tl!("Tile scale:"));
                         ui.add(egui::DragValue::new(&mut d.poster_scale).range(10.0..=1000.0).suffix(" %")).labelled_by(scale_label.id);
                         let overlap_label = ui.label(tl!("Overlap:"));
@@ -614,7 +659,7 @@ pub(crate) fn body(
                             150.0,
                         );
                     };
-                    ui.horizontal(|ui| {
+                    crate::widgets::row_or_wrap(ui, |ui| {
                         ui.label(tl!("Pages per sheet:"));
                         // `None` is Custom: columns by rows, typed in.
                         let mut per_sheet = (!d.custom_grid).then_some(d.per_sheet);
@@ -639,9 +684,9 @@ pub(crate) fn body(
                     });
                     if d.custom_grid {
                         // The grid's fields take the room the page order had.
-                        ui.horizontal(|ui| page_order(ui, &mut d.order));
+                        crate::widgets::row_or_wrap(ui, |ui| page_order(ui, &mut d.order));
                     }
-                    ui.horizontal(|ui| {
+                    crate::widgets::row_or_wrap(ui, |ui| {
                         ui.add(widgets::checkbox(&mut d.border, tl!("Print page border")));
                         ui.add(widgets::checkbox(&mut d.auto_rotate, tl!("Auto-rotate pages")));
                     });
@@ -652,7 +697,7 @@ pub(crate) fn body(
                     }
                 }
                 Handling::Booklet => {
-                    ui.horizontal(|ui| {
+                    crate::widgets::row_or_wrap(ui, |ui| {
                         ui.label(tl!("Booklet subset:"));
                         combo(
                             ui,
@@ -676,7 +721,7 @@ pub(crate) fn body(
                 }
             }
             ui.add_space(6.0);
-            ui.horizontal(|ui| {
+            crate::widgets::row_or_wrap(ui, |ui| {
                 ui.label(tl!("Orientation:"));
                 widgets::radio_value(ui, &mut d.orientation, Orientation::Auto, tl!("Auto portrait/landscape"));
                 widgets::radio_value(ui, &mut d.orientation, Orientation::Portrait, tl!("Portrait"));
@@ -703,7 +748,7 @@ pub(crate) fn body(
                 .id_salt("print-advanced")
                 .default_open(d.as_image)
                 .show(ui, |ui| {
-                    ui.horizontal(|ui| {
+                    crate::widgets::row_or_wrap(ui, |ui| {
                         ui.add(widgets::checkbox(&mut d.as_image, tl!("Print as image")));
                         ui.add_enabled_ui(d.as_image, |ui| {
                             ui.label(tl!("Resolution:"));

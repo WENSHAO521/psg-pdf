@@ -68,14 +68,100 @@ pub fn show_modal_sized<R>(ctx: &egui::Context, id: &str, remeasure: bool, conte
         // The card is centred on the height it ends with: draw once more at that height.
         ctx.request_repaint();
     }
-    modal(ctx, id).show(ctx, |ui| {
+    let shown = modal(ctx, id).show(ctx, |ui| {
         begin_dialog(ui);
+        // No wider than the window has room for, so rows that wrap wrap inside it.
+        ui.set_max_width(dialog_room(ui.ctx()).0);
+        ui.ctx().data_mut(|d| d.insert_temp(content_left_id(), ui.max_rect().left()));
         let inner = content(ui);
         // The frame's stroke sits outside this content rect; the stored card is the fill.
         let card = ui.min_rect().expand2(egui::vec2(f32::from(DIALOG_PAD_X), f32::from(DIALOG_PAD_Y)));
-        ui.ctx().data_mut(|d| d.insert_temp(stored.with("card"), card));
+        ui.ctx().data_mut(|d| {
+            d.insert_temp(stored.with("card"), card);
+            d.remove_temp::<f32>(content_left_id());
+        });
         inner
-    })
+    });
+    // A row that ran past the room switched to wrapping (`row_or_wrap`): the card keeps the
+    // width it grew to unless it measures again, from the narrower contents.
+    if ctx.data_mut(|d| d.remove_temp::<bool>(regrow_id())).unwrap_or(false)
+        && let Some(mut state) = egui::AreaState::load(ctx, stored)
+    {
+        state.size = state.size.map(|s| egui::vec2(0.0, s.y));
+        ctx.memory_mut(|m| m.areas_mut().set_state(egui::Modal::default_area(stored).layer(), state));
+        ctx.request_repaint();
+    }
+    shown
+}
+
+/// Where the contents of the dialog being drawn start, which [`row_or_wrap`] measures from.
+fn content_left_id() -> egui::Id {
+    egui::Id::unique("dialog content left")
+}
+
+/// Set when a row of the dialog being drawn switched to wrapping, so the card measures again.
+fn regrow_id() -> egui::Id {
+    egui::Id::unique("dialog regrow")
+}
+
+/// Lay out `add` side by side like `ui.horizontal`, or wrapped onto further rows where side by
+/// side it would push the dialog out of the window: a small window, or a language whose words
+/// run long. Which of the two is remembered for the language and the room, so a row that fits
+/// keeps its one line and looks exactly as it did; one that doesn't wraps from the next frame.
+/// Outside a dialog it is `ui.horizontal`. Not for a cell of a grid, whose rows keep the height
+/// they had a frame before: there, [`ran_wide`] and [`check_row`] move part of a row to the next.
+pub fn row_or_wrap<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    row_or_wrap_inset(ui, 0.0, add)
+}
+
+/// [`row_or_wrap`] for a row inside a frame whose margin, `inset` points, comes after the row:
+/// the card has to take in the margin too.
+pub fn row_or_wrap_inset<R>(ui: &mut egui::Ui, inset: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let key = ui.next_auto_id();
+    if ran_wide(ui, key) {
+        return ui.horizontal_wrapped(add).inner;
+    }
+    let row = ui.horizontal(add);
+    check_row(ui, key, row.response.rect.expand2(egui::vec2(inset, 0.0)));
+    row.inner
+}
+
+/// How far past its room a dialog's contents may reach before the card would leave the window:
+/// the margin beside the card on a window too small for the dialog.
+pub fn dialog_slack(ctx: &egui::Context) -> f32 {
+    let window = ctx.input(|i| i.viewport_rect().width());
+    (window - 2.0 * f32::from(DIALOG_PAD_X) - dialog_room(ctx).0).max(0.0)
+}
+
+/// The memory of whether the dialog row `salt` ran past the room, for this language and room.
+fn wide_row_id(ui: &egui::Ui, salt: impl std::hash::Hash + std::fmt::Debug) -> egui::Id {
+    let room = dialog_room(ui.ctx()).0;
+    egui::Id::unique(("dialog row ran wide", salt, crate::i18n::current().code(), room.round() as i32))
+}
+
+/// Whether the dialog row `salt`, laid out on one line, would push the dialog out of the window
+/// (see [`check_row`]) in this language and this size of window.
+pub fn ran_wide(ui: &egui::Ui, salt: impl std::hash::Hash + std::fmt::Debug) -> bool {
+    let id = wide_row_id(ui, salt);
+    ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false)
+}
+
+/// Note whether `row`, the dialog row `salt` laid out on one line, would push the dialog out of
+/// the window; if it does, the dialog measures its width again next frame, when the row is laid
+/// out to fit (see [`ran_wide`]). Outside a dialog nothing is noted.
+pub fn check_row(ui: &egui::Ui, salt: impl std::hash::Hash + std::fmt::Debug, row: Rect) {
+    // Past the room, a row may still take the margin beside the card; only a row that would
+    // push the card out of the window changes, so rows that fitted before look as they did.
+    let window = ui.ctx().input(|i| i.viewport_rect().width());
+    let most = window - 2.0 * f32::from(DIALOG_PAD_X);
+    let left = ui.data(|d| d.get_temp::<f32>(content_left_id()));
+    if left.is_some_and(|left| row.right() - left > most + 0.5) {
+        let id = wide_row_id(ui, salt);
+        ui.data_mut(|d| {
+            d.insert_temp(id, true);
+            d.insert_temp(regrow_id(), true);
+        });
+    }
 }
 
 /// A slider whose rail shows on any surface. egui paints the rail in the resting widget fill,
