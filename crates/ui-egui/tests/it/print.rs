@@ -698,6 +698,12 @@ fn colour_or_black_and_white_reaches_the_printer_and_a_mono_printer_is_never_off
         ]
     }));
     h.state_mut().colour_source = Some(Arc::new(|name: &str| Some(name != "Mono Laser")));
+    // The printers' paper sizes, margins and driver options are the test's own, not whatever the
+    // machine's spooler says about printers it doesn't have.
+    h.state_mut().printer_papers_source = Some(Arc::new(|_| Vec::new()));
+    h.state_mut().printer_margins_source = Some(Arc::new(|_| Vec::new()));
+    h.state_mut().options_source = Some(Arc::new(|_| Vec::new()));
+    h.state_mut().two_sided_source = Some(Arc::new(|_| None));
     // The paper read takes a while the first time, as Windows' spooler does when asked about a
     // printer it doesn't have; Print waits for it, greyed out.
     let first_read = std::sync::atomic::AtomicBool::new(true);
@@ -719,6 +725,16 @@ fn colour_or_black_and_white_reaches_the_printer_and_a_mono_printer_is_never_off
             h.run_steps(1);
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
+        let d = &h.state().print_draft;
+        assert!(
+            done(h.state()),
+            "settled in time: printer {:?}, printers loading {}, colours {:?}, papers loading {}, dialog {:?}",
+            d.printer,
+            d.printers_loading,
+            d.colours,
+            d.papers_loading(),
+            h.state().dialog
+        );
         h.run_steps(2);
     };
     let print = |h: &mut Harness<'static, PdfCraftApp>| -> spool::Job {
@@ -768,7 +784,9 @@ fn colour_or_black_and_white_reaches_the_printer_and_a_mono_printer_is_never_off
     assert!(h.state_mut().execute("print.dialog"));
     settle(&mut h, &|a| a.print_draft.printers.len() == 2);
     h.state_mut().print_draft.set_colour_choice(ColourChoice::Colour);
+    // Picked as the printer list does it, so a list that arrives later keeps it.
     h.state_mut().print_draft.printer = Some("Mono Laser".into());
+    h.state_mut().print_draft.printer_picked = true;
     settle(&mut h, &|a| a.print_draft.colours.contains_key("Mono Laser"));
     h.get_by_label_contains(mono_note);
     assert!(h.state().print_draft.prints_grey(), "its preview is grey");
