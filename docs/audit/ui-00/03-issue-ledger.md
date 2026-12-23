@@ -426,6 +426,65 @@ maintenance cost; P3 tidy-up.
 - **Left:** on the light theme the same outline is about 1.5:1 on a white card; it is visible
   but under 3:1, recorded for UI-13 (accessibility) rather than changed here.
 
+## UI-033 — Strings craft-i18n carried untranslated showed English in translated interfaces
+
+- **Source:** UI-10 renders of every dialog in the ten languages, built with the craft-i18n
+  catalogs and the craft-fonts faces as releases are. **Platform:** all.
+- **Actual:** Preferences ▸ "Recent files to keep" and its note were English in all nine
+  translated languages, and 45 more strings were English in Korean (the form calculation order,
+  the thumbnail size, list styles, the printer's default), with "Standard Business" in
+  Vietnamese. craft-i18n has rows for them whose translation is the English repeated, and the
+  completeness check counted any row as translated.
+- **Fix:** the rows are translated in `i18n/psg/<code>.tsv`, and a PSG row now replaces
+  craft-i18n's row of the same key (appended alone it was skipped, a catalog keeping the first
+  of two rows). The check counts a row that repeats a sentence of two or more words unchanged
+  as missing; file format names (Microsoft Word, PostScript / EPS, Rich Text Format) stay as
+  written.
+- **Test:** `i18n::tests::psg_languages_are_complete` (fails without the rows: 80 missing).
+- **Left:** Print readiness' report and the About window's credits line are written by the
+  engine or are attributions, and are English in every language.
+
+## UI-034 — Keyboard Shortcuts and Preferences ran past an 800×600 window in long languages
+
+- **Source:** UI-10 renders at 800×600. **Platform:** all.
+- **Actual:** in German, Keyboard Shortcuts' keys and descriptions side by side were wider than
+  the window; in Spanish, Preferences' two panel sides and its workspace mode choices were. The
+  layouts switched at widths measured for English.
+- **Fix:** Keyboard Shortcuts puts each key above what it does where the two columns, measured
+  in the language shown, don't fit; Preferences' paired settings share a row only where their
+  widths in that language fit, and a setting's choices go on to a second line where they don't.
+  In English every dialog is pixel for pixel as before.
+- **Test:** `window_layout::every_dialog_fits_an_800_by_600_window_in_*`, one per translated
+  language (German and Spanish fail with the fixes taken out).
+- **Left:** at the 480-point minimum window, 11 dialogs still run past it in one or more
+  translated languages (Optimize advanced, Redaction properties, Bates, Header and footer,
+  Watermark, Background, Print, Printer marks, Convert colours, Accessibility check), for UI-10's
+  second part.
+
+## UI-035 — A scrolled tab strip cut a few points off the tab at its edge
+
+- **Source:** UI-10, with the release faces. **Platform:** all.
+- **Actual:** bringing the active tab into view scrolled the strip a few points past a whole tab
+  (egui's margin), so that much of the tab at the strip's edge was clipped, and the arrows then
+  stepped from there.
+- **Fix:** once bringing the active tab into view has settled, the strip comes to rest on a whole
+  tab, and the arrows step to the next whole tab. A wheel or trackpad still moves it freely.
+- **Test:** `window_layout::scrolled_tabs_are_never_cut_at_the_strip_edges` now checks the tabs
+  against the strip's own edges (fails with the fix taken out);
+  `window_layout::a_small_wheel_turn_moves_the_scrolling_tabs` (fails if the strip snaps after
+  every scroll).
+
+## UI-036 — With the release faces, one pixel of text keeps its light shading after a switch
+
+- **Source:** UI-10, running the UI-09 theme tests with the craft-fonts faces. **Platform:** all.
+- **Actual:** after switching light to dark with no dialog open, one antialiased pixel of the
+  status bar's zoom text is one level off in one channel from starting in dark, on beta too.
+  egui rasterizes glyphs into its atlas with a coverage curve that differs between the light and
+  dark styles, which points to a glyph kept from the light theme.
+- **Left:** `theme::switching_theme_with_a_dialog_open_matches_starting_in_that_theme` keeps its
+  exact comparison and fails in a build with the release faces until the atlas is rebuilt on a
+  theme switch; CI builds without those faces pass it. For UI-14.
+
 ## UI-09 audit: checked and found working
 
 - Text: on both themes every dialog's labels, values, hints and buttons are readable; the low

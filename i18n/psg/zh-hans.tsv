@@ -523,3 +523,6 @@ print colour	Color	彩色
 	Saved an encrypted copy to {path}	已将加密副本保存到 {path}
 	No recipients yet.	还没有收件人。
 	Encrypt with certificate…	用证书加密…
+# UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
+	Lowering this forgets the oldest files. At 0 there is no list.	调低后会先忘记最早的文件。设为 0 时没有列表。
+	Recent files to keep	保留的最近文件数

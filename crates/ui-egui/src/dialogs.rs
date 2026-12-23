@@ -1772,10 +1772,20 @@ fn dialog_shortcuts(ui: &mut egui::Ui) -> bool {
     ] {
         rows.push((k, v));
     }
-    // No taller than the window leaves under the title and Close; on a narrow window each key
-    // goes above what it does, the two side by side being wider than the window.
-    let list_h = (widgets::dialog_room(ui.ctx()).1 - 100.0).min(460.0);
-    let narrow = ui.available_width() < 500.0;
+    // No taller than the window leaves under the title and Close; where the keys and what they
+    // do, side by side, are wider than the window has room for (a narrow window, or a language
+    // whose descriptions run long), each key goes above what it does.
+    let (room_w, room_h) = widgets::dialog_room(ui.ctx());
+    let list_h = (room_h - 100.0).min(460.0);
+    let width =
+        |text: egui::WidgetText, ui: &egui::Ui| text.into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body).size().x;
+    let keys_w = rows
+        .iter()
+        .map(|(k, _)| width(egui::RichText::new(k).font(egui::FontId::monospace(crate::theme::size::BODY)).into(), ui))
+        .fold(0.0, f32::max);
+    let what_w = rows.iter().map(|(_, v)| width(v.as_str().into(), ui)).fold(0.0, f32::max);
+    // The grid's gap, and the list's scroll bar beside it.
+    let narrow = ui.available_width() < 500.0 || keys_w + 24.0 + what_w + 16.0 > room_w;
     egui::ScrollArea::vertical().max_height(list_h).show(ui, |ui| {
         if narrow {
             for (k, v) in &rows {

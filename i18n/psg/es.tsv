@@ -380,3 +380,6 @@ print colour	Color	Color
 	Saved an encrypted copy to {path}	Copia cifrada guardada en {path}
 	No recipients yet.	Aún no hay destinatarios.
 	Encrypt with certificate…	Cifrar con certificado…
+# UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
+	Lowering this forgets the oldest files. At 0 there is no list.	Al reducirlo se olvidan los archivos más antiguos. Con 0 no hay lista.
+	Recent files to keep	Número de archivos recientes que se conservan

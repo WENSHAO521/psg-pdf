@@ -521,3 +521,6 @@ print colour	Color	カラー
 	Saved an encrypted copy to {path}	暗号化したコピーを {path} に保存しました
 	No recipients yet.	まだ受信者がいません。
 	Encrypt with certificate…	証明書で暗号化…
+# UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
+	Lowering this forgets the oldest files. At 0 there is no list.	減らすと古いファイルから忘れます。0 にすると一覧はありません。
+	Recent files to keep	保持する最近使ったファイルの数
