@@ -148,7 +148,7 @@ fn literal(s: &str) -> Option<(String, usize)> {
 
 /// The academic publishing glossary: for each English term, how each language writes it.
 ///
-/// `i18n/glossary.tsv` has a header row of language codes (`en`, then the others) and a row per
+/// A glossary (Panopage's is `docs/panopage/academic-glossary.tsv` in its craft-i18n fork) has a header row of language codes (`en`, then the others) and a row per
 /// term. A cell may list alternatives separated by `|` (a Korean or German compound may take a
 /// different form); `=` means the term is a name that stays exactly as written in English; an
 /// empty cell sets no rule for that language. Matching is case-insensitive, by whole word in the

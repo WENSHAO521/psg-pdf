@@ -8,7 +8,7 @@
 //!
 //! A missing or malformed file gives empty tables (or no names) and a warning.
 //!
-//! - `CRAFT_I18N_DIR`, a craft-i18n checkout (storytold/craft-i18n, at the SHA in
+//! - `CRAFT_I18N_DIR`, a craft-i18n checkout (WENSHAO521/craft-i18n, Panopage's fork, at the SHA in
 //!   `craft-i18n.rev`): `craft_i18n.rs` holds `CRAFT_I18N`, one (locale, shared catalog, PdfCraft
 //!   catalog) entry per locale that has a `pdfcraft.tsv`. Unset, or not a checkout (a warning),
 //!   it is empty and the interface is English only; with `CRAFT_I18N_REQUIRED=1` (CI and releases)
@@ -76,7 +76,7 @@ fn craft_i18n() -> String {
             }
             None => None,
         };
-        match copy(&app).and_then(|app| with_psg_rows(&app, &code)) {
+        match copy(&app) {
             Ok(app) => embedded.push((code, shared, app)),
             Err(e) => println!("cargo::warning={e}; {code} is left out"),
         }
@@ -168,35 +168,6 @@ fn rebrand(path: &std::path::Path, dir: &std::path::Path, locale: &str) -> Resul
     let out = dir.join(name);
     std::fs::write(&out, rebrand_text(&text, locale)).map_err(|e| format!("{}: {e}", out.display()))?;
     Ok(out)
-}
-
-/// PSG's own interface strings, which craft-i18n doesn't carry or carries untranslated:
-/// `i18n/psg/<locale>.tsv` at the repository root, in the same TSV format. They are appended to
-/// the (rebranded) app catalog, so they need the craft-i18n catalogs too; without them the
-/// interface is English, as before. A PSG row replaces craft-i18n's row of the same context and
-/// English, which is dropped first: a catalog keeps the first of two rows with one key, so
-/// appended alone it would be skipped.
-fn with_psg_rows(app: &std::path::Path, code: &str) -> Result<std::path::PathBuf, String> {
-    let root = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default());
-    let rows = root.join("../../i18n/psg").join(format!("{code}.tsv"));
-    println!("cargo::rerun-if-changed={}", rows.display());
-    let Ok(extra) = std::fs::read_to_string(&rows) else { return Ok(app.to_path_buf()) };
-    // The (context, English) of a row: its first two columns, as written.
-    let key = |line: &str| -> Option<(String, String)> {
-        let line = line.strip_suffix('\r').unwrap_or(line);
-        if line.is_empty() || line.starts_with('#') {
-            return None;
-        }
-        let mut columns = line.split('\t');
-        let (Some(context), Some(english), Some(_)) = (columns.next(), columns.next(), columns.next()) else { return None };
-        Some((context.to_owned(), english.to_owned()))
-    };
-    let replaced: std::collections::HashSet<(String, String)> = extra.lines().filter_map(key).collect();
-    let craft = std::fs::read_to_string(app).map_err(|e| format!("{}: {e}", app.display()))?;
-    let mut text: String = craft.lines().filter(|line| key(line).is_none_or(|k| !replaced.contains(&k))).flat_map(|line| [line, "\n"]).collect();
-    text.push_str(&extra);
-    std::fs::write(app, text).map_err(|e| format!("{}: {e}", app.display()))?;
-    Ok(app.to_path_buf())
 }
 
 /// One embedded locale: its code, its `common.tsv` if it has one, and its PdfCraft catalog.

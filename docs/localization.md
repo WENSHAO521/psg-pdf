@@ -70,7 +70,7 @@ German labels keep nouns capitalized, including tool names inserted into notices
 
 ## How translations work
 
-PdfCraft reads its translations from [craft-i18n](https://github.com/storytold/craft-i18n), shared by the Crafting Apps, through the `craft-i18n` crate (`crates/ui-egui/src/i18n.rs` is a thin wrapper):
+PdfCraft reads its translations from craft-i18n, shared by the Crafting Apps (Panopage from its fork, [WENSHAO521/craft-i18n](https://github.com/WENSHAO521/craft-i18n); see below), through the `craft-i18n` crate (`crates/ui-egui/src/i18n.rs` is a thin wrapper):
 
 - Strings in the code stay in English and serve as lookup keys. At draw time, `tl!("Save")` returns the text in the current language, and falls back to English when there is no entry.
 - Each language has two catalogs in craft-i18n: `locales/<code>/common.tsv` (rows every app shares) and `locales/<code>/pdfcraft.tsv` (PdfCraft's own rows, which win over shared ones). One entry per line: `context<TAB>English<TAB>translation`. An empty context marks a plain string. `@id` keys an entry by command id (for example `file.saveAs`); PdfCraft reads `@id` rows only from `pdfcraft.tsv`. `@plural` holds plural forms, chosen by CLDR rules. Any other context disambiguates an English word with several meanings (`tl_ctx!` in UI code). craft-i18n's `docs/integration.md` documents the format and escapes.
@@ -105,12 +105,14 @@ The egui 0.37 migration pins craft-fonts `b076417b5880bd4154bd22f00695b1d28c6bea
 
 ## PSG's own interface strings
 
-craft-i18n carries PdfCraft's catalogs. Strings that only Pagewise has, and every row the craft-i18n
-revision in `craft-i18n.rev` lacks for one of the ten languages, live in `i18n/psg/<code>.tsv`
-(same columns as craft-i18n) and are appended to the app catalog by `crates/ui-egui/build.rs`, so
-they need `CRAFT_I18N_DIR` like every other translation. PSG Academic PDF's catalogs were removed
-with it (`docs/academic.md`). Each file has an `ATTRIBUTION.toml` entry; run
-`cargo xtask assets --write` after editing one.
+The catalogs come from [WENSHAO521/craft-i18n](https://github.com/WENSHAO521/craft-i18n),
+Panopage's fork of storytold/craft-i18n, at the commit in `craft-i18n.rev`
+(`packaging/fetch-craft-i18n.sh` fetches it; `CRAFT_I18N_URL` points it elsewhere). The strings
+only Pagewise has, and the rows upstream carried untranslated, are rows of the fork's
+`locales/<code>/pdfcraft.tsv`, added under the fork's own rules (`docs/catalog-format.md` there).
+A feature PR here adds the English only; its translations go into the fork, and show here once
+`craft-i18n.rev` and the two flatpak manifests move to a commit that has them. PSG Academic PDF's
+catalogs were removed with it (`docs/academic.md`).
 
 ## PSG's ten languages
 
@@ -129,7 +131,7 @@ with it (`docs/academic.md`). Each file has an `ATTRIBUTION.toml` entry; run
 - **Only interface text.** Manuscripts, LaTeX source, bibliographies, citations, article metadata,
   file names, command ids and TeX logs never pass through a catalog, so switching the language
   can't change what is typeset.
-- **Glossary.** `i18n/glossary.tsv` fixes the academic publishing terms (manuscript, template,
+- **Glossary.** `docs/panopage/academic-glossary.tsv` in the craft-i18n fork fixes the academic publishing terms (manuscript, template,
   typesetting, abstract, affiliation, corresponding author, citation, licence, compile…) in every
   language, and the names that are never translated (LaTeX, pdfLaTeX, Biber, latexmk, Pandoc, TeX
   Live, ORCID, DOI, ISSN, Pagewise, PSG Academic PDF).
