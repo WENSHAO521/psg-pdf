@@ -166,16 +166,26 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp) -> bool {
     }
     ui.add_space(10.0);
     let d = &mut app.certificate_draft;
-    egui::Grid::new("certificate-permissions").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
+    // Each label above its choice where the two side by side would run past the room the dialog
+    // has: a small window, or a language whose labels run long.
+    let width = |text: &str, ui: &egui::Ui| {
+        egui::WidgetText::from(text).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body).size().x
+    };
+    let labels_w = width(tl!("Printing allowed"), ui).max(width(tl!("Changes allowed"), ui));
+    let stack = labels_w + 12.0 + 300.0 + ui.spacing().icon_width > ui.available_width() + widgets::dialog_slack(ui.ctx());
+    let combo_w = 300.0_f32.min(ui.available_width() - ui.spacing().icon_width - 16.0);
+    let form = |ui: &mut egui::Ui| {
         ui.label(tl!("Printing allowed"));
         let opts = [(Printing::None, tl!("None")), (Printing::Low, tl!("Low Resolution (150 dpi)")), (Printing::High, tl!("High Resolution"))];
         let cur = opts.iter().find(|(o, _)| *o == d.printing).map_or(tl!("High Resolution"), |(_, l)| *l);
-        craft_ui::ComboBox::from_id_salt("certificate-print").width(300.0).selected_text(cur).show_ui(ui, |ui| {
+        craft_ui::ComboBox::from_id_salt("certificate-print").width(combo_w).selected_text(cur).show_ui(ui, |ui| {
             for (o, l) in opts {
                 ui.selectable_value(&mut d.printing, o, l);
             }
         });
-        ui.end_row();
+        if !stack {
+            ui.end_row();
+        }
         ui.label(tl!("Changes allowed"));
         let opts = [
             (Changes::None, tl!("None")),
@@ -185,19 +195,30 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp) -> bool {
             (Changes::AnyExceptExtract, tl!("Any except extracting pages")),
         ];
         let cur = opts.iter().find(|(o, _)| *o == d.changes).map_or(tl!("None"), |(_, l)| *l);
-        craft_ui::ComboBox::from_id_salt("certificate-changes").width(300.0).selected_text(cur).show_ui(ui, |ui| {
+        craft_ui::ComboBox::from_id_salt("certificate-changes").width(combo_w).selected_text(cur).show_ui(ui, |ui| {
             for (o, l) in opts {
                 ui.selectable_value(&mut d.changes, o, l);
             }
         });
-        ui.end_row();
-        ui.label("");
+        if !stack {
+            ui.end_row();
+        }
+        if !stack {
+            ui.label("");
+        }
         ui.vertical(|ui| {
             ui.add(widgets::checkbox(&mut d.copy, tl!("Enable copying of text, images, and other content")));
             ui.add(widgets::checkbox(&mut d.accessibility, tl!("Enable text access for screen reader devices for the visually impaired")));
         });
-        ui.end_row();
-    });
+        if !stack {
+            ui.end_row();
+        }
+    };
+    if stack {
+        ui.vertical(form);
+    } else {
+        egui::Grid::new("certificate-permissions").num_columns(2).spacing([12.0, 8.0]).show(ui, form);
+    }
     ui.add_space(12.0);
     let mut close = false;
     let mut save = false;

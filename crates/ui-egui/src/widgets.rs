@@ -111,13 +111,26 @@ fn regrow_id() -> egui::Id {
 /// Outside a dialog it is `ui.horizontal`. Not for a cell of a grid, whose rows keep the height
 /// they had a frame before: there, [`ran_wide`] and [`check_row`] move part of a row to the next.
 pub fn row_or_wrap<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    row_or_wrap_inset(ui, 0.0, add)
+}
+
+/// [`row_or_wrap`] for a row inside a frame whose margin, `inset` points, comes after the row:
+/// the card has to take in the margin too.
+pub fn row_or_wrap_inset<R>(ui: &mut egui::Ui, inset: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let key = ui.next_auto_id();
     if ran_wide(ui, key) {
         return ui.horizontal_wrapped(add).inner;
     }
     let row = ui.horizontal(add);
-    check_row(ui, key, row.response.rect);
+    check_row(ui, key, row.response.rect.expand2(egui::vec2(inset, 0.0)));
     row.inner
+}
+
+/// How far past its room a dialog's contents may reach before the card would leave the window:
+/// the margin beside the card on a window too small for the dialog.
+pub fn dialog_slack(ctx: &egui::Context) -> f32 {
+    let window = ctx.input(|i| i.viewport_rect().width());
+    (window - 2.0 * f32::from(DIALOG_PAD_X) - dialog_room(ctx).0).max(0.0)
 }
 
 /// The memory of whether the dialog row `salt` ran past the room, for this language and room.

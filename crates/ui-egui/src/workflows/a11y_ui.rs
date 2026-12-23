@@ -72,6 +72,9 @@ pub(crate) fn fixable(rule: Rule) -> bool {
     matches!(rule, Rule::PrimaryLanguage | Rule::Title | Rule::TabOrder)
 }
 
+/// The margin inside each group's frame.
+const GROUP_MARGIN: f32 = 10.0;
+
 pub(crate) fn options_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (bool, bool) {
     let pages = app.active_ids().and_then(|(_, id)| app.session.get(id)).map_or(1, |d| d.info.pages.len().max(1));
     let o = &mut app.a11y_options;
@@ -84,7 +87,7 @@ pub(crate) fn options_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens)
         egui::Frame::new()
             .fill(t.hover)
             .corner_radius(egui::CornerRadius::same(crate::theme::radius::CONTROL))
-            .inner_margin(egui::Margin::same(10))
+            .inner_margin(egui::Margin::same(GROUP_MARGIN as i8))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 body(ui);
@@ -95,7 +98,7 @@ pub(crate) fn options_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens)
         ui.add(widgets::checkbox(&mut o.create_report, tl!("Create accessibility report")));
     });
     group(ui, "Page Range", &mut |ui| {
-        widgets::row_or_wrap(ui, |ui| {
+        widgets::row_or_wrap_inset(ui, GROUP_MARGIN, |ui| {
             widgets::radio_value(ui, &mut o.all_pages, true, tl!("All pages in document"));
             widgets::radio_value(ui, &mut o.all_pages, false, tl!("Pages from"));
             ui.add_enabled(!o.all_pages, egui::DragValue::new(&mut o.from).range(1..=pages));
@@ -105,7 +108,7 @@ pub(crate) fn options_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens)
     });
     let on = o.rules.len();
     group(ui, &crate::i18n::fmt(tl!("Checking Options ({on} of 32 in all categories)"), &[("on", &on.to_string())]), &mut |ui| {
-        widgets::row_or_wrap(ui, |ui| {
+        widgets::row_or_wrap_inset(ui, GROUP_MARGIN, |ui| {
             ui.label(tl!("Category:"));
             craft_ui::ComboBox::from_id_salt("a11y-category").selected_text(tl!(o.category.label())).width(260.0).show_ui(ui, |ui| {
                 for c in Category::ALL {
