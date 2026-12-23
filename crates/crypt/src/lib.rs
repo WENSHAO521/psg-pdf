@@ -19,7 +19,8 @@ mod rc4;
 
 use md5::{Digest as _, Md5};
 use sha2::{Sha256, Sha384, Sha512};
-use zeroize::Zeroizing;
+/// Secrets this crate hands out (file keys, envelope contents) are wiped when dropped.
+pub use zeroize::Zeroizing;
 
 pub use aes_cbc::{aes_cbc_decrypt, aes_cbc_encrypt};
 pub use rc4::rc4;
@@ -240,6 +241,13 @@ impl SecurityHandler {
             r => return Err(CryptError::Unsupported(format!("revision {r}"))),
         };
         Ok(Self::new(dict, key, auth, recovered_user))
+    }
+
+    /// A handler for certificate security (`/Adobe.PubSec`, ISO 32000-2 §7.6.5) whose file key
+    /// is known: just made when protecting ([`Auth::Owner`]), or derived from a recipient's
+    /// envelope when opening ([`Auth::User`], with the envelope's permissions in `dict.p`).
+    pub fn with_file_key(dict: EncryptDict, key: Zeroizing<Vec<u8>>, auth: Auth) -> Self {
+        Self::new(dict, key, auth, None)
     }
 
     /// A handler with no file key, for a document opened without a password whose strings and
@@ -720,6 +728,38 @@ fn expand(seed: &[u8; 32], label: &[u8], n: usize) -> Vec<u8> {
 /// Sixteen bytes of file identifier from `seed` (SHA-256 in counter mode, label `id`).
 ///
 /// `/ID` is written in the clear. Deriving it the same way as the file key keeps that public
+/// The file key of a public-key security handler with AES-256 crypt filters (ISO 32000-2
+/// §7.6.5.3, Algorithm 7.6.5.3 with SHA-256): SHA-256 of the 20-byte seed, then every
+/// recipient blob (`/Recipients`) in order, then `FF FF FF FF` when metadata is left unencrypted.
+pub fn public_key_file_key(seed: &[u8; 20], recipients: &[Vec<u8>], encrypt_metadata: bool) -> Zeroizing<Vec<u8>> {
+    let mut h = Sha256::new();
+    h.update(seed);
+    for r in recipients {
+        h.update(r);
+    }
+    if !encrypt_metadata {
+        h.update([0xFF; 4]);
+    }
+    Zeroizing::new(h.finalize().to_vec())
+}
+
+/// The file key of an older public-key handler (RC4 or AES-128 crypt filters): SHA-1 over the
+/// same input as [`public_key_file_key`], cut to `length` bytes.
+pub fn public_key_file_key_sha1(seed: &[u8; 20], recipients: &[Vec<u8>], encrypt_metadata: bool, length: usize) -> Zeroizing<Vec<u8>> {
+    use sha1::Digest as _;
+    let mut h = sha1::Sha1::new();
+    h.update(seed);
+    for r in recipients {
+        h.update(r);
+    }
+    if !encrypt_metadata {
+        h.update([0xFF; 4]);
+    }
+    let mut key = h.finalize().to_vec();
+    key.truncate(length.clamp(5, 20));
+    Zeroizing::new(key)
+}
+
 /// value from being an unkeyed hash of the seed.
 pub fn file_id(seed: &[u8; 32]) -> Vec<u8> {
     expand(seed, b"id", 16)

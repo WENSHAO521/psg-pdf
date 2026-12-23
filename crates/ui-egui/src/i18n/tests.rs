@@ -1611,6 +1611,28 @@ fn psg_source_keys() -> std::collections::BTreeSet<(String, String)> {
     keys
 }
 
+/// File formats named as their makers name them, the same in every language.
+const STAYS_AS_WRITTEN: &[&str] = &["Microsoft Word (.docx)", "PostScript / EPS", "Rich Text Format (.rtf)"];
+
+/// How many words of three or more Latin letters `source` has outside its `{name}` placeholders
+/// and its parentheses (`Image (PNG)` is one word); none for a name in [`STAYS_AS_WRITTEN`].
+fn words_outside_placeholders(source: &str) -> usize {
+    if STAYS_AS_WRITTEN.contains(&source) {
+        return 0;
+    }
+    let mut text = String::new();
+    let mut depth = 0usize;
+    for c in source.chars() {
+        match c {
+            '{' | '(' => depth += 1,
+            '}' | ')' => depth = depth.saturating_sub(1),
+            c if depth == 0 => text.push(c),
+            _ => {}
+        }
+    }
+    text.split(|c: char| !c.is_ascii_alphabetic()).filter(|w| w.len() >= 3).count()
+}
+
 /// PSG offers ten languages (`psg_i18n::LANGUAGES`), and none may ship with gaps: every string
 /// Pagewise's source shows has a translation in each of them. Set `PSG_I18N_GAPS_DIR` to write
 /// each language's missing strings to `<dir>/<code>.tsv` for translating.
@@ -1625,7 +1647,13 @@ fn psg_languages_are_complete() {
     let mut failures = Vec::new();
     for code in psg_i18n::translated().map(|l| l.code) {
         let lang = Lang::from_code(code).expect("every PSG language has a craft-i18n catalog");
-        let found = |context: &str, source: &str| lang.i18n().get(lang.lang, context, source).is_some();
+        // A row that repeats its English unchanged is a gap too: a sentence of two or more
+        // words outside its placeholders is never the same in another language, and craft-i18n
+        // carries such untranslated rows, which showed English in a translated interface.
+        let found = |context: &str, source: &str| match lang.i18n().get(lang.lang, context, source) {
+            Some(translation) => translation != source || words_outside_placeholders(source) < 2,
+            None => false,
+        };
         let missing: Vec<&(String, String)> = keys
             .iter()
             .filter(|(context, source)| match context.as_str() {

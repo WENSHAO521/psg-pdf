@@ -49,8 +49,18 @@ pub fn segmented_pill_choice_a11y_query<T: PartialEq + Copy>(
         .corner_radius(CornerRadius::same(crate::theme::radius::SHEET))
         .inner_margin(Margin::symmetric(2, 2))
         .show(ui, |ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing = egui::vec2(2.0, 2.0);
+            // Choices go on to a second line where they are wider than the room beside their
+            // label: a language whose words run long, or a narrow window. Where they fit they
+            // keep the one row they always had.
+            let font = theme::medium(crate::theme::size::SMALL);
+            let wide: f32 =
+                options.iter().map(|&(_, label, _)| layout_pill_label(ui, label, query, font.clone(), t.text).size().x + 18.0 + 2.0).sum::<f32>()
+                    - 2.0;
+            let row = |ui: &mut egui::Ui, add: &mut dyn FnMut(&mut egui::Ui)| {
+                if wide <= ui.available_width() { ui.horizontal(|ui| add(ui)) } else { ui.horizontal_wrapped(|ui| add(ui)) }
+            };
+            row(ui, &mut |ui| {
                 for &(value, label, a11y_label) in options {
                     let is_active = *current == value;
                     let font = theme::medium(crate::theme::size::SMALL);
@@ -709,16 +719,55 @@ fn pref_row<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
 /// row (the default workspace mode, the default page display) fits.
 const PREF_ROW: f32 = 490.0;
 
-/// How wide the interface language and size are on one row.
+/// How wide the interface language and size are on one row in English.
 const LANGUAGE_AND_SIZE_ROW: f32 = 530.0;
-/// How wide the tools panel's and the navigation rail's sides are on one row.
+/// How wide the tools panel's and the navigation rail's sides are on one row in English.
 const PANEL_SIDES_ROW: f32 = 430.0;
+
+/// One part of a row of two settings: draws one setting's label and controls.
+type PrefPart<'a> = &'a dyn Fn(&mut egui::Ui, &mut PdfCraftApp, &mut PrefSearchContext);
+
+/// Two settings side by side where the card has room for both as they were last drawn, and a
+/// row each where it hasn't. Their widths are measured in the language shown, so a translation
+/// longer than the English takes two rows rather than running past the card. Until they are
+/// measured in that language (the dialog's first frame, or just after the language changes)
+/// they take a row each, unless the card is wider than they ever need: a row too wide for one
+/// frame would widen the dialog for good, since a modal keeps the width it grew to.
+fn pair_row(ui: &mut egui::Ui, app: &mut PdfCraftApp, ctx: &mut PrefSearchContext, salt: &str, english: f32, a: PrefPart<'_>, b: PrefPart<'_>) {
+    const GAP: f32 = 16.0;
+    let id = ui.scope_id().with(("pref pair", salt, crate::i18n::current().code()));
+    let measured: Option<[f32; 2]> = ui.data(|d| d.get_temp(id));
+    let one_row = match measured {
+        Some([wa, wb]) => wa + GAP + wb <= ui.available_width(),
+        // Twice the English: room for any of the ten languages' labels.
+        None => ui.available_width() >= 2.0 * english,
+    };
+    let widths = if one_row {
+        // Both on one row, as they always were; each one's width is where it moved the cursor.
+        ui.horizontal(|ui| {
+            let start = ui.cursor().min.x;
+            a(ui, app, ctx);
+            let wa = ui.cursor().min.x - start - ui.spacing().item_spacing.x;
+            ui.add_space(GAP);
+            let middle = ui.cursor().min.x;
+            b(ui, app, ctx);
+            let wb = ui.min_rect().right() - middle;
+            [wa, wb]
+        })
+        .inner
+    } else {
+        [ui.horizontal(|ui| a(ui, app, ctx)).response.rect.width(), ui.horizontal(|ui| b(ui, app, ctx)).response.rect.width()]
+    };
+    if measured != Some(widths) {
+        ui.data_mut(|d| d.insert_temp(id, widths));
+        ui.ctx().request_repaint();
+    }
+}
 
 /// Content for Card 1: General & Interface
 fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
     // The language and the interface size share a row where the card has room for both, and
-    // take a row each on a narrow window.
-    let one_row = ui.available_width() >= LANGUAGE_AND_SIZE_ROW;
+    // take a row each on a narrow window or in a language whose labels need more.
     let language = |ui: &mut egui::Ui, app: &mut PdfCraftApp, ctx: &mut PrefSearchContext| {
         let label = ctx.label_primary(ui, tl!("Interface language"), t);
         let (selected, picker) = {
@@ -776,21 +825,11 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
             .response
             .labelled_by(label_size.id);
     };
-    if one_row {
-        ui.horizontal(|ui| {
-            language(ui, app, ctx);
-            ui.add_space(16.0);
-            size(ui, app, ctx);
-        });
-    } else {
-        ui.horizontal(|ui| language(ui, app, ctx));
-        ui.horizontal(|ui| size(ui, app, ctx));
-    }
+    pair_row(ui, app, ctx, "language and size", LANGUAGE_AND_SIZE_ROW, &language, &size);
     ctx.label_secondary(ui, tl!("Auto follows the system's text size. Pages always render at the display's full resolution."), t);
     ui.add_space(6.0);
 
     // The two sides share a row where the card has room, and take a row each where it hasn't.
-    let one_row = ui.available_width() >= PANEL_SIDES_ROW;
     let tools_side = |ui: &mut egui::Ui, app: &mut PdfCraftApp, ctx: &mut PrefSearchContext| {
         ctx.label_primary(ui, tl!("Tools panel side"), t);
         let right = app.side_panels.tools_on_right();
@@ -809,16 +848,7 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
             app.side_panels.rail_side = rside;
         }
     };
-    if one_row {
-        ui.horizontal(|ui| {
-            tools_side(ui, app, ctx);
-            ui.add_space(16.0);
-            rail_side(ui, app, ctx);
-        });
-    } else {
-        ui.horizontal(|ui| tools_side(ui, app, ctx));
-        ui.horizontal(|ui| rail_side(ui, app, ctx));
-    }
+    pair_row(ui, app, ctx, "panel sides", PANEL_SIDES_ROW, &tools_side, &rail_side);
     ui.add_space(6.0);
 
     pref_row(ui, |ui| {

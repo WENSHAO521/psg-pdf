@@ -522,3 +522,17 @@ print colour	Color	彩色
 	PostScript (.ps)	PostScript（.ps）
 	Exported 1 page as PostScript	已將 1 頁匯出為 PostScript
 	Exported {n} pages as PostScript	已將 {n} 頁匯出為 PostScript
+	Add certificate…	加入憑證…
+	Issued by {issuer}	發行者：{issuer}
+	Only these recipients can open the copy, with their digital IDs. The document you have open stays as it is.	只有這些收件人能用自己的數位識別碼開啟副本。你開啟的文件保持不變。
+	Save encrypted copy	儲存加密副本
+	Save encrypted copy…	儲存加密副本…
+	{name} (encrypted).pdf	{name}（已加密）.pdf
+	No certificate could be read from {name}.	無法從 {name} 讀取憑證。
+	{name} has no RSA key, which certificate encryption needs.	{name} 沒有憑證加密所需的 RSA 金鑰。
+	Saved an encrypted copy to {path}	已將加密副本儲存到 {path}
+	No recipients yet.	還沒有收件人。
+	Encrypt with certificate…	用憑證加密…
+# UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
+	Lowering this forgets the oldest files. At 0 there is no list.	調低後會先忘記最早的檔案。設為 0 時沒有清單。
+	Recent files to keep	保留的最近檔案數

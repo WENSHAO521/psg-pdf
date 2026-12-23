@@ -376,3 +376,17 @@ print colour	Color	Colorido
 	PostScript (.ps)	PostScript (.ps)
 	Exported 1 page as PostScript	1 página exportada como PostScript
 	Exported {n} pages as PostScript	{n} páginas exportadas como PostScript
+	Add certificate…	Adicionar certificado…
+	Issued by {issuer}	Emitido por {issuer}
+	Only these recipients can open the copy, with their digital IDs. The document you have open stays as it is.	Somente esses destinatários podem abrir a cópia, com suas identidades digitais. O documento aberto continua como está.
+	Save encrypted copy	Salvar cópia criptografada
+	Save encrypted copy…	Salvar cópia criptografada…
+	{name} (encrypted).pdf	{name} (criptografado).pdf
+	No certificate could be read from {name}.	Nenhum certificado pôde ser lido de {name}.
+	{name} has no RSA key, which certificate encryption needs.	{name} não tem chave RSA, necessária para a criptografia com certificado.
+	Saved an encrypted copy to {path}	Cópia criptografada salva em {path}
+	No recipients yet.	Ainda não há destinatários.
+	Encrypt with certificate…	Criptografar com certificado…
+# UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
+	Lowering this forgets the oldest files. At 0 there is no list.	Reduzir este valor esquece os arquivos mais antigos. Com 0 não há lista.
+	Recent files to keep	Número de arquivos recentes a manter

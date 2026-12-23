@@ -15809,3 +15809,31 @@ fn exporting_to_postscript_and_eps() {
     assert!(a.call("doc_export_postscript", &json!({ "doc": doc, "path": "a.pdf2" })).is_err());
     assert!(a.call("doc_export_postscript", &json!({ "doc": doc, "path": "b.ps", "dpi": 2000 })).is_err());
 }
+
+/// Encrypt with certificate: a copy only the recipient's digital ID opens, with the permissions
+/// given; the open document is unchanged.
+#[test]
+fn encrypting_a_copy_with_a_certificate() {
+    let dir = workdir("cert-encrypt");
+    let data = concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/");
+    std::fs::copy(format!("{data}rsa.crt.pem"), dir.join("recipient.pem")).unwrap();
+    let ec = pdfcraft_engine::sign::pkcs12::open(&std::fs::read(format!("{data}ec-p256.p12")).unwrap(), "test").unwrap();
+    std::fs::write(dir.join("ec.cer"), &ec.certificate.raw).unwrap();
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "doc_encrypt_certificate", json!({ "doc": doc, "certificates": ["recipient.pem"], "path": "secret.pdf", "copy": false }));
+    assert_eq!(r["recipients"].as_array().map(Vec::len), Some(1), "{r}");
+    assert!(ok(&mut a, "doc_info", json!({ "doc": doc }))["encrypted"].as_bool() != Some(true), "the open document is unchanged");
+    let bytes = std::fs::read(dir.join("secret.pdf")).unwrap();
+    assert!(String::from_utf8_lossy(&bytes).contains("/Adobe.PubSec"));
+    assert!(a.call("doc_open", &json!({ "path": "secret.pdf" })).is_err(), "only a recipient opens it");
+    let rsa = pdfcraft_engine::sign::pkcs12::open(&std::fs::read(format!("{data}rsa-aes.p12")).unwrap(), "test").unwrap();
+    let unlock = |rs: &[Vec<u8>]| rs.iter().find_map(|r| pdfcraft_engine::sign::envelope::open_envelope(r, &rsa).ok().flatten());
+    let opened = pdfcraft_cos::Document::open_with_certificate(std::sync::Arc::new(bytes), &unlock).unwrap();
+    let p = opened.output_handler().unwrap().permissions();
+    assert!(p.print() && p.modify() && !p.copy(), "{p:?}");
+    // A certificate without an RSA key, or no certificate at all, is refused.
+    assert!(a.call("doc_encrypt_certificate", &json!({ "doc": doc, "certificates": ["ec.cer"], "path": "no.pdf" })).is_err());
+    assert!(a.call("doc_encrypt_certificate", &json!({ "doc": doc, "certificates": [], "path": "no.pdf" })).is_err());
+    assert!(!dir.join("no.pdf").exists());
+}

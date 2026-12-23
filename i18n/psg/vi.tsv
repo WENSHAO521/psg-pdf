@@ -459,3 +459,18 @@ print colour	Color	Màu
 	PostScript (.ps)	PostScript (.ps)
 	Exported 1 page as PostScript	Đã xuất 1 trang thành PostScript
 	Exported {n} pages as PostScript	Đã xuất {n} trang thành PostScript
+	Add certificate…	Thêm chứng chỉ…
+	Issued by {issuer}	Do {issuer} cấp
+	Only these recipients can open the copy, with their digital IDs. The document you have open stays as it is.	Chỉ những người nhận này mới mở được bản sao, bằng ID số của họ. Tài liệu đang mở vẫn giữ nguyên.
+	Save encrypted copy	Lưu bản sao đã mã hóa
+	Save encrypted copy…	Lưu bản sao đã mã hóa…
+	{name} (encrypted).pdf	{name} (đã mã hóa).pdf
+	No certificate could be read from {name}.	Không đọc được chứng chỉ nào từ {name}.
+	{name} has no RSA key, which certificate encryption needs.	{name} không có khóa RSA mà mã hóa bằng chứng chỉ cần.
+	Saved an encrypted copy to {path}	Đã lưu bản sao đã mã hóa vào {path}
+	No recipients yet.	Chưa có người nhận.
+	Encrypt with certificate…	Mã hóa bằng chứng chỉ…
+# UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
+	Lowering this forgets the oldest files. At 0 there is no list.	Giảm giá trị này sẽ quên các tệp cũ nhất. Đặt 0 thì không có danh sách.
+	Recent files to keep	Số tệp gần đây cần giữ
+	Standard Business	Kinh doanh tiêu chuẩn
