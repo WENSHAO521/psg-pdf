@@ -500,7 +500,8 @@ maintenance cost; P3 tidy-up.
   the paper's buttons) moves to a row of its own instead (`widgets::ran_wide`, `check_row`).
   Redaction Tool Properties puts each label above its control where the labels and swatches don't
   fit side by side; Header and Footer's box names wrap over their boxes; the marks dialogs put the
-  preview's page steps under the preview. A dialog's contents are no wider than the window's room
+  preview's page steps under the preview; Encrypt with certificate puts its labels above its two
+  choices; a row inside a framed group counts the frame's margin too. A dialog's contents are no wider than the window's room
   for them, so wrapped rows wrap inside it. In English, and in Japanese and German at 800×600 and
   1400×900, every dialog is pixel for pixel as before (540 renders compared).
 - **Test:** `window_layout::every_dialog_fits_the_smallest_window_in_*`, one per translated
