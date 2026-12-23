@@ -451,3 +451,7 @@ print colour	Color	Màu
 	The index of {n} pages is in the document. Save it to keep the index.	Chỉ mục {n} trang đã có trong tài liệu. Hãy lưu để giữ chỉ mục.
 	This document has no embedded index.	Tài liệu này không có chỉ mục nhúng.
 	Update index	Cập nhật chỉ mục
+# UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
+	Lowering this forgets the oldest files. At 0 there is no list.	Giảm giá trị này sẽ quên các tệp cũ nhất. Đặt 0 thì không có danh sách.
+	Recent files to keep	Số tệp gần đây cần giữ
+	Standard Business	Kinh doanh tiêu chuẩn

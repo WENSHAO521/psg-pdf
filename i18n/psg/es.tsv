@@ -369,3 +369,6 @@ print colour	Color	Color
 	The index of {n} pages is in the document. Save it to keep the index.	El índice de {n} páginas está en el documento. Guárdelo para conservar el índice.
 	This document has no embedded index.	Este documento no tiene un índice incrustado.
 	Update index	Actualizar índice
+# UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
+	Lowering this forgets the oldest files. At 0 there is no list.	Al reducirlo se olvidan los archivos más antiguos. Con 0 no hay lista.
+	Recent files to keep	Número de archivos recientes que se conservan

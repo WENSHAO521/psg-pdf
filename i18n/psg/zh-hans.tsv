@@ -512,3 +512,6 @@ print colour	Color	彩色
 	The index of {n} pages is in the document. Save it to keep the index.	{n} 页的索引已加入文档。请保存以保留索引。
 	This document has no embedded index.	此文档没有嵌入索引。
 	Update index	更新索引
+# UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
+	Lowering this forgets the oldest files. At 0 there is no list.	调低后会先忘记最早的文件。设为 0 时没有列表。
+	Recent files to keep	保留的最近文件数

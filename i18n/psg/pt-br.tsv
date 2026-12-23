@@ -368,3 +368,6 @@ print colour	Color	Colorido
 	The index of {n} pages is in the document. Save it to keep the index.	O índice de {n} páginas está no documento. Salve-o para manter o índice.
 	This document has no embedded index.	Este documento não tem índice incorporado.
 	Update index	Atualizar índice
+# UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
+	Lowering this forgets the oldest files. At 0 there is no list.	Reduzir este valor esquece os arquivos mais antigos. Com 0 não há lista.
+	Recent files to keep	Número de arquivos recentes a manter

@@ -510,3 +510,6 @@ print colour	Color	カラー
 	The index of {n} pages is in the document. Save it to keep the index.	{n} ページ分のインデックスを文書に追加しました。インデックスを残すには保存してください。
 	This document has no embedded index.	この文書には埋め込みインデックスがありません。
 	Update index	インデックスを更新
+# UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
+	Lowering this forgets the oldest files. At 0 there is no list.	減らすと古いファイルから忘れます。0 にすると一覧はありません。
+	Recent files to keep	保持する最近使ったファイルの数
