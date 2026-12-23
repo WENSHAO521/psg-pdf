@@ -1,6 +1,6 @@
 # Translation providers
 
-Pagewise Translate keeps translation apart from the PDF engine, the interface and the AI
+Panopage Translate keeps translation apart from the PDF engine, the interface and the AI
 assistant. Its core is the `psg-translate` crate (`crates/translate`). This page says what a
 provider must do and how privacy is enforced. What is available to users today is in
 [pagewise-roadmap.md](pagewise-roadmap.md) (PW-08 to PW-14).

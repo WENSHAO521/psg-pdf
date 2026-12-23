@@ -204,7 +204,7 @@ fn sign_inner(
         }
     }
     let mut app = Dict::new();
-    app.set(b"Name".to_vec(), Object::name("Pagewise"));
+    app.set(b"Name".to_vec(), Object::name("Panopage"));
     let mut build = Dict::new();
     build.set(b"App".to_vec(), Object::Dict(app));
     v.set(b"Prop_Build".to_vec(), Object::Dict(build));
@@ -362,7 +362,7 @@ pub fn timestamp_document_in(
     v.set(b"Contents".to_vec(), Object::String(PdfString { bytes: vec![0; TOKEN_RESERVE], hex: true }));
     v.set(b"M".to_vec(), PdfString::literal(date.as_bytes().to_vec()));
     let mut app = Dict::new();
-    app.set(b"Name".to_vec(), Object::name("Pagewise"));
+    app.set(b"Name".to_vec(), Object::name("Panopage"));
     let mut build = Dict::new();
     build.set(b"App".to_vec(), Object::Dict(app));
     v.set(b"Prop_Build".to_vec(), Object::Dict(build));
@@ -472,7 +472,7 @@ fn new_signature_field(
     // signature would be listed as unread fields, and its name could repeat an unread one.
     if !walk_sig_fields(doc).1 {
         return Err(SignError::Pdf(
-            "this form has too many fields, or a field name too long, for Pagewise to read them all, so it can't add a signature field".into(),
+            "this form has too many fields, or a field name too long, for Panopage to read them all, so it can't add a signature field".into(),
         ));
     }
     Ok((wr, rect, turn))

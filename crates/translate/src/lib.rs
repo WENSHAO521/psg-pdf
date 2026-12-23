@@ -1,4 +1,4 @@
-//! psg-translate — the core of Pagewise Translate, kept apart from the PDF engine, the interface
+//! psg-translate — the core of Panopage Translate, kept apart from the PDF engine, the interface
 //! and the AI assistant.
 //!
 //! A translation goes through a [`Provider`]: a machine translation API, an AI model or a model

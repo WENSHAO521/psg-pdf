@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/app-icon/hicolor/128x128/apps/com.panoramascholarly.psgpdf.png" width="112" height="112" alt="Pagewise logo">
+  <img src="assets/app-icon/hicolor/128x128/apps/com.panoramascholarly.psgpdf.png" width="112" height="112" alt="Panopage logo">
 </p>
 
-<h1 align="center">Pagewise 頁衡</h1>
+<h1 align="center">Panopage 頁衡</h1>
 
 <p align="center">
   <b>Professional PDF workflows, on your own computer.</b><br>
@@ -18,23 +18,23 @@
 
 <p align="center">
   <a href="https://pdf.panorama-sg.com/"><b>pdf.panorama-sg.com</b></a> ·
-  <a href="#pagewise">Pagewise</a> ·
+  <a href="#pagewise">Panopage</a> ·
   <a href="#downloads">Downloads</a> ·
   <a href="#documentation-and-support">Documentation</a> ·
   <a href="#about-and-license">About</a>
 </p>
 
-Pagewise (頁衡) is a native Rust desktop application for reading, reviewing, editing, organizing and
+Panopage (頁衡) is a native Rust desktop application for reading, reviewing, editing, organizing and
 protecting PDF documents. Core document tools run locally without an account or mandatory cloud
 service. Optional network services, such as update checks and configured AI providers, are separate
 from local PDF processing.
 
-Pagewise was called **PSG PDF** until December 2026. Installed copies of PSG PDF update to Pagewise
+Panopage was called **PSG PDF** until December 2026. Installed copies of PSG PDF update to Panopage
 like any other release and keep their settings; the installers, the macOS app's file name and the
 install folders still carry the old `psg-pdf` / `PSG PDF` name so that those upgrades keep working
 ([renamed products](docs/products.md#renamed-products)).
 
-## Pagewise
+## Panopage
 
 <img src="assets/app-icon/hicolor/64x64/apps/com.panoramascholarly.psgpdf.png" width="40" height="40" align="left" alt="">
 
@@ -43,7 +43,7 @@ install folders still carry the old `psg-pdf` / `PSG PDF` name so that those upg
 <br clear="left">
 
 <p align="center">
-  <img src="docs/images/psg/psg-pdf.png" alt="Pagewise with a sample article open, the All tools panel on the left and the article's bookmarks on the right" width="100%">
+  <img src="docs/images/psg/psg-pdf.png" alt="Panopage with a sample article open, the All tools panel on the left and the article's bookmarks on the right" width="100%">
 </p>
 
 - **Read** with sharp rendering at any zoom, continuous, single-page and two-up layouts, full
@@ -59,7 +59,7 @@ install folders still carry the old `psg-pdf` / `PSG PDF` name so that those upg
 - **Convert and export** pages to images and documents to Word, RTF, HTML and Markdown, and
   print.
 - **Scan and OCR**: recognise the text of scanned pages and review it before it is applied.
-- **Automate** with the `pdfcraft-cli` command-line tool, which ships with Pagewise.
+- **Automate** with the `pdfcraft-cli` command-line tool, which ships with Panopage.
 
 Some areas are still maturing, and we say so: editing existing text works best on Latin-script
 documents, the built-in OCR reads Latin script, Word export does not yet keep the original layout, and there
@@ -101,7 +101,7 @@ workflow. PSG Academic PDF has been withdrawn; see [docs/academic.md](docs/acade
 
 ## Which one do I need?
 
-| | Pagewise | PSG Academic PDF |
+| | Panopage | PSG Academic PDF |
 |---|---|---|
 | **For** | Anyone who reads, reviews, fills in, signs or prepares PDFs | Journal editors, production editors and authors preparing accepted articles |
 | **Starts from** | An existing PDF | A manuscript (`.tex`, experimental `.docx`) and a journal template |
@@ -111,16 +111,16 @@ workflow. PSG Academic PDF has been withdrawn; see [docs/academic.md](docs/acade
 | **Opens** | `.pdf` | `.tex` and `.docx` manuscripts, PSG Academic PDF projects |
 | **Colour** | Deep blue | Academic purple |
 
-They work well together: PSG Academic PDF's **Open in Pagewise** hands the finished article to
-Pagewise for review, when both are installed.
+They work well together: PSG Academic PDF's **Open in Panopage** hands the finished article to
+Panopage for review, when both are installed.
 
 ## Downloads
 
 From version 0.20.3, the [releases page](https://github.com/WENSHAO521/psg-pdf/releases) publishes
-this one product only, with SHA-256 checksums (Pagewise's files keep the `psg-pdf-` prefix). Stable releases are marked **Latest**; betas are marked
+this one product only, with SHA-256 checksums (Panopage's files keep the `psg-pdf-` prefix). Stable releases are marked **Latest**; betas are marked
 **Pre-release**. Older releases may contain the retired Academic application.
 
-| Platform | Pagewise |
+| Platform | Panopage |
 |---|---|
 | **Windows** 10 and 11, x64 | `psg-pdf-<version>-windows-x64.msi`, portable `.zip` |
 | **macOS** 11 or later, Apple silicon and Intel | `psg-pdf-<version>-macos-universal.dmg` |
@@ -131,13 +131,13 @@ this one product only, with SHA-256 checksums (Pagewise's files keep the `psg-pd
   <a href="https://github.com/WENSHAO521/psg-pdf/releases">All releases and betas</a>
 </p>
 
-Upgrading from the old combined **PSG PDF Suite** (0.18)? Pagewise replaces it and keeps your
+Upgrading from the old combined **PSG PDF Suite** (0.18)? Panopage replaces it and keeps your
 settings; see [migrating from the suite](docs/products.md#migrating-from-the-suite).
 
 **PSG Academic PDF was retired in November 2026.** Existing standalone installations may continue
 to work, but no new installers or updates are published. Keep backups of Academic projects before
 migrating an older combined suite installation. Scholarly typesetting is planned as a separate
-product, not a feature promised by Pagewise.
+product, not a feature promised by Panopage.
 
 ## Documentation and support
 
@@ -147,17 +147,17 @@ product, not a feature promised by Pagewise.
   building from source, and the engine's technical notes.
 - **[PSG Academic PDF (withdrawn)](docs/academic.md)**: what stays, and where your projects are.
 - **[Report a problem or suggest an improvement](https://github.com/WENSHAO521/psg-pdf/issues/new/choose)**:
-  please include your Pagewise version and operating system.
+  please include your Panopage version and operating system.
 - **[Release history](https://github.com/WENSHAO521/psg-pdf/releases)** and the
   **[changelog](CHANGELOG.md)**.
 
 ## About and license
 
-Pagewise is a **Panorama Scholarly Group** product, made with its contributors. The
+Panopage is a **Panorama Scholarly Group** product, made with its contributors. The
 [brand guide](docs/brand.md) describes the names, logos and colours.
 
 The code is licensed under the [MIT License](LICENSE-MIT) or the
-[Apache License 2.0](LICENSE-APACHE), at your option. Pagewise is built on the
+[Apache License 2.0](LICENSE-APACHE), at your option. Panopage is built on the
 PdfCraft PDF engine by the ArtCraft team (MIT OR
 Apache-2.0); as PdfCraft's terms require of modified versions, it uses its own product identity.
 Third-party notices are in [NOTICE](NOTICE), and every bundled asset and its licence is listed in

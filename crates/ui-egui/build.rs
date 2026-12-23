@@ -15,7 +15,7 @@
 //!   that is an error instead. Recipe: craft-i18n's `docs/integration.md`.
 //!   The catalogs are written for PdfCraft, so each is embedded from a copy in `OUT_DIR` with the
 //!   app name replaced ([`rebrand`]): the English keys then match this app's own strings, and the
-//!   translations name Pagewise (頁衡 in Traditional and 页衡 in Simplified Chinese).
+//!   translations name Panopage (頁衡 in Traditional and 页衡 in Simplified Chinese).
 
 use std::fmt::Write as _;
 
@@ -81,7 +81,7 @@ fn craft_i18n() -> String {
             Err(e) => println!("cargo::warning={e}; {code} is left out"),
         }
     }
-    let mut o = String::from("/// (locale, shared catalog, Pagewise's catalog), one entry per locale; `\"\"` for a missing file.\n");
+    let mut o = String::from("/// (locale, shared catalog, Panopage's catalog), one entry per locale; `\"\"` for a missing file.\n");
     o.push_str("pub static CRAFT_I18N: &craft_i18n::Embedded = &[\n");
     for (code, shared, app) in embedded {
         // `{:?}` escapes the path (Windows backslashes) as a Rust string literal.
@@ -95,7 +95,23 @@ fn craft_i18n() -> String {
 /// The name the craft-i18n catalogs use for this app, and the name it carries here
 /// (`psg_brand::Product::Pdf.name()`; build scripts can't use the crate, so it is repeated).
 const UPSTREAM_NAME: &str = "PdfCraft";
-const APP_NAME: &str = "Pagewise";
+const APP_NAME: &str = "Panopage";
+/// Names this app carried before, which rows written for it may still use ("Pagewise", its name
+/// from 0.21.0): they read as [`APP_NAME`]. A translation that wrote the Latin
+/// former name meant the Latin name (the Chinese lockup "Pagewise 頁衡"), so it gets the Latin
+/// [`APP_NAME`] too, not the Chinese one.
+const FORMER_NAMES: &[&str] = &["Pagewise"];
+
+/// `text` with every former name of the app written as [`APP_NAME`].
+fn current_names(text: &str) -> std::borrow::Cow<'_, str> {
+    let mut text = std::borrow::Cow::Borrowed(text);
+    for former in FORMER_NAMES {
+        if text.contains(former) {
+            text = std::borrow::Cow::Owned(text.replace(former, APP_NAME));
+        }
+    }
+    text
+}
 
 /// The app's name in the translations of `locale`: its Chinese name in Chinese
 /// (`psg_brand::Product::name_hant` / `name_hans`), the Latin one everywhere else.
@@ -117,11 +133,11 @@ fn rebrand_text(text: &str, locale: &str) -> String {
         let fields: Vec<&str> = line.splitn(3, '\t').collect();
         match fields.as_slice() {
             [context, source, translation] if !line.starts_with('#') => {
-                out.push_str(&context.replace(UPSTREAM_NAME, APP_NAME));
+                out.push_str(&current_names(context).replace(UPSTREAM_NAME, APP_NAME));
                 out.push('\t');
-                out.push_str(&source.replace(UPSTREAM_NAME, APP_NAME));
+                out.push_str(&current_names(source).replace(UPSTREAM_NAME, APP_NAME));
                 out.push('\t');
-                out.push_str(&replace_name(translation, local));
+                out.push_str(&replace_name(&current_names(translation), local));
             }
             _ => out.push_str(&line.replace(UPSTREAM_NAME, APP_NAME)),
         }

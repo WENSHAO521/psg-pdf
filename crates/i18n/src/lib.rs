@@ -1,4 +1,4 @@
-//! The interface languages of Pagewise and PSG Academic PDF, in one place.
+//! The interface languages of Panopage and PSG Academic PDF, in one place.
 //!
 //! Both products offer the same ten languages ([`LANGUAGES`]): English, Simplified Chinese,
 //! Traditional Chinese, Korean, Japanese, German, French, Spanish, Brazilian Portuguese and
@@ -20,7 +20,7 @@
 //! source, bibliographies, metadata, file names, command ids and log output never pass through
 //! here, so switching the interface language can't change a document.
 //!
-//! Pagewise's catalog, the strings only it has included, is in its craft-i18n fork (see
+//! Panopage's catalog, the strings only it has included, is in its craft-i18n fork (see
 //! `crates/ui-egui/src/i18n.rs`); its tests check it against [`LANGUAGES`]. PSG Academic PDF and
 //! its catalogs were withdrawn (docs/academic.md).
 

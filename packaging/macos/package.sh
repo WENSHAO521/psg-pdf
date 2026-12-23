@@ -43,7 +43,7 @@ case "$PRODUCT" in
   psg-pdf)
     # NAME is the bundle's file name and executable, kept from before the rename so updates
     # replace the installed PSG PDF.app; DISPLAY is the name people read (docs/products.md).
-    NAME="PSG PDF"; DISPLAY="Pagewise"; BIN=psg-pdf; PACKAGES=(psg-pdf pdfcraft-cli)
+    NAME="PSG PDF"; DISPLAY="Panopage"; BIN=psg-pdf; PACKAGES=(psg-pdf pdfcraft-cli)
     # The DMG's volume name, which generate.py's Finder layout points at (keep in step).
     VOLUME="Pagewise"
     ICNS="$ROOT/assets/app-icon/psg-pdf.icns"; PLIST="$HERE/Info.plist.in"

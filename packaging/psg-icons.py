@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate every Pagewise (product id psg-pdf) and PSG Academic PDF icon from the brand master.
+"""Generate every Panopage (product id psg-pdf) and PSG Academic PDF icon from the brand master.
 
 The one editable source is assets/brand/psg-logo-master.svg (see assets/brand/README.md): both
 app icons side by side, one group per product. This script cuts each product's group out of it

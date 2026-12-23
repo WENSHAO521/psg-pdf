@@ -1,4 +1,4 @@
-//! Design tokens and egui style (paper chrome, ink text, one accent: Pagewise's vermilion).
+//! Design tokens and egui style (paper chrome, ink text, one accent: Panopage's vermilion).
 //! The colours come from the PSG Desktop Design System (`psg-brand`, `psg-desktop-ui`), shared
 //! with PSG Academic PDF; Dark Gray keeps pages white. Every custom widget reads `Tokens::get`.
 
@@ -75,7 +75,7 @@ pub struct Tokens {
 
 impl Tokens {
     /// The tokens of `kind`: the PSG Desktop Design System's shared neutrals (`psg_brand::surfaces`,
-    /// the same ones PSG Academic PDF draws with) and Pagewise's vermilion accent.
+    /// the same ones PSG Academic PDF draws with) and Panopage's vermilion accent.
     /// Text in one of the design system's tones: a status label, a strength meter, an icon that
     /// says how something went.
     pub fn tone_text(&self, tone: psg_brand::Tone) -> Color32 {
@@ -464,7 +464,7 @@ pub fn apply(ctx: &egui::Context, kind: ThemeKind) {
     let rtl = crate::i18n::current().rtl();
     let t = Tokens::for_kind(kind);
     ctx.data_mut(|d| d.insert_temp(egui::Id::unique("pdfcraft-theme"), t));
-    // Shared design-system components (psg-desktop-ui) drawn in this window use Pagewise's palette.
+    // Shared design-system components (psg-desktop-ui) drawn in this window use Panopage's palette.
     psg_desktop_ui::style::remember_product(ctx, crate::brand::PRODUCT);
     // The design system's one egui style (the paper frame), plus this window's reading direction.
     // RTL languages mirror stock chrome (menus, combo boxes, scroll bars, headers); labels still

@@ -3294,7 +3294,7 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
         return;
     }
 
-    // The default quick tools bar stands in a strip of its own above the pages (the Pagewise
+    // The default quick tools bar stands in a strip of its own above the pages (the Panopage
     // "paper" frame), shown when the bar is (as below).
     let strip = if bar_shown && strip_h > 0.0 {
         let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), strip_h), egui::Sense::hover());

@@ -36,7 +36,7 @@ impl PdfCraftApp {
             let left = self.pdfa.issues.as_ref().map_or(0, Vec::len);
             self.notify(if left == 0 {
                 crate::i18n::fmt(
-                    tl!("Pagewise's checks now find no problems for {level}. This is not a validator result. Save to keep the changes."),
+                    tl!("Panopage's checks now find no problems for {level}. This is not a validator result. Save to keep the changes."),
                     &[("level", level.label())],
                 )
             } else if left == 1 {
@@ -97,7 +97,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
                     }
                     Some(v) if v.is_empty() => {
                         ui.label(crate::i18n::fmt(
-                            tl!("Pagewise's checks found no problems for {level}. This is not a validator result."),
+                            tl!("Panopage's checks found no problems for {level}. This is not a validator result."),
                             &[("level", app.pdfa.level.label())],
                         ));
                     }
@@ -157,7 +157,7 @@ impl PdfCraftApp {
         if self.apply_edit(pdfcraft_engine::Edit::ConvertPdfUa) {
             self.pdfua_verify();
             self.notify(crate::i18n::fmt(
-                tl!("Pagewise's checks now find no problems for {level}. This is not a validator result. Save to keep the changes."),
+                tl!("Panopage's checks now find no problems for {level}. This is not a validator result. Save to keep the changes."),
                 &[("level", "PDF/UA-1")],
             ));
         }
@@ -186,7 +186,7 @@ pub(crate) fn pdfua_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -
                     }
                     Some(v) if v.is_empty() => {
                         ui.label(crate::i18n::fmt(
-                            tl!("Pagewise's checks found no problems for {level}. This is not a validator result."),
+                            tl!("Panopage's checks found no problems for {level}. This is not a validator result."),
                             &[("level", "PDF/UA-1")],
                         ));
                     }
@@ -243,7 +243,7 @@ impl PdfCraftApp {
         if self.apply_edit(pdfcraft_engine::Edit::ConvertPdfX) {
             self.pdfx_verify();
             self.notify(crate::i18n::fmt(
-                tl!("Pagewise's checks now find no problems for {level}. This is not a validator result. Save to keep the changes."),
+                tl!("Panopage's checks now find no problems for {level}. This is not a validator result. Save to keep the changes."),
                 &[("level", pdfcraft_engine::pdfx::VERSION)],
             ));
         }
@@ -274,7 +274,7 @@ pub(crate) fn pdfx_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) ->
                     }
                     Some(v) if v.is_empty() => {
                         ui.label(crate::i18n::fmt(
-                            tl!("Pagewise's checks found no problems for {level}. This is not a validator result."),
+                            tl!("Panopage's checks found no problems for {level}. This is not a validator result."),
                             &[("level", pdfcraft_engine::pdfx::VERSION)],
                         ));
                     }
@@ -369,7 +369,7 @@ pub(crate) fn preflight_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Token
                     }
                     Some(v) if v.is_empty() => {
                         ui.label(crate::i18n::fmt(
-                            tl!("Pagewise's checks found no problems for {level}. This is not a validator result."),
+                            tl!("Panopage's checks found no problems for {level}. This is not a validator result."),
                             &[("level", tl!(app.preflight.0.label()))],
                         ));
                     }

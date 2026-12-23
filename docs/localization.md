@@ -1,10 +1,10 @@
 # Interface language
 
-Pagewise and PSG Academic PDF offer the same ten interface languages: English, 简体中文, 繁體中文,
+Panopage and PSG Academic PDF offer the same ten interface languages: English, 简体中文, 繁體中文,
 한국어, 日本語, Deutsch, Français, Español, Português (Brasil) and Tiếng Việt. They are listed once,
 in the shared `psg-i18n` crate (`crates/i18n`, `LANGUAGES`), with the locale matching, plural
 rules, catalog format and checks both apps use. See [PSG's ten languages](#psgs-ten-languages).
-The rest of this page describes the PdfCraft engine catalogs Pagewise builds on; of those, Pagewise
+The rest of this page describes the PdfCraft engine catalogs Panopage builds on; of those, Panopage
 offers only the ten, in its language menu and in **Auto**. A language saved before this change
 that is not one of the ten keeps working, but is no longer offered.
 
@@ -108,7 +108,7 @@ The egui 0.37 migration pins craft-fonts `b076417b5880bd4154bd22f00695b1d28c6bea
 The catalogs come from [WENSHAO521/craft-i18n](https://github.com/WENSHAO521/craft-i18n),
 Panopage's fork of storytold/craft-i18n, at the commit in `craft-i18n.rev`
 (`packaging/fetch-craft-i18n.sh` fetches it; `CRAFT_I18N_URL` points it elsewhere). The strings
-only Pagewise has, and the rows upstream carried untranslated, are rows of the fork's
+only Panopage has, and the rows upstream carried untranslated, are rows of the fork's
 `locales/<code>/pdfcraft.tsv`, added under the fork's own rules (`docs/catalog-format.md` there).
 A feature PR here adds the English only; its translations go into the fork, and show here once
 `craft-i18n.rev` and the two flatpak manifests move to a commit that has them. PSG Academic PDF's
@@ -134,11 +134,11 @@ catalogs were removed with it (`docs/academic.md`).
 - **Glossary.** `docs/panopage/academic-glossary.tsv` in the craft-i18n fork fixes the academic publishing terms (manuscript, template,
   typesetting, abstract, affiliation, corresponding author, citation, licence, compile…) in every
   language, and the names that are never translated (LaTeX, pdfLaTeX, Biber, latexmk, Pandoc, TeX
-  Live, ORCID, DOI, ISSN, Pagewise, PSG Academic PDF).
+  Live, ORCID, DOI, ISSN, Panopage, PSG Academic PDF).
 - **Checks.** These tests fail on a gap, so no language ships incomplete:
   - `psg-i18n`: locale matching, plurals, catalog parsing (columns, placeholders, duplicates) and
     the source scanner.
-  - Pagewise (`psg_languages_are_complete` in `crates/ui-egui`, with `CRAFT_I18N_DIR` at the pinned
+  - Panopage (`psg_languages_are_complete` in `crates/ui-egui`, with `CRAFT_I18N_DIR` at the pinned
     revision): every source string has a row in all nine languages. Set `PSG_I18N_GAPS_DIR=<dir>`
     to write each language's missing rows to `<dir>/<code>.tsv`.
   - `psg-desktop-ui` (`inter_draws_every_latin_translation`): Inter's three weights draw every

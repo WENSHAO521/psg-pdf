@@ -165,7 +165,7 @@ pub fn preference_card<R>(
     ctx: &mut PrefSearchContext,
     content: impl FnOnce(&mut egui::Ui, &mut PrefSearchContext) -> R,
 ) -> R {
-    // A card in the panel colour without an outline (the Pagewise "paper" frame has no hairlines).
+    // A card in the panel colour without an outline (the Panopage "paper" frame has no hairlines).
     let section = ctx.next_section;
     ctx.next_section = section.saturating_add(1);
     let shown = egui::Frame::new()
@@ -210,7 +210,7 @@ pub(crate) fn sections() -> [(&'static str, &'static str); 7] {
     ]
 }
 
-/// The side list of the Preferences dialog (the Pagewise "paper" frame's settings page): one row
+/// The side list of the Preferences dialog (the Panopage "paper" frame's settings page): one row
 /// per section, the one in view marked as an ink pill; a click scrolls its card to the top.
 pub(crate) fn preferences_nav(ui: &mut egui::Ui, t: &Tokens) {
     let target_id = egui::Id::unique("pdfcraft_pref_nav_target");
@@ -867,13 +867,13 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
     ui.add_space(6.0);
 
     #[cfg(not(target_arch = "wasm32"))]
-    ctx.checkbox(ui, &mut app.reopen_last_session, tl!("Reopen the files that were open when Pagewise last closed"), t);
+    ctx.checkbox(ui, &mut app.reopen_last_session, tl!("Reopen the files that were open when Panopage last closed"), t);
     #[cfg(not(target_arch = "wasm32"))]
     ctx.checkbox(ui, &mut app.restore_last_view, tl!("Restore the last view (page, zoom and page display) when a document is opened again"), t);
     #[cfg(not(target_arch = "wasm32"))]
     ctx.checkbox(ui, &mut app.reload_changed_files, tl!("Reload documents when their files change on disk"), t);
     #[cfg(not(target_arch = "wasm32"))]
-    ctx.checkbox(ui, &mut app.update_check_at_start, tl!("Check for updates when Pagewise starts"), t);
+    ctx.checkbox(ui, &mut app.update_check_at_start, tl!("Check for updates when Panopage starts"), t);
     #[cfg(not(target_arch = "wasm32"))]
     beta_channel(ui, app, t, ctx);
     ctx.checkbox(ui, &mut app.show_secured_notice, tl!("Show a notice when a document is secured"), t);
@@ -913,14 +913,14 @@ fn beta_channel(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
         let (question, confirm) = if join {
             (
                 tl!(
-                    "Join the beta channel? Betas can have unfinished features and bugs. Pagewise then updates to every new beta, and to each stable release as soon as it is newer."
+                    "Join the beta channel? Betas can have unfinished features and bugs. Panopage then updates to every new beta, and to each stable release as soon as it is newer."
                 ),
                 tl!("Join beta"),
             )
         } else {
             (
                 tl!(
-                    "Leave the beta channel? Pagewise keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version."
+                    "Leave the beta channel? Panopage keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version."
                 ),
                 tl!("Leave beta"),
             )
@@ -1089,7 +1089,7 @@ fn card_documents_and_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens,
         apply_view_pref_changes(&mut app.views[i], &defaults, ViewPrefChanges { always_reset: false, ..changes });
     }
     ctx.checkbox(ui, &mut app.text_links, tl!("Open web and email addresses written in the page text"), t);
-    ctx.label_secondary(ui, tl!("Only web (http, https) and email addresses open, and Pagewise asks first, as for other links."), t);
+    ctx.label_secondary(ui, tl!("Only web (http, https) and email addresses open, and Panopage asks first, as for other links."), t);
     ui.add_space(6.0);
 
     pref_row(ui, |ui| {

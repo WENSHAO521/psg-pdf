@@ -1,6 +1,6 @@
-# Pagewise roadmap and feature matrix
+# Panopage roadmap and feature matrix
 
-Pagewise (頁衡 / 页衡) is the Panorama Scholarly Group PDF workspace built on the PdfCraft engine.
+Panopage (頁衡 / 页衡) is the Panorama Scholarly Group PDF workspace built on the PdfCraft engine.
 This page is the product roadmap: the phases, where each one stands, and what exists today. The
 engine's own history stays in [ROADMAP.md](../ROADMAP.md), the per-feature evidence in
 [`parity/acrobat-features.toml`](../parity/acrobat-features.toml), and the upstream work in
@@ -23,8 +23,8 @@ Status words on this page are strict:
 |---|---|---|---|
 | 00 Integrate open pull requests | P0 | Security, rename, icon, Academic clean-up, migration record | Done on beta: #65, #66, #67–#77, #79, #81, #83 merged. #64 is superseded by this change. |
 | 01 Core safety and reliability | P0 | Dependencies, parsing safety, saving, crash recovery, signature checks, start-up, installers | Advisories clean on beta (#66). Autosave and crash recovery shipped (parity `core.autosave`, `core.crash-recovery`). Windows OpenGL start-up in #68. Install/upgrade tests run in `build.yaml`. |
-| 02 Upstream core features | P0 | v0.23.2 rendering, fonts, editing, forms, pages | In progress: #67, #69, #76, #77 merged; 7 v0.23.x changes judged not affecting Pagewise ([log](upstream-migration-log.md)). Larger upstream features (tab groups, split panes, rulers, dock) wait on the craft-libs upgrade. |
-| 03 Pagewise design system | P0 | Brand palette, workspace, themes, components, spacing | In PR: #82 applies the C 紙面 framework (paper/ink palette, workspace pills, floating panels, status bar, new Home). Settings layout and a top quick-tools bar not yet done. |
+| 02 Upstream core features | P0 | v0.23.2 rendering, fonts, editing, forms, pages | In progress: #67, #69, #76, #77 merged; 7 v0.23.x changes judged not affecting Panopage ([log](upstream-migration-log.md)). Larger upstream features (tab groups, split panes, rulers, dock) wait on the craft-libs upgrade. |
+| 03 Panopage design system | P0 | Brand palette, workspace, themes, components, spacing | In PR: #82 applies the C 紙面 framework (paper/ink palette, workspace pills, floating panels, status bar, new Home). Settings layout and a top quick-tools bar not yet done. |
 | 04 Professional editing and reading | P0 | Text editing, font fidelity, CJK, multi-object, rulers, split view, comments, bookmarks, search | Mostly shipped from the engine; rulers, guides and multiple windows planned. |
 | 05 OCR and scanning | P1 | Multilingual OCR, scan clean-up, tables, OCR resources, proofreading | Partial (see matrix). |
 | 06 Translation engine | P1 | Translation Provider, official APIs, custom APIs, selection and paragraph translation, credentials, local models | Started: #75 merged (page-by-page article translation over the AI provider); #79 keeps keys out of errors. Provider core (PW-08) in #80. |
@@ -52,7 +52,7 @@ pull request numbers.
 
 | Area | Code | In beta now | Missing or partial | Next |
 |---|---|---|---|---|
-| Brand and design system | PW-01 | Name, icon, website; tokens and components | Pagewise palette and workspace modes in #82 (open) | UI framework thread |
+| Brand and design system | PW-01 | Name, icon, website; tokens and components | Panopage palette and workspace modes in #82 (open) | UI framework thread |
 | Saving and recovery | PW-02 | Incremental save, autosave, crash recovery, encrypted autosave | File-lock and external-change conflict detection unverified | Audit against brief §23 |
 | Core engine and upstream | PW-03 | Core area 46 / 1 / 12; v0.23.x fixes #67, #69, #76, #77 merged | Remaining upstream changes listed in the migration log; craft-libs upgrade not planned yet | Next upstream batch |
 | Text editing and fonts | PW-04 | Edit area 33 / 13 / 17: in-place editing, source fonts kept, CJK, reflow; visible font for glyphless OCR text (#77) | Vertical and RTL editing partial; regex replace in content planned | Phase 04 |
@@ -98,7 +98,7 @@ close after it merges). Every merge needs the owner's go-ahead.
 
 ## Product identity
 
-The rename to Pagewise changed display names only. App id, MSI UpgradeCode, bundle id, Linux
+The rename to Panopage changed display names only. App id, MSI UpgradeCode, bundle id, Linux
 package name, settings folders, update channel, release file stems and file associations are
 unchanged, as [products.md](products.md) ("Renamed products", "Finishing the rename") records.
 Moving any of them needs a transition release that existing installs can update through.
