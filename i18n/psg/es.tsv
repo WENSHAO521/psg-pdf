@@ -369,6 +369,17 @@ print colour	Color	Color
 	The index of {n} pages is in the document. Save it to keep the index.	El índice de {n} páginas está en el documento. Guárdelo para conservar el índice.
 	This document has no embedded index.	Este documento no tiene un índice incrustado.
 	Update index	Actualizar índice
+	Add certificate…	Añadir certificado…
+	Issued by {issuer}	Emitido por {issuer}
+	Only these recipients can open the copy, with their digital IDs. The document you have open stays as it is.	Solo estos destinatarios pueden abrir la copia, con sus identificadores digitales. El documento abierto no cambia.
+	Save encrypted copy	Guardar copia cifrada
+	Save encrypted copy…	Guardar copia cifrada…
+	{name} (encrypted).pdf	{name} (cifrado).pdf
+	No certificate could be read from {name}.	No se pudo leer ningún certificado de {name}.
+	{name} has no RSA key, which certificate encryption needs.	{name} no tiene clave RSA, que el cifrado con certificado necesita.
+	Saved an encrypted copy to {path}	Copia cifrada guardada en {path}
+	No recipients yet.	Aún no hay destinatarios.
+	Encrypt with certificate…	Cifrar con certificado…
 # UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
 	Lowering this forgets the oldest files. At 0 there is no list.	Al reducirlo se olvidan los archivos más antiguos. Con 0 no hay lista.
 	Recent files to keep	Número de archivos recientes que se conservan

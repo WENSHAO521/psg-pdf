@@ -27,6 +27,8 @@ pub enum FilePurpose {
     CreateMultipleSeparate,
     /// Find text and redact ▸ Import list: a text file with one word or phrase per line.
     RedactWords,
+    /// Encrypt with certificate ▸ Add certificate: the recipients' certificate files.
+    RecipientCertificates,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -98,6 +100,9 @@ fn files_picker(purpose: FilePurpose) -> rfd::AsyncFileDialog {
     }
     if purpose == FilePurpose::RedactWords {
         return dialog.add_filter_any_case(tl!("Text"), &["txt"]);
+    }
+    if purpose == FilePurpose::RecipientCertificates {
+        return dialog.add_filter_any_case(tl!("Certificates"), &["cer", "crt", "pem", "der", "p7b", "p7c"]);
     }
     if !matches!(purpose, FilePurpose::CreateMultiple | FilePurpose::CreateMultipleSeparate | FilePurpose::InsertPages | FilePurpose::Combine) {
         return dialog.add_filter_any_case("PDF", &["pdf"]);
@@ -597,6 +602,7 @@ impl PdfCraftApp {
                 let dir = self.export_dir_override.as_ref().map(std::path::PathBuf::from);
                 self.stage_create_separate(files.into_iter().map(Ok), dir);
             }
+            FilePurpose::RecipientCertificates => self.add_recipient_certificates(files),
             FilePurpose::RedactWords => {
                 let Some((name, bytes)) = files.into_iter().next() else { return };
                 if bytes.len() > crate::redact_ui::MAX_WORD_LIST_BYTES {

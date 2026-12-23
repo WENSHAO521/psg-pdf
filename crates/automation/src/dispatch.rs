@@ -302,6 +302,7 @@ impl Automation {
                 out
             }
             "doc_protect" => self.doc_protect(&a)?,
+            "doc_encrypt_certificate" => self.doc_encrypt_certificate(&a)?,
             "page_replace" => {
                 let pages = self.pages(&a, "pages")?;
                 let path = self.resolve(a.str("path")?, false)?;

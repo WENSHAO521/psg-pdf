@@ -177,7 +177,7 @@ pub use page_filter::{PageOrientation, PageParity, filter_pages};
 pub use pictures::{MarkFile, image_dimensions};
 use pictures::{embed_image, fit_picture, mark_source, model_poster};
 use protection::unrestricted;
-pub use protection::{Changes, Printing, Protection, SecuritySummary};
+pub use protection::{CertificateProtection, Changes, Printing, Protection, SecuritySummary};
 pub use session::{Session, TimestampJob, TimestampServer, TimestampTransport, timestamp_server_url};
 pub use sources::{CombineSource, Combined, combine_source_check, source_page_count};
 use sources::{open_source, open_source_with};
