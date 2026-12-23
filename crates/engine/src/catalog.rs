@@ -62,7 +62,7 @@ const fn menu_item(label: &'static str, icon: &'static str, actions: &'static [&
     ToolItem { label, icon, command, availability: Ready, actions }
 }
 
-use Availability::{Planned, Provider, Ready};
+use Availability::{Provider, Ready};
 
 const RED: [u8; 3] = [0xE0, 0x3E, 0x3E];
 const PURPLE: [u8; 3] = [0x8E, 0x4E, 0xE6];
@@ -410,7 +410,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
             items: &[
                 item("Print readiness", "file-check", "prepress.readiness", Ready),
                 item("Export PDF with outlined text…", "type", "export.outline_pdf", Ready),
-                item("Output preview", "layers", "prepress.output_preview", Planned("M11")),
+                item("Output preview", "layers", "prepress.output_preview", Ready),
                 item("Preflight", "file-check", "preflight.run", Ready),
                 item("Convert colours", "palette", "prepress.convert_colors", Ready),
                 item("Set page boxes", "square-dashed-mouse-pointer", "page.boxes", Ready),
@@ -616,7 +616,7 @@ mod tests {
                         assert_eq!(group.availability, Ready, "{} already contains available tools", group.label);
                         assert!(crate::commands::command(item.command).is_some(), "{} has no registered command", item.command);
                     }
-                    Planned(_) => assert!(crate::commands::command(item.command).is_none(), "{} is already registered", item.command),
+                    Availability::Planned(_) => assert!(crate::commands::command(item.command).is_none(), "{} is already registered", item.command),
                     Provider => {}
                 }
             }

@@ -510,6 +510,20 @@ print colour	Color	カラー
 	The index of {n} pages is in the document. Save it to keep the index.	{n} ページ分のインデックスを文書に追加しました。インデックスを残すには保存してください。
 	This document has no embedded index.	この文書には埋め込みインデックスがありません。
 	Update index	インデックスを更新
+	Above {limit}%: {share}% of the page	{limit}% 超：ページの {share}%
+	C {c}%  M {m}%  Y {y}%  K {k}%  Total {t}%	C {c}%  M {m}%  Y {y}%  K {k}%  合計 {t}%
+	Highest total ink: {t}%	最大総インキ量：{t}%
+	Mark total ink above	総インキ量がこれを超える箇所を表示
+	Output preview…	出力プレビュー…
+	Page average: {ink}	ページ平均：{ink}
+	Page {n}, separated for {condition}.	{n} ページ、{condition} 向けに分版。
+	Point at the page to read its ink.	ページをポイントするとインキ量が表示されます。
+	Simulated from the page as shown: spot inks appear through their process equivalents.	表示中のページから模擬：特色はプロセスカラー換算で表示されます。
+	Under the pointer: {ink}	ポインター位置：{ink}
+	Separating page {n}…	{n} ページを色分解しています…
+	The output preview stopped unexpectedly.	出力プレビューが予期せず停止しました。
+	Ink preview of the page. Use the arrow keys to read the ink at a point.	ページのインキのプレビュー。矢印キーで任意の位置のインキ量を読み取れます。
+	At the marker: {ink}	マーカーの位置：{ink}
 	EPS (.eps), first page only	EPS（.eps）、最初のページのみ
 	Each page becomes a picture at this resolution, so its text can't be searched or copied in the PostScript.	各ページはこの解像度の画像になるため、PostScript 内でテキストを検索・コピーできません。
 	Export to PostScript	PostScript に書き出し

@@ -1602,6 +1602,10 @@ pub fn tools() -> Vec<ToolDef> {
             .ro()
             .cmd("standards.pdfa")
             .with(schema(json!({ "doc": doc(), "level": { "type": "string", "enum": ["2b", "3b"], "description": "Default 2b." } }), &["doc"])),
+        t("output_preview", "Output preview", "Print production ▸ Output preview: separate a page into cyan, magenta, yellow and black ink for a printing condition (the document's CMYK output intent, else a built-in coated offset press) and report the highest total ink, the share of the page over limit percent (default 300), each plate's average coverage, and the coverage at points (up to 1,000 of them, [x, y] in points from the top-left of the displayed page; null off the page; more is an error). Simulated from the page as it is shown: spot inks appear through their process equivalents. Changes nothing.")
+            .ro()
+            .cmd("prepress.output_preview")
+            .with(schema(json!({ "doc": doc(), "page": { "type": "integer", "minimum": 1 }, "dpi": { "type": "number", "minimum": 36, "maximum": 300, "default": 72 }, "limit": { "type": "number", "minimum": 0, "maximum": 400, "default": 300 }, "points": { "type": "array", "items": point(), "maxItems": 1000 } }), &["doc", "page"])),
         t("print_readiness", "Print readiness", "Verification only. Reports effective image resolution where each image is drawn (not against the page size), page boxes and bleed past the trim, output intents, fonts that are not embedded, and the PDF/A-2b structural result. Does not modify the document, embed fonts, invent a press profile, or check PDF/X.")
             .ro()
             .cmd("prepress.readiness")

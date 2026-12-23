@@ -15737,8 +15737,38 @@ fn ai_translate_translates_every_page_and_writes_a_bilingual_markdown_file() {
     assert!(matches!(&e, ToolError::Failed(m) if m.contains("no network access")), "{e}");
 }
 
-/// Export to PostScript / EPS: a Level 3 program with one picture per page, or one page as EPS;
-/// each picture decodes to the page's pixels.
+/// Output preview: the ink a page lays down, plate by plate, without changing the document.
+#[test]
+fn output_preview_reports_ink_coverage() {
+    let dir = workdir("output-preview");
+    let body = "0 0 0 rg 10 10 50 50 re f 1 0 0 rg 100 10 50 50 re f";
+    let pdf = format!(
+        "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n\
+         3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents 4 0 R >> endobj\n\
+         4 0 obj << /Length {} >> stream\n{body}\nendstream endobj\ntrailer << /Root 1 0 R >>\n%%EOF",
+        body.len()
+    );
+    std::fs::write(dir.join("ink.pdf"), pdf).unwrap();
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "ink.pdf" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "output_preview", json!({ "doc": doc, "page": 1, "points": [[35, 65], [125, 65], [180, 90], [500, 10]] }));
+    assert!(r["condition"].as_str().unwrap().contains("built in"), "{r}");
+    assert!(r["points"][0]["black"].as_f64().unwrap() > 80.0, "{r}");
+    assert!(r["points"][1]["magenta"].as_f64().unwrap() > 70.0 && r["points"][1]["cyan"].as_f64().unwrap() < 15.0, "{r}");
+    assert!(r["points"][2]["total"].as_f64().unwrap() < 2.0, "{r}");
+    assert!(r["points"][3].is_null(), "off the page");
+    assert!(r["max_total"].as_f64().unwrap() > 200.0 && r["share_over_limit"].as_f64().is_some(), "{r}");
+    assert!(ok(&mut a, "doc_info", json!({ "doc": doc }))["modified"].as_bool() != Some(true));
+    assert!(a.call("output_preview", &json!({ "doc": doc, "page": 2 })).is_err());
+    assert!(a.call("output_preview", &json!({ "doc": doc, "page": 1, "limit": 900 })).is_err());
+    // More points than one call reads is an error, not a shorter answer.
+    let many: Vec<[u32; 2]> = (0..1001).map(|i| [i % 200, 50]).collect();
+    let e = err(&mut a, "output_preview", json!({ "doc": doc, "page": 1, "points": many }));
+    assert!(e.to_string().contains("at most 1000 points"), "{e}");
+    let most: Vec<[u32; 2]> = (0..1000).map(|i| [i % 200, 50]).collect();
+    assert_eq!(ok(&mut a, "output_preview", json!({ "doc": doc, "page": 1, "points": most }))["points"].as_array().map(Vec::len), Some(1000));
+}
+
 /// A poster too large for the renderer at the resolution asked for is drawn at the most it allows,
 /// and the result says so rather than report the resolution asked for.
 #[test]
@@ -15757,6 +15787,8 @@ fn postscript_export_reports_pages_drawn_at_a_lower_resolution() {
     assert!(small.get("lower_dpi").is_none(), "{small}");
 }
 
+/// Export to PostScript / EPS: a Level 3 program with one picture per page, or one page as EPS;
+/// each picture decodes to the page's pixels.
 #[test]
 fn exporting_to_postscript_and_eps() {
     let dir = workdir("postscript");
