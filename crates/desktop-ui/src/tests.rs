@@ -132,7 +132,6 @@ fn release_badges_are_marked_for_translation() {
 #[test]
 fn inter_draws_every_latin_translation() {
     use skrifa::MetadataProvider;
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files: Vec<std::path::PathBuf> = Vec::new();
     for code in ["de", "fr", "es", "pt-br", "vi"] {
         if let Some(dir) = std::env::var_os("CRAFT_I18N_DIR") {
