@@ -524,3 +524,25 @@ print colour	Color	カラー
 	The output preview stopped unexpectedly.	出力プレビューが予期せず停止しました。
 	Ink preview of the page. Use the arrow keys to read the ink at a point.	ページのインキのプレビュー。矢印キーで任意の位置のインキ量を読み取れます。
 	At the marker: {ink}	マーカーの位置：{ink}
+	EPS (.eps), first page only	EPS（.eps）、最初のページのみ
+	Each page becomes a picture at this resolution, so its text can't be searched or copied in the PostScript.	各ページはこの解像度の画像になるため、PostScript 内でテキストを検索・コピーできません。
+	Export to PostScript	PostScript に書き出し
+	Export to PostScript…	PostScript に書き出し…
+	Exported page {n} as EPS	{n} ページを EPS に書き出しました
+	PostScript (.ps)	PostScript（.ps）
+	Exported 1 page as PostScript	1 ページを PostScript に書き出しました
+	Exported {n} pages as PostScript	{n} ページを PostScript に書き出しました
+	Add certificate…	証明書を追加…
+	Issued by {issuer}	発行者：{issuer}
+	Only these recipients can open the copy, with their digital IDs. The document you have open stays as it is.	このコピーを開けるのは、デジタル ID を持つこれらの受信者だけです。開いている文書はそのままです。
+	Save encrypted copy	暗号化したコピーを保存
+	Save encrypted copy…	暗号化したコピーを保存…
+	{name} (encrypted).pdf	{name}（暗号化）.pdf
+	No certificate could be read from {name}.	{name} から証明書を読み取れませんでした。
+	{name} has no RSA key, which certificate encryption needs.	{name} には証明書による暗号化に必要な RSA 鍵がありません。
+	Saved an encrypted copy to {path}	暗号化したコピーを {path} に保存しました
+	No recipients yet.	まだ受信者がいません。
+	Encrypt with certificate…	証明書で暗号化…
+# UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
+	Lowering this forgets the oldest files. At 0 there is no list.	減らすと古いファイルから忘れます。0 にすると一覧はありません。
+	Recent files to keep	保持する最近使ったファイルの数

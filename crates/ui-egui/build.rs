@@ -170,18 +170,30 @@ fn rebrand(path: &std::path::Path, dir: &std::path::Path, locale: &str) -> Resul
     Ok(out)
 }
 
-/// PSG's own interface strings, which craft-i18n doesn't carry: `i18n/psg/<locale>.tsv` at the
-/// repository root, in the same TSV format. They are appended to the (rebranded) app catalog, so
-/// they need the craft-i18n catalogs too; without them the interface is English, as before.
+/// PSG's own interface strings, which craft-i18n doesn't carry or carries untranslated:
+/// `i18n/psg/<locale>.tsv` at the repository root, in the same TSV format. They are appended to
+/// the (rebranded) app catalog, so they need the craft-i18n catalogs too; without them the
+/// interface is English, as before. A PSG row replaces craft-i18n's row of the same context and
+/// English, which is dropped first: a catalog keeps the first of two rows with one key, so
+/// appended alone it would be skipped.
 fn with_psg_rows(app: &std::path::Path, code: &str) -> Result<std::path::PathBuf, String> {
     let root = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default());
     let rows = root.join("../../i18n/psg").join(format!("{code}.tsv"));
     println!("cargo::rerun-if-changed={}", rows.display());
     let Ok(extra) = std::fs::read_to_string(&rows) else { return Ok(app.to_path_buf()) };
-    let mut text = std::fs::read_to_string(app).map_err(|e| format!("{}: {e}", app.display()))?;
-    if !text.ends_with('\n') {
-        text.push('\n');
-    }
+    // The (context, English) of a row: its first two columns, as written.
+    let key = |line: &str| -> Option<(String, String)> {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        if line.is_empty() || line.starts_with('#') {
+            return None;
+        }
+        let mut columns = line.split('\t');
+        let (Some(context), Some(english), Some(_)) = (columns.next(), columns.next(), columns.next()) else { return None };
+        Some((context.to_owned(), english.to_owned()))
+    };
+    let replaced: std::collections::HashSet<(String, String)> = extra.lines().filter_map(key).collect();
+    let craft = std::fs::read_to_string(app).map_err(|e| format!("{}: {e}", app.display()))?;
+    let mut text: String = craft.lines().filter(|line| key(line).is_none_or(|k| !replaced.contains(&k))).flat_map(|line| [line, "\n"]).collect();
     text.push_str(&extra);
     std::fs::write(app, text).map_err(|e| format!("{}: {e}", app.display()))?;
     Ok(app.to_path_buf())

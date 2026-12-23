@@ -373,6 +373,7 @@ impl PdfCraftApp {
             word_count_draft: word_count_ui::Draft::default(),
             search_index_draft: search_index_ui::Draft::default(),
             output_preview_draft: output_preview_ui::Draft::default(),
+            certificate_draft: certificate_ui::Draft::default(),
             ai: Default::default(),
             printer_marks_draft: Default::default(),
             convert_colours_draft: Default::default(),

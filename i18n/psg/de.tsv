@@ -369,3 +369,25 @@ print colour	Color	Farbe
 	The output preview stopped unexpectedly.	Die Ausgabevorschau wurde unerwartet beendet.
 	Ink preview of the page. Use the arrow keys to read the ink at a point.	Farbauftragsvorschau der Seite. Mit den Pfeiltasten lesen Sie den Farbauftrag an einer Stelle ab.
 	At the marker: {ink}	An der Markierung: {ink}
+	EPS (.eps), first page only	EPS (.eps), nur die erste Seite
+	Each page becomes a picture at this resolution, so its text can't be searched or copied in the PostScript.	Jede Seite wird in dieser Auflösung zu einem Bild, daher lässt sich ihr Text im PostScript nicht durchsuchen oder kopieren.
+	Export to PostScript	Als PostScript exportieren
+	Export to PostScript…	Als PostScript exportieren…
+	Exported page {n} as EPS	Seite {n} als EPS exportiert
+	PostScript (.ps)	PostScript (.ps)
+	Exported 1 page as PostScript	1 Seite als PostScript exportiert
+	Exported {n} pages as PostScript	{n} Seiten als PostScript exportiert
+	Add certificate…	Zertifikat hinzufügen…
+	Issued by {issuer}	Ausgestellt von {issuer}
+	Only these recipients can open the copy, with their digital IDs. The document you have open stays as it is.	Nur diese Empfänger können die Kopie mit ihren digitalen IDs öffnen. Das geöffnete Dokument bleibt unverändert.
+	Save encrypted copy	Verschlüsselte Kopie speichern
+	Save encrypted copy…	Verschlüsselte Kopie speichern…
+	{name} (encrypted).pdf	{name} (verschlüsselt).pdf
+	No certificate could be read from {name}.	Aus {name} konnte kein Zertifikat gelesen werden.
+	{name} has no RSA key, which certificate encryption needs.	{name} hat keinen RSA-Schlüssel, den die Zertifikatsverschlüsselung braucht.
+	Saved an encrypted copy to {path}	Verschlüsselte Kopie unter {path} gespeichert
+	No recipients yet.	Noch keine Empfänger.
+	Encrypt with certificate…	Mit Zertifikat verschlüsseln…
+# UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
+	Lowering this forgets the oldest files. At 0 there is no list.	Wenn du den Wert senkst, werden die ältesten Dateien vergessen. Bei 0 gibt es keine Liste.
+	Recent files to keep	Anzahl zuletzt geöffneter Dateien

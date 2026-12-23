@@ -58,6 +58,7 @@ pub use print_source::{PRINT_STOPPED, PrintSource};
 /// The most printed pages [`Session::print_label_crops`] reads; the rest print whole.
 pub const LABEL_CROP_PAGES: usize = 50;
 pub mod output_preview;
+pub mod postscript;
 pub mod printcheck;
 mod protection;
 mod rich_copy;
@@ -178,7 +179,7 @@ pub use page_filter::{PageOrientation, PageParity, filter_pages};
 pub use pictures::{MarkFile, image_dimensions};
 use pictures::{embed_image, fit_picture, mark_source, model_poster};
 use protection::unrestricted;
-pub use protection::{Changes, Printing, Protection, SecuritySummary};
+pub use protection::{CertificateProtection, Changes, Printing, Protection, SecuritySummary};
 pub use session::{Session, TimestampJob, TimestampServer, TimestampTransport, timestamp_server_url};
 pub use sources::{CombineSource, Combined, combine_source_check, source_page_count};
 use sources::{open_source, open_source_with};

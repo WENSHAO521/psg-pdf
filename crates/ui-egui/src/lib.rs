@@ -139,6 +139,7 @@ use canvas::wheel_pager;
 use canvas::zoom_snap;
 use dialogs::appearance;
 pub use dialogs::bookmark_styles_ui;
+use dialogs::certificate_ui;
 use dialogs::comment_props;
 use dialogs::convert_colours_ui;
 use dialogs::credits;
@@ -857,6 +858,8 @@ pub struct PdfCraftApp {
     pub(crate) search_index_draft: search_index_ui::Draft,
     /// Output preview: the plates shown, the ink limit and the separation drawn.
     pub(crate) output_preview_draft: output_preview_ui::Draft,
+    /// Encrypt with certificate: the recipients and permissions chosen.
+    pub(crate) certificate_draft: certificate_ui::Draft,
     /// The AI assistant: the providers people added (Preferences) and each document's conversation.
     pub(crate) ai: panels::ai::AiState,
     pub printer_marks_draft: printer_marks_ui::PrinterMarksDraft,

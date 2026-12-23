@@ -383,3 +383,25 @@ print colour	Color	Color
 	The output preview stopped unexpectedly.	La vista previa de salida se detuvo inesperadamente.
 	Ink preview of the page. Use the arrow keys to read the ink at a point.	Vista previa de la tinta de la página. Use las teclas de flecha para leer la tinta en un punto.
 	At the marker: {ink}	En el marcador: {ink}
+	EPS (.eps), first page only	EPS (.eps), solo la primera página
+	Each page becomes a picture at this resolution, so its text can't be searched or copied in the PostScript.	Cada página se convierte en una imagen con esta resolución, así que su texto no se puede buscar ni copiar en el PostScript.
+	Export to PostScript	Exportar a PostScript
+	Export to PostScript…	Exportar a PostScript…
+	Exported page {n} as EPS	Página {n} exportada como EPS
+	PostScript (.ps)	PostScript (.ps)
+	Exported 1 page as PostScript	1 página exportada como PostScript
+	Exported {n} pages as PostScript	{n} páginas exportadas como PostScript
+	Add certificate…	Añadir certificado…
+	Issued by {issuer}	Emitido por {issuer}
+	Only these recipients can open the copy, with their digital IDs. The document you have open stays as it is.	Solo estos destinatarios pueden abrir la copia, con sus identificadores digitales. El documento abierto no cambia.
+	Save encrypted copy	Guardar copia cifrada
+	Save encrypted copy…	Guardar copia cifrada…
+	{name} (encrypted).pdf	{name} (cifrado).pdf
+	No certificate could be read from {name}.	No se pudo leer ningún certificado de {name}.
+	{name} has no RSA key, which certificate encryption needs.	{name} no tiene clave RSA, que el cifrado con certificado necesita.
+	Saved an encrypted copy to {path}	Copia cifrada guardada en {path}
+	No recipients yet.	Aún no hay destinatarios.
+	Encrypt with certificate…	Cifrar con certificado…
+# UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
+	Lowering this forgets the oldest files. At 0 there is no list.	Al reducirlo se olvidan los archivos más antiguos. Con 0 no hay lista.
+	Recent files to keep	Número de archivos recientes que se conservan

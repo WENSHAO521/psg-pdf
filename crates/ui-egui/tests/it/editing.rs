@@ -11936,3 +11936,15 @@ fn a_modified_click_away_from_a_cropped_picture_applies_its_crop() {
         assert!(keep.iter().zip(visible).all(|(a, b)| (a - b).abs() < 0.5), "{mods:?}: the crop is applied: {visible:?}");
     }
 }
+
+/// Encrypt with certificate on a document whose security the opener may not change asks for the
+/// permissions password first, as Protect using password does, instead of a dialog that can't save.
+#[test]
+fn encrypt_with_certificate_asks_for_the_permissions_password_first() {
+    let mut app = PdfCraftApp::new();
+    app.set_option("language", "en").unwrap();
+    app.open_bytes("locked.pdf", None, protected("", "owner", 0b0100)).unwrap();
+    assert!(app.execute("protect.certificate"));
+    assert!(app.unlock_prompt.as_ref().is_some_and(|p| p.then == Some("protect.certificate")), "the password is asked for");
+    assert_eq!(app.dialog, None);
+}

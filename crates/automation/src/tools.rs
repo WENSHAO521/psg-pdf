@@ -1282,6 +1282,25 @@ pub fn tools() -> Vec<ToolDef> {
             }),
             &["doc"],
         )),
+        t(
+            "doc_encrypt_certificate",
+            "Encrypt with certificate",
+            "Write a copy of the document at path that only the holders of the given certificates' private keys can open (certificate security, AES-256; each recipient's certificate must have an RSA key). certificates are files of the recipients' certificates (.cer, .crt, .pem, .der, .p7b; a bundle's first certificate is used). printing/changes/copy/accessibility are what the recipients may do (default: everything). The open document is unchanged, and this application can't open the copy: the recipients open it in a reader that has their digital ID. Signed documents are refused, as encrypting them again would invalidate their signatures.",
+        )
+        .cmd("protect.certificate")
+        .with(schema(
+            json!({
+                "doc": doc(),
+                "certificates": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Certificate files of the recipients." },
+                "path": { "type": "string", "description": "Where to write the protected copy." },
+                "printing": { "type": "string", "enum": ["none", "low", "high"], "description": "Default high." },
+                "changes": { "type": "string", "enum": ["none", "pages", "fill-sign", "comment-fill-sign", "any-except-extract"], "description": "Default any-except-extract." },
+                "copy": { "type": "boolean", "description": "Allow copying text and images (default true)." },
+                "accessibility": { "type": "boolean", "description": "Allow screen readers to read the text (default true)." },
+                "encrypt_metadata": { "type": "boolean", "description": "Default true." },
+            }),
+            &["doc", "certificates", "path"],
+        )),
         t("doc_unprotect", "Remove security", "Remove password security (the document must have been opened with its permissions password, or have none). Applied by the next doc_save. Undoable.")
             .cmd("protect.remove")
             .destructive()
@@ -1399,6 +1418,9 @@ pub fn tools() -> Vec<ToolDef> {
         t("doc_remove_marks", "Remove header & footer, watermark, background or printer marks", "Remove every header and footer, watermark, background or printer marks Pagewise (or a compatible tool) added. Undoable.")
             .destructive()
             .with(schema(json!({ "doc": doc(), "kind": { "type": "string", "enum": ["header_footer", "watermark", "background", "printer_marks"] } }), &["doc", "kind"])),
+        t("doc_export_postscript", "Export to PostScript or EPS", "Write pages as a PostScript Language Level 3 program (.ps) or one page as Encapsulated PostScript (.eps, the first of pages), chosen by path's extension. Each page is drawn as the viewer shows it at dpi (72 to 600, default 300) and placed as an RGB picture, so its text can't be searched or copied in the PostScript. A page too large for the renderer at that resolution is drawn at the most it allows, listed in `lower_dpi` ({page, dpi}). Includes unsaved edits. Fails past 1 GB of output.")
+            .cmd("export.ps")
+            .with(schema(json!({ "doc": doc(), "path": { "type": "string" }, "pages": pages("to export (default all)"), "dpi": { "type": "number", "minimum": 72, "maximum": 600, "default": 300 } }), &["doc", "path"])),
         t("doc_export_images", "Export pages as images", "Write pages as PNG, JPEG or TIFF files (`<name>_page_<n>.png|jpg|tif`) into a folder, at a resolution (default 150 dpi). JPEG and TIFF are flattened onto white paper. A page too large for the renderer at that resolution is drawn at the most it allows, listed in `lower_dpi` ({page, dpi}). Includes unsaved edits.")
             .cmd("export.image")
             .with(schema(

@@ -111,3 +111,38 @@ fn output_preview_shows_the_pages_ink() {
     h.run_steps(2);
     assert_eq!(h.state().dialog, None);
 }
+
+/// Export to PostScript from its dialog: all pages as PostScript, or the first chosen page as EPS.
+#[test]
+fn export_dialog_writes_postscript_and_eps() {
+    let dir = std::env::temp_dir().join(format!("pdfcraft-export-ps-ui-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let d = dir.clone();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        app.open_bytes("doc.pdf", None, FIXTURE.to_vec()).unwrap();
+        app.export_dir_override = Some(d.to_string_lossy().into_owned());
+        app
+    });
+    h.run_steps(4);
+    assert!(h.state_mut().execute("export.ps"));
+    h.run_steps(2);
+    h.get_by_label("Export to PostScript");
+    h.get_by_label_contains("can't be searched or copied in the PostScript");
+    h.get_by_label("Export").click();
+    h.run_steps(4);
+    let ps = std::fs::read_to_string(dir.join("doc.ps")).unwrap();
+    assert!(ps.starts_with("%!PS-Adobe-3.0\n") && ps.contains("%%Pages: 2"));
+    h.get_by_label_contains("Exported 2 pages as PostScript");
+    assert!(h.state_mut().execute("export.ps"));
+    h.state_mut().export_draft.eps = true;
+    h.run_steps(2);
+    h.get_by_label("Export").click();
+    h.run_steps(4);
+    let eps = std::fs::read_to_string(dir.join("doc.eps")).unwrap();
+    assert!(eps.starts_with("%!PS-Adobe-3.0 EPSF-3.0\n") && eps.contains("%%Pages: 1"));
+    h.get_by_label_contains("Exported page 1 as EPS");
+    let _ = std::fs::remove_dir_all(dir);
+}

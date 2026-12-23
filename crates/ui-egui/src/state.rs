@@ -106,6 +106,8 @@ pub enum Dialog {
     SearchIndex,
     /// Print production ▸ Output preview.
     OutputPreview,
+    /// Protect ▸ Encrypt with certificate.
+    CertificateEncrypt,
     CreateImages,
     Properties(PropsTab),
     About,

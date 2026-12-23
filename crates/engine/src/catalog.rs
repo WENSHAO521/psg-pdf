@@ -62,7 +62,7 @@ const fn menu_item(label: &'static str, icon: &'static str, actions: &'static [&
     ToolItem { label, icon, command, availability: Ready, actions }
 }
 
-use Availability::{Planned, Provider, Ready};
+use Availability::{Provider, Ready};
 
 const RED: [u8; 3] = [0xE0, 0x3E, 0x3E];
 const PURPLE: [u8; 3] = [0x8E, 0x4E, 0xE6];
@@ -92,7 +92,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                 item("Rich Text Format (.rtf)", "file-text", "export.rtf", Ready),
                 item("Text (plain)", "type", "export.text", Ready),
                 item("Export PDF with outlined text…", "type", "export.outline_pdf", Ready),
-                item("PostScript / EPS", "file-down", "export.ps", Planned("M10")),
+                item("PostScript / EPS", "file-down", "export.ps", Ready),
             ],
         }],
     },
@@ -290,7 +290,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
             ToolSection {
                 title: "Advanced options",
                 items: &[
-                    item("Encrypt with certificate", "file-lock-2", "protect.certificate", Planned("M8")),
+                    item("Encrypt with certificate", "file-lock-2", "protect.certificate", Ready),
                     item("Security properties", "shield-check", "protect.properties", Ready),
                     item("Remove security", "lock-open", "protect.remove", Ready),
                 ],
@@ -616,7 +616,7 @@ mod tests {
                         assert_eq!(group.availability, Ready, "{} already contains available tools", group.label);
                         assert!(crate::commands::command(item.command).is_some(), "{} has no registered command", item.command);
                     }
-                    Planned(_) => assert!(crate::commands::command(item.command).is_none(), "{} is already registered", item.command),
+                    Availability::Planned(_) => assert!(crate::commands::command(item.command).is_none(), "{} is already registered", item.command),
                     Provider => {}
                 }
             }
