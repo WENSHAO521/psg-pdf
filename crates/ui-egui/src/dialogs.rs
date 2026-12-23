@@ -9,6 +9,7 @@ use crate::{CloseRequest, Dialog, PdfCraftApp, PropsTab, panels::human_size, wid
 
 pub(super) mod appearance;
 pub mod bookmark_styles_ui;
+pub(super) mod certificate_ui;
 pub(super) mod comment_props;
 pub(super) mod convert_colours_ui;
 pub(super) mod credits;
@@ -224,6 +225,10 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
         Dialog::SearchIndex => {
             widgets::fit_width(ui, 520.0);
             req.close = crate::search_index_ui::body(ui, app);
+        }
+        Dialog::CertificateEncrypt => {
+            widgets::fit_width(ui, 560.0);
+            req.close = crate::certificate_ui::body(ui, app);
         }
         Dialog::CreateImages => {
             let (go, cancel) = crate::create_ui::image_import_body(ui, app);

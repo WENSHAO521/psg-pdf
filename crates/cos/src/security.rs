@@ -13,7 +13,7 @@ use pdfcraft_crypt::{EncryptDict, Method, SecurityHandler, StreamKind};
 use pdfcraft_filters::MAX_CHAIN;
 
 use crate::document::Held;
-use crate::{Dict, Document, Object, PdfString, Stream};
+use crate::{CosError, Dict, Document, Object, PdfString, Stream};
 
 /// How many references one read or write of an object may follow, with all that it loads on the
 /// way. How an object is treated can be given by reference, and what that loads can do the same: a
@@ -373,4 +373,60 @@ fn stream(
     };
     let raw = if decrypt { h.decrypt_stream(num, generation, &s.raw, kind) } else { h.encrypt_stream(num, generation, &s.raw, kind) };
     Object::Stream(Stream { dict, raw: raw.into() })
+}
+
+/// Opens certificate security for a caller: given a document's recipient envelopes, the content
+/// of the first one the caller's digital ID opens (the seed and the permission bytes).
+pub type CertificateUnlock<'a> = &'a dyn Fn(&[Vec<u8>]) -> Option<pdfcraft_crypt::Zeroizing<Vec<u8>>>;
+
+/// The handler of a certificate-protected document (`/Adobe.PubSec`) for the recipient whose
+/// envelope `unlock` opens: the file key from the envelope's seed (ISO 32000-2 §7.6.5.3), the
+/// permissions from its last four bytes. `None` when the document isn't certificate-protected or
+/// `unlock` opens no envelope.
+pub(crate) fn certificate_handler(
+    doc: &Document,
+    d: &Dict,
+    mut params: EncryptDict,
+    unlock: CertificateUnlock<'_>,
+) -> Result<Option<pdfcraft_crypt::SecurityHandler>, CosError> {
+    if params.filter != b"Adobe.PubSec" {
+        return Ok(None);
+    }
+    let strings = |o: Option<&Object>| -> Vec<Vec<u8>> {
+        let Some(o) = o else { return Vec::new() };
+        match &*doc.resolve(o) {
+            Object::Array(a) => a.iter().filter_map(|r| doc.resolve(r).as_string().map(|s| s.bytes.clone())).take(1024).collect(),
+            Object::String(s) => vec![s.bytes.clone()],
+            _ => Vec::new(),
+        }
+    };
+    // `adbe.pkcs7.s5` keeps the envelopes in the crypt filter streams use; older sub-filters in
+    // the dictionary itself.
+    let stream_filter = d.get(b"CF").map(|c| doc.resolve(c)).and_then(|c| c.as_dict().cloned()).and_then(|cf| {
+        let name = d.get(b"StmF").and_then(|n| doc.resolve(n).as_name().map(<[u8]>::to_vec))?;
+        cf.get(&name).and_then(|f| doc.resolve(f).as_dict().cloned())
+    });
+    let mut recipients = stream_filter.as_ref().map(|f| strings(f.get(b"Recipients"))).unwrap_or_default();
+    if recipients.is_empty() {
+        recipients = strings(d.get(b"Recipients"));
+    }
+    if recipients.is_empty() {
+        return Err(CosError::Security("the certificate security has no recipients".into()));
+    }
+    let Some(content) = unlock(&recipients) else { return Ok(None) };
+    let (Some(seed), Some(perms)) = (content.first_chunk::<20>(), content.get(20..24)) else {
+        return Err(CosError::Security("the recipient envelope holds no seed".into()));
+    };
+    params.p = i32::from_be_bytes([perms[0], perms[1], perms[2], perms[3]]);
+    // Public-key handlers have no `/R`; their permission bits read as Table 22's full list.
+    if params.r < 3 {
+        params.r = if params.v >= 5 { 5 } else { 4 };
+    }
+    let method = params.crypt_filters.iter().find(|(n, _)| *n == params.stm_f).map(|(_, m)| *m);
+    let key = match (params.v, method) {
+        (5.., _) | (_, Some(pdfcraft_crypt::Method::Aes256)) => pdfcraft_crypt::public_key_file_key(seed, &recipients, params.encrypt_metadata),
+        (4, _) => pdfcraft_crypt::public_key_file_key_sha1(seed, &recipients, params.encrypt_metadata, 16),
+        _ => pdfcraft_crypt::public_key_file_key_sha1(seed, &recipients, true, usize::try_from(params.length_bits / 8).unwrap_or(5)),
+    };
+    Ok(Some(pdfcraft_crypt::SecurityHandler::with_file_key(params, key, pdfcraft_crypt::Auth::User)))
 }

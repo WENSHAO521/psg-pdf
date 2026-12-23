@@ -274,8 +274,8 @@ milestone = "M8"
 status = "planned"
 commands = []
 tools = []
-evidence = []
-notes = ""
+evidence = ["crates/engine/src/tests.rs::encrypt_with_a_certificate_then_open_with_the_recipients_digital_id"]
+notes = "The reader can decrypt one: pdfcraft-cos's Document::open_with_certificate takes the recipient envelope a digital ID opens (pdfcraft-sign's open_envelope; AES-256, AES-128 and Triple DES content, RSA key transport) and derives the file key and the recipient's permissions. Not yet: opening such a file in the app or through automation, which needs the renderer to read certificate security and a way to choose the digital ID."
 
 [[feature]]
 id = "core.incremental-save"
@@ -5700,11 +5700,15 @@ title = "Encrypt with certificates for recipients"
 area = "G"
 tier = "P1"
 milestone = "M8"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["protect.certificate"]
+tools = ["doc_encrypt_certificate"]
+evidence = ["crates/sign/src/envelope.rs::padding_has_no_zero_and_the_message_comes_last",
+    "crates/sign/src/envelope.rs::an_envelope_opens_with_its_recipients_digital_id_only",
+    "crates/engine/src/tests.rs::encrypt_with_a_certificate_then_open_with_the_recipients_digital_id",
+    "crates/automation/tests/it/automation.rs::encrypting_a_copy_with_a_certificate",
+    "crates/ui-egui/tests/it/protect.rs::encrypting_a_copy_for_a_certificate_from_its_dialog"]
+notes = "Protect ▸ Encrypt with certificate… (and doc_encrypt_certificate) saves a copy encrypted for the recipients' certificates (.cer, .crt, .pem, .der, .p7b): ISO 32000-2 public-key security, /Adobe.PubSec with /adbe.pkcs7.s5 and AES-256 crypt filters. The seed and the recipients' permissions (printing, changes, copying, screen readers) travel in one CMS EnvelopedData, its content key sent to each recipient's RSA key with RSAES-PKCS1-v1_5 and the content encrypted with AES-256-CBC; OpenSSL decrypts the envelope with the recipient's key. The open document is left as it is, because the renderer can't read certificate security. Missing against Acrobat: different permissions for different recipients, recipients from a directory or the trusted-certificate list, saving a security policy, certificates with elliptic-curve keys (key agreement), and opening the result here (core.open-public-key)."
 
 [[feature]]
 id = "protect.recipient-permissions"
@@ -7404,11 +7408,13 @@ title = "Export to PostScript"
 area = "J"
 tier = "P2"
 milestone = "M10"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["export.ps"]
+tools = ["doc_export_postscript"]
+evidence = ["crates/engine/src/postscript.rs::ascii85_reads_back_and_keeps_lines_short",
+    "crates/automation/tests/it/automation.rs::exporting_to_postscript_and_eps",
+    "crates/ui-egui/tests/it/export.rs::export_dialog_writes_postscript_and_eps"]
+notes = "File ▸ Export ▸ Export to PostScript… (and doc_export_postscript) writes the chosen pages as a PostScript Language Level 3 program (.ps, each page sized with setpagedevice) or the first of them as EPSF 3.0 (.eps), at 72 to 600 dpi: each page is drawn as the viewer shows it and placed as one RGB image, Flate-compressed and ASCII85-encoded, with DSC comments (%%Pages, %%BoundingBox, %%Page). Ghostscript renders both. Missing against Acrobat: vector output (text, paths and fonts as PostScript), CMYK and spot colours, PostScript options such as font inclusion, printer's marks and binary data, an EPS preview, and the language-level 2 choice; the text of the pages can't be searched in the result."
 
 [[feature]]
 id = "create.export-eps"

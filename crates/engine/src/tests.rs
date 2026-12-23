@@ -2890,6 +2890,48 @@ fn protection(open: Option<&str>, perms: Option<&str>) -> Protection {
     Protection { open_password: open.map(Into::into), permissions_password: perms.map(Into::into), ..Protection::default() }
 }
 
+/// The RSA digital ID of the signing tests, a certificate-security recipient.
+fn rsa_identity() -> sign::pkcs12::DigitalId {
+    let p12 = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/rsa-aes.p12")).unwrap();
+    sign::pkcs12::open(&p12, "test").unwrap()
+}
+
+#[test]
+fn encrypt_with_a_certificate_then_open_with_the_recipients_digital_id() {
+    let (s, id) = session_with(2);
+    let rsa = rsa_identity();
+    let protection = CertificateProtection {
+        recipients: vec![std::sync::Arc::from(rsa.certificate.raw.clone())],
+        printing: Printing::High,
+        changes: Changes::None,
+        copy: false,
+        accessibility: true,
+        encrypt_metadata: true,
+    };
+    // A certificate without an RSA key can't receive.
+    let (ec, _) = test_identity();
+    let refused = CertificateProtection { recipients: vec![std::sync::Arc::from(ec.certificate.raw.clone())], ..protection.clone() };
+    assert!(s.certificate_protected_copy(id, &refused).is_err());
+    let saved = Arc::new(s.certificate_protected_copy(id, &protection).unwrap());
+    assert!(!s.get(id).unwrap().info.encrypted, "the document itself is left as it is");
+    let text = String::from_utf8_lossy(&saved);
+    assert!(text.contains("/Adobe.PubSec") && text.contains("/adbe.pkcs7.s5") && !text.contains("Page 1"), "encrypted for recipients");
+    assert!(pdfcraft_cos::Document::open(saved.clone()).is_err(), "needs a digital ID");
+    assert!(Session::new().open("c.pdf", None, saved.clone(), None).is_err());
+    let unlock = |rs: &[Vec<u8>]| rs.iter().find_map(|r| sign::envelope::open_envelope(r, &rsa).ok().flatten());
+    let doc = pdfcraft_cos::Document::open_with_certificate(saved.clone(), &unlock).unwrap();
+    let handler = doc.output_handler().unwrap();
+    let p = handler.permissions();
+    assert!(p.print() && p.print_high_quality() && !p.copy() && !p.modify() && p.extract_for_accessibility(), "{p:?}");
+    let pages = pdfcraft_model::pages(&doc);
+    let contents = pages[0].dict.get(b"Contents").map(|c| doc.resolve(c)).unwrap();
+    let pdfcraft_cos::Object::Stream(stream) = &*contents else { panic!("{contents:?}") };
+    assert!(String::from_utf8_lossy(&stream.decoded().unwrap()).contains("Page 1"));
+    // Another digital ID opens nothing.
+    let nobody = |_: &[Vec<u8>]| None;
+    assert!(pdfcraft_cos::Document::open_with_certificate(saved, &nobody).is_err());
+}
+
 #[test]
 fn protect_with_an_open_password_then_save_reopen_and_undo() {
     let (mut s, id) = session_with(2);

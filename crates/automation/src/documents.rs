@@ -681,6 +681,38 @@ impl Automation {
         self.apply(a, edit)
     }
 
+    /// Export to PostScript / EPS, chosen by the path's extension.
+    pub(crate) fn doc_export_postscript(&mut self, a: &Args) -> Result<Value> {
+        use pdfcraft_engine::postscript::{PsKind, postscript};
+        let path = self.resolve(a.str("path")?, true)?;
+        let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+        let kind = match ext.as_str() {
+            "ps" => PsKind::PostScript,
+            "eps" | "epsf" => PsKind::Eps,
+            other => return Err(ToolError::InvalidArgs(format!("unsupported extension {other:?} (ps or eps)"))),
+        };
+        let doc = self.doc_to_copy(a)?;
+        let pages = match a.opt_ints("pages")? {
+            Some(_) => self.pages(a, "pages")?,
+            None => (0..doc.info.pages.len()).collect(),
+        };
+        let dpi = a.opt_num("dpi")?.unwrap_or(300.0);
+        if !(72.0..=600.0).contains(&dpi) {
+            return Err(ToolError::InvalidArgs("dpi must be from 72 to 600".into()));
+        }
+        let title = doc.info.title.clone().unwrap_or_else(|| doc.name.clone());
+        let ps = postscript(&doc.export_source(), &pages, dpi, kind, &title, &|| false).map_err(failed)?;
+        write_atomic(&path, &ps.bytes)?;
+        let written = if kind == PsKind::Eps { pages.len().min(1) } else { pages.len() };
+        let mut out = json!({ "path": path.to_string_lossy(), "bytes": ps.bytes.len(), "format": ext, "pages": written, "dpi": dpi,
+            "note": "Each page is a picture in the PostScript: its text can't be searched or copied there." });
+        // A page too large for the renderer at `dpi` is drawn at the most it allows.
+        if !ps.lowered.is_empty() {
+            out["lower_dpi"] = ps.lowered.iter().map(|(p, d)| json!({ "page": p + 1, "dpi": d })).collect();
+        }
+        Ok(out)
+    }
+
     pub(crate) fn export(&mut self, tool: &str, a: &Args) -> Result<Value> {
         let doc = self.doc_to_copy(a)?;
         let pages = match a.opt_ints("pages")? {
@@ -747,6 +779,49 @@ impl Automation {
         } else {
             Ok(json!({ "count": files.len(), "files": files, "lower_dpi": lowered }))
         }
+    }
+
+    /// Encrypt with certificate: write a copy only the holders of the certificates' private keys
+    /// can open.
+    pub(crate) fn doc_encrypt_certificate(&mut self, a: &Args) -> Result<Value> {
+        use pdfcraft_engine::{CertificateProtection, Changes, Printing};
+        let out = self.resolve(a.str("path")?, true)?;
+        let mut recipients = Vec::new();
+        let mut names = Vec::new();
+        for p in a.strs("certificates")? {
+            let path = self.resolve(p, false)?;
+            let bytes = read_input(&path)?;
+            let certs = pdfcraft_engine::sign::x509::load_certificates(&bytes).map_err(|e| ToolError::InvalidArgs(format!("{p}: {e}")))?;
+            // A bundle's first certificate is the person's; the rest is their chain.
+            let cert = certs.into_iter().next().ok_or_else(|| ToolError::InvalidArgs(format!("{p}: no certificate")))?;
+            names.push(cert.subject.display_name());
+            recipients.push(Arc::<[u8]>::from(cert.raw));
+        }
+        let p = CertificateProtection {
+            recipients,
+            printing: match a.opt_str("printing")? {
+                None | Some("high") => Printing::High,
+                Some("none") => Printing::None,
+                Some("low") => Printing::Low,
+                Some(o) => return Err(ToolError::InvalidArgs(format!("unknown printing {o:?}"))),
+            },
+            changes: match a.opt_str("changes")? {
+                None | Some("any-except-extract") => Changes::AnyExceptExtract,
+                Some("none") => Changes::None,
+                Some("pages") => Changes::Pages,
+                Some("fill-sign") => Changes::FillSign,
+                Some("comment-fill-sign") => Changes::CommentFillSign,
+                Some(o) => return Err(ToolError::InvalidArgs(format!("unknown changes {o:?}"))),
+            },
+            copy: a.opt_bool("copy")?.unwrap_or(true),
+            accessibility: a.opt_bool("accessibility")?.unwrap_or(true),
+            encrypt_metadata: a.opt_bool("encrypt_metadata")?.unwrap_or(true),
+        };
+        let id = self.doc(a)?.id;
+        let bytes = self.session.certificate_protected_copy(id, &p).map_err(failed)?;
+        write_atomic(&out, &bytes)?;
+        Ok(json!({ "path": out.to_string_lossy(), "bytes": bytes.len(), "recipients": names,
+            "note": "Only the recipients can open the copy, with their digital IDs. This application doesn't open certificate-protected files; the open document is unchanged." }))
     }
 
     pub(crate) fn doc_protect(&mut self, a: &Args) -> Result<Value> {

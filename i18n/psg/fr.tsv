@@ -370,6 +370,25 @@ print colour	Color	Couleur
 	The index of {n} pages is in the document. Save it to keep the index.	L’index de {n} pages est dans le document. Enregistrez-le pour conserver l’index.
 	This document has no embedded index.	Ce document n’a pas d’index incorporé.
 	Update index	Mettre à jour l’index
+	EPS (.eps), first page only	EPS (.eps), première page seulement
+	Each page becomes a picture at this resolution, so its text can't be searched or copied in the PostScript.	Chaque page devient une image à cette résolution : son texte ne peut pas être recherché ni copié dans le PostScript.
+	Export to PostScript	Exporter en PostScript
+	Export to PostScript…	Exporter en PostScript…
+	Exported page {n} as EPS	Page {n} exportée en EPS
+	PostScript (.ps)	PostScript (.ps)
+	Exported 1 page as PostScript	1 page exportée en PostScript
+	Exported {n} pages as PostScript	{n} pages exportées en PostScript
+	Add certificate…	Ajouter un certificat…
+	Issued by {issuer}	Émis par {issuer}
+	Only these recipients can open the copy, with their digital IDs. The document you have open stays as it is.	Seuls ces destinataires peuvent ouvrir la copie, avec leurs identifiants numériques. Le document ouvert reste inchangé.
+	Save encrypted copy	Enregistrer une copie chiffrée
+	Save encrypted copy…	Enregistrer une copie chiffrée…
+	{name} (encrypted).pdf	{name} (chiffré).pdf
+	No certificate could be read from {name}.	Aucun certificat n’a pu être lu dans {name}.
+	{name} has no RSA key, which certificate encryption needs.	{name} n’a pas de clé RSA, nécessaire au chiffrement par certificat.
+	Saved an encrypted copy to {path}	Copie chiffrée enregistrée dans {path}
+	No recipients yet.	Aucun destinataire pour l’instant.
+	Encrypt with certificate…	Chiffrer avec un certificat…
 # UI-10: strings craft-i18n carried untranslated (the English repeated), which showed English here.
 	Lowering this forgets the oldest files. At 0 there is no list.	Diminuer cette valeur oublie les fichiers les plus anciens. À 0, il n’y a pas de liste.
 	Recent files to keep	Nombre de fichiers récents à conserver
