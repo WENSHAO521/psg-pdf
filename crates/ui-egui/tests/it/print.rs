@@ -698,6 +698,15 @@ fn colour_or_black_and_white_reaches_the_printer_and_a_mono_printer_is_never_off
         ]
     }));
     h.state_mut().colour_source = Some(Arc::new(|name: &str| Some(name != "Mono Laser")));
+    // The paper read takes a while the first time, as Windows' spooler does when asked about a
+    // printer it doesn't have; Print waits for it, greyed out.
+    let first_read = std::sync::atomic::AtomicBool::new(true);
+    h.state_mut().default_paper_source = Some(Arc::new(move |_| {
+        if first_read.swap(false, std::sync::atomic::Ordering::SeqCst) {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        }
+        None
+    }));
     let jobs: Arc<Mutex<Vec<spool::Job>>> = Arc::default();
     let sent = Arc::clone(&jobs);
     h.state_mut().spooler = Some(Arc::new(move |_pdf: &[u8], job: &spool::Job| {
@@ -714,6 +723,12 @@ fn colour_or_black_and_white_reaches_the_printer_and_a_mono_printer_is_never_off
     };
     let print = |h: &mut Harness<'static, PdfCraftApp>| -> spool::Job {
         let before = jobs.lock().unwrap().len();
+        // Print is greyed out while the printer's paper is read: wait, or the click does nothing.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while h.state().print_draft.papers_loading() && std::time::Instant::now() < deadline {
+            h.run_steps(1);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
         h.get_by(|n| n.label().as_deref() == Some("Print") && n.role() == Role::Button).click();
         for _ in 0..400 {
             h.run_steps(1);
@@ -957,13 +972,18 @@ fn the_print_dialog_fits_a_narrow_window() {
         app
     });
     h.run_steps(4);
+    // A printer of its own, so the dialog is the same whatever printers the machine has.
+    h.state_mut().printer_source = Some(std::sync::Arc::new(|| {
+        vec![pdfcraft_engine::print::spool::Printer { name: "Office".into(), default: true, two_sided: None, description: String::new() }]
+    }));
     assert!(h.state_mut().execute("print.dialog"));
     h.run_steps(6);
-    let title = h.get_by_label("Print").rect();
+    // The title, not the Print button, which a dialog with a printer also shows.
+    let title = h.get_by(|n| n.role() == Role::Label && n.value().as_deref() == Some("Print")).rect();
     let printer = h.get_by_label("Printer:").rect();
-    let save = h.get_by_role_and_label(Role::Button, "Save as PDF").rect();
+    let print = h.get_by_role_and_label(Role::Button, "Print").rect();
     assert!(title.left() >= 0.0 && printer.left() >= 0.0, "the title {title:?} and labels {printer:?} are inside the window");
-    assert!(save.right() <= 640.0, "Save as PDF {save:?} is inside the window");
+    assert!(print.right() <= 640.0, "the Print button {print:?} is inside the window");
     let sheet = h.get_by_label_contains("Sheet 1 of").rect();
     assert!(sheet.top() > printer.bottom() && sheet.left() < printer.right() + 200.0, "the preview {sheet:?} is under the settings");
 }
