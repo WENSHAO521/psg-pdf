@@ -79,10 +79,11 @@ fn every_dialog_fits_an_800_by_600_window() {
 /// other faces (Chinese, Japanese, Korean, Vietnamese). A build without the craft-i18n catalogs
 /// (no `CRAFT_I18N_DIR`) offers English only, and these skip, as one without a face for a
 /// language's script skips that language.
-macro_rules! fits_800_by_600_in {
-    ($($name:ident => $code:literal),* $(,)?) => {$(
+macro_rules! dialogs_fit_in {
+    ($size:expr; $($name:ident => $code:literal),* $(,)?) => {$(
         #[test]
         fn $name() {
+            let [width, height]: [f32; 2] = $size;
             assert!(psg_i18n::language($code).is_some(), "{} is one of PSG's languages", $code);
             if PdfCraftApp::new().set_option("language", $code).is_err() {
                 println!("{}: skipped, built without craft-i18n (set CRAFT_I18N_DIR)", stringify!($name));
@@ -99,13 +100,13 @@ macro_rules! fits_800_by_600_in {
                 println!("{}: skipped, built without a face for {}", stringify!($name), $code);
                 return;
             }
-            let outside = dialogs_outside_in($code, 800.0, 600.0);
-            assert!(outside.is_empty(), "dialogs outside an 800×600 window in {}: {outside:#?}", $code);
+            let outside = dialogs_outside_in($code, width, height);
+            assert!(outside.is_empty(), "dialogs outside a {width}×{height} window in {}: {outside:#?}", $code);
         }
     )*};
 }
 
-fits_800_by_600_in! {
+dialogs_fit_in! { [800.0, 600.0];
     every_dialog_fits_an_800_by_600_window_in_simplified_chinese => "zh-hans",
     every_dialog_fits_an_800_by_600_window_in_traditional_chinese => "zh-hant",
     every_dialog_fits_an_800_by_600_window_in_korean => "ko",
@@ -117,12 +118,26 @@ fits_800_by_600_in! {
     every_dialog_fits_an_800_by_600_window_in_vietnamese => "vi",
 }
 
-/// Every PSG language but English has its test above.
+// The smallest window the app allows: a row that would push a dialog out of it wraps, moves part
+// of itself to the next row, or puts a label above its control (`widgets::row_or_wrap`).
+dialogs_fit_in! { MIN_WINDOW_SIZE;
+    every_dialog_fits_the_smallest_window_in_simplified_chinese => "zh-hans",
+    every_dialog_fits_the_smallest_window_in_traditional_chinese => "zh-hant",
+    every_dialog_fits_the_smallest_window_in_korean => "ko",
+    every_dialog_fits_the_smallest_window_in_japanese => "ja",
+    every_dialog_fits_the_smallest_window_in_german => "de",
+    every_dialog_fits_the_smallest_window_in_french => "fr",
+    every_dialog_fits_the_smallest_window_in_spanish => "es",
+    every_dialog_fits_the_smallest_window_in_portuguese => "pt-br",
+    every_dialog_fits_the_smallest_window_in_vietnamese => "vi",
+}
+
+/// Every PSG language but English has its tests above, at 800×600 and at the smallest window.
 #[test]
 fn every_translated_language_has_an_800_by_600_test() {
     let tested = ["zh-hans", "zh-hant", "ko", "ja", "de", "fr", "es", "pt-br", "vi"];
     for language in psg_i18n::translated() {
-        assert!(tested.contains(&language.code), "{} has no 800×600 dialog test", language.code);
+        assert!(tested.contains(&language.code), "{} has no dialog tests for its window sizes", language.code);
     }
 }
 

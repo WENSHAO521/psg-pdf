@@ -485,6 +485,28 @@ maintenance cost; P3 tidy-up.
   exact comparison and fails in a build with the release faces until the atlas is rebuilt on a
   theme switch; CI builds without those faces pass it. For UI-14.
 
+## UI-037 — Ten dialogs ran past the smallest window in translated languages
+
+- **Source:** UI-10 part 2, every dialog opened at 480×520 in each translated language.
+  **Platform:** all.
+- **Actual:** 45 cases across 10 dialogs ran past the window, by up to about 120 points (Redaction
+  Tool Properties in Spanish, French and Portuguese; Header and Footer and Bates in Spanish and
+  Portuguese). Rows of a label, controls and more text kept one line however long the words, and
+  the dialog then kept the width it had grown to.
+- **Fix:** `widgets::row_or_wrap` lays a row out on one line as before, and wraps it from the
+  next frame where that line would push the dialog out of the window, remembered for the language
+  and the window size; the dialog then measures its width again. Inside Print's settings grid,
+  whose rows keep the height of the frame before, the part that doesn't fit (Properties…, Color,
+  the paper's buttons) moves to a row of its own instead (`widgets::ran_wide`, `check_row`).
+  Redaction Tool Properties puts each label above its control where the labels and swatches don't
+  fit side by side; Header and Footer's box names wrap over their boxes; the marks dialogs put the
+  preview's page steps under the preview. A dialog's contents are no wider than the window's room
+  for them, so wrapped rows wrap inside it. In English, and in Japanese and German at 800×600 and
+  1400×900, every dialog is pixel for pixel as before (540 renders compared).
+- **Test:** `window_layout::every_dialog_fits_the_smallest_window_in_*`, one per translated
+  language (six fail with the fixes taken out; Korean is skipped where the build has no Hangul
+  face).
+
 ## UI-09 audit: checked and found working
 
 - Text: on both themes every dialog's labels, values, hints and buttons are readable; the low

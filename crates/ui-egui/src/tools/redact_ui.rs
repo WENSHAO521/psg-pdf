@@ -435,6 +435,9 @@ pub(crate) fn search_body(ui: &mut egui::Ui, d: &mut SearchDraft, t: &Tokens) ->
     (go || enter, cancel, import)
 }
 
+/// How wide a row of colour swatches is, beside or under its label.
+const SWATCHES_W: f32 = 250.0;
+
 /// Redaction Tool Properties. Returns (apply, cancel).
 pub(crate) fn props_body(ui: &mut egui::Ui, d: &mut RedactPrefs, _t: &Tokens) -> (bool, bool) {
     // Two columns where the window has room for them, one above the other where it hasn't.
@@ -446,10 +449,21 @@ pub(crate) fn props_body(ui: &mut egui::Ui, d: &mut RedactPrefs, _t: &Tokens) ->
     // overlay text on the left, the mark's own look (Acrobat's third group) on
     // the right.
     let layout = if beside { egui::Layout::left_to_right(egui::Align::Min) } else { egui::Layout::top_down(egui::Align::Min) };
+    // Each label above its control where the labels beside the colour swatches would run past
+    // the room the dialog has: a small window, or a language whose labels run long.
+    let width = |text: &str, ui: &egui::Ui| {
+        egui::WidgetText::from(text).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body).size().x
+    };
+    let labels_w = [tl!("Redacted area fill colour:"), tl!("Font:"), tl!("Font size:"), tl!("Font colour:"), tl!("Text alignment:")]
+        .into_iter()
+        .map(|l| width(l, ui))
+        .chain([tl!("Custom text:"), tl!("Redaction code:")].into_iter().map(|l| width(l, ui) + ui.spacing().icon_width + ui.spacing().icon_spacing))
+        .fold(0.0, f32::max);
+    let stack = !beside && (labels_w + 12.0 + SWATCHES_W > ui.available_width() || widgets::ran_wide(ui, "redact props"));
     ui.with_layout(layout, |ui| {
         ui.vertical(|ui| {
             ui.set_width(380.0_f32.min(ui.available_width()));
-            egui::Grid::new("redact-props").num_columns(2).spacing([12.0, 10.0]).show(ui, |ui| {
+            let mut form = |ui: &mut egui::Ui| {
                 ui.label(tl!("Redacted area fill colour:"));
                 ui.horizontal(|ui| {
                     let mut none = d.fill.is_none();
@@ -457,22 +471,34 @@ pub(crate) fn props_body(ui: &mut egui::Ui, d: &mut RedactPrefs, _t: &Tokens) ->
                         d.fill = if none { None } else { Some([0.0, 0.0, 0.0]) };
                     }
                 });
-                ui.end_row();
-                ui.label("");
+                if !stack {
+                    ui.end_row();
+                }
+                if !stack {
+                    ui.label("");
+                }
                 if let Some(c) = crate::comments::swatch_grid(ui, d.fill) {
                     d.fill = Some(c);
                 }
-                ui.end_row();
-                ui.label("");
+                if !stack {
+                    ui.end_row();
+                }
+                if !stack {
+                    ui.label("");
+                }
                 ui.add(widgets::checkbox(&mut d.use_overlay, tl!("Use overlay text")));
-                ui.end_row();
+                if !stack {
+                    ui.end_row();
+                }
                 let on = d.use_overlay;
                 let l = ui.add_enabled(on, widgets::radio(!d.use_code, tl!("Custom text:")));
                 if l.clicked() {
                     d.use_code = false;
                 }
                 ui.add_enabled(on && !d.use_code, crate::widgets::line(&mut d.overlay).desired_width(220.0)).labelled_by(l.id);
-                ui.end_row();
+                if !stack {
+                    ui.end_row();
+                }
                 if ui.add_enabled(on, widgets::radio(d.use_code, tl!("Redaction code:"))).clicked() {
                     d.use_code = true;
                 }
@@ -487,11 +513,15 @@ pub(crate) fn props_body(ui: &mut egui::Ui, d: &mut RedactPrefs, _t: &Tokens) ->
                         }
                     });
                 });
-                ui.end_row();
+                if !stack {
+                    ui.end_row();
+                }
                 // Four codes to a row, three on the smallest window so the row keeps inside it.
                 let per_row = if crate::widgets::dialog_room(ui.ctx()).0 >= 470.0 { 4 } else { 3 };
                 for row in d.code_set.codes.chunks(per_row) {
-                    ui.label("");
+                    if !stack {
+                        ui.label("");
+                    }
                     ui.add_enabled_ui(codes_on, |ui| {
                         ui.horizontal(|ui| {
                             for &code in row {
@@ -505,7 +535,9 @@ pub(crate) fn props_body(ui: &mut egui::Ui, d: &mut RedactPrefs, _t: &Tokens) ->
                             }
                         });
                     });
-                    ui.end_row();
+                    if !stack {
+                        ui.end_row();
+                    }
                 }
                 let look = &mut d.look;
                 ui.label(tl!("Font:"));
@@ -516,10 +548,12 @@ pub(crate) fn props_body(ui: &mut egui::Ui, d: &mut RedactPrefs, _t: &Tokens) ->
                         }
                     });
                 });
-                ui.end_row();
+                if !stack {
+                    ui.end_row();
+                }
                 ui.label(tl!("Font size:"));
                 ui.add_enabled_ui(on, |ui| {
-                    ui.horizontal(|ui| {
+                    widgets::row_or_wrap(ui, |ui| {
                         let mut auto = look.size <= 0.0;
                         if ui.add(widgets::checkbox(&mut auto, tl!("Auto-size text to fit redaction region"))).changed() {
                             look.size = if auto { 0.0 } else { 10.0 };
@@ -529,17 +563,25 @@ pub(crate) fn props_body(ui: &mut egui::Ui, d: &mut RedactPrefs, _t: &Tokens) ->
                         }
                     });
                 });
-                ui.end_row();
+                if !stack {
+                    ui.end_row();
+                }
                 ui.label(tl!("Font colour:"));
                 ui.add_enabled_ui(on, |ui| {
                     if let Some(c) = crate::comments::swatch_grid(ui, Some(look.color)) {
                         look.color = c;
                     }
                 });
-                ui.end_row();
-                ui.label("");
+                if !stack {
+                    ui.end_row();
+                }
+                if !stack {
+                    ui.label("");
+                }
                 ui.add_enabled(on, widgets::checkbox(&mut look.repeat, tl!("Repeat overlay text")));
-                ui.end_row();
+                if !stack {
+                    ui.end_row();
+                }
                 ui.label(tl!("Text alignment:"));
                 ui.add_enabled_ui(on, |ui| {
                     ui.horizontal(|ui| {
@@ -548,8 +590,17 @@ pub(crate) fn props_body(ui: &mut egui::Ui, d: &mut RedactPrefs, _t: &Tokens) ->
                         }
                     });
                 });
-                ui.end_row();
-            });
+                if !stack {
+                    ui.end_row();
+                }
+            };
+            if stack {
+                ui.spacing_mut().item_spacing.y = 6.0;
+                form(ui);
+            } else {
+                let grid = egui::Grid::new("redact-props").num_columns(2).spacing([12.0, 10.0]).show(ui, form);
+                widgets::check_row(ui, "redact props", grid.response.rect);
+            }
         });
         // No separator here: in a horizontal layout it would stretch to the window's bottom.
         ui.add_space(if beside { 28.0 } else { 12.0 });
