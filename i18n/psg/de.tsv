@@ -355,6 +355,14 @@ print colour	Color	Farbe
 	The index of {n} pages is in the document. Save it to keep the index.	Der Index für {n} Seiten ist im Dokument. Speichern Sie es, um den Index zu behalten.
 	This document has no embedded index.	Dieses Dokument hat keinen eingebetteten Index.
 	Update index	Index aktualisieren
+	EPS (.eps), first page only	EPS (.eps), nur die erste Seite
+	Each page becomes a picture at this resolution, so its text can't be searched or copied in the PostScript.	Jede Seite wird in dieser Auflösung zu einem Bild, daher lässt sich ihr Text im PostScript nicht durchsuchen oder kopieren.
+	Export to PostScript	Als PostScript exportieren
+	Export to PostScript…	Als PostScript exportieren…
+	Exported page {n} as EPS	Seite {n} als EPS exportiert
+	PostScript (.ps)	PostScript (.ps)
+	Exported 1 page as PostScript	1 Seite als PostScript exportiert
+	Exported {n} pages as PostScript	{n} Seiten als PostScript exportiert
 	Add certificate…	Zertifikat hinzufügen…
 	Issued by {issuer}	Ausgestellt von {issuer}
 	Only these recipients can open the copy, with their digital IDs. The document you have open stays as it is.	Nur diese Empfänger können die Kopie mit ihren digitalen IDs öffnen. Das geöffnete Dokument bleibt unverändert.

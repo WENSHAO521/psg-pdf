@@ -137,6 +137,7 @@ const EXPORT: &[&str] = &[
     SEP,
     "export.image",
     "export.all_images",
+    "export.ps",
 ];
 const PROTECT: &[&str] = &["protect.password", "protect.certificate", "protect.remove", "protect.unlock", SEP, "protect.properties"];
 const EDIT: &[&str] = &[

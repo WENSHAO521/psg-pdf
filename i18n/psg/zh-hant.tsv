@@ -514,6 +514,14 @@ print colour	Color	彩色
 	The index of {n} pages is in the document. Save it to keep the index.	{n} 頁的索引已加入文件。請儲存以保留索引。
 	This document has no embedded index.	此文件沒有嵌入索引。
 	Update index	更新索引
+	EPS (.eps), first page only	EPS（.eps），僅第一頁
+	Each page becomes a picture at this resolution, so its text can't be searched or copied in the PostScript.	每頁會變成此解析度的圖片，因此在 PostScript 中無法搜尋或複製其文字。
+	Export to PostScript	匯出為 PostScript
+	Export to PostScript…	匯出為 PostScript…
+	Exported page {n} as EPS	已將第 {n} 頁匯出為 EPS
+	PostScript (.ps)	PostScript（.ps）
+	Exported 1 page as PostScript	已將 1 頁匯出為 PostScript
+	Exported {n} pages as PostScript	已將 {n} 頁匯出為 PostScript
 	Add certificate…	加入憑證…
 	Issued by {issuer}	發行者：{issuer}
 	Only these recipients can open the copy, with their digital IDs. The document you have open stays as it is.	只有這些收件人能用自己的數位識別碼開啟副本。你開啟的文件保持不變。

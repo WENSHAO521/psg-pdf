@@ -617,6 +617,7 @@ impl PdfCraftApp {
                 }
             }
             "export.all_images" => self.dialog = Some(Dialog::Export(crate::export_ui::ExportKind::AllImages)),
+            "export.ps" => self.dialog = Some(Dialog::Export(crate::export_ui::ExportKind::PostScript)),
             "edit.text" => {
                 self.quick_tool = crate::QuickTool::AddText;
                 self.left = crate::LeftPanel::Tool("edit");

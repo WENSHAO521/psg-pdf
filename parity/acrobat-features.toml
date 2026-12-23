@@ -7408,11 +7408,13 @@ title = "Export to PostScript"
 area = "J"
 tier = "P2"
 milestone = "M10"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["export.ps"]
+tools = ["doc_export_postscript"]
+evidence = ["crates/engine/src/postscript.rs::ascii85_reads_back_and_keeps_lines_short",
+    "crates/automation/tests/it/automation.rs::exporting_to_postscript_and_eps",
+    "crates/ui-egui/tests/it/export.rs::export_dialog_writes_postscript_and_eps"]
+notes = "File ▸ Export ▸ Export to PostScript… (and doc_export_postscript) writes the chosen pages as a PostScript Language Level 3 program (.ps, each page sized with setpagedevice) or the first of them as EPSF 3.0 (.eps), at 72 to 600 dpi: each page is drawn as the viewer shows it and placed as one RGB image, Flate-compressed and ASCII85-encoded, with DSC comments (%%Pages, %%BoundingBox, %%Page). Ghostscript renders both. Missing against Acrobat: vector output (text, paths and fonts as PostScript), CMYK and spot colours, PostScript options such as font inclusion, printer's marks and binary data, an EPS preview, and the language-level 2 choice; the text of the pages can't be searched in the result."
 
 [[feature]]
 id = "create.export-eps"

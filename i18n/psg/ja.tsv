@@ -510,6 +510,14 @@ print colour	Color	カラー
 	The index of {n} pages is in the document. Save it to keep the index.	{n} ページ分のインデックスを文書に追加しました。インデックスを残すには保存してください。
 	This document has no embedded index.	この文書には埋め込みインデックスがありません。
 	Update index	インデックスを更新
+	EPS (.eps), first page only	EPS（.eps）、最初のページのみ
+	Each page becomes a picture at this resolution, so its text can't be searched or copied in the PostScript.	各ページはこの解像度の画像になるため、PostScript 内でテキストを検索・コピーできません。
+	Export to PostScript	PostScript に書き出し
+	Export to PostScript…	PostScript に書き出し…
+	Exported page {n} as EPS	{n} ページを EPS に書き出しました
+	PostScript (.ps)	PostScript（.ps）
+	Exported 1 page as PostScript	1 ページを PostScript に書き出しました
+	Exported {n} pages as PostScript	{n} ページを PostScript に書き出しました
 	Add certificate…	証明書を追加…
 	Issued by {issuer}	発行者：{issuer}
 	Only these recipients can open the copy, with their digital IDs. The document you have open stays as it is.	このコピーを開けるのは、デジタル ID を持つこれらの受信者だけです。開いている文書はそのままです。
