@@ -426,6 +426,7 @@ print colour	Color	Màu
 	This printer prints in black and white only.	Máy in này chỉ in đen trắng.
 	Show reading order	Hiện thứ tự đọc
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	Đánh số từng thẻ trên trang theo thứ tự trình đọc màn hình đọc. Bấm vào một số để chọn thẻ đó.
+	Export to spreadsheet…	Xuất sang bảng tính…
 	Area: {a}	Diện tích: {a}
 	Click the first place to begin.	Bấm vào địa điểm đầu tiên để bắt đầu.
 	Coordinate system: {name}	Hệ tọa độ: {name}
@@ -460,3 +461,7 @@ print colour	Color	Màu
 	Point at the page to read its ink.	Trỏ vào trang để xem lượng mực.
 	Simulated from the page as shown: spot inks appear through their process equivalents.	Mô phỏng từ trang đang hiển thị: màu pha hiện qua màu quy trình tương đương.
 	Under the pointer: {ink}	Dưới con trỏ: {ink}
+	Separating page {n}…	Đang tách màu trang {n}…
+	The output preview stopped unexpectedly.	Bản xem trước đầu ra đã dừng đột ngột.
+	Ink preview of the page. Use the arrow keys to read the ink at a point.	Bản xem trước mực của trang. Dùng các phím mũi tên để đọc lượng mực tại một điểm.
+	At the marker: {ink}	Tại điểm đánh dấu: {ink}

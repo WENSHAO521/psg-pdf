@@ -1,5 +1,8 @@
 use super::{Args, Automation, Result, ToolError, Value, child, failed, json, with_warnings, write_atomic};
 
+/// The most points `output_preview` reads in one call (its schema says the same).
+pub(crate) const MAX_INK_POINTS: usize = 1000;
+
 impl Automation {
     pub(crate) fn doc_export_outlined_pdf(&self, a: &Args) -> Result<Value> {
         let path = self.resolve(a.str("path")?, true)?;
@@ -18,7 +21,7 @@ impl Automation {
         let path = self.resolve(a.str("path")?, true)?;
         let ext = path.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
         let format = pdfcraft_engine::compare::OfficeFormat::from_extension(&ext)
-            .ok_or_else(|| ToolError::InvalidArgs(format!("unsupported extension {ext:?} (docx, pptx, html, rtf or md)")))?;
+            .ok_or_else(|| ToolError::InvalidArgs(format!("unsupported extension {ext:?} (docx, pptx, xlsx, html, rtf or md)")))?;
         let html_mode = a.opt_str("html_mode")?.unwrap_or("rich");
         let format = match (format, html_mode) {
             (pdfcraft_engine::compare::OfficeFormat::Html, "rich") => pdfcraft_engine::compare::OfficeFormat::Html,
@@ -64,8 +67,13 @@ impl Automation {
     }
 
     /// Output preview: a page separated into cyan, magenta, yellow and black ink.
+    /// At most [`MAX_INK_POINTS`] points are read in one call.
     pub(crate) fn output_preview(&self, a: &Args) -> Result<Value> {
         let page = self.page(a)?;
+        let list = a.get("points").and_then(Value::as_array);
+        if list.is_some_and(|l| l.len() > MAX_INK_POINTS) {
+            return Err(ToolError::InvalidArgs(format!("points holds at most {MAX_INK_POINTS} points; ask for the rest in another call")));
+        }
         let limit = a.opt_num("limit")?.unwrap_or(300.0);
         if !(0.0..=400.0).contains(&limit) {
             return Err(ToolError::InvalidArgs("limit must be from 0 to 400 percent".into()));
@@ -76,8 +84,8 @@ impl Automation {
         let round = |v: f64| (v * 10.0).round() / 10.0;
         let plates = |c: [f64; 4]| json!({ "cyan": round(c[0]), "magenta": round(c[1]), "yellow": round(c[2]), "black": round(c[3]), "total": round(c.iter().sum()) });
         let mut points = Vec::new();
-        if let Some(list) = a.get("points").and_then(Value::as_array) {
-            for p in list.iter().take(1000) {
+        if let Some(list) = list {
+            for p in list {
                 let xy = p.as_array().and_then(|v| Some((v.first()?.as_f64()?, v.get(1)?.as_f64()?)));
                 let Some((x, y)) = xy else { return Err(ToolError::InvalidArgs("each point is [x, y] in points".into())) };
                 // Points from the top-left of the displayed page, as the picture's rows run.

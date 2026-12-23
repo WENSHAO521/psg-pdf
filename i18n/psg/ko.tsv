@@ -444,6 +444,7 @@ print colour	Color	컬러
 	This printer prints in black and white only.	이 프린터는 흑백으로만 인쇄합니다.
 	Show reading order	읽기 순서 표시
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	스크린 리더가 읽는 순서대로 페이지의 각 태그에 번호를 붙입니다. 번호를 클릭하면 해당 태그가 선택됩니다.
+	Export to spreadsheet…	스프레드시트로 내보내기…
 	Area: {a}	면적: {a}
 	Click the first place to begin.	첫 지점을 클릭해 시작하세요.
 	Coordinate system: {name}	좌표계: {name}
@@ -478,3 +479,7 @@ print colour	Color	컬러
 	Point at the page to read its ink.	페이지를 가리키면 잉크량이 표시됩니다.
 	Simulated from the page as shown: spot inks appear through their process equivalents.	표시된 페이지를 바탕으로 한 시뮬레이션: 별색은 원색 환산으로 보입니다.
 	Under the pointer: {ink}	포인터 위치: {ink}
+	Separating page {n}…	{n}페이지를 분판하는 중…
+	The output preview stopped unexpectedly.	출력 미리 보기가 예기치 않게 중지되었습니다.
+	Ink preview of the page. Use the arrow keys to read the ink at a point.	페이지의 잉크 미리 보기. 화살표 키로 한 지점의 잉크양을 읽을 수 있습니다.
+	At the marker: {ink}	표식 위치: {ink}

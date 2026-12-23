@@ -423,11 +423,12 @@ fn export_to_word_html_and_rtf() {
     let mut app = PdfCraftApp::new();
     app.set_option("language", "en").unwrap();
     app.open_bytes("e.pdf", None, doc).unwrap();
-    for ext in ["docx", "pptx", "html", "rtf"] {
+    for ext in ["docx", "pptx", "xlsx", "html", "rtf"] {
         let out = dir.join(format!("e.{ext}"));
         app.save_override = Some(out.to_string_lossy().into_owned());
         assert!(app.execute(&format!("export.{ext}")));
         assert!(std::fs::metadata(&out).unwrap().len() > 40, "{ext}");
     }
     assert!(std::fs::read_to_string(dir.join("e.html")).unwrap().contains("Exported words"));
+    assert!(std::fs::read(dir.join("e.xlsx")).unwrap().starts_with(b"PK"), "a spreadsheet is a zip package");
 }

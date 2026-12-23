@@ -485,6 +485,7 @@ print colour	Color	カラー
 	This printer prints in black and white only.	このプリンターは白黒でのみ印刷します。
 	Show reading order	読み上げ順序を表示
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	スクリーンリーダーが読み上げる順にページ上の各タグへ番号を付けます。番号をクリックするとそのタグを選択します。
+	Export to spreadsheet…	スプレッドシートに書き出し…
 	Area: {a}	面積: {a}
 	Click the first place to begin.	最初の地点をクリックして始めます。
 	Coordinate system: {name}	座標系: {name}
@@ -519,3 +520,7 @@ print colour	Color	カラー
 	Point at the page to read its ink.	ページをポイントするとインキ量が表示されます。
 	Simulated from the page as shown: spot inks appear through their process equivalents.	表示中のページから模擬：特色はプロセスカラー換算で表示されます。
 	Under the pointer: {ink}	ポインター位置：{ink}
+	Separating page {n}…	{n} ページを色分解しています…
+	The output preview stopped unexpectedly.	出力プレビューが予期せず停止しました。
+	Ink preview of the page. Use the arrow keys to read the ink at a point.	ページのインキのプレビュー。矢印キーで任意の位置のインキ量を読み取れます。
+	At the marker: {ink}	マーカーの位置：{ink}

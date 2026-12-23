@@ -343,6 +343,7 @@ print colour	Color	Colorido
 	This printer prints in black and white only.	Esta impressora imprime somente em preto e branco.
 	Show reading order	Mostrar ordem de leitura
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	Numerar cada tag da página na ordem em que um leitor de tela a lê. Clique em um número para selecionar a tag.
+	Export to spreadsheet…	Exportar para planilha…
 	Area: {a}	Área: {a}
 	Click the first place to begin.	Clique no primeiro local para começar.
 	Coordinate system: {name}	Sistema de coordenadas: {name}
@@ -377,3 +378,7 @@ print colour	Color	Colorido
 	Point at the page to read its ink.	Aponte para a página para ler a tinta.
 	Simulated from the page as shown: spot inks appear through their process equivalents.	Simulado a partir da página exibida: cores especiais aparecem pelo equivalente em cores de processo.
 	Under the pointer: {ink}	Sob o ponteiro: {ink}
+	Separating page {n}…	Separando a página {n}…
+	The output preview stopped unexpectedly.	A visualização de saída parou inesperadamente.
+	Ink preview of the page. Use the arrow keys to read the ink at a point.	Visualização da tinta da página. Use as teclas de seta para ler a tinta em um ponto.
+	At the marker: {ink}	No marcador: {ink}

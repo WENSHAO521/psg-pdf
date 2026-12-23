@@ -62,6 +62,8 @@ fn output_preview_shows_the_pages_ink() {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
         app.open_bytes("ink.pdf", None, pdf.into_bytes()).unwrap();
+        // Separate on this thread, so the result is there on the next frame.
+        app.run_inline = true;
         app
     });
     h.run_steps(4);
@@ -75,9 +77,32 @@ fn output_preview_shows_the_pages_ink() {
     }
     h.get_by_label_contains("Highest total ink: ");
     h.get_by_label("Point at the page to read its ink.");
+    // From the keyboard: the picture takes focus, and the arrow keys move a marker whose reading
+    // is part of its name, here onto the black square (left of the centre).
+    use egui::{Key, Modifiers};
+    use egui_kittest::kittest::NodeT as _;
+    let picture = |h: &Harness<'static, PdfCraftApp>| {
+        h.query_by(|n| n.label().is_some_and(|l| l.starts_with("Ink preview of the page."))).map(|n| n.accesskit_node().label().unwrap_or_default())
+    };
+    assert!(picture(&h).is_some(), "the picture is named");
+    h.query_by(|n| n.label().is_some_and(|l| l.starts_with("Ink preview of the page."))).unwrap().focus();
+    h.run_steps(2);
+    for _ in 0..3 {
+        h.key_press_modifiers(Modifiers::SHIFT, Key::ArrowLeft);
+        h.run_steps(1);
+    }
+    h.run_steps(2);
+    let named = picture(&h).unwrap();
+    let total: f64 = named.rsplit("Total ").next().and_then(|t| t.trim_end_matches('%').parse().ok()).unwrap_or(0.0);
+    assert!(named.contains("At the marker: ") && total > 200.0, "{named}");
+    assert!(
+        h.query_all_by(|n| n.value().or_else(|| n.label()).is_some_and(|l| l.starts_with("At the marker: ") || l.starts_with("Under the pointer: ")))
+            .next()
+            .is_some(),
+        "the reading is shown too"
+    );
     h.get_by_label("Mark total ink above").click();
     h.run_steps(3);
-    use egui_kittest::kittest::NodeT as _;
     assert_eq!(h.get_by_label("Mark total ink above").accesskit_node().toggled(), Some(egui::accesskit::Toggled::True));
     let texts: Vec<String> =
         h.query_all(egui_kittest::kittest::By::new()).filter_map(|n| n.accesskit_node().label().or_else(|| n.accesskit_node().value())).collect();

@@ -345,6 +345,7 @@ print colour	Color	Couleur
 	This printer prints in black and white only.	Cette imprimante n’imprime qu’en noir et blanc.
 	Show reading order	Afficher l’ordre de lecture
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	Numéroter chaque balise de la page dans l’ordre où un lecteur d’écran la lit. Cliquez sur un numéro pour sélectionner sa balise.
+	Export to spreadsheet…	Exporter vers un tableur…
 	Area: {a}	Aire : {a}
 	Click the first place to begin.	Cliquez sur le premier lieu pour commencer.
 	Coordinate system: {name}	Système de coordonnées : {name}
@@ -379,3 +380,7 @@ print colour	Color	Couleur
 	Point at the page to read its ink.	Pointez la page pour lire son encrage.
 	Simulated from the page as shown: spot inks appear through their process equivalents.	Simulé à partir de la page affichée : les tons directs apparaissent par leur équivalent en quadrichromie.
 	Under the pointer: {ink}	Sous le pointeur : {ink}
+	Separating page {n}…	Séparation de la page {n}…
+	The output preview stopped unexpectedly.	L’aperçu de la sortie s’est arrêté de manière inattendue.
+	Ink preview of the page. Use the arrow keys to read the ink at a point.	Aperçu de l’encre de la page. Utilisez les touches fléchées pour lire l’encre en un point.
+	At the marker: {ink}	Au repère : {ink}

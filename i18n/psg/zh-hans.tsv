@@ -487,6 +487,7 @@ print colour	Color	彩色
 	This printer prints in black and white only.	这台打印机只能打印黑白。
 	Show reading order	显示阅读顺序
 	Number each tag on the page in the order a screen reader reads it. Click a number to select its tag.	按屏幕阅读器的朗读顺序为页面上的每个标签编号。点击编号可选中对应标签。
+	Export to spreadsheet…	导出为电子表格…
 	Area: {a}	面积：{a}
 	Click the first place to begin.	点击第一个地点开始。
 	Coordinate system: {name}	坐标系：{name}
@@ -521,3 +522,7 @@ print colour	Color	彩色
 	Point at the page to read its ink.	指向页面即可读取墨量。
 	Simulated from the page as shown: spot inks appear through their process equivalents.	依显示的页面模拟：专色以印刷四色的等效颜色显示。
 	Under the pointer: {ink}	指针处：{ink}
+	Separating page {n}…	正在分色第 {n} 页…
+	The output preview stopped unexpectedly.	输出预览意外停止。
+	Ink preview of the page. Use the arrow keys to read the ink at a point.	页面油墨预览。使用方向键读取某一点的油墨量。
+	At the marker: {ink}	标记处：{ink}

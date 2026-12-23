@@ -8,6 +8,7 @@
 use pdfcraft_cos::{Document as Cos, Object};
 use pdfcraft_render::{PageRenderer, RenderRequest};
 
+use crate::export::ExportSource;
 use crate::print_raster::over_white;
 
 /// The ink plates, in order.
@@ -109,19 +110,21 @@ fn output_intent(cos: &Cos) -> Option<(Vec<u8>, String)> {
     })
 }
 
-impl crate::Document {
-    /// Page `page` (0-based) separated into ink, drawn at `dpi` (36 to 300).
-    pub fn output_preview(&self, page: usize, dpi: f64) -> Result<OutputPreview, String> {
-        let &(w, h) = self.export_source().sizes.get(page).ok_or_else(|| format!("page {} does not exist", page + 1))?;
-        let dpi = if dpi.is_finite() { dpi.clamp(36.0, 300.0) } else { 72.0 };
-        let src = self.export_source();
-        let intent = self.editor.as_ref().and_then(|e| output_intent(&e.cos));
-        let (target, condition) = match &intent {
-            Some((bytes, name)) => (craft_cms::Profile::parse(bytes).map_err(|e| e.to_string())?, name.clone()),
-            None => (craft_cms::Builtin::CoatedCmyk.profile().clone(), "Coated offset press (built in)".into()),
-        };
+/// The work of separating one page, gathered from the document so it can run on another thread:
+/// a snapshot of the document, the page, the scale it is drawn at and the printing condition.
+pub struct PreviewJob {
+    src: ExportSource,
+    page: usize,
+    scale: f32,
+    target: craft_cms::Profile,
+    condition: String,
+}
+
+impl PreviewJob {
+    /// Draw the page and separate it into ink.
+    pub fn run(self) -> Result<OutputPreview, String> {
+        let PreviewJob { src, page, scale, target, condition } = self;
         let mut renderer = PageRenderer::new(src.bytes.clone(), src.config.clone());
-        let scale = pdfcraft_render::effective_scale(w, h, (dpi / 72.0) as f32);
         let r = renderer.render(RenderRequest { page, scale, ..Default::default() });
         if let Some(e) = r.error {
             return Err(format!("page {}: {e}", page + 1));
@@ -136,6 +139,34 @@ impl crate::Document {
         Ok(OutputPreview { width: r.width, height: r.height, cmyk, condition })
     }
 }
+
+impl crate::Document {
+    /// The work of separating page `page` (0-based) at `dpi` (36 to 300), ready to run on
+    /// another thread with [`PreviewJob::run`].
+    pub fn output_preview_job(&self, page: usize, dpi: f64) -> Result<PreviewJob, String> {
+        let src = self.export_source();
+        let &(w, h) = src.sizes.get(page).ok_or_else(|| format!("page {} does not exist", page + 1))?;
+        let dpi = if dpi.is_finite() { dpi.clamp(36.0, 300.0) } else { 72.0 };
+        let intent = self.editor.as_ref().and_then(|e| output_intent(&e.cos));
+        let (target, condition) = match &intent {
+            Some((bytes, name)) => (craft_cms::Profile::parse(bytes).map_err(|e| e.to_string())?, name.clone()),
+            None => (craft_cms::Builtin::CoatedCmyk.profile().clone(), "Coated offset press (built in)".into()),
+        };
+        let scale = pdfcraft_render::effective_scale(w, h, (dpi / 72.0) as f32);
+        Ok(PreviewJob { src, page, scale, target, condition })
+    }
+
+    /// Page `page` (0-based) separated into ink, drawn at `dpi` (36 to 300).
+    pub fn output_preview(&self, page: usize, dpi: f64) -> Result<OutputPreview, String> {
+        self.output_preview_job(page, dpi)?.run()
+    }
+}
+
+/// A job must be able to move to a worker thread.
+const _: fn() = || {
+    fn send<T: Send>() {}
+    send::<PreviewJob>();
+};
 
 #[cfg(test)]
 mod tests {
