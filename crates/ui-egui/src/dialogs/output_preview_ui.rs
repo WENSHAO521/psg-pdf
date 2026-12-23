@@ -15,8 +15,9 @@ const LIMITS: [f64; 5] = [260.0, 280.0, 300.0, 320.0, 340.0];
 /// The widest and tallest the page is drawn in the dialog, in points.
 const MAX_SIZE: egui::Vec2 = egui::vec2(520.0, 360.0);
 
-/// What a separation was drawn for: the document, its edit generation and the page.
-type PreviewKey = (pdfcraft_engine::DocId, u64, usize);
+/// What a separation was drawn for: the document, its edit generation, the page, and how the page
+/// is shown (which layers are visible, whether comments are hidden), as a hash.
+type PreviewKey = (pdfcraft_engine::DocId, u64, usize, u64);
 /// What a picture was drawn with: the plates shown and the ink limit marked (as bits).
 type LookKey = ([bool; 4], Option<u64>);
 
@@ -123,7 +124,17 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp) -> bool {
     let Some((index, id)) = app.active_ids() else { return true };
     let page = app.views.get(index).map_or(0, |v| v.current);
     let Some(doc) = app.session.get(id) else { return true };
-    let key = (id, doc.edit_generation(), page);
+    // Showing or hiding a layer or the comments changes the page but not the edit generation.
+    let shown_as = {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        doc.comments_hidden().hash(&mut h);
+        for l in &doc.info.layers {
+            (l.id, l.visible).hash(&mut h);
+        }
+        h.finish()
+    };
+    let key = (id, doc.edit_generation(), page, shown_as);
     // The page's shape, known before it is separated, so the dialog keeps its size meanwhile.
     let (pw, ph) = doc.info.pages.get(page).map_or((1.0, 1.0), |p| (p.width.max(1.0), p.height.max(1.0)));
     let d = &mut app.output_preview_draft;
