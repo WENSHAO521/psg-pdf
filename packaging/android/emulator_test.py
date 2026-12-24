@@ -140,7 +140,9 @@ def box(rect):
 
 
 def log():
-    return adb("logcat", "-d", "-s", "RustStdoutStderr:*", "Panopage:*", "AndroidRuntime:E", "DEBUG:*", check=False)
+    """What Panopage and Android's crash reports said."""
+    lines = (OUT / "log.txt").read_text(errors="replace").splitlines() if (OUT / "log.txt").exists() else []
+    return "\n".join(line for line in lines if re.search(r" (RustStdoutStderr|Panopage|AndroidRuntime|DEBUG|libc) *:", line))
 
 
 def screen():
@@ -190,7 +192,7 @@ def sample_pdf():
     return data + f"trailer << /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{table}\n%%EOF\n".encode()
 
 
-def start_emulator(api):
+def start_emulator(api, extra):
     image = f"system-images;android-{api};google_apis;x86_64"
     tools = SDK / "cmdline-tools/latest/bin"
     # The two tools look for it in different places when XDG_CONFIG_HOME is set.
@@ -198,7 +200,7 @@ def start_emulator(api):
     (OUT / "avd").mkdir(exist_ok=True)
     subprocess.run([tools / "sdkmanager", "--install", "emulator", "platform-tools", image], input=b"y\n" * 50, stdout=subprocess.DEVNULL, check=True)
     subprocess.run([tools / "avdmanager", "create", "avd", "--force", "-n", "panopage", "-k", image, "-d", "pixel_5"], input=b"no\n", check=True)
-    options = "-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096".split()
+    options = f"-no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -memory 4096 {extra}".split()
     emulator = subprocess.Popen(
         [SDK / "emulator/emulator", "-avd", "panopage", *options], stdout=open(OUT / "emulator.log", "w"), stderr=subprocess.STDOUT
     )
@@ -221,6 +223,8 @@ def test(app, package):
         shell(f"settings put global {scale} 0")
     shell("settings put system accelerometer_rotation 0")
     adb("logcat", "-c")
+    # Kept as it comes: a dead emulator has none to give.
+    subprocess.Popen([SDK / "platform-tools/adb", "logcat"], stdout=open(OUT / "log.txt", "w"), stderr=subprocess.DEVNULL)
     (OUT / "sample.pdf").write_bytes(sample_pdf())
     adb("push", OUT / "sample.pdf", "/sdcard/Download/sample.pdf")
 
@@ -405,9 +409,11 @@ def main():
     parser.add_argument("package")
     parser.add_argument("--api", default="35")
     parser.add_argument("--running", action="store_true", help="use the emulator or device that is connected")
+    parser.add_argument("--emulator", default="-gpu swiftshader", help="more options for the emulator")
     options = parser.parse_args()
     OUT.mkdir(exist_ok=True)
-    emulator = None if options.running else start_emulator(options.api)
+    print(f"emulator options: {options.emulator}", flush=True)
+    emulator = None if options.running else start_emulator(options.api, options.emulator)
     app = App()
     try:
         test(app, options.package)
@@ -416,6 +422,9 @@ def main():
         return 0
     except (Failed, OSError, subprocess.SubprocessError) as problem:
         print(f"FAILED: {problem}", file=sys.stderr)
+        if emulator and emulator.poll() is not None:
+            print(f"the emulator itself stopped ({emulator.returncode}):\n{(OUT / 'emulator.log').read_text()[-6000:]}", file=sys.stderr)
+            return 1
         app.picture("failed")
         if app.stream:
             try:
@@ -427,7 +436,6 @@ def main():
         print(log()[-6000:], file=sys.stderr)
         return 1
     finally:
-        (OUT / "log.txt").write_text(adb("logcat", "-d", check=False))
         if emulator:
             emulator.kill()
 
