@@ -24,7 +24,7 @@ const STILL: f32 = 10.0;
 const LONG_PRESS: f64 = 0.4;
 /// Seconds a drawing tool waits for the second finger of a pinch before it starts a mark.
 const SECOND_FINGER: f64 = 0.08;
-/// Seconds and points between the taps of a double tap.
+/// Seconds from one tap's end to the next one's start, and points between them, in a double tap.
 const DOUBLE_TAP: f64 = 0.3;
 const DOUBLE_TAP_APART: f32 = 40.0;
 
@@ -268,8 +268,8 @@ impl Touch {
 
     fn lifted(&mut self, finger: usize, cancelled: bool, pos: Pos2, now: f64, out: &mut Vec<Event>, asks: &mut Vec<Ask>) {
         match self.gesture {
-            Gesture::Waiting { under, .. } if !cancelled => {
-                let double = self.last_tap.take().is_some_and(|(at, there)| now - at <= DOUBLE_TAP && there.distance(pos) <= DOUBLE_TAP_APART);
+            Gesture::Waiting { under, since, .. } if !cancelled => {
+                let double = self.last_tap.take().is_some_and(|(at, there)| since - at <= DOUBLE_TAP && there.distance(pos) <= DOUBLE_TAP_APART);
                 if double && matches!(under, Under::Page { held: Held::Word | Held::Menu }) {
                     asks.push(Ask::ToggleZoom(pos));
                 } else {
@@ -391,6 +391,15 @@ mod tests {
         let (second, asks) = pass(&mut t, 0.25, READING, &[touch(2, TouchPhase::End, 55.0, 50.0)]);
         assert_eq!(presses(&second), []);
         assert_eq!(asks, [Ask::ToggleZoom(pos2(55.0, 50.0))]);
+        // How long the second tap itself takes doesn't count, only the time between them.
+        for (start, zooms) in [(1.35, true), (2.0, false)] {
+            let mut t = Touch::default();
+            pass(&mut t, 1.0, READING, &[touch(1, TouchPhase::Start, 50.0, 50.0)]);
+            pass(&mut t, 1.1, READING, &[touch(1, TouchPhase::End, 50.0, 50.0)]);
+            pass(&mut t, start, READING, &[touch(2, TouchPhase::Start, 50.0, 50.0)]);
+            let (_, asks) = pass(&mut t, start + 0.2, READING, &[touch(2, TouchPhase::End, 50.0, 50.0)]);
+            assert_eq!(!asks.is_empty(), zooms, "{start}");
+        }
     }
 
     #[test]

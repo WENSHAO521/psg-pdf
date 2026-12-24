@@ -297,23 +297,17 @@ def zooming(app):
 
 
 def double_tap(what, done):
-    """Taps the middle of the screen twice. `input tap` starts a process that takes longer than a
-    double tap may, so this writes what the touch screen itself would report."""
-    device, max_x, max_y = touch_screen()
-    down = [(3, 47, 0), (3, 57, 7), (3, 53, max_x // 2), (3, 54, max_y // 2), (3, 58, 1024), (1, 330, 1), (0, 0, 0)]
-    up = [(3, 57, 0xFFFFFFFF), (3, 58, 0), (1, 330, 0), (0, 0, 0)]
-    tap = "; ".join(f"sendevent {device} {kind} {code} {value}" for kind, code, value in down + up)
-    print("   ", shell(f"date +%s.%N; {tap}; sleep 0.05; {tap}; date +%s.%N").split(), flush=True)
-    wait(what, done)
-
-
-def touch_screen():
-    """The device file of the main display's touch screen, and how far its x and y go."""
-    devices = re.split(r"add device \d+: ", shell("getevent -p"))[1:]
-    screens = [d for d in devices if re.search(r"0035 .*max", d)]
-    main = next((d for d in screens if "multi_touch_1\"" in d), screens[0])
-    x, y = (int(re.search(rf"{axis} .*?max (\d+)", main)[1]) for axis in ("0035", "0036"))
-    return main.split()[0], x, y
+    """Taps the middle of the screen twice. Each `input tap` is a process of its own, which on a slow
+    emulator starts too late or too early for a double tap: then again, a little further apart."""
+    width, height = screen()
+    tap = f"input tap {width // 2} {height // 2}"
+    for apart in (0, 0.05, 0.1, 0.15, 0.2, 0, 0.05, 0.1):
+        shell(f"{tap} & sleep {apart}; {tap}; wait")
+        time.sleep(1.5)
+        if done():
+            print(f"   double tap: started {apart} s apart")
+            return
+    raise Failed(f"{what}: not in 8 tries")
 
 
 def highlighting(app):
