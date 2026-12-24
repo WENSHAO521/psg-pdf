@@ -30,7 +30,6 @@ impl PdfCraftApp {
     /// The touches on the pages, read as a phone's viewer reads them ([`Self::touch`]).
     pub(crate) fn read_touch(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         let now = raw.time.unwrap_or_else(|| ctx.input(|i| i.time));
-        let seen: Vec<_> = raw.events.iter().filter_map(|e| if let egui::Event::Touch { phase, pos, .. } = e { Some((*phase, *pos)) } else { None }).collect();
         let mut reader = std::mem::take(&mut self.fingers);
         // Asked where a touch begins, which is where all of it acts.
         let on = std::cell::Cell::new(self.fingers_on);
@@ -40,9 +39,6 @@ impl PdfCraftApp {
             view.map_or(Under::Elsewhere, |view| self.under_finger(ctx, view, pos))
         });
         self.fingers = reader;
-        if !seen.is_empty() {
-            log::info!("DEBUGTOUCH now {now:.3} dt {:.3} {seen:?} asks {asks:?} on {:?} under {:?}", ctx.input(|i| i.unstable_dt), on.get(), seen.first().and_then(|(_, p)| self.view_at(*p).map(|v| self.under_finger(ctx, v, *p))));
-        }
         self.fingers_on = on.get();
         if let Some(seconds) = wake {
             ctx.request_repaint_after(std::time::Duration::from_secs_f64(seconds.max(0.0)));

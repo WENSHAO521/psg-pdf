@@ -141,7 +141,21 @@ impl Touch {
         }
         for event in std::mem::take(events) {
             match event {
-                Event::Touch { id, phase, pos, .. } if self.mine(phase, pos, &under) => self.finger(id, phase, pos, now, &under, &mut out, &mut asks),
+                Event::Touch { id, phase, pos, .. } => {
+                    // Down twice: the finger's end never came. It mustn't stay down for ever, or
+                    // every touch after it is a second finger's.
+                    if phase == TouchPhase::Start
+                        && self.fingers.iter().any(|(finger, _)| *finger == id)
+                        && self.mine(id, TouchPhase::Cancel, pos, &under)
+                    {
+                        self.finger(id, TouchPhase::Cancel, pos, now, &under, &mut out, &mut asks);
+                    }
+                    if self.mine(id, phase, pos, &under) {
+                        self.finger(id, phase, pos, now, &under, &mut out, &mut asks);
+                    } else {
+                        out.push(event);
+                    }
+                }
                 // egui-winit follows the first finger with the mouse: not over the pages.
                 Event::PointerMoved(_) | Event::PointerButton { .. } | Event::PointerGone if self.owns() || self.leaves => {}
                 event => out.push(event),
@@ -162,13 +176,11 @@ impl Touch {
 
     /// Whether a touch event is this module's. One finger down elsewhere gives egui all that
     /// follow, until no finger is left.
-    fn mine(&mut self, phase: TouchPhase, pos: Pos2, under: impl Fn(Pos2) -> Under) -> bool {
+    fn mine(&mut self, id: TouchId, phase: TouchPhase, pos: Pos2, under: impl Fn(Pos2) -> Under) -> bool {
         if self.gesture == Gesture::Elsewhere {
             match phase {
-                TouchPhase::Start => self.fingers.push((TouchId(0), pos)),
-                TouchPhase::End | TouchPhase::Cancel => {
-                    self.fingers.pop();
-                }
+                TouchPhase::Start => self.fingers.push((id, pos)),
+                TouchPhase::End | TouchPhase::Cancel => self.fingers.retain(|(finger, _)| *finger != id),
                 TouchPhase::Move => {}
             }
             if self.fingers.is_empty() {
@@ -179,7 +191,7 @@ impl Touch {
         }
         if self.gesture == Gesture::None && phase == TouchPhase::Start && under(pos) == Under::Elsewhere {
             self.gesture = Gesture::Elsewhere;
-            self.fingers = vec![(TouchId(0), pos)];
+            self.fingers = vec![(id, pos)];
             return false;
         }
         self.owns() || phase == TouchPhase::Start
@@ -470,6 +482,19 @@ mod tests {
         pass(&mut t, 0.2, READING, &[touch(5, TouchPhase::Start, 50.0, 50.0)]);
         pass(&mut t, 0.22, READING, &[touch(5, TouchPhase::Move, 50.0, 90.0)]);
         assert_eq!(pass(&mut t, 0.24, READING, &[touch(5, TouchPhase::Cancel, 50.0, 90.0)]).1, []);
+    }
+
+    #[test]
+    fn a_finger_whose_end_was_lost_does_not_stay_down() {
+        for under in [READING, Under::Elsewhere] {
+            let mut t = Touch::default();
+            // The same finger is put down twice and lifted once.
+            pass(&mut t, 0.0, under, &[touch(0, TouchPhase::Start, 50.0, 50.0), touch(0, TouchPhase::Start, 50.0, 50.0)]);
+            pass(&mut t, 0.1, under, &[touch(0, TouchPhase::End, 50.0, 50.0)]);
+            pass(&mut t, 1.0, READING, &[touch(0, TouchPhase::Start, 50.0, 50.0)]);
+            let (scroll, _) = pass(&mut t, 1.1, READING, &[touch(0, TouchPhase::Move, 50.0, 90.0)]);
+            assert_eq!(scrolled(&scroll), vec2(0.0, 40.0), "one finger, not the second of two");
+        }
     }
 
     #[test]
