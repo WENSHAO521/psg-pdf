@@ -25,6 +25,9 @@ pub enum Event {
     Insets([f32; 4]),
     /// Android's Font size setting, 1.0 being its default.
     TextScale(f32),
+    /// Pixels per point of the screen the activity is on now. The other screen of a foldable, or
+    /// Android's Display size setting, changes it.
+    Density(f32),
 }
 
 /// More waiting events than any real use makes; later ones are dropped rather than kept forever.
@@ -85,6 +88,7 @@ fn parse(message: &Value) -> Option<Event> {
         "enter" => Event::Enter,
         "insets" => Event::Insets([edge("left"), edge("top"), edge("right"), edge("bottom")]),
         "text_scale" => Event::TextScale(message.get("scale").and_then(Value::as_f64).map_or(1.0, |s| s.clamp(0.5, 3.0) as f32)),
+        "density" => Event::Density(message.get("scale").and_then(Value::as_f64).filter(|s| *s > 0.0)?.clamp(0.5, 8.0) as f32),
         _ => return None,
     })
 }

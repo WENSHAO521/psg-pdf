@@ -168,6 +168,7 @@ public final class MainActivity extends NativeActivity {
 
     private void tellTextScale(Configuration configuration) {
         tell(event("text_scale", "scale", configuration.fontScale));
+        tell(event("density", "scale", configuration.densityDpi / 160f));
     }
 
     // ---- The window's edges -------------------------------------------------------------------

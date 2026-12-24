@@ -59,7 +59,16 @@ pub fn run(android: AndroidApp) -> eframe::Result {
             let arrived = opened.clone();
             app.os_events = Some(Box::new(move || arrived.take()));
             app.reopen_last_files(&[]);
-            Ok(Box::new(Phone { app, opened, typing: None, insets: [0.0; 4], text_scale: 1.0, dark: None, first_start: saved.is_none() }))
+            Ok(Box::new(Phone {
+                app,
+                opened,
+                typing: None,
+                insets: [0.0; 4],
+                text_scale: 1.0,
+                density: None,
+                dark: None,
+                first_start: saved.is_none(),
+            }))
         }),
     )
 }
@@ -125,6 +134,8 @@ struct Phone {
     insets: [f32; 4],
     /// Android's own Font size setting.
     text_scale: f32,
+    /// Pixels per point, from the activity: winit keeps the one the app started with.
+    density: Option<f32>,
     /// Whether the system bars' icons were last set for a dark background.
     dark: Option<bool>,
     /// No settings were saved yet, and the ones for this screen haven't been chosen.
@@ -185,6 +196,7 @@ impl Phone {
                 Event::Enter => raw.events.extend(key(egui::Key::Enter)),
                 Event::Insets(insets) => self.insets = insets,
                 Event::TextScale(scale) => self.text_scale = scale,
+                Event::Density(density) => self.density = Some(density),
             }
         }
     }
@@ -197,12 +209,14 @@ impl Phone {
             // `screen_rect` is in points at the zoom of the frame before.
             let size = screen.size() * ctx.zoom_factor();
             let fits = size.min_elem() / SMALLEST;
-            let scale = self.text_scale.min(fits).max(MIN_SCALE);
+            // What a size on this screen is on winit's.
+            let now = self.density.map_or(1.0, |density| density / native);
+            let scale = (self.text_scale * now).min(fits).max(MIN_SCALE * now);
             // `fits` is never twice quite the same, and each new size lays everything out again.
             if (scale - self.app.system_text_scale).abs() > 0.002 {
                 self.app.system_text_scale = scale;
             }
-            if std::mem::take(&mut self.first_start) && size.x < MIN_WINDOW_SIZE[0] {
+            if std::mem::take(&mut self.first_start) && size.x / now < MIN_WINDOW_SIZE[0] {
                 self.start_on_a_phone();
             }
         }
