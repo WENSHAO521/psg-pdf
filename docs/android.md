@@ -18,6 +18,9 @@ Rust and Java talk through one method each way, `MainActivity.request` and `Main
 with a JSON string. `request` never waits for Android's main thread, which itself waits for Rust when
 the window goes away.
 
+A phone whose GPU has Vulkan draws with it, any other with OpenGL. The choice is made before there is a
+window (`choose_renderer`), because Android gives one window to one of the two.
+
 `unsafe_code` is forbidden in the workspace. `apps/panopage-android` denies it instead, for two
 attributes: Android finds `android_main` and `MainActivity.tell` by name, so they are exported
 unmangled (`#[unsafe(no_mangle)]`). It contains no `unsafe` block.
@@ -33,6 +36,8 @@ unmangled (`#[unsafe(no_mangle)]`). It contains no `unsafe` block.
   the lower part of the screen, the pages and bookmarks all of it. A tablet or an unfolded phone has the desktop's bars.
 - **Fingers** (`platform/touch.rs`): one scrolls, or draws with a tool that draws; two zoom and move with any tool;
   a double tap zooms in and back; a long press selects a word, and handles extend it.
+- **Edges**: nothing is drawn under the clock, a camera, the Home gesture or the keyboard (`app/frame.rs`,
+  from the activity's insets).
 - **Size**: Auto follows Android's font size, and gets smaller on a screen under 400 points across,
   down to 75 %.
 - **Share** gives other apps a copy of the document as it is, saved or not (`LentFiles.java`).
@@ -93,8 +98,10 @@ packaging/android/build.sh --abi x86_64 --profile dev
 packaging/android/emulator_test.py dist/release/psg-pdf-*-android-x86_64-testkey.apk
 ```
 
-It needs hardware virtualization (KVM). It opens a document from another app and from Android's file
-screen, scrolls, zooms, highlights, types on the on-screen keyboard, saves, shares, prints, and goes through the sizes of
-phones, a foldable, tablets and a split screen, upright and on their side. Touches go through Android; what they did is read from the interface's control
-channel (`crates/ui-egui/src/control`), which only a package with the test key can open. It fails if a step doesn't get
-its result, Panopage stops or logs an internal error. The pictures in `emulator-out/` are for looking at.
+It needs hardware virtualization (KVM). It opens a document from Android's Files app and from its file
+screen, scrolls, zooms, highlights, types on the on-screen keyboard, saves, shares, prints, and goes
+through the sizes of phones, a foldable, tablets and a split screen, upright and on their side. Touches go
+through Android; what they did is read from the interface's control channel (`crates/ui-egui/src/control`),
+which only a package with the test key can open. A step fails if it doesn't get its result, or Panopage
+stops or logs an internal error; the steps after it still run. The pictures in `emulator-out/` are for
+looking at. The emulator has no GPU, so it tests the OpenGL way of drawing, not Vulkan.

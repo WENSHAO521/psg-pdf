@@ -355,7 +355,9 @@ fn comment_tools(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
 fn fill_tools(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     for tool in FILL_TOOLS {
         let on = app.quick_tool == QuickTool::Fill(tool);
-        tool_button(app, ui, tool.command(), tool.icon(), tl!(tool.label()), on);
+        // Beside each other the two need a picture each.
+        let icon = if tool == FillTool::Initials { "pen-line" } else { tool.icon() };
+        tool_button(app, ui, tool.command(), icon, tl!(tool.label()), on);
     }
     undo_redo(app, ui);
 }

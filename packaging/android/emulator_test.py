@@ -104,7 +104,7 @@ class App:
 
     def named(self, label):
         """The widget with exactly this name that can be clicked, if it is there."""
-        return next((w for w in self.widgets(query=label) if w["label"] == label and w["clickable"] and w["enabled"]), None)
+        return next((w for w in self.widgets(query=label) if w.get("label") == label and w.get("clickable") and w.get("enabled")), None)
 
     def points(self):
         """The window in the interface's points, and pixels per point."""
@@ -129,8 +129,8 @@ class App:
         """What the interface says it shows, for a step that failed."""
         try:
             print("state:", json.dumps(self.state())[:3000], file=sys.stderr)
-            print("to press:", ", ".join(w["label"] for w in self.widgets() if w["clickable"])[:3000], file=sys.stderr)
-        except (Failed, OSError, ValueError) as problem:
+            print("to press:", ", ".join(w.get("label") or "" for w in self.widgets() if w.get("clickable"))[:3000], file=sys.stderr)
+        except (Failed, OSError, ValueError, KeyError) as problem:
             print(f"it doesn't answer: {problem}", file=sys.stderr)
 
     def check_alive(self):
@@ -143,10 +143,9 @@ class App:
 
 
 def box(rect):
-    """A rectangle from the control channel as x, y, width, height."""
-    if isinstance(rect, dict):
-        return rect["x"], rect["y"], rect["width"], rect["height"]
-    return tuple(rect)
+    """A rectangle from the control channel (two corners) as x, y, width, height."""
+    left, top, right, bottom = rect
+    return left, top, right - left, bottom - top
 
 
 def log():
@@ -254,12 +253,13 @@ def start(app):
 
 
 def from_another_app(app):
+    time.sleep(2)
     app.picture("home")
     shell("am start -W -a android.intent.action.VIEW_DOWNLOADS")
     tap_android("sample.pdf", 40)
 
-    def opened():
-        if (app.state().get("active") or {}).get("name") == "sample.pdf":
+    def in_front():
+        if APP in resumed():
             return True
         # Android asks which app, when there is another one for PDFs.
         for answer in ("Panopage", "Just once"):
@@ -268,7 +268,9 @@ def from_another_app(app):
                 tap_box(found)
         return False
 
-    wait("sample.pdf opens", opened, 40)
+    # Panopage answers only while it is in front.
+    wait("Panopage comes to the front", in_front, 40)
+    wait("sample.pdf opens", lambda: (app.state().get("documents") or [{}])[0].get("name") == "sample.pdf")
     time.sleep(2)
     app.picture("document")
 
@@ -286,7 +288,7 @@ def scrolling(app):
 def zooming(app):
     width, height = screen()
     fits = app.state()["active"]["zoom_percent"]
-    twice = f"input tap {width // 2} {height // 2} & input tap {width // 2} {height // 2}; wait"
+    twice = f"input tap {width // 2} {height // 2}; input tap {width // 2} {height // 2}"
     shell(twice)
     wait("a double tap zooms in", lambda: app.state()["active"]["zoom_percent"] > fits * 1.5)
     time.sleep(1)
@@ -311,7 +313,7 @@ def highlighting(app):
 
 def typing(app):
     app.tap("Search")
-    field = wait("the search field has the focus", lambda: next((w for w in app.widgets(role="TextInput") if w["focused"]), None))
+    field = wait("the search field has the focus", lambda: next((w for w in app.widgets(role="TextInput") if w.get("focused")), None))
     app.tap_rect(field["rect"])
     wait("the keyboard shows", keyboard_shown)
     time.sleep(2)
@@ -431,7 +433,7 @@ def run_steps(app):
                 open_document(app)
             step(app)
             app.check_alive()
-        except (Failed, OSError, ValueError) as problem:
+        except (Failed, OSError, ValueError, KeyError, TypeError) as problem:
             print(f"FAILED: {name}: {problem}", file=sys.stderr, flush=True)
             failed.append(name)
             app.picture("failed")
@@ -490,7 +492,7 @@ def outside(app, command):
     needed = {None: bars, "app.preferences": ["OK"], "print.dialog": ["Print", "Cancel"]}[command]
     off = []
     for label in needed:
-        found = [w for w in app.widgets(query=label) if w["label"].split(" (")[0] == label and w["clickable"]]
+        found = [w for w in app.widgets(query=label) if (w.get("label") or "").split(" (")[0] == label and w.get("clickable")]
         inside = [w for w in found if (b := box(w["rect"]))[0] >= 0 and b[1] >= 0 and b[0] + b[2] <= width + 1 and b[1] + b[3] <= height + 1]
         if not inside:
             off.append(label)

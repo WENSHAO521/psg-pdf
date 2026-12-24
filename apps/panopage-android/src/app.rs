@@ -197,7 +197,11 @@ impl Phone {
             // `screen_rect` is in points at the zoom of the frame before.
             let size = screen.size() * ctx.zoom_factor();
             let fits = size.min_elem() / SMALLEST;
-            self.app.system_text_scale = self.text_scale.min(fits).max(MIN_SCALE);
+            let scale = self.text_scale.min(fits).max(MIN_SCALE);
+            // `fits` is never twice quite the same, and each new size lays everything out again.
+            if (scale - self.app.system_text_scale).abs() > 0.002 {
+                self.app.system_text_scale = scale;
+            }
             if std::mem::take(&mut self.first_start) && size.x < MIN_WINDOW_SIZE[0] {
                 self.start_on_a_phone();
             }
