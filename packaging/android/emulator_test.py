@@ -290,15 +290,19 @@ def zooming(app):
         return app.state()["active"]["zoom_percent"]
 
     fits = zoom()
-    double_tap("a double tap zooms in", lambda: zoom() > fits * 1.5)
+    double_tap("a double tap zooms in", lambda: zoom() > fits * 1.5, zoom)
     time.sleep(1)
     app.picture("zoomed")
-    double_tap("and back out", lambda: zoom() == fits)
+    double_tap("and back out", lambda: zoom() == fits, zoom)
 
 
-def double_tap(what, done):
+def double_tap(what, done, app_state):
     """Taps the middle of the screen twice. Each `input tap` is a process of its own, which on a slow
     emulator starts too late or too early for a double tap: then again, a little further apart."""
+    start_at = time.monotonic()
+    for _ in range(10):
+        app_state()
+    print(f"   one frame and its answer: {(time.monotonic() - start_at) / 10:.3f} s", flush=True)
     width, height = screen()
     tap = f"input tap {width // 2} {height // 2}"
     for apart in (0, 0.05, 0.1, 0.15, 0.2, 0, 0.05, 0.1):
