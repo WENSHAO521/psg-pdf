@@ -56,7 +56,7 @@ if $beta; then
   echo "> work that matters."
   echo
 fi
-echo "Panopage (頁衡) is a desktop application from Panorama Scholarly Group for reading, marking"
+echo "Panopage (全景頁) is a desktop application from Panorama Scholarly Group for reading, marking"
 echo "up, signing and organizing PDFs. It was called PSG PDF until 0.20: installed copies update to"
 echo "it like any release and keep their settings, and its downloads still start with \`psg-pdf-\`."
 echo

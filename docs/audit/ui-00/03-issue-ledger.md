@@ -538,8 +538,8 @@ Shortcuts are written the same way across the menus and tooltips; Rotate view cl
 - **Found:** the round 00 roadmap (B1) renamed the product Panopage on 2026-12-15, but the window
   title, About window, home page, about 600 interface strings and comments, the installers'
   display names, the Linux menu entry, the release titles and the docs still said Pagewise.
-- **Fix:** every name a user reads says Panopage (`psg_brand::Product::name`). The Chinese name stays
-  頁衡 / 页衡. Catalog rows written for the product under its 0.21 name read as Panopage at build
+- **Fix:** every name a user reads says Panopage (`psg_brand::Product::name`). The Chinese name is
+  全景頁 / 全景页 (chosen 2026-12-23 in place of 頁衡 / 页衡). Catalog rows written for the product under its 0.21 names (Pagewise, 頁衡) read as the new names at build
   time (`crates/ui-egui/build.rs`, `FORMER_NAMES`). The updater and the MSI still recognise
   installs registered as Pagewise or PSG PDF (`Product::earlier_names`, the `Pagewise.lnk` desktop
   shortcut search). Identity keys (app id, bundle id, UpgradeCode, install, settings and data

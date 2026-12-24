@@ -2,7 +2,7 @@
   <img src="assets/app-icon/hicolor/128x128/apps/com.panoramascholarly.psgpdf.png" width="112" height="112" alt="Panopage logo">
 </p>
 
-<h1 align="center">Panopage 頁衡</h1>
+<h1 align="center">Panopage 全景頁</h1>
 
 <p align="center">
   <b>Professional PDF workflows, on your own computer.</b><br>
@@ -24,7 +24,7 @@
   <a href="#about-and-license">About</a>
 </p>
 
-Panopage (頁衡) is a native Rust desktop application for reading, reviewing, editing, organizing and
+Panopage (全景頁) is a native Rust desktop application for reading, reviewing, editing, organizing and
 protecting PDF documents. Core document tools run locally without an account or mandatory cloud
 service. Optional network services, such as update checks and configured AI providers, are separate
 from local PDF processing.

@@ -1,6 +1,6 @@
 # Panopage roadmap and feature matrix
 
-Panopage (頁衡 / 页衡) is the Panorama Scholarly Group PDF workspace built on the PdfCraft engine.
+Panopage (全景頁 / 全景页) is the Panorama Scholarly Group PDF workspace built on the PdfCraft engine.
 This page is the product roadmap: the phases, where each one stands, and what exists today. The
 engine's own history stays in [ROADMAP.md](../ROADMAP.md), the per-feature evidence in
 [`parity/acrobat-features.toml`](../parity/acrobat-features.toml), and the upstream work in

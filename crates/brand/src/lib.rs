@@ -1,4 +1,4 @@
-//! The PSG design system: what Panopage (頁衡, formerly PSG PDF and Pagewise) and the retired PSG Academic PDF
+//! The PSG design system: what Panopage (全景頁, formerly PSG PDF and Pagewise) and the retired PSG Academic PDF
 //! share, and what tells them apart.
 //!
 //! Both products take their names, brand colours, shape and spacing tokens and the release label
@@ -48,7 +48,7 @@ pub const CREAM: Rgb = [0xf5, 0xef, 0xe1];
 /// One of the two PSG products.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Product {
-    /// Panopage (頁衡), formerly PSG PDF and Pagewise: professional PDF reading, editing and management.
+    /// Panopage (全景頁), formerly PSG PDF and Pagewise: professional PDF reading, editing and management.
     Pdf,
     /// PSG Academic PDF: scholarly typesetting and publication-grade PDF production.
     Academic,
@@ -76,11 +76,11 @@ impl Product {
         }
     }
 
-    /// The product's Chinese name, written beside the Latin one ("Panopage 頁衡") and used for it in
+    /// The product's Chinese name, written beside the Latin one ("Panopage 全景頁") and used for it in
     /// Traditional Chinese text; `None` for a product without one.
     pub const fn name_hant(self) -> Option<&'static str> {
         match self {
-            Product::Pdf => Some("頁衡"),
+            Product::Pdf => Some("全景頁"),
             Product::Academic => None,
         }
     }
@@ -88,7 +88,7 @@ impl Product {
     /// The product's name in Simplified Chinese text; `None` for a product without one.
     pub const fn name_hans(self) -> Option<&'static str> {
         match self {
-            Product::Pdf => Some("页衡"),
+            Product::Pdf => Some("全景页"),
             Product::Academic => None,
         }
     }

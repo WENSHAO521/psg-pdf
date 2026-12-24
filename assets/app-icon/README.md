@@ -5,7 +5,7 @@
 
 Both icons are rendered from one editable master, [`assets/brand/psg-logo-master.svg`](../brand/README.md).
 The files keep the product id `psg-pdf` (and the app id `com.panoramascholarly.psgpdf`), which installs and
-updates still use; the product is called Panopage (頁衡) since December 2026.
+updates still use; the product is called Panopage (全景頁) since December 2026.
 
 - **Panopage** (衡線, the level line): a paper page with its corner folded, on an ink tile, crossed by one
   vermilion level line with a bubble at its centre: the page held true.

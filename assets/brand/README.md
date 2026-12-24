@@ -1,7 +1,7 @@
 # PSG logo master
 
 [`psg-logo-master.svg`](psg-logo-master.svg) is the one editable source of the app icons of Panopage
-(頁衡, formerly PSG PDF) and the retired PSG Academic PDF. Every
+(全景頁, formerly PSG PDF) and the retired PSG Academic PDF. Every
 platform icon (Windows `.ico`, macOS `.icns`, Linux hicolor PNGs and SVG, the window icon) and, through
 them, the macOS DMG backgrounds are generated from it. Edit this file, never the generated ones.
 

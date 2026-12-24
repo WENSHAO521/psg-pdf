@@ -1,6 +1,6 @@
 # PSG products
 
-Panopage (頁衡), a Panorama Scholarly Group product, is built from this Rust workspace on the
+Panopage (全景頁), a Panorama Scholarly Group product, is built from this Rust workspace on the
 PdfCraft engine in `crates/`, with its own installers, identity, updates and uninstaller. It was
 called **PSG PDF** until December 2026 (see [renamed products](#renamed-products)). Until 0.18 it
 shipped together with PSG Academic PDF as the **PSG PDF Suite**, one package per platform; from
@@ -74,7 +74,7 @@ way (0.21.0, December 2026), and Pagewise became Panopage the same way after it:
 
 | Says **Panopage** | Keeps **PSG PDF** / `psg-pdf` |
 |---|---|
-| window title, menus, About window, the interface's own text (頁衡 / 页衡 in Chinese) | settings, logs, recovery and cache folders (`PSG PDF`, `psgpdf`, `PSGPDFData`), the keychain entry for AI keys |
+| window title, menus, About window, the interface's own text (全景頁 / 全景页 in Chinese) | settings, logs, recovery and cache folders (`PSG PDF`, `psgpdf`, `PSGPDFData`), the keychain entry for AI keys |
 | Windows: Programs and Features entry, Start menu and desktop shortcuts, "Open with", Default apps, Explorer menus | Windows: UpgradeCode, install folder `Panorama Scholarly Group\PSG PDF`, registry key `Software\PSG PDF`, ProgIDs `PSGPDF.*`, `psg-pdf.exe` |
 | macOS: menu bar and Dock name (`CFBundleName`, `CFBundleDisplayName`) | macOS: bundle id, the bundle's file name `PSG PDF.app` and its executable |
 | Linux: menu entry and AppStream name | Linux: package `psg-pdf`, app id, binaries |

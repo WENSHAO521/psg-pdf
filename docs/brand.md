@@ -18,11 +18,11 @@ page is the guide. The values live in code in [`crates/brand`](../crates/brand/s
 
 ### Names
 
-- Write the names exactly: **Panopage**, with its Chinese name **頁衡** (Simplified **页衡**), and
-  **PSG Academic PDF**. Together they read "Panopage 頁衡" (the logo lockup, the About window). In
-  Chinese text the Chinese name stands alone ("頁衡網站"); everywhere else, Panopage. Never
+- Write the names exactly: **Panopage**, with its Chinese name **全景頁** (Simplified **全景页**), and
+  **PSG Academic PDF**. Together they read "Panopage 全景頁" (the logo lockup, the About window). In
+  Chinese text the Chinese name stands alone ("全景頁網站"); everywhere else, Panopage. Never
   "PanoPage", "Pano page" or "Academic PDF" on its own in anything a user reads.
-- Panopage was called **PSG PDF** until 0.20.3 and **Pagewise** from 0.21.0
+- Panopage was called **PSG PDF** until 0.20.3 and **Pagewise** (頁衡 / 页衡) from 0.21.0
   (Pagewise was dropped because other products already use that name; see
   [the round 00 roadmap](audit/round-00/07-roadmap.md), B1). The old names stay only where
   installed copies are found and upgraded ([products.md](products.md#renamed-products)); a user
@@ -44,7 +44,7 @@ groups and how to regenerate every icon. Do not redraw the marks.
 
 Panopage's mark is **衡線, the level line**: a paper page with its corner folded on an ink tile,
 crossed by one vermilion level line with a bubble at its centre. Its colours are ink `#1B1F27`,
-paper `#F2EEE5` and vermilion `#D9432B`. The lockup sets the mark beside "Panopage 頁衡" with the
+paper `#F2EEE5` and vermilion `#D9432B`. The lockup sets the mark beside "Panopage 全景頁" with the
 line "A Panorama Scholarly Group product" (PSG 出品); the website uses it
 (`docs/images/pagewise/`).
 

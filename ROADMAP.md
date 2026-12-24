@@ -1,6 +1,6 @@
 # Panopage roadmap
 
-Panopage (頁衡) is Panorama Scholarly Group's PDF workspace. Its product roadmap, from integrating
+Panopage (全景頁) is Panorama Scholarly Group's PDF workspace. Its product roadmap, from integrating
 the open pull requests (Phase 00) to release acceptance (Phase 19), with the status of every phase
 and a feature matrix of what exists today, is in
 [docs/pagewise-roadmap.md](docs/pagewise-roadmap.md).

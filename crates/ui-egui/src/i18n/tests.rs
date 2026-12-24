@@ -1673,7 +1673,7 @@ fn psg_languages_are_complete() {
     assert!(failures.is_empty(), "{} source strings; {}", keys.len(), failures.join(", "));
 }
 
-/// Panopage is 頁衡 in Traditional and 页衡 in Simplified Chinese text, without the space the
+/// Panopage is 全景頁 in Traditional and 全景页 in Simplified Chinese text, without the space the
 /// catalogs put beside the Latin name they were written for, and Panopage elsewhere
 /// (crates/ui-egui/build.rs, `rebrand_text`).
 #[test]
@@ -1683,10 +1683,10 @@ fn the_catalogs_name_panopage_in_each_language() {
         return;
     }
     let lang = |code| Lang::from_code(code).expect("a PSG language");
-    assert_eq!(tr(lang("zh-hant"), "About Panopage"), "關於頁衡");
-    assert_eq!(tr(lang("zh-hans"), "About Panopage"), "关于页衡");
+    assert_eq!(tr(lang("zh-hant"), "About Panopage"), "關於全景頁");
+    assert_eq!(tr(lang("zh-hans"), "About Panopage"), "关于全景页");
     assert!(tr(lang("ja"), "About Panopage").contains("Panopage"));
-    assert_eq!(tr_ctx(lang("zh-hant"), "brand lockup", "Panopage"), "Panopage 頁衡");
+    assert_eq!(tr_ctx(lang("zh-hant"), "brand lockup", "Panopage"), "Panopage 全景頁");
     assert_eq!(tr_ctx(lang("de"), "brand lockup", "Panopage"), "Panopage");
     for code in ["zh-hant", "zh-hans", "ja", "de"] {
         assert!(!tr(lang(code), "About Panopage").contains("PdfCraft"), "{code}");

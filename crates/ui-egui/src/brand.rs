@@ -1,4 +1,4 @@
-//! Panopage's name and identity, in one place. Panopage (頁衡), called PSG PDF until 2026-12 and
+//! Panopage's name and identity, in one place. Panopage (全景頁), called PSG PDF until 2026-12 and
 //! Pagewise from 0.21.0, is
 //! Panorama Scholarly Group's edition of PdfCraft (MIT OR Apache-2.0); the PDF engine underneath
 //! is PdfCraft's, unchanged. The names, colours and release label come from the PSG design system
@@ -9,8 +9,8 @@ pub const PRODUCT: psg_brand::Product = psg_brand::Product::Pdf;
 /// The product name, in window titles, menus and the About dialog.
 pub const APP_NAME: &str = PRODUCT.name();
 /// The name as the About window and the home card show it: "Panopage", and in Chinese the logo
-/// lockup with the Chinese name ("Panopage 頁衡"). A translation, so a build without a Chinese face
-/// (no `CRAFT_FONTS_DIR`) never has to draw 頁衡 in English.
+/// lockup with the Chinese name ("Panopage 全景頁"). A translation, so a build without a Chinese face
+/// (no `CRAFT_FONTS_DIR`) never has to draw 全景頁 in English.
 pub fn lockup() -> &'static str {
     tl_ctx!("brand lockup", "Panopage")
 }

@@ -6,15 +6,15 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT OR Apache-2.0</project_license>
   <name>Panopage</name>
-  <name xml:lang="zh-Hant">頁衡</name>
-  <name xml:lang="zh-Hans">页衡</name>
+  <name xml:lang="zh-Hant">全景頁</name>
+  <name xml:lang="zh-Hans">全景页</name>
   <summary>Read, organize, combine, split and secure PDFs</summary>
   <developer id="com.panoramascholarly">
     <name>Panorama Scholarly Group</name>
   </developer>
   <description>
     <p>
-      Panopage (頁衡), formerly PSG PDF, is an open-source PDF workbench from Panorama Scholarly Group, based on PdfCraft. Read, comment on, fill in and sign PDFs;
+      Panopage (全景頁), formerly PSG PDF, is an open-source PDF workbench from Panorama Scholarly Group, based on PdfCraft. Read, comment on, fill in and sign PDFs;
       organize, combine and split pages; edit, redact, protect and export documents.
     </p>
   </description>

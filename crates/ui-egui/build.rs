@@ -15,7 +15,7 @@
 //!   that is an error instead. Recipe: craft-i18n's `docs/integration.md`.
 //!   The catalogs are written for PdfCraft, so each is embedded from a copy in `OUT_DIR` with the
 //!   app name replaced ([`rebrand`]): the English keys then match this app's own strings, and the
-//!   translations name Panopage (頁衡 in Traditional and 页衡 in Simplified Chinese).
+//!   translations name Panopage (全景頁 in Traditional and 全景页 in Simplified Chinese).
 
 use std::fmt::Write as _;
 
@@ -102,12 +102,23 @@ const APP_NAME: &str = "Panopage";
 /// [`APP_NAME`] too, not the Chinese one.
 const FORMER_NAMES: &[&str] = &["Pagewise"];
 
-/// `text` with every former name of the app written as [`APP_NAME`].
+/// The Chinese names the app carried before (頁衡 / 页衡, with Pagewise), and the ones that
+/// replace them (`psg_brand::Product::name_hant` / `name_hans`). Rows that wrote the old one read
+/// as the new.
+const FORMER_CHINESE_NAMES: &[(&str, &str)] = &[("頁衡", "全景頁"), ("页衡", "全景页")];
+
+/// `text` with every former name of the app written as [`APP_NAME`], and every former Chinese
+/// name as today's.
 fn current_names(text: &str) -> std::borrow::Cow<'_, str> {
     let mut text = std::borrow::Cow::Borrowed(text);
     for former in FORMER_NAMES {
         if text.contains(former) {
             text = std::borrow::Cow::Owned(text.replace(former, APP_NAME));
+        }
+    }
+    for (former, now) in FORMER_CHINESE_NAMES {
+        if text.contains(former) {
+            text = std::borrow::Cow::Owned(text.replace(former, now));
         }
     }
     text
@@ -117,8 +128,8 @@ fn current_names(text: &str) -> std::borrow::Cow<'_, str> {
 /// (`psg_brand::Product::name_hant` / `name_hans`), the Latin one everywhere else.
 fn local_name(locale: &str) -> &'static str {
     match locale {
-        "zh-hant" | "zh-Hant" | "zh-TW" | "zh-HK" => "頁衡",
-        "zh-hans" | "zh-Hans" | "zh-CN" | "zh" => "页衡",
+        "zh-hant" | "zh-Hant" | "zh-TW" | "zh-HK" => "全景頁",
+        "zh-hans" | "zh-Hans" | "zh-CN" | "zh" => "全景页",
         _ => APP_NAME,
     }
 }
@@ -146,7 +157,7 @@ fn rebrand_text(text: &str, locale: &str) -> String {
 }
 
 /// `translation` with every [`UPSTREAM_NAME`] replaced by `local`. A Chinese name takes no spaces
-/// from its Chinese neighbours ("關於 PdfCraft" becomes "關於頁衡", not "關於 頁衡"), while a space
+/// from its Chinese neighbours ("關於 PdfCraft" becomes "關於全景頁", not "關於 全景頁"), while a space
 /// beside Latin text, digits or a placeholder stays.
 fn replace_name(translation: &str, local: &str) -> String {
     let cjk_name = !local.is_ascii();
