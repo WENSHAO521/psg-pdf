@@ -721,12 +721,23 @@ pub(crate) fn body(
                 }
             }
             ui.add_space(6.0);
+            // On a phone the last two get a row of their own: a name is broken up, letter by letter,
+            // rather than moved to the next row.
+            let narrow = ui.available_width() < 400.0;
+            let sideways = |ui: &mut egui::Ui, d: &mut PrintDraft| {
+                widgets::radio_value(ui, &mut d.orientation, Orientation::Portrait, tl!("Portrait"));
+                widgets::radio_value(ui, &mut d.orientation, Orientation::Landscape, tl!("Landscape"));
+            };
             crate::widgets::row_or_wrap(ui, |ui| {
                 ui.label(tl!("Orientation:"));
                 widgets::radio_value(ui, &mut d.orientation, Orientation::Auto, tl!("Auto portrait/landscape"));
-                widgets::radio_value(ui, &mut d.orientation, Orientation::Portrait, tl!("Portrait"));
-                widgets::radio_value(ui, &mut d.orientation, Orientation::Landscape, tl!("Landscape"));
+                if !narrow {
+                    sideways(ui, d);
+                }
             });
+            if narrow {
+                ui.horizontal(|ui| sideways(ui, d));
+            }
             ui.add_space(6.0);
             widgets::section_title(ui, tl!("Comments & Forms"));
             combo(

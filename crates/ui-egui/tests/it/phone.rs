@@ -269,6 +269,17 @@ fn everything_to_press_is_on_every_screen() {
     }
 }
 
+/// "Landscape" stood letter over letter at the end of its row.
+#[test]
+fn a_choice_with_no_room_beside_the_others_goes_under_them() {
+    let mut h = phone(UPRIGHT);
+    h.state_mut().dialog = Some(Dialog::Print);
+    h.run_steps(6);
+    for choice in h.query_all_by_role(Role::RadioButton).map(|n| n.rect()) {
+        assert!(choice.height() < 40.0 && choice.left() > 8.0 && choice.right() < UPRIGHT.x - 8.0, "{choice:?}");
+    }
+}
+
 /// The on-screen keyboard covers the page, not the search field.
 #[test]
 fn the_keyboard_leaves_what_is_typed_in_view() {
@@ -313,6 +324,10 @@ fn phone_pictures() {
     shot(&mut h, "6-menu");
     h.state_mut().execute("app.preferences");
     shot(&mut h, "7-preferences");
+    h.state_mut().dialog = None;
+    h.run_steps(4);
+    h.state_mut().dialog = Some(Dialog::Print);
+    shot(&mut h, "9-print");
     h.state_mut().dialog = None;
     h.run_steps(4);
     press(&mut h, "Home");
