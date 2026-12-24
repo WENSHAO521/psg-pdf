@@ -217,8 +217,11 @@ Then use it from both products where it fits, rather than copying it into one of
   goes in the table below in the same change.
 - Every interactive control has an AccessKit role and a label (an icon-only control a tooltip as
   well), and can be reached and used with the keyboard.
-- New interface strings need their translations in the craft-i18n fork (`WENSHAO521/craft-i18n`)
-  before the change merges; `i18n::tests::psg_languages_are_complete` fails otherwise.
+- New interface strings are written in English. Panopage ships ten languages and its test
+  `i18n::tests::psg_languages_are_complete` fails while one of them lacks a string, so the
+  translations go into the craft-i18n fork (`WENSHAO521/craft-i18n`) and `craft-i18n.rev` is
+  pinned to them in the same change. This is Panopage's own rule: AGENTS.md §16 keeps the
+  upstream default, where a missing translation falls back to English and blocks nothing.
 - It fits the smallest window (480 × 520) in every interface language and in both themes; the
   window-layout tests open every dialog at that size.
 - A command shows the same availability everywhere it appears (menu, toolbar, shortcut, palette,
@@ -233,8 +236,9 @@ Before a UI change merges, check:
 3. **Keyboard:** Tab reaches it, the focus ring shows, Escape closes a dialog or menu, and focus
    comes back where it was.
 4. **Contrast:** text 4.5:1, edges, rings and icons 3:1; colour is not the only signal.
-5. **Words:** sentence case, the action named the same everywhere, translated in all shipped
-   languages; errors say what didn't finish and what to do.
+5. **Words:** sentence case, the action named the same everywhere, in English in the source
+   (with the shipped languages' translations pinned, as above); errors say what didn't finish
+   and what to do.
 6. **Sizes:** fits 480 × 520, at 100–200 % scale, with the longest language; nothing clipped.
 7. **Never fake a feature:** a planned feature is a disabled control that says so.
 8. **Tests:** a behaviour change has a test that fails without it; a control added, removed or
