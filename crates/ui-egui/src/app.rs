@@ -946,7 +946,7 @@ impl PdfCraftApp {
         let dividers = side_panels::hide_dividers(ui);
         // The ground those hidden lines' room shows: the bars' paper, not the clear colour.
         ui.painter().rect_filled(ui.max_rect(), 0.0, theme::Tokens::get(&ctx).chrome);
-        let phone = on_a_phone(&ctx, self.touch);
+        let phone = self.touch && on_a_phone(&ctx);
         if phone && !std::mem::replace(&mut self.phone, phone) {
             // Folded, or put in half a screen: the tools that stood beside the page would cover it.
             self.left_open = false;

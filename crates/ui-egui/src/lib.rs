@@ -114,13 +114,12 @@ pub use editing::download_mime_type;
 /// bar, tab strip and notice bars adapt below the old 820 minimum (#1913).
 pub const MIN_WINDOW_SIZE: [f32; 2] = [480.0, 520.0];
 
-/// Whether the interface is on a phone, upright or on its side, or in a slice of a split screen as
-/// small: narrower than any desktop window ([`MIN_WINDOW_SIZE`]), or with `touch` as low. It then has the
-/// phone's bars (`chrome::phone`). The whole window counts, so the on-screen keyboard
-/// doesn't make a phone of a tablet.
-fn on_a_phone(ctx: &egui::Context, touch: bool) -> bool {
-    let window = ctx.viewport_rect();
-    window.width() < MIN_WINDOW_SIZE[0] || touch && window.height() < MIN_WINDOW_SIZE[0]
+/// Whether an interface for fingers ([`PdfCraftApp::touch`]) is on a phone, upright or on its side, or
+/// in a slice of a split screen as small: less than any desktop window across
+/// ([`MIN_WINDOW_SIZE`]) either way. It then has the phone's bars (`chrome::phone`). The whole window
+/// counts, so the on-screen keyboard doesn't make a phone of a tablet.
+fn on_a_phone(ctx: &egui::Context) -> bool {
+    ctx.viewport_rect().size().min_elem() < MIN_WINDOW_SIZE[0]
 }
 pub use editing::{CloseRequest, SaveTarget};
 pub use files::{ExtractDraft, FilePurpose, FileRequest, RotateDraft, SplitDraft, SplitMode, SplitPlan};

@@ -190,6 +190,28 @@ fn a_tool_that_draws_draws_with_one_finger() {
 }
 
 #[test]
+fn a_tap_places_a_mark_where_a_finger_still_scrolls() {
+    let mut h = phone(UPRIGHT);
+    press(&mut h, "Fill & Sign");
+    press(&mut h, "Checkmark");
+    swipe(&mut h, pos2(200.0, 600.0), pos2(200.0, 450.0));
+    let marks = |h: &Harness<'_, PdfCraftApp>| h.state().active_ids().and_then(|(_, id)| Some(h.state().session.get(id)?.info.annotations.len()));
+    assert_eq!(marks(&h), Some(0));
+    tap(&mut h, pos2(200.0, 250.0));
+    assert_eq!(marks(&h), Some(1));
+}
+
+#[test]
+fn the_page_count_leads_to_a_page() {
+    let mut h = phone(UPRIGHT);
+    press(&mut h, "Page 1 / 12");
+    h.event(Event::Text("7".into()));
+    h.run_steps(2);
+    press(&mut h, "OK");
+    assert_eq!(h.state().views[0].current, 6);
+}
+
+#[test]
 fn the_bars_lead_to_the_pages_the_tools_and_back() {
     let mut h = phone(UPRIGHT);
     press(&mut h, "Pages");

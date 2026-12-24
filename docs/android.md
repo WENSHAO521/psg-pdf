@@ -1,8 +1,8 @@
 # Panopage for Android
 
-The Android app is the same interface and engine as the desktop app, inside an Android activity.
-It runs on Android 8 (API 26) and later, on 64-bit ARM phones and tablets; the x86_64 build is for
-emulators and Chromebooks.
+The Android app is the desktop app's engine and interface inside an Android activity, with a phone's
+bars and gestures. The package is for 64-bit ARM phones and tablets, from Android 5 (API 21); the
+x86_64 build is for emulators and Chromebooks. The emulator test runs on Android 15.
 
 ## How it is put together
 
@@ -12,7 +12,7 @@ emulators and Chromebooks.
 | `apps/panopage-android/java` | The activity: everything only Java can do. No library besides Android itself |
 | `crates/android` (`psg-android`) | What the interface asks of Android, in plain Rust with no JNI: pickers and clipboard under `rfd`'s and `arboard`'s names, API keys, printing, and the queue of what Android says. Builds and is tested on every system |
 | `packaging/android/build.sh` | Builds and signs the package with cargo and the SDK's own tools (no Gradle) |
-| `packaging/android/emulator-test.sh` | Installs the package on an emulator and uses it |
+| `packaging/android/emulator_test.py` | Installs the package on an emulator and uses it |
 
 Rust and Java talk through one method each way, `MainActivity.request` and `MainActivity.tell`, both
 with a JSON string. `request` never waits for Android's main thread, which itself waits for Rust when
@@ -21,6 +21,21 @@ the window goes away.
 `unsafe_code` is forbidden in the workspace. `apps/panopage-android` denies it instead, for two
 attributes: Android finds `android_main` and `MainActivity.tell` by name, so they are exported
 unmangled (`#[unsafe(no_mangle)]`). It contains no `unsafe` block.
+
+## On a phone
+
+`crates/ui-egui` has all of it, for any system, so it is tested without Android
+(`tests/it/phone.rs`); the Android app only sets `PdfCraftApp::touch`.
+
+- **Bars** (`chrome/phone.rs`): a screen under 480 points across, upright or on its side, has a phone's
+  bars instead of the desktop's: the document's name, Search, Save, Share and the menu above the page;
+  Read, Comments, Fill & Sign, Pages and Tools under it. Tools lists every tool there is; a tool's panel takes
+  the lower part of the screen, the pages and bookmarks all of it. A tablet or an unfolded phone has the desktop's bars.
+- **Fingers** (`platform/touch.rs`): one scrolls, or draws with a tool that draws; two zoom and move with any tool;
+  a double tap zooms in and back; a long press selects a word, and handles extend it.
+- **Size**: Auto follows Android's font size, and gets smaller on a screen under 400 points across,
+  down to 75 %.
+- **Share** gives other apps a copy of the document as it is, saved or not (`LentFiles.java`).
 
 ## Documents
 
@@ -39,8 +54,6 @@ created in the picked folder.
 - **Typing** goes through an unseen view (`TypingView`), so input methods that compose (pinyin,
   zhuyin, Hangul, kana) work.
 - **Back** closes what is on top, then goes from a document to Home, then leaves the app.
-- **Interface size** Auto follows Android's font size, and gets smaller on a screen narrower than
-  the 480 points the interface is laid out for, down to 75 %.
 - **Updates**: Help ▸ Check for updates tells of a new version, but the app can't replace itself; the
   new package is installed from the release page.
 - Not available: Tesseract text recognition (the built-in engine works), copying an image as a file,
@@ -77,8 +90,11 @@ keytool -genkeypair -keystore panopage-android.keystore -alias panopage -keyalg 
 
 ```sh
 packaging/android/build.sh --abi x86_64 --profile dev
-packaging/android/emulator-test.sh dist/release/psg-pdf-*-android-x86_64-testkey.apk
+packaging/android/emulator_test.py dist/release/psg-pdf-*-android-x86_64-testkey.apk
 ```
 
-The test needs hardware virtualization (KVM). It fails if Panopage stops, logs an internal error or a
-step doesn't get its result; its screenshots in `emulator-out/` are for looking at.
+It needs hardware virtualization (KVM). It opens a document from another app and from Android's file
+screen, scrolls, zooms, highlights, types on the on-screen keyboard, saves, shares, prints, and goes through the sizes of
+phones, a foldable, tablets and a split screen, upright and on their side. Touches go through Android; what they did is read from the interface's control
+channel (`crates/ui-egui/src/control`), which only a package with the test key can open. It fails if a step doesn't get
+its result, Panopage stops or logs an internal error. The pictures in `emulator-out/` are for looking at.
