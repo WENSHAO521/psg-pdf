@@ -282,20 +282,22 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     22.0,
                     egui::Color32::from_rgb(0xE0, 0x3E, 0x3E),
                 );
-                // Room on the right for the remove button.
-                let detail = ui.painter().text(
-                    body.right_center() - vec2(48.0, 0.0),
-                    Align2::RIGHT_CENTER,
-                    format!("{}  ·  {}", crate::i18n::trn(crate::i18n::current(), r.pages as u64, "{n} page", "{n} pages"), human_size(r.size)),
-                    theme::regular(crate::theme::size::SMALL),
-                    t.text_muted,
-                );
+                let size =
+                    format!("{}  ·  {}", crate::i18n::trn(crate::i18n::current(), r.pages as u64, "{n} page", "{n} pages"), human_size(r.size));
+                // Under the name on a phone, which has no room beside it. Else on the right, where the
+                // remove button keeps its room, with the path under the name.
+                let (under, end) = if app.phone {
+                    (size.as_str(), body.right() - 48.0)
+                } else {
+                    let place = body.right_center() - vec2(48.0, 0.0);
+                    let detail = ui.painter().text(place, Align2::RIGHT_CENTER, &size, theme::regular(crate::theme::size::SMALL), t.text_muted);
+                    (if cfg!(target_os = "android") { "" } else { r.path.as_str() }, detail.left() - 16.0)
+                };
                 // The name and path stop short of the page count; hovering shows the whole path.
-                let width = detail.left() - 16.0 - (body.left() + 46.0);
-                let path = if cfg!(target_os = "android") { "" } else { r.path.as_str() };
+                let width = end - (body.left() + 46.0);
                 widgets::row_text(ui, body.min + vec2(46.0, 15.0), r.name.as_str(), theme::medium(crate::theme::size::BODY), t.text, width);
-                widgets::row_text(ui, body.min + vec2(46.0, 32.0), path, theme::regular(crate::theme::size::CAPTION), t.text_faint, width);
-                if theme::hand(resp).on_hover_text(&r.path).clicked() {
+                widgets::row_text(ui, body.min + vec2(46.0, 32.0), under, theme::regular(crate::theme::size::CAPTION), t.text_faint, width);
+                if theme::hand(resp).on_hover_text(if cfg!(target_os = "android") { &r.name } else { &r.path }).clicked() {
                     open = Some(r.path.clone());
                 }
             }

@@ -404,6 +404,8 @@ def printing(app):
     wait("Android's print screen shows", lambda: "printspooler" in resumed(), 40)
     time.sleep(3)
     app.picture("print-screen")
+    shell("input keyevent KEYCODE_BACK")
+    wait("and closes", lambda: APP in resumed())
 
 
 # What each step is, and whether it needs a document open.

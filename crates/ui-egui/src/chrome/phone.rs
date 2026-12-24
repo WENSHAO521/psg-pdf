@@ -15,12 +15,14 @@ use crate::{LeftPanel, Mode, PdfCraftApp, QuickTool, RightPanel, icons};
 const TOUCH: f32 = 48.0;
 const TOP_BAR: f32 = 52.0;
 const BOTTOM_BAR: f32 = 56.0;
-/// Below this height (a phone on its side with the keyboard up) the page keeps the bars' room.
 /// The row of tools: each an icon over its name, which a finger can't hover to learn.
 const TOOL_ROW: f32 = 54.0;
 const TOOL_CELL: f32 = 66.0;
 const NAME: f32 = 10.5;
+/// Below this height (a phone on its side with the keyboard up) the page keeps the bars' room.
 const LOW: f32 = 260.0;
+/// More than Android's own bar covers at the bottom of the screen.
+const KEYBOARD: f32 = 100.0;
 /// The part of the screen a tool's panel takes, under the page it works on.
 const TOOL_SHEET: f32 = 0.45;
 
@@ -203,7 +205,9 @@ fn title(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
 
 /// The five things a phone's viewer has under the thumb, and the row of the chosen one's tools.
 pub(crate) fn bottom_bars(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
-    if app.active.is_none() || ui.available_height() < LOW {
+    // The keyboard takes half of the screen; what is typed into needs the other half.
+    let keyboard = ui.input(|i| i.viewport_rect().bottom() - i.content_rect().bottom()) > KEYBOARD;
+    if app.active.is_none() || keyboard || ui.available_height() < LOW {
         return;
     }
     // A tool taken up from Tools or the menu shows among its like.
