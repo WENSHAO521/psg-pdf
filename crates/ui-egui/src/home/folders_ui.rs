@@ -211,14 +211,15 @@ fn cloud_drive(folder: &str) -> String {
 impl PdfCraftApp {
     /// File ▸ Pin folder to Home…: choose a folder whose newest PDFs Home lists.
     pub fn pin_folder_dialog(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
         {
             let dialog = rfd::AsyncFileDialog::new().set_title(tl!("Pin a folder to Home").to_string());
             self.ask_one(crate::pickers::Ask::Folder(dialog), None, |app, dir| {
                 app.pin_folder(&dir.to_string_lossy());
             });
         }
-        #[cfg(target_arch = "wasm32")]
+        // Android lends a folder to save into, not one to list.
+        #[cfg(any(target_arch = "wasm32", target_os = "android"))]
         self.notify_tr("Pinned folders need the desktop app");
     }
 

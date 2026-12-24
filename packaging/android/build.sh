@@ -8,7 +8,7 @@
 #   x86_64   emulators and Chromebooks
 #
 # Needs ANDROID_HOME with a platform, build-tools and an NDK (ANDROID_NDK_HOME, or the newest one
-# installed), a JDK, and the Rust target. CRAFT_FONTS_DIR and CRAFT_I18N_DIR as for every build.
+# installed), a JDK, the Rust target, and the network (the text recognition models). CRAFT_FONTS_DIR and CRAFT_I18N_DIR as for every build.
 #
 # Signing: ANDROID_KEYSTORE (a file), ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS. Android
 # installs an update only when it is signed with the same key as the installed copy, so every
@@ -62,6 +62,13 @@ case "$profile" in dev) lib="$out/debug/libpanopage.so" ;; *) lib="$out/$profile
 work="$(mktemp -d)"
 trap 'rm -rf -- "${work:?}"' EXIT
 mkdir -p "$work/classes" "$work/package/lib/$folder" "$DIST"
+stage_models "$work/package/assets/models"
+# The icon as pictures, for Android before 8, which has no adaptive icons.
+cp -r "$app/res" "$work/res"
+for size in mdpi:48 xhdpi:128 xxxhdpi:256; do
+  mkdir -p "$work/res/mipmap-${size%:*}"
+  cp "assets/app-icon/hicolor/${size#*:}x${size#*:}/apps/com.panoramascholarly.psgpdf.png" "$work/res/mipmap-${size%:*}/icon.png"
+done
 "$bin/llvm-strip" --strip-unneeded -o "$work/package/lib/$folder/libpanopage.so" "$lib"
 # Android compares versions by one number. X.Y.Z-beta.N comes before X.Y.Z, after every X.Y.(Z-1).
 if [[ ! "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-beta\.([0-9]+))?$ ]]; then
@@ -71,12 +78,15 @@ fi
 beta="${BASH_REMATCH[5]:-9999}"
 if ((beta > 9998)) && [[ -n "${BASH_REMATCH[4]}" ]]; then echo "error: beta $beta is too high" >&2; exit 1; fi
 code=$((BASH_REMATCH[1] * 100000000 + BASH_REMATCH[2] * 1000000 + BASH_REMATCH[3] * 10000 + beta))
-"$tools/aapt2" compile --dir "$app/res" -o "$work/res.zip"
-"$tools/aapt2" link --manifest "$app/AndroidManifest.xml" -I "$platform" --version-code "$code" --version-name "$VERSION" \
+"$tools/aapt2" compile --dir "$work/res" -o "$work/res.zip"
+# A package with the test key is debuggable, which is what the emulator test needs.
+debug=(--debug-mode)
+if [[ -n "${ANDROID_KEYSTORE:-}" ]]; then debug=(); fi
+"$tools/aapt2" link "${debug[@]}" --manifest "$app/AndroidManifest.xml" -I "$platform" --version-code "$code" --version-name "$VERSION" \
   -o "$work/panopage.apk" "$work/res.zip"
 find "$app/java" -name '*.java' -print0 | xargs -0 javac -Xlint:all,-options -Werror -source 17 -target 17 -classpath "$platform" -d "$work/classes"
 find "$work/classes" -name '*.class' -print0 | xargs -0 "$tools/d8" --release --min-api "$min_sdk" --lib "$platform" --output "$work/package"
-(cd "$work/package" && zip -q -r "$work/panopage.apk" classes.dex lib)
+(cd "$work/package" && zip -q -r "$work/panopage.apk" classes.dex lib assets)
 "$tools/zipalign" -f -P 16 4 "$work/panopage.apk" "$work/aligned.apk"
 
 apk="$DIST/psg-pdf-$VERSION-android-$abi.apk"

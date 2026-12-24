@@ -155,7 +155,7 @@ fn decode(bytes: &[u8]) -> Option<ImageData<'static>> {
     pixels.truncate(frame.buffer_size());
     let bytes = match frame.color_type {
         png::ColorType::Rgba => pixels,
-        png::ColorType::GrayscaleAlpha => pixels.chunks_exact(2).flat_map(|p| [p[0], p[0], p[0], p[1]]).collect(),
+        png::ColorType::GrayscaleAlpha => pixels.as_chunks::<2>().0.iter().flat_map(|&[grey, alpha]| [grey, grey, grey, alpha]).collect(),
         _ => return None,
     };
     Some(ImageData { width, height, bytes: bytes.into() })

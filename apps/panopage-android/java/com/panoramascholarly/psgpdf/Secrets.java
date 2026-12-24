@@ -2,6 +2,7 @@ package com.panoramascholarly.psgpdf;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
@@ -16,7 +17,11 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import org.json.JSONObject;
 
-/** API keys the user typed, encrypted with a key that never leaves Android's keystore. */
+/**
+ * API keys the user typed, encrypted with a key that never leaves Android's keystore. The keystore makes
+ * such keys from Android 6; on Android 5 nothing is kept, and the interface keeps the API key for this
+ * start only and says so.
+ */
 final class Secrets {
     private static final String STORE = "AndroidKeyStore";
     private static final String KEY = "panopage-secrets";
@@ -30,6 +35,7 @@ final class Secrets {
     }
 
     private static synchronized SecretKey key() throws GeneralSecurityException, IOException {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) throw new GeneralSecurityException("Android 5 has no safe place for a key");
         KeyStore store = KeyStore.getInstance(STORE);
         store.load(null);
         SecretKey key = (SecretKey) store.getKey(KEY, null);

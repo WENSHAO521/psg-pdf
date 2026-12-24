@@ -113,6 +113,13 @@ pub use editing::download_mime_type;
 /// 1440-wide screen at 150 % scaling, the tightest common half-screen split on Windows; the mode
 /// bar, tab strip and notice bars adapt below the old 820 minimum (#1913).
 pub const MIN_WINDOW_SIZE: [f32; 2] = [480.0, 520.0];
+
+/// Whether the interface is on a phone held upright: narrower than any desktop window
+/// ([`MIN_WINDOW_SIZE`]). The bars then keep to what a phone has room for, and Read mode gives the
+/// page the whole width (docs/android.md).
+pub fn on_a_phone(ctx: &egui::Context) -> bool {
+    ctx.content_rect().width() < MIN_WINDOW_SIZE[0]
+}
 pub use editing::{CloseRequest, SaveTarget};
 pub use files::{ExtractDraft, FilePurpose, FileRequest, RotateDraft, SplitDraft, SplitMode, SplitPlan};
 pub use recovery::{AUTOSAVE_SECS, RecoveryMeta, RecoveryStore, default_dictionary_dir};

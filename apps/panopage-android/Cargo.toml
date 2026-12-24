@@ -32,5 +32,8 @@ egui = { workspace = true, features = ["default_fonts", "monochrome_emoji_fonts"
 # `AndroidApp`, and calls into the activity; both already in the tree through eframe.
 winit = { version = "0.30", default-features = false }
 jni = "0.22"
+# Every connection's certificates, checked by Android; it has to be told of the activity. Already
+# in the tree through ureq.
+rustls-platform-verifier = "0.7"
 log = { workspace = true }
 serde_json = { workspace = true }

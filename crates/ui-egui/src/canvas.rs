@@ -81,6 +81,8 @@ const GAP: f32 = 14.0;
 const MARGIN: f32 = 28.0;
 /// Horizontal gutter that keeps pages clear of the floating quick-action bar.
 const SIDE: f32 = 70.0;
+/// The gutter on a phone while the quick-action bar is hidden: every point of width is legibility.
+const PHONE_SIDE: f32 = 6.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fit {
@@ -630,6 +632,8 @@ pub struct DocView {
     /// shows before a raster arrives can be looked at however fast the renderer is.
     pub hold_rasters: bool,
     viewport_w: f32,
+    /// The least space beside the pages ([`SIDE`], or [`PHONE_SIDE`]).
+    gutter: f32,
     viewport_h: f32,
     page_count: usize,
     /// Page sizes (width, height) in points (view space), for mapping text positions to scroll offsets.
@@ -1109,6 +1113,7 @@ impl DocView {
             last_queue: Vec::new(),
             hold_rasters: false,
             viewport_w: 800.0,
+            gutter: SIDE,
             viewport_h: 600.0,
             page_count: info.pages.len(),
             page_sizes: info.pages.iter().map(|p| (p.width, p.height)).collect(),
@@ -1276,6 +1281,7 @@ impl DocView {
         fresh.pages = std::mem::take(&mut self.pages);
         fresh.thumbs = std::mem::take(&mut self.thumbs);
         fresh.viewport_w = self.viewport_w;
+        fresh.gutter = self.gutter;
         fresh.viewport_h = self.viewport_h;
         fresh.viewport_screen = self.viewport_screen;
         fresh.pane = self.pane.clone();
@@ -3304,6 +3310,7 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
     };
     let avail = ui.available_rect_before_wrap();
     view.viewport_w = avail.width();
+    view.gutter = if !bar_shown && crate::on_a_phone(ui.ctx()) { PHONE_SIDE } else { SIDE };
     view.viewport_h = avail.height();
     let old_zoom = view.zoom;
     view.fit_zoom(info);

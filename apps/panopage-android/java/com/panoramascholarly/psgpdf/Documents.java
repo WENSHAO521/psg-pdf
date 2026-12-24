@@ -19,8 +19,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -97,7 +97,7 @@ final class Documents {
     /** A copy of the document at {@code uri}, or an empty folder that stands for a picked one. */
     File take(Uri uri, int flags) throws IOException {
         keepAccess(uri, flags);
-        if (DocumentsContract.isTreeUri(uri) && !DocumentsContract.isDocumentUri(context, uri)) {
+        if (isTree(uri)) {
             Uri root = DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri));
             File copy = place(uri, name(root));
             if (!copy.isDirectory() && !copy.mkdir()) throw new IOException("no room for the folder's files");
@@ -121,6 +121,12 @@ final class Documents {
         }
         remember(copy, uri);
         return copy;
+    }
+
+    /** Whether {@code uri} is a picked folder: {@code DocumentsContract.isTreeUri} begins with Android 7. */
+    private static boolean isTree(Uri uri) {
+        List<String> path = uri.getPathSegments();
+        return path.size() == 2 && "tree".equals(path.get(0));
     }
 
     /** Sends the saved file to the document it is a copy of; files that are none are left alone. */
@@ -211,7 +217,7 @@ final class Documents {
     void tidy() {
         File[] places = folder.listFiles();
         if (places == null || places.length <= KEPT) return;
-        Arrays.sort(places, Comparator.comparingLong(File::lastModified));
+        Arrays.sort(places, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
         SharedPreferences.Editor forget = addresses.edit();
         for (File place : Arrays.copyOf(places, places.length - KEPT)) {
             for (String copy : addresses.getAll().keySet()) {
@@ -222,10 +228,10 @@ final class Documents {
         forget.apply();
     }
 
-    private static void delete(File file) {
+    static void delete(File file) {
         File[] inside = file.listFiles();
         if (inside != null) for (File f : inside) delete(f);
-        if (!file.delete()) Log.w(MainActivity.TAG, "an old copy stays");
+        if (file.exists() && !file.delete()) Log.w(MainActivity.TAG, "an old copy stays");
     }
 
     static void pour(InputStream in, OutputStream out) throws IOException {

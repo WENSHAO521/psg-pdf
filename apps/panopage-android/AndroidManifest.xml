@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- versionCode and versionName are set by packaging/android/build.sh. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.panoramascholarly.psgpdf">
-    <!-- 26: Android 8. 35: what app stores ask of new apps. -->
-    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
+    <!-- 21: Android 5, the oldest that Rust and the NDK build for. 35: what app stores ask of new apps. -->
+    <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="35" />
     <!-- Only when the user asks: updates, the AI assistant, translation, signature timestamps. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />

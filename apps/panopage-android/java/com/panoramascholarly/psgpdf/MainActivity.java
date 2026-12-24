@@ -6,6 +6,7 @@ import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -31,6 +32,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONArray;
@@ -72,6 +74,15 @@ public final class MainActivity extends NativeActivity {
             // library's own thread starts, in super.onCreate.
             Os.setenv("HOME", getFilesDir().getPath(), true);
             Os.setenv("TMPDIR", getCacheDir().getPath(), true);
+            Os.setenv("PDFCRAFT_MODELS", new File(getFilesDir(), "models").getPath(), true);
+            // Auto interface language, paper size and units are read from here, as on Linux.
+            // The emulator test's way in (packaging/android/emulator_test.py): a debuggable package
+            // only, which no release is, and only when asked.
+            boolean debuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+            if (debuggable && getIntent().getBooleanExtra("control", false)) {
+                Os.setenv("PANOPAGE_CONTROL", new File(getFilesDir(), "control.json").getPath(), true);
+            }
+            Os.setenv("LANG", posix(Locale.getDefault()), true);
         } catch (ErrnoException e) {
             Log.e(TAG, "no folders for the app", e);
         }
@@ -87,6 +98,40 @@ public final class MainActivity extends NativeActivity {
         // Android gives a remade activity its first file again; that one is open already.
         if (saved == null) open(getIntent());
         files.execute(documents::tidy);
+        files.execute(this::unpackModels);
+    }
+
+    /** {@code zh-Hant-HK} as {@code zh_HK.UTF-8}. A region that doesn't say the script gives way to it. */
+    private static String posix(Locale locale) {
+        String region = locale.getCountry();
+        if ("zh".equals(locale.getLanguage())) {
+            boolean traditional = region.matches("TW|HK|MO");
+            if ("Hant".equals(locale.getScript()) && !traditional) region = "TW";
+            if ("Hans".equals(locale.getScript()) && traditional || region.isEmpty()) region = "CN";
+        }
+        return locale.getLanguage() + (region.isEmpty() ? "" : "_" + region) + ".UTF-8";
+    }
+
+    /** Text recognition reads its models from files; a new version of the app may bring new ones. */
+    private void unpackModels() {
+        File folder = new File(getFilesDir(), "models");
+        File version = new File(folder, "version-" + new File(getPackageCodePath()).lastModified());
+        if (version.exists()) return;
+        try {
+            Documents.delete(folder);
+            if (!folder.mkdirs()) throw new IOException("no room for the models");
+            String[] names = getAssets().list("models");
+            if (names != null) {
+                for (String name : names) {
+                    try (InputStream in = getAssets().open("models/" + name); OutputStream out = new FileOutputStream(new File(folder, name))) {
+                        Documents.pour(in, out);
+                    }
+                }
+            }
+            if (!version.createNewFile()) throw new IOException("the models' mark wasn't written");
+        } catch (IOException e) {
+            Log.w(TAG, "text recognition has no models", e);
+        }
     }
 
     @Override
@@ -126,13 +171,17 @@ public final class MainActivity extends NativeActivity {
 
     // ---- The window's edges -------------------------------------------------------------------
 
-    /** Draw behind the system bars, and tell the interface what they and the keyboard cover. */
+    /**
+     * Draw behind the system bars, and tell the interface what they and the keyboard cover. Android 5
+     * can't draw dark icons on a light bar, so there the bars stay outside the window, in the theme's
+     * dark colour, and only the keyboard covers anything.
+     */
     @SuppressWarnings("deprecation") // The replacements begin with Android 11.
     private void followInsets() {
         View decor = getWindow().getDecorView();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             getWindow().setDecorFitsSystemWindows(false);
-        } else {
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                     | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         }
@@ -160,6 +209,7 @@ public final class MainActivity extends NativeActivity {
             int darkIcons = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
             if (bars != null) bars.setSystemBarsAppearance(dark ? 0 : darkIcons, darkIcons);
         } else {
+            // The flags have no effect before Android 6 (clock) and 8 (Back, Home).
             View decor = getWindow().getDecorView();
             int darkIcons = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             int now = decor.getSystemUiVisibility();

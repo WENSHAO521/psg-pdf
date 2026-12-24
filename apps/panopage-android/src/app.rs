@@ -10,8 +10,10 @@ use winit::platform::android::activity::AndroidApp;
 /// real one.
 const ANDROID_PRINTER: &str = "Android";
 
-/// The smallest the interface is drawn, however narrow the screen (360 points wide is the
-/// narrowest common phone, which this just fits).
+/// The narrowest and the lowest screen, in points, the interface is laid out for: a common phone,
+/// upright and on its side. On a smaller one it is drawn smaller, down to [`MIN_SCALE`].
+const SMALLEST: f32 = 400.0;
+/// Fits 300 points, a phone from ten years ago or a narrow half of a split screen.
 const MIN_SCALE: f32 = 0.75;
 
 pub fn run(android: AndroidApp) -> eframe::Result {
@@ -32,9 +34,6 @@ pub fn run(android: AndroidApp) -> eframe::Result {
             let saved = cc.storage.and_then(|s| s.get_string("pdfcraft"));
             if let Some(json) = &saved {
                 app.restore(json);
-            } else if let Err(e) = app.set_option("left", "closed") {
-                // The tool list would cover most of a phone's screen on the first start.
-                log::warn!("couldn't start with the tools closed: {e}");
             }
             app.set_startup_update_check(false);
             app.printer_source = Some(std::sync::Arc::new(printers));
@@ -48,15 +47,28 @@ pub fn run(android: AndroidApp) -> eframe::Result {
                 let adapter = state.adapter.get_info();
                 log::info!("renderer: wgpu; adapter: {} ({:?}, {:?})", adapter.name, adapter.device_type, adapter.backend);
             }
+            if let Some(file) = std::env::var_os("PANOPAGE_CONTROL") {
+                let client = app.attach_control(&cc.egui_ctx);
+                write_control_file(std::path::Path::new(&file), &pdfcraft_ui_egui::control::serve(client)?)?;
+            }
             let ctx = cc.egui_ctx.clone();
             psg_android::set_waker(move || ctx.request_repaint());
             let opened: std::rc::Rc<std::cell::RefCell<Vec<OsEvent>>> = std::rc::Rc::default();
             let arrived = opened.clone();
             app.os_events = Some(Box::new(move || arrived.take()));
             app.reopen_last_files(&[]);
-            Ok(Box::new(Phone { app, opened, typing: None, insets: [0.0; 4], text_scale: 1.0, dark: None }))
+            Ok(Box::new(Phone { app, opened, typing: None, insets: [0.0; 4], text_scale: 1.0, dark: None, first_start: saved.is_none() }))
         }),
     )
+}
+
+/// Where the test finds the control channel (`pdfcraft_ui_egui::control`): in the app's own folder,
+/// readable by the app alone. Set only in a debuggable package (`MainActivity.onCreate`).
+fn write_control_file(path: &std::path::Path, channel: &pdfcraft_ui_egui::control::Endpoint) -> std::io::Result<()> {
+    use std::io::Write as _;
+    use std::os::unix::fs::OpenOptionsExt as _;
+    let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(path)?;
+    file.write_all(serde_json::json!({ "port": channel.port, "token": channel.token }).to_string().as_bytes())
 }
 
 fn printers() -> Vec<spool::Printer> {
@@ -89,6 +101,8 @@ struct Phone {
     text_scale: f32,
     /// Whether the system bars' icons were last set for a dark background.
     dark: Option<bool>,
+    /// No settings were saved yet, and the ones for this screen haven't been chosen.
+    first_start: bool,
 }
 
 impl eframe::App for Phone {
@@ -149,18 +163,31 @@ impl Phone {
         }
     }
 
-    /// Keeps the interface clear of the bars and the keyboard, and small enough that a phone is
-    /// as wide as the narrowest window it is laid out for.
+    /// Keeps the interface clear of the bars and the keyboard, and small enough for the screen, now:
+    /// a phone turns, a foldable opens, a split screen is dragged.
     fn fit_screen(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         let native = raw.viewport().native_pixels_per_point.unwrap_or(1.0).max(0.1);
         if let Some(screen) = raw.screen_rect {
             // `screen_rect` is in points at the zoom of the frame before.
             let size = screen.size() * ctx.zoom_factor();
-            let fits = (size.x / MIN_WINDOW_SIZE[0]).min(size.y / MIN_WINDOW_SIZE[1]);
-            self.app.system_text_scale = self.text_scale.min(fits.max(MIN_SCALE));
+            let fits = size.min_elem() / SMALLEST;
+            self.app.system_text_scale = self.text_scale.min(fits).max(MIN_SCALE);
+            if std::mem::take(&mut self.first_start) && size.x < MIN_WINDOW_SIZE[0] {
+                self.start_on_a_phone();
+            }
         }
         let [left, top, right, bottom] = self.insets.map(|pixels| pixels / (native * ctx.zoom_factor()));
         raw.safe_area_insets = Some(egui::SafeAreaInsets(egui::epaint::MarginF32 { left, right, top, bottom }));
+    }
+
+    /// The first start on a phone: documents open for reading, as wide as the screen. The user's
+    /// own choices are kept from then on.
+    fn start_on_a_phone(&mut self) {
+        for (option, value) in [("default-mode", "read"), ("mode", "read"), ("default-zoom", "fit-width"), ("left", "closed")] {
+            if let Err(e) = self.app.set_option(option, value) {
+                log::warn!("first start, {option} {value}: {e}");
+            }
+        }
     }
 
     /// Android's Back closes what is on top, then the document's view, then leaves the app.

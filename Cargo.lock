@@ -4231,6 +4231,7 @@ dependencies = [
  "pdfcraft-engine",
  "pdfcraft-ui-egui",
  "psg-android",
+ "rustls-platform-verifier",
  "serde_json",
  "winit",
 ]

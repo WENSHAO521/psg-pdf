@@ -48,7 +48,8 @@ extern "system" fn Java_com_panoramascholarly_psgpdf_MainActivity_tell<'local>(
         let message = message.try_to_string(env)?;
         let Ok(message) = serde_json::from_str::<Value>(&message) else { return Ok(()) };
         if message.get("event").and_then(Value::as_str) == Some("hello") {
-            psg_android::install(Arc::new(Activity { vm: env.get_java_vm()?, object: env.new_global_ref(activity)? }));
+            psg_android::install(Arc::new(Activity { vm: env.get_java_vm()?, object: env.new_global_ref(&activity)? }));
+            rustls_platform_verifier::android::init_with_env(env, activity)?;
         } else {
             psg_android::deliver(&message);
         }
