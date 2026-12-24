@@ -326,6 +326,9 @@ impl PdfCraftApp {
             page_keys: Default::default(),
             dialog_seen: None,
             dialog_epoch: 0,
+            focus_before_dialog: None,
+            dialog_was_open: false,
+            focus_restore_pending: false,
             ctx: None,
             #[cfg(not(target_arch = "wasm32"))]
             window_state: Default::default(),
@@ -389,6 +392,31 @@ impl PdfCraftApp {
         ((self.left_open && matches!(self.left, LeftPanel::Tool("form") | LeftPanel::CalculationOrder))
             || matches!(self.quick_tool, QuickTool::Field(_)))
             && !self.form_preview
+    }
+
+    /// Give the keyboard focus back to the control that had it before a dialog opened, once the
+    /// dialog closes (UI-13): a keyboard user who opened Word count from a button and pressed Escape
+    /// is back on that button, not at the top of the window. Read at the start of each frame while
+    /// no dialog is open, so the control the dialog was opened from is the one kept; a dialog that
+    /// takes the focus for its first field doesn't overwrite it. A control that is gone by then is
+    /// simply not focused.
+    pub(crate) fn keep_focus_across_dialogs(&mut self, ctx: &egui::Context) {
+        let open = self.dialog.is_some();
+        if open {
+            self.focus_restore_pending = false;
+        } else if self.dialog_was_open {
+            // The dialog's modal layer still holds the focus for the frame it closes in, and a
+            // focus asked for outside it then is dropped: give it back on the next frame.
+            self.focus_restore_pending = self.focus_before_dialog.is_some();
+        } else if self.focus_restore_pending {
+            self.focus_restore_pending = false;
+            if let Some(id) = self.focus_before_dialog {
+                ctx.memory_mut(|m| m.request_focus(id));
+            }
+        } else {
+            self.focus_before_dialog = ctx.memory(|m| m.focused());
+        }
+        self.dialog_was_open = open;
     }
 
     /// A number that changes whenever the open dialog changes (opened, closed or replaced by
@@ -630,6 +658,7 @@ impl PdfCraftApp {
         #[cfg(not(target_arch = "wasm32"))]
         self.window_state.repair(ctx);
         self.dialog_epoch();
+        self.keep_focus_across_dialogs(ctx);
         // Notices raised outside `ui` (opened files, OS events, the control channel) translate too.
         let lang = i18n::Lang::from_pref(&self.language);
         i18n::set_current(lang);

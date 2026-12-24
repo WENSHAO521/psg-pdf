@@ -15,7 +15,7 @@ maintenance cost; P3 tidy-up.
 | UI-004 | P2 | widgets | Merged (#118, #120, #121) | UI-02 |
 | UI-005 | P3 | docs | Merged (#110) | UI-01 |
 | UI-006 | P2 | theme | Merged (#110) | UI-01 |
-| UI-007 | P2 | theme, accessibility | Planned (not reproduced) | UI-13 |
+| UI-007 | P2 | theme, accessibility | Verified (UI-02, UI-13) | UI-13 |
 | UI-008 | P0 if confirmed | interaction | Blocked (needs the report's details) | UI-05 |
 | UI-009 | — | gating | Verified, test merged (#105) | UI-05 |
 | UI-010 | — | dialog lifecycle | Verified, test merged (#105) | UI-05 |
@@ -110,6 +110,13 @@ maintenance cost; P3 tidy-up.
   screen.
 - **Next step:** UI-13 checks Tab through each screen and measures contrast. Not counted as a
   defect until then.
+- **Result (UI-13):** reproduced in part. UI-02 gave controls the shared 2-point focus ring in
+  the accent (`style::focus_ring`), but on the dark theme the vermilion is 2.84:1 on a card, under
+  3:1, and icon buttons and document tabs drew their own 1-point accent ring. Now the dark theme's
+  ring is the vermilion lightened a little toward the text (3:1 or more on cards, panels and the
+  bar), and icon buttons and tabs use the shared ring. Pinned by `desktop-ui`
+  `an_unticked_toggles_outline_stands_out_in_both_themes`, which fails on the old dark ring.
+  Closing a dialog now also gives the focus back to the control it came from (UI-042).
 
 ## UI-008 — The click error the user reported
 
@@ -587,3 +594,25 @@ Shortcuts are written the same way across the menus and tooltips; Rotate view cl
 - **Test:** `notice::tests::*`, `notices::*` (Copy details copies the details, an error outlasts
   news and closes, news has no Close), `frame_guard::tests`, `pickers::tests::a_panicking_follow_up_is_reported_and_the_next_pick_still_runs`,
   and the click sweep now spots an internal error by its kind.
+## UI-041: on the light theme an unticked checkbox's outline was too faint
+
+- **Module:** shared checkbox and radio drawing (`psg-desktop-ui`, `widgets::toggle`)
+- **Status:** In Review (UI-13)
+- **Found:** UI-032 left the light theme's outline of an unticked checkbox or radio button at about
+  1.5:1 on a white card, under the 3:1 a control's edge needs (WCAG 1.4.11).
+- **Fix:** both themes now mix the plain hairline outline toward the muted text, 3:1 or more on
+  cards and panels. An outline the caller chose is kept; ticked controls and hover are unchanged.
+- **Test:** `desktop-ui` `an_unticked_toggles_outline_stands_out_in_both_themes` (fails with the
+  light theme left out), and the dark-theme render test from UI-032.
+
+## UI-042: closing a dialog dropped the keyboard focus
+
+- **Module:** dialogs (`PdfCraftApp::keep_focus_across_dialogs`)
+- **Status:** In Review (UI-13)
+- **Found:** a keyboard user who opened a dialog from a control and closed it with Escape or a
+  button ended with nothing focused, so the next Tab started again from the top of the window.
+- **Fix:** the control that had the focus while no dialog was open gets it back one frame after
+  the dialog closes (in the frame it closes, the dialog's modal layer still drops a focus asked
+  for outside it). A control that is gone by then is not focused.
+- **Test:** `keyboard_focus::closing_a_dialog_gives_the_focus_back_to_the_control_it_was_opened_from`
+  (fails with the fix taken out).

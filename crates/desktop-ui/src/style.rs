@@ -214,9 +214,12 @@ pub fn apply(style: &mut egui::Style, p: &Palette) {
     style.interaction.tooltip_delay = metrics::TOOLTIP_DELAY;
 }
 
-/// The focus ring colour of `p`: the accent, which meets 3:1 on every panel.
+/// The focus ring of `p`: the accent, 3:1 or more on cards, panels and the bar. On the dark theme
+/// the vermilion itself is about 2.8:1 on a card, so the ring is the same vermilion lightened a
+/// little toward the text until it reaches 3:1 (UI-13).
 pub fn focus_ring(p: &Palette) -> Stroke {
-    Stroke::new(size::FOCUS_RING, p.accent)
+    let colour = if p.dark { p.accent.lerp_to_gamma(p.text, 0.18) } else { p.accent };
+    Stroke::new(size::FOCUS_RING, colour)
 }
 
 /// The colour of disabled text in `p`.

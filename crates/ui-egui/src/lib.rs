@@ -838,6 +838,11 @@ pub struct PdfCraftApp {
     /// [`Self::dialog_epoch`]).
     dialog_seen: Option<Dialog>,
     dialog_epoch: u64,
+    /// The control that had the keyboard focus while no dialog was open, given it back when the
+    /// dialog closes (UI-13), and whether a dialog was open last frame.
+    focus_before_dialog: Option<egui::Id>,
+    dialog_was_open: bool,
+    focus_restore_pending: bool,
     /// The egui context, for commands that change window or theme state.
     ctx: Option<egui::Context>,
     /// The window's size and place kept across a minimized close (desktop).
