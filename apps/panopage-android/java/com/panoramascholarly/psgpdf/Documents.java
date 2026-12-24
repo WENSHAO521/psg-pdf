@@ -11,6 +11,7 @@ import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.util.Log;
 import android.webkit.MimeTypeMap;
+import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -42,6 +43,8 @@ final class Documents {
     private static final int KEPT = 60;
     /** Longest file name kept; ext4 allows 255 bytes, and a Chinese character takes three. */
     private static final int LONGEST_NAME = 80;
+    /** Begins the name of a document's old contents, beside its copy. No copy's name has a dot first. */
+    private static final String KEPT_BEFORE = ".before-";
 
     private final Context context;
     private final ContentResolver resolver;
@@ -143,12 +146,81 @@ final class Documents {
             if (uri == null) throw new IOException("the folder didn't take a new file");
             remember(copy, uri);
         }
+        // Android offers no way to swap a document for another, only to write over it. So what it
+        // holds is kept until all of the new contents are in.
+        File before = before(copy);
+        try (InputStream in = resolver.openInputStream(uri); OutputStream out = new FileOutputStream(before)) {
+            if (in == null) throw new IOException("the document can't be read");
+            pour(in, out);
+        } catch (IOException | RuntimeException e) {
+            before.delete();
+            throw new IOException("the document couldn't be kept safe while saving, so it wasn't changed; use Save As", e);
+        }
+        try {
+            write(copy, uri);
+        } catch (IOException | RuntimeException e) {
+            try {
+                write(before, uri);
+            } catch (IOException | RuntimeException again) {
+                // finishSaves tries once more when the app next starts.
+                e.addSuppressed(again);
+                throw new IOException("the document was left incomplete; use Save As", e);
+            }
+            before.delete();
+            if (e instanceof SecurityException) throw new IOException("Android no longer lets Panopage write this document; use Save As", e);
+            throw e;
+        }
+        before.delete();
+    }
+
+    /** Where the old contents of {@code copy}'s document are while it is written. */
+    private static File before(File copy) {
+        return new File(copy.getParentFile(), KEPT_BEFORE + copy.getName());
+    }
+
+    private void write(File from, Uri uri) throws IOException {
         // "wt": write from the start and cut off what the old contents had beyond the new end.
-        try (InputStream in = new FileInputStream(copy); OutputStream out = resolver.openOutputStream(uri, "wt")) {
+        try (InputStream in = new FileInputStream(from); OutputStream out = resolver.openOutputStream(uri, "wt")) {
             if (out == null) throw new IOException("the document can't be written");
             pour(in, out);
-        } catch (SecurityException e) {
-            throw new IOException("Android no longer lets Panopage write this document; use Save As", e);
+        }
+    }
+
+    /**
+     * Completes a document whose writing was cut off: the app was ended meanwhile, or neither the
+     * new contents nor the old would go in. One that isn't cut off is left alone: another app may
+     * have changed it since.
+     */
+    void finishSaves() {
+        for (Map.Entry<String, ?> known : addresses.getAll().entrySet()) {
+            File copy = new File(known.getKey());
+            File before = before(copy);
+            if (!before.isFile()) continue;
+            Uri uri = Uri.parse(String.valueOf(known.getValue()));
+            try {
+                for (File whole : new File[] {copy, before}) {
+                    if (!cutOff(uri, whole)) continue;
+                    write(whole, uri);
+                    break;
+                }
+                before.delete();
+            } catch (IOException | RuntimeException e) {
+                Log.w(MainActivity.TAG, "a document is still incomplete", e);
+            }
+        }
+    }
+
+    /** Whether the document holds only the beginning of {@code whole}. */
+    private boolean cutOff(Uri uri, File whole) throws IOException {
+        try (InputStream opened = resolver.openInputStream(uri);
+                InputStream all = new BufferedInputStream(new FileInputStream(whole))) {
+            if (opened == null) throw new IOException("the document can't be read");
+            InputStream document = new BufferedInputStream(opened);
+            for (int expected; (expected = all.read()) >= 0; ) {
+                int found = document.read();
+                if (found != expected) return found < 0;
+            }
+            return false;
         }
     }
 

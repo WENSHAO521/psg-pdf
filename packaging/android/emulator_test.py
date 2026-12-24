@@ -286,23 +286,28 @@ def scrolling(app):
 
 
 def zooming(app):
-    width, height = screen()
-    fits = app.state()["active"]["zoom_percent"]
-    tap_twice(width // 2, height // 2)
-    if app.state()["active"]["zoom_percent"] == fits:
-        # The emulator was too slow for two taps to be one double tap.
-        time.sleep(1)
-        tap_twice(width // 2, height // 2)
-    wait("a double tap zooms in", lambda: app.state()["active"]["zoom_percent"] > fits * 1.5)
+    def zoom():
+        return app.state()["active"]["zoom_percent"]
+
+    fits = zoom()
+    double_tap("a double tap zooms in", lambda: zoom() > fits * 1.5)
     time.sleep(1)
     app.picture("zoomed")
-    tap_twice(width // 2, height // 2)
-    wait("and back out", lambda: app.state()["active"]["zoom_percent"] == fits)
+    double_tap("and back out", lambda: zoom() == fits)
 
 
-def tap_twice(x, y):
-    shell(f"input tap {x} {y}; input tap {x} {y}")
-    time.sleep(1)
+def double_tap(what, done):
+    """Taps the middle of the screen twice. Each `input tap` is a process of its own, which on a slow
+    emulator starts too late or too early for a double tap: then again, a little further apart."""
+    width, height = screen()
+    tap = f"input tap {width // 2} {height // 2}"
+    for apart in (0, 0.05, 0.1, 0.15, 0.2, 0, 0.05, 0.1):
+        shell(f"{tap} & sleep {apart}; {tap}; wait")
+        time.sleep(1.5)
+        if done():
+            print(f"   double tap: started {apart} s apart")
+            return
+    raise Failed(f"{what}: not in 8 tries")
 
 
 def highlighting(app):
@@ -347,10 +352,13 @@ def keyboard_shown():
 
 
 def saving(app):
-    if "/test/" in app.state()["documents"][0]["path"]:
+    def document():
+        return next(d for d in app.state()["documents"] if d["active"])
+
+    if "/test/" in document()["path"]:
         from_another_app(app)
     before = hashlib.sha256((OUT / "sample.pdf").read_bytes()).hexdigest()
-    if not app.state()["documents"][0]["dirty"]:
+    if not document()["dirty"]:
         app.ask("ui.command", id="page.rotate")
     app.tap("Save")
     wait("the document in Downloads changes", lambda: before not in shell("sha256sum /sdcard/Download/sample.pdf"))

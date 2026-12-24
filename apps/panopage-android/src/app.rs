@@ -63,6 +63,7 @@ pub fn run(android: AndroidApp) -> eframe::Result {
                 app,
                 opened,
                 typing: None,
+                around: psg_android::Around::default(),
                 insets: [0.0; 4],
                 text_scale: 1.0,
                 density: None,
@@ -130,6 +131,8 @@ struct Phone {
     opened: std::rc::Rc<std::cell::RefCell<Vec<OsEvent>>>,
     /// The text field the keyboard is up for: its owner and that owner's focus generation.
     typing: Option<(egui::Id, u64)>,
+    /// The text around that field's cursor.
+    around: psg_android::Around,
     /// In pixels: left, top, right, bottom.
     insets: [f32; 4],
     /// Android's own Font size setting.
@@ -188,10 +191,15 @@ impl Phone {
                         failed.push((name, error));
                     }
                 }
-                Event::Commit(text) => raw.events.push(egui::Event::Ime(egui::ImeEvent::Commit(text))),
+                Event::Commit(text) => {
+                    self.around.typed(&text);
+                    raw.events.push(egui::Event::Ime(egui::ImeEvent::Commit(text)));
+                }
                 Event::Compose(text) => raw.events.push(egui::Event::Ime(egui::ImeEvent::Preedit { text, active_range_chars: None })),
-                Event::Delete(before_chars, after_chars) => {
-                    raw.events.push(egui::Event::Ime(egui::ImeEvent::DeleteSurrounding { before_chars, after_chars }));
+                Event::Delete(before, after) => raw.events.push(self.delete(before, after)),
+                Event::DeleteUtf16(before, after) => {
+                    let (before, after) = self.around.characters(before, after);
+                    raw.events.push(self.delete(before, after));
                 }
                 Event::Enter => raw.events.extend(key(egui::Key::Enter)),
                 Event::Insets(insets) => self.insets = insets,
@@ -199,6 +207,11 @@ impl Phone {
                 Event::Density(density) => self.density = Some(density),
             }
         }
+    }
+
+    fn delete(&mut self, before_chars: usize, after_chars: usize) -> egui::Event {
+        self.around.deleted(before_chars, after_chars);
+        egui::Event::Ime(egui::ImeEvent::DeleteSurrounding { before_chars, after_chars })
     }
 
     /// Keeps the interface clear of the bars and the keyboard, and small enough for the screen, now:
@@ -260,6 +273,13 @@ impl Phone {
     /// user put the keyboard away.
     fn follow_text_field(&mut self, ctx: &egui::Context) {
         let field = ctx.output(|o| o.ime.as_ref().map(|ime| (ime.owner, ime.context_generation, ime.rect)));
+        self.around = ctx
+            .output(|o| {
+                let around = o.ime.as_ref()?.surrounding_text.available()?;
+                let (from, to) = (around.cursor.min(around.anchor), around.cursor.max(around.anchor));
+                Some(psg_android::Around::new(around.text.get(..from)?, around.text.get(to..)?))
+            })
+            .unwrap_or_default();
         let typing = field.map(|(owner, generation, _)| (owner, generation));
         let tapped =
             field.is_some_and(|(_, _, rect)| ctx.input(|i| i.pointer.any_click() && i.pointer.interact_pos().is_some_and(|p| rect.contains(p))));
