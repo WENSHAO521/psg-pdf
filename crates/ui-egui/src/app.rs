@@ -919,7 +919,7 @@ impl PdfCraftApp {
         }
         let t = theme::Tokens::get(&ctx);
         // The desk under everything below the bars: the side panels float on it as sheets with a
-        // margin around them (the Pagewise "paper" frame), so the gaps show the same ground as the
+        // margin around them (the Panopage "paper" frame), so the gaps show the same ground as the
         // page area.
         ui.painter().rect_filled(ui.available_rect_before_wrap(), 0.0, t.pasteboard);
         if !hidden.window_ui {

@@ -1,7 +1,7 @@
 //! Prepress ▸ Preflight: one place to run a profile, a named set of checks, on a document, see
 //! what it finds, fix what the profile's own fixup can fix, and copy a report.
 //!
-//! The profiles are the checks Pagewise already has, gathered under one name each: PDF/A-2b and
+//! The profiles are the checks Panopage already has, gathered under one name each: PDF/A-2b and
 //! PDF/A-3b (the PDF/A check), PDF/UA-1, PDF/X-4, and Print readiness (image resolution, page
 //! boxes, output intents, fonts). Fixing a standard's profile is that standard's Save as; Print
 //! readiness only reports. This is not a validator: each profile checks what its module says.

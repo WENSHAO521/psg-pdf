@@ -1,5 +1,5 @@
 name: Suggest an improvement
-description: An idea for Pagewise.
+description: An idea for Panopage.
 labels: ["enhancement"]
 body:
   - type: dropdown
@@ -7,7 +7,7 @@ body:
     attributes:
       label: Product
       options:
-        - Pagewise
+        - Panopage
         - The pdfcraft-cli command-line tool
     validations:
       required: true

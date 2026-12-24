@@ -19,7 +19,7 @@ pub(crate) struct Hotbar {
     pub full_side: bool,
     #[serde(default)]
     pub placed: bool,
-    /// Saved since the Pagewise "paper" frame, whose default bar runs across the top of the page
+    /// Saved since the Panopage "paper" frame, whose default bar runs across the top of the page
     /// area (`adopt_paper_frame`). Absent from older preferences.
     #[serde(default)]
     pub paper: bool,
@@ -705,7 +705,7 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
         bounds.min + vec2(travel.x * bar.position[0], travel.y * bar.position[1])
     } else if bar.dock.is_none() && !bar.placed {
         match strip {
-            // Centred in its strip, the Pagewise "paper" frame's floating tool pill.
+            // Centred in its strip, the Panopage "paper" frame's floating tool pill.
             Some(s) if !bar.vertical => egui::pos2((s.center().x - size.x / 2.0).max(s.left()), s.top() + STRIP_PAD),
             _ => area.left_top() + vec2(default_x, crate::canvas::bars::QUICK_BAR_EDGE),
         }

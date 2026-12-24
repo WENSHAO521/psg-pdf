@@ -1,32 +1,32 @@
-# Pagewise and PSG Academic PDF app icons
+# Panopage and PSG Academic PDF app icons
 
-<img src="psg-pdf.svg" alt="Pagewise app icon: a paper page with a folded corner on an ink tile, crossed by a vermilion level line with a bubble at its centre" width="128">
+<img src="psg-pdf.svg" alt="Panopage app icon: a paper page with a folded corner on an ink tile, crossed by a vermilion level line with a bubble at its centre" width="128">
 <img src="../app-icon-academic/psg-academic-pdf.svg" alt="PSG Academic PDF app icon: a cream P whose stem is a fountain pen and whose bowl is a curling page, in a gold keyline with corner ornaments, on academic purple" width="128">
 
 Both icons are rendered from one editable master, [`assets/brand/psg-logo-master.svg`](../brand/README.md).
 The files keep the product id `psg-pdf` (and the app id `com.panoramascholarly.psgpdf`), which installs and
-updates still use; the product is called Pagewise (頁衡) since December 2026.
+updates still use; the product is called Panopage (全景頁) since December 2026.
 
-- **Pagewise** (衡線, the level line): a paper page with its corner folded, on an ink tile, crossed by one
+- **Panopage** (衡線, the level line): a paper page with its corner folded, on an ink tile, crossed by one
   vermilion level line with a bubble at its centre: the page held true.
 - **PSG Academic PDF** (retired; academic purple): a P monogram whose stem is a fountain pen (gold ring and
   nib) and whose bowl is a curling page, inside a fine gold keyline with corner scrollwork and a faint
   open-book watermark.
 
 At 48 px and below the generator uses each product's compact variant (`class="compact"` in the master): a
-heavier line and larger bubble for Pagewise, and the P without the ornament for PSG Academic PDF, so small
+heavier line and larger bubble for Panopage, and the P without the ornament for PSG Academic PDF, so small
 icons stay legible.
 
 | Colour | Hex | Used for |
 |---|---|---|
-| Ink | `#1b1f27` | Pagewise tile |
-| Paper | `#f2eee5` (fold `#c9c1b1`) | Pagewise page and bubble |
-| Vermilion | `#d9432b` | Pagewise level line |
+| Ink | `#1b1f27` | Panopage tile |
+| Paper | `#f2eee5` (fold `#c9c1b1`) | Panopage page and bubble |
+| Vermilion | `#d9432b` | Panopage level line |
 | Cream | `#f5efe1` | the P monogram |
 | Gold | `#d8ae5c` | Academic line work, the pen's ring and nib, ornament |
 | Academic purple | `#5b2a78` → `#26103a` | PSG Academic PDF field |
 
-**Provenance:** contributor-original artwork drawn as SVG for this project (the Pagewise mark was chosen by
+**Provenance:** contributor-original artwork drawn as SVG for this project (the Panopage mark was chosen by
 the owner from four original studies in December 2026; the Academic monogram follows the general style the
 owner chose: gold line art on a dark tile, a book-and-pen monogram); nothing was traced or copied,
 and no fonts or third-party graphics are used. Licence: [LICENSE.txt](LICENSE.txt) (`MIT OR Apache-2.0`,

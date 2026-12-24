@@ -113,7 +113,7 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     app.active = None;
                     app.combine_tab.focused = false;
                 }
-                // The command search sits at the strip's end (the Pagewise "paper" frame): a field
+                // The command search sits at the strip's end (the Panopage "paper" frame): a field
                 // in a wide window, a button in a narrow one.
                 // It belongs to the toolbar, which a document may hide (`viewer_prefs`).
                 let search = !app.hidden_interface().toolbar;
@@ -775,7 +775,7 @@ const SEARCH_IN_STRIP_MIN: f32 = 1000.0;
 /// Width of the tab strip's command search field.
 const STRIP_SEARCH_WIDTH: f32 = 240.0;
 
-/// One pill of the mode bar: a workspace ([`Mode`]) or a tool panel of All tools that the Pagewise
+/// One pill of the mode bar: a workspace ([`Mode`]) or a tool panel of All tools that the Panopage
 /// frame names as a workspace of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Workspace {
@@ -833,7 +833,7 @@ pub fn mode_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         .frame(egui::Frame::NONE.fill(t.chrome).inner_margin(egui::Margin::symmetric(10, 0)).stroke(Stroke::new(1.0, Color32::TRANSPARENT)))
         .show(ui, |ui| {
             let row = ui.max_rect();
-            // The Pagewise workspaces, in the order of the "paper" frame: reading, then the tool
+            // The Panopage workspaces, in the order of the "paper" frame: reading, then the tool
             // catalogue, then the jobs people come for. Organize, Protect and Publish are tool
             // panels of All tools (`Workspace::Tool`), named here so they are one click away.
             let current = Workspace::current(app);
@@ -1048,7 +1048,7 @@ fn status_text(ui: &mut egui::Ui, text: &str, label: &str, all: &[&str], color: 
     resp
 }
 
-/// The status bar along the window's foot (the Pagewise "paper" frame): one control strip on a
+/// The status bar along the window's foot (the Panopage "paper" frame): one control strip on a
 /// rounded card, centred on the desk, its groups set apart by short rules: the view history, the
 /// page field with the page count and the steps either side, whether the document is saved, and
 /// the zoom, fit, rotation and page display controls. Every control is one height, the page and

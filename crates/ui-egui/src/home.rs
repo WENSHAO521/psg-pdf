@@ -83,7 +83,7 @@ fn tool_card(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static c
 /// Draw the Home page. It is centred on documents: the way to open one and the recent files come
 /// first, then the tools, pinned tools and watched folders, and last the product card and the
 /// privacy note.
-/// Home's head, as the Pagewise "paper" frame has it: the welcome, the headline, a drop zone with
+/// Home's head, as the Panopage "paper" frame has it: the welcome, the headline, a drop zone with
 /// the page's one primary action, and a row of quick actions, all centred on the window.
 fn hero(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     let full = ui.available_width();
@@ -94,7 +94,7 @@ fn hero(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
         add(&mut ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center))));
     };
     ui.vertical_centered(|ui| {
-        ui.label(egui::RichText::new(tl!("Welcome to Pagewise")).color(t.text_muted).font(theme::medium(crate::theme::size::HEADING)));
+        ui.label(egui::RichText::new(tl!("Welcome to Panopage")).color(t.text_muted).font(theme::medium(crate::theme::size::HEADING)));
         ui.add_space(4.0);
         ui.label(egui::RichText::new(tl!("Open, organize and publish your PDFs.")).color(t.text).font(theme::semibold(crate::theme::size::DISPLAY)));
         ui.label(
@@ -208,7 +208,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 });
                 ui.add_space(8.0);
                 if app.recent.is_empty() {
-                    ui.label(egui::RichText::new(tl!("Files you open in Pagewise appear here. Drop a PDF anywhere to open it.")).color(t.text_muted));
+                    ui.label(egui::RichText::new(tl!("Files you open in Panopage appear here. Drop a PDF anywhere to open it.")).color(t.text_muted));
                 }
             }
             let mut open = None;
@@ -364,7 +364,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             ui.add_space(20.0);
             widgets::section_title(ui, tl!("Privacy"));
             ui.label(
-                egui::RichText::new(tl!("Pagewise works offline. No telemetry, no account, and no cloud processing unless you add a provider."))
+                egui::RichText::new(tl!("Panopage works offline. No telemetry, no account, and no cloud processing unless you add a provider."))
                     .color(t.text_muted),
             );
         });

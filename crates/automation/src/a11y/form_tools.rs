@@ -73,7 +73,7 @@ impl Automation {
         Ok(with_warnings(self.js_document_actions(a)?, warnings))
     }
 
-    /// `js_document_event`: run the document's script for `event`, as Pagewise does before it
+    /// `js_document_event`: run the document's script for `event`, as Panopage does before it
     /// closes or saves the document; what it said, and whether there was one to run.
     pub(crate) fn js_document_event(&mut self, a: &Args) -> Result<Value> {
         let event = Self::document_event(a)?;

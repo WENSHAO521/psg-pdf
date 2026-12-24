@@ -530,3 +530,24 @@ menus; the arrow keys move through the main menu and into and out of submenus; t
 controls keep their places as the page number and zoom change (page 1 to 200, 10 % to 1600 %).
 Shortcuts are written the same way across the menus and tooltips; Rotate view clockwise reads
 "Ctrl+Shift++" as Zoom in reads "Ctrl++", the keys it answers to.
+
+## UI-038: the product still says Pagewise
+
+- **Module:** brand, everywhere a user reads the product name
+- **Status:** In Review (UI-11)
+- **Found:** the round 00 roadmap (B1) renamed the product Panopage on 2026-12-15, but the window
+  title, About window, home page, about 600 interface strings and comments, the installers'
+  display names, the Linux menu entry, the release titles and the docs still said Pagewise.
+- **Fix:** every name a user reads says Panopage (`psg_brand::Product::name`). The Chinese name is
+  全景頁 / 全景页 (chosen 2026-12-23 in place of 頁衡 / 页衡). Catalog rows written for the product under its 0.21 names (Pagewise, 頁衡) read as the new names at build
+  time (`crates/ui-egui/build.rs`, `FORMER_NAMES`). The updater and the MSI still recognise
+  installs registered as Pagewise or PSG PDF (`Product::earlier_names`, the `Pagewise.lnk` desktop
+  shortcut search). Identity keys (app id, bundle id, UpgradeCode, install, settings and data
+  folders, file associations, release stems, automation names) are unchanged.
+- **Left:** the macOS disk image's volume is still `Pagewise`, because its window background and
+  layout are drawn for that name and regenerating them needs tools (resvg, usvg, ds_store,
+  mac_alias) not installed here; the website's social preview image still shows Pagewise.
+- **Test:** `i18n::tests::the_catalogs_name_panopage_in_each_language`,
+  `platform::updates::tests::the_rename_keeps_the_install_footprint`,
+  `the_updater_knows_the_msis_own_uninstall_record`.
+

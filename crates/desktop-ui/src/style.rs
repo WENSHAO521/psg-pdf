@@ -15,7 +15,7 @@ fn product_id() -> egui::Id {
     egui::Id::unique("psg-desktop-ui-product")
 }
 
-/// The product whose style is installed in `ctx` (Pagewise before [`install`]).
+/// The product whose style is installed in `ctx` (Panopage before [`install`]).
 pub fn product(ctx: &egui::Context) -> Product {
     ctx.data(|d| d.get_temp::<Product>(product_id())).unwrap_or(Product::Pdf)
 }
@@ -62,7 +62,7 @@ pub fn set_theme(ctx: &egui::Context, choice: ThemeChoice) {
 }
 
 /// Remember `product` for [`crate::Palette::of`] without touching the style, for an app that
-/// writes its own egui style from the same tokens (Pagewise).
+/// writes its own egui style from the same tokens (Panopage).
 pub fn remember_product(ctx: &egui::Context, product: Product) {
     ctx.data_mut(|d| d.insert_temp(product_id(), product));
 }
@@ -85,7 +85,7 @@ pub fn install(ctx: &egui::Context, product: Product) {
 /// Every number [`apply`] writes into egui's style, in one place.
 ///
 /// Each takes a `psg_brand` token where the paper frame matches one. The rest are the frame's own
-/// values, kept as they shipped in Pagewise: they are listed, with why, under "Exceptions" in
+/// values, kept as they shipped in Panopage: they are listed, with why, under "Exceptions" in
 /// `docs/design-system.md`.
 pub mod metrics {
     use psg_brand::{radius, space, text};
@@ -145,7 +145,7 @@ pub fn text_styles() -> [(TextStyle, FontId); 4] {
 
 /// Write the paper frame in palette `p` into `style`: paper and ink surfaces, controls with no
 /// outline at rest, the accent for links and selected text, and the shape, spacing and type of
-/// [`metrics`]. The one egui style of the design system; Pagewise installs it through
+/// [`metrics`]. The one egui style of the design system; Panopage installs it through
 /// `theme::apply`, which adds only the reading direction.
 pub fn apply(style: &mut egui::Style, p: &Palette) {
     let mut v = if p.dark { Visuals::dark() } else { Visuals::light() };

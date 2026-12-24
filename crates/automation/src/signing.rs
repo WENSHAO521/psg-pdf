@@ -208,7 +208,7 @@ impl Automation {
         let doc_id = self.doc(a)?.id;
         let Some(transport) = self.timestamp_transport.clone() else {
             return Err(failed(
-                "this host has no network access for timestamp servers: the automation tools and pdfcraft-cli open no sockets. Use Pagewise, or a host that provides a transport",
+                "this host has no network access for timestamp servers: the automation tools and pdfcraft-cli open no sockets. Use Panopage, or a host that provides a transport",
             ));
         };
         let server = pdfcraft_engine::TimestampServer::new(a.str("server")?, transport.as_ref()).map_err(bad)?;

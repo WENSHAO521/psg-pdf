@@ -4,7 +4,7 @@
 //! installers, the website and the tests can read them too. This crate turns those tokens into
 //! egui: the one style of both light and dark themes ([`style::apply`], [`style::install`]), the
 //! shared interface fonts ([`fonts`]), how controls answer the pointer ([`press`]), and the
-//! components the workspaces are built from ([`widgets`], [`layout`], [`notice`]). Pagewise
+//! components the workspaces are built from ([`widgets`], [`layout`], [`notice`]). Panopage
 //! (`crates/ui-egui`) installs its style and draws its pill and ghost buttons from here; the
 //! style keeps a product's accent, so another PSG app built on it looks and behaves the same with
 //! only the accent to tell it apart. The written guide is `docs/design-system.md`.

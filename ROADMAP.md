@@ -1,6 +1,6 @@
-# Pagewise roadmap
+# Panopage roadmap
 
-Pagewise (頁衡) is Panorama Scholarly Group's PDF workspace. Its product roadmap, from integrating
+Panopage (全景頁) is Panorama Scholarly Group's PDF workspace. Its product roadmap, from integrating
 the open pull requests (Phase 00) to release acceptance (Phase 19), with the status of every phase
 and a feature matrix of what exists today, is in
 [docs/pagewise-roadmap.md](docs/pagewise-roadmap.md).
@@ -16,7 +16,7 @@ Upstream work follows [docs/upstream-integration.md](docs/upstream-integration.m
 # PdfCraft engine roadmap
 
 > [!NOTE]
-> The rest of this page is the roadmap of the PdfCraft engine that Pagewise is built on, kept
+> The rest of this page is the roadmap of the PdfCraft engine that Panopage is built on, kept
 > from the upstream project. PSG Academic PDF was withdrawn; its status is in
 > [docs/academic.md](docs/academic.md#status).
 

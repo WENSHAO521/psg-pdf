@@ -1,6 +1,6 @@
 # PSG Desktop Design System
 
-Pagewise and PSG Academic PDF are built from one design system, so they look like one family and
+Panopage and PSG Academic PDF are built from one design system, so they look like one family and
 behave the same way, while each keeps a workspace made for its job. The brand rules (names, logo,
 colours) are in [brand.md](brand.md); this page is about the interface.
 
@@ -10,12 +10,12 @@ colours) are in [brand.md](brand.md); this page is about the interface.
 |---|---|---|
 | Tokens | [`crates/brand`](../crates/brand/src/lib.rs) (`psg-brand`) | Colours of both themes (`surfaces`, `Product::accent`, `Tone`), radii, spacing, type sizes, control and layout sizes, motion. Plain data: no UI dependency, so packaging, the website and tests read it too. |
 | egui implementation | [`crates/desktop-ui`](../crates/desktop-ui/src/lib.rs) (`psg-desktop-ui`) | The egui style of both themes, the shared fonts, and the components. |
-| Pagewise | `crates/ui-egui` | Installs the shared style through `theme::apply`, adds its text direction, and builds its PDF workspace. |
+| Panopage | `crates/ui-egui` | Installs the shared style through `theme::apply`, adds its text direction, and builds its PDF workspace. |
 | PSG Academic PDF (withdrawn) | `apps/psg-academic-pdf` until v0.20.3 | Used `psg_desktop_ui::style::install` with the academic accent; removed from the workspace ([academic.md](academic.md)). |
 
-Every colour Pagewise draws with comes from these crates: `theme::Tokens` is built from
+Every colour Panopage draws with comes from these crates: `theme::Tokens` is built from
 `psg_desktop_ui::Palette`. There is one egui style: `psg_desktop_ui::style::apply` writes the paper
-frame for a palette, `style::install` installs it for both themes, and Pagewise's `theme::apply`
+frame for a palette, `style::install` installs it for both themes, and Panopage's `theme::apply`
 calls it for the chosen theme and adds the interface's text direction. Every number that style
 uses is in `psg_desktop_ui::style::metrics`, which takes the token wherever the paper frame
 matches one; the values that differ are listed under [Exceptions](#exceptions).
@@ -30,18 +30,18 @@ and the checkbox and radio button (`widgets::checkbox`, `widgets::radio`, `widge
 clippy.toml disallows egui's own). An app lays a button's label out itself, in the button's font
 (`pill_font`, `ghost_font`, `mode_pill_font`) with `Color32::PLACEHOLDER` as its colour, so the
 label keeps the app's text direction and the button picks the colour; it paints its own icons
-through the closure a control takes. Pagewise's controls of the same names are these, with the
+through the closure a control takes. Panopage's controls of the same names are these, with the
 label laid out in the interface's direction and its own icon set.
 
 ## Colour
 
-- **Accent**: Pagewise vermilion `#C8381F` in both themes (accent text `#A8321C` light,
+- **Accent**: Panopage vermilion `#C8381F` in both themes (accent text `#A8321C` light,
   `#F2846D` dark), PSG Academic PDF academic purple `#5B2A78` (dark theme `#9A55C0`). Primary
   buttons, focus rings, the active tool, links, progress. The selected *mode* is not accent but
   ink: an ink pill in the light theme, a paper pill in the dark one, with a vermilion icon.
 - **Neutrals** (`psg_brand::surfaces`): titlebar, chrome, panel, canvas, card, border, divider,
   text, muted text, faint text, icon, hover, pressed, field — identical in both products. Warm
-  paper (`#F2EEE5`) and ink (`#1B1F27`) from the Pagewise brand.
+  paper (`#F2EEE5`) and ink (`#1B1F27`) from the Panopage brand.
 - **Tones** (`psg_brand::Tone`): Neutral, Info (the product accent), Success, Warning, Danger.
   Each has a text colour, a soft wash and a solid mark. Badges, banners, notifications, status
   dots and the problem list use them.
@@ -98,7 +98,7 @@ field fills) stay as they are.
 | `notice::Notices` | Notifications in the window corner. Information and successes fade after six seconds; warnings and errors stay until dismissed. |
 | `keys::command` | Shortcuts written per platform: `⌘S` on macOS, `Ctrl+S` elsewhere. |
 
-## Pagewise's window: the "paper" frame
+## Panopage's window: the "paper" frame
 
 Chosen by the owner on 2026-12-11 from three studied directions (grid, ink frame, paper). The
 chrome recedes so the pages are what you see:
@@ -153,7 +153,7 @@ chrome recedes so the pages are what you see:
   has no words, so a greyed one still names itself. One that knows why it is greyed uses
   `icons::button_why` and shows the reason instead (Print, Save and Document properties with no
   document say "Open a document first"), one tooltip and never two stacked.
-- **Selected icon buttons** use the mode pills' treatment (`Palette::active`, `theme::active_colors` in Pagewise): an ink
+- **Selected icon buttons** use the mode pills' treatment (`Palette::active`, `theme::active_colors` in Panopage): an ink
   well in the light theme and a paper well in the dark one, with a vermilion glyph. They have no
   coloured wash and no outline, so a selected tool in the quick toolbar, a panel or a dialog
   reads the same as the current mode.

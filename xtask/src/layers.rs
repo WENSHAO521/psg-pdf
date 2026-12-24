@@ -94,7 +94,7 @@ pub const TABLE: &[(&str, Class)] = &[
     ("psg-desktop-ui", Class::Layer(7)),
     // The bring-your-own AI provider: presets, profiles, requests, keys (no workspace deps)
     ("psg-ai", Class::Layer(4)),
-    // Pagewise Translate: providers, segments, protected spans, jobs (uses psg-ai sideways)
+    // Panopage Translate: providers, segments, protected spans, jobs (uses psg-ai sideways)
     ("psg-translate", Class::Layer(4)),
     // L8 apps + tooling
     ("psg-pdf", Class::Exempt),

@@ -1578,7 +1578,7 @@ fn dialog_signature(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending)
 
 /// `Dialog::Preferences` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_preferences(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
-    // The Pagewise "paper" frame's settings page: the sections listed down the left, their cards
+    // The Panopage "paper" frame's settings page: the sections listed down the left, their cards
     // scrolling on the right (the cards keep 610 pt, as before).
     // The cards keep 610 pt where the window has room; on a narrower one they narrow, and below
     // what a card needs the side list goes, the search staying, so the dialog stays inside.
@@ -1712,7 +1712,7 @@ fn dialog_recovery(ui: &mut egui::Ui, app: &mut PdfCraftApp) -> bool {
         ui.label(egui::RichText::new(tl!("Recover unsaved documents?")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     });
     ui.add_space(6.0);
-    ui.label(tl!("Pagewise didn't shut down normally. These documents had changes that were autosaved:"));
+    ui.label(tl!("Panopage didn't shut down normally. These documents had changes that were autosaved:"));
     ui.add_space(8.0);
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     egui::Grid::new("recoverable").num_columns(2).spacing([18.0, 6.0]).show(ui, |ui| {

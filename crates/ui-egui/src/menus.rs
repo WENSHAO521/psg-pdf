@@ -612,7 +612,7 @@ impl PdfCraftApp {
     /// The main menu drawn in the window (Windows, Linux, the web, and macOS when the native one
     /// couldn't be installed): every menu (File, Edit, View, Sign, Window, Help) under one button
     /// at the start of the tab strip, drawn as the Lucide "menu" glyph in a `size` square, so the
-    /// workspaces below have their row to themselves (the Pagewise "paper" frame). Runs the
+    /// workspaces below have their row to themselves (the Panopage "paper" frame). Runs the
     /// commands chosen.
     ///
     /// It is craft-menu's own bar, shown as its one-title "Menu" form, so the menus keep their

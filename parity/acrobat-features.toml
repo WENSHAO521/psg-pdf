@@ -1107,7 +1107,7 @@ status = "shipped"
 commands = ["view.read_mode"]
 tools = []
 evidence = ["crates/ui-egui/tests/it/control.rs::inspect_and_click_by_label_and_id", "crates/ui-egui/tests/it/commands.rs::every_registered_command_is_implemented", "crates/ui-egui/tests/it/ui.rs::the_mode_bar_names_the_pagewise_workspaces", "crates/ui-egui/tests/it/view.rs::switching_modes_keeps_the_current_page_at_fixed_zoom"]
-notes = "View ▸ Read mode (and the Read mode workspace) hides the panes and tool chrome. Pagewise's mode bar has a Read pill beside All tools, Edit, Organize, Convert, E-Sign, Protect and Publish. Switching between Read and the docking workspace preserves the document’s current scroll position at fixed zoom; each tab keeps its own position"
+notes = "View ▸ Read mode (and the Read mode workspace) hides the panes and tool chrome. Panopage's mode bar has a Read pill beside All tools, Edit, Organize, Convert, E-Sign, Protect and Publish. Switching between Read and the docking workspace preserves the document’s current scroll position at fixed zoom; each tab keeps its own position"
 
 [[feature]]
 id = "view.full-screen"
@@ -6360,7 +6360,7 @@ status = "shipped"
 commands = ["sign.timestamp"]
 tools = ["sign_timestamp"]
 evidence = ["crates/sign/tests/it/pdf.rs::a_document_timestamp_covers_the_file_and_validates", "crates/sign/tests/it/pdf.rs::a_document_timestamp_is_held_by_a_listed_field_and_survives_a_full_save", "crates/engine/src/tests.rs::a_document_timestamp_is_refused_after_an_edit_made_while_it_waited", "crates/automation/tests/it/automation.rs::document_timestamp_through_tools", "crates/ui-egui/tests/it/signing.rs::adding_a_document_timestamp_saves_and_shows_it"]
-notes = "Certificates ▸ Timestamp asks the timestamp server the user names (only the file's SHA-256 is sent) and saves the file with an /ETSI.RFC3161 DocTimeStamp held by an invisible signature field; validation verifies it (imprint, token signature, TSA cert validity) and reports the trusted time. The request waits off the window's thread; a document edited meanwhile is refused. The automation tool needs a host transport (pdfcraft-cli has none). Checked only against Pagewise's own validator."
+notes = "Certificates ▸ Timestamp asks the timestamp server the user names (only the file's SHA-256 is sent) and saves the file with an /ETSI.RFC3161 DocTimeStamp held by an invisible signature field; validation verifies it (imprint, token signature, TSA cert validity) and reports the trusted time. The request waits off the window's thread; a document edited meanwhile is refused. The automation tool needs a host transport (pdfcraft-cli has none). Checked only against Panopage's own validator."
 
 [[feature]]
 id = "sign.timestamp-servers"
@@ -7474,7 +7474,7 @@ status = "partial"
 commands = []
 tools = ["ai_translate", "translate_pages"]
 evidence = ["crates/automation/tests/it/automation.rs::ai_translate_translates_every_page_and_writes_a_bilingual_markdown_file", "crates/automation/tests/it/automation.rs::translate_pages_translates_paragraphs_with_stable_ids_and_needs_consent_for_remote_providers", "crates/translate/src/tests.rs::protected_spans_are_masked_and_restored_exactly", "crates/translate/src/tests.rs::consent_is_needed_before_anything_leaves_the_computer"]
-notes = "Through an AI provider the person sets up (bring your own; never Adobe's cloud). ai_translate and the Pagewise AI panel translate page by page into text or Markdown; translate_pages (psg-translate) translates paragraph by paragraph with stable segment ids, protected DOIs/URLs/citations/formulas, a consent check before sending to a provider off this computer, and quality flags. Partial: paragraphs come from a reading-order heuristic, not layout analysis; no translated or bilingual PDF output, term base, translation memory, offline model or dedicated translation APIs yet; provider language support is unverified; output is machine translation, never marked reviewed."
+notes = "Through an AI provider the person sets up (bring your own; never Adobe's cloud). ai_translate and the Panopage AI panel translate page by page into text or Markdown; translate_pages (psg-translate) translates paragraph by paragraph with stable segment ids, protected DOIs/URLs/citations/formulas, a consent check before sending to a provider off this computer, and quality flags. Partial: paragraphs come from a reading-order heuristic, not layout analysis; no translated or bilingual PDF output, term base, translation memory, offline model or dedicated translation APIs yet; provider language support is unverified; output is machine translation, never marked reviewed."
 
 [[feature]]
 id = "create.cloud-office-conversion"

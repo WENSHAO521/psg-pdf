@@ -35,10 +35,10 @@ fn main() {
     res.set_icon("../../assets/app-icon/psg-pdf.ico")
         .set_icon_with_id("../../assets/app-icon/pdfcraft-document.ico", "2")
         .set_manifest(windows_manifest::WINDOWS_MANIFEST)
-        .set("ProductName", "Pagewise")
-        .set("FileDescription", "Pagewise")
+        .set("ProductName", "Panopage")
+        .set("FileDescription", "Panopage")
         .set("CompanyName", "Panorama Scholarly Group")
-        .set("LegalCopyright", "Copyright (c) Panorama Scholarly Group and the Pagewise contributors. MIT OR Apache-2.0.")
+        .set("LegalCopyright", "Copyright (c) Panorama Scholarly Group and the Panopage contributors. MIT OR Apache-2.0.")
         .set("OriginalFilename", "psg-pdf.exe")
         .set("InternalName", "psg-pdf");
     if let Err(e) = res.compile() {

@@ -1,6 +1,6 @@
 # PSG products
 
-Pagewise (頁衡), a Panorama Scholarly Group product, is built from this Rust workspace on the
+Panopage (全景頁), a Panorama Scholarly Group product, is built from this Rust workspace on the
 PdfCraft engine in `crates/`, with its own installers, identity, updates and uninstaller. It was
 called **PSG PDF** until December 2026 (see [renamed products](#renamed-products)). Until 0.18 it
 shipped together with PSG Academic PDF as the **PSG PDF Suite**, one package per platform; from
@@ -31,7 +31,7 @@ installs beside the old one instead of replacing it, a renamed Linux package doe
 old one, and the in-app updater stops finding releases under a new stem. Don't, unless the change
 comes with a migration like the one below.
 
-| | Pagewise (product id `psg-pdf`) | PSG Academic PDF (retired, reserved) |
+| | Panopage (product id `psg-pdf`) | PSG Academic PDF (retired, reserved) |
 |---|---|---|
 | Programs | `psg-pdf`, `pdfcraft-cli` | `psg-academic-pdf` |
 | App id (Linux, macOS bundle id) | `com.panoramascholarly.psgpdf` | `com.panoramascholarly.psgacademicpdf` |
@@ -48,7 +48,7 @@ with" and leaves the default program alone.
 
 ## Installers
 
-| Platform | Built by | Pagewise gets |
+| Platform | Built by | Panopage gets |
 |---|---|---|
 | Windows | `packaging/windows/package.ps1 -Product <id>` | a dual-scope MSI (per user or per machine) and a portable zip |
 | macOS | `packaging/macos/package.sh --product <id>` | a DMG with the one app and an Applications link |
@@ -59,7 +59,7 @@ in `PSGPDFData`.
 
 ## Updates
 
-Pagewise publishes GitHub releases (stable `vX.Y.Z` from `main`, beta `vX.Y.Z-beta.N` from `beta`;
+Panopage publishes GitHub releases (stable `vX.Y.Z` from `main`, beta `vX.Y.Z-beta.N` from `beta`;
 see [releasing.md](releasing.md)). The in-app updater (craft-update) only takes files whose name
 starts with its product's stem followed by a version (`psg-pdf-*`), and the AppImage carries the
 same zsync update pattern. Older releases also hold PSG Academic PDF's files under their own stem.
@@ -70,11 +70,11 @@ Each release lists its files' checksums in `SHA256SUMS.txt` (which the updaters 
 
 A product can take a new name without moving its installs. The name people read changes; every
 value an installed copy or its updater looks for keeps the old name. PSG PDF became Pagewise this
-way (December 2026):
+way (0.21.0, December 2026), and Pagewise became Panopage the same way after it:
 
-| Says **Pagewise** | Keeps **PSG PDF** / `psg-pdf` |
+| Says **Panopage** | Keeps **PSG PDF** / `psg-pdf` |
 |---|---|
-| window title, menus, About window, the interface's own text (頁衡 / 页衡 in Chinese) | settings, logs, recovery and cache folders (`PSG PDF`, `psgpdf`, `PSGPDFData`), the keychain entry for AI keys |
+| window title, menus, About window, the interface's own text (全景頁 / 全景页 in Chinese) | settings, logs, recovery and cache folders (`PSG PDF`, `psgpdf`, `PSGPDFData`), the keychain entry for AI keys |
 | Windows: Programs and Features entry, Start menu and desktop shortcuts, "Open with", Default apps, Explorer menus | Windows: UpgradeCode, install folder `Panorama Scholarly Group\PSG PDF`, registry key `Software\PSG PDF`, ProgIDs `PSGPDF.*`, `psg-pdf.exe` |
 | macOS: menu bar and Dock name (`CFBundleName`, `CFBundleDisplayName`) | macOS: bundle id, the bundle's file name `PSG PDF.app` and its executable |
 | Linux: menu entry and AppStream name | Linux: package `psg-pdf`, app id, binaries |
@@ -83,12 +83,15 @@ way (December 2026):
 How each platform takes the rename:
 
 - **Windows.** The MSI keeps its UpgradeCode, so an update is an ordinary major upgrade: the
-  `PSG PDF` entry, shortcuts and menus are removed and the `Pagewise` ones installed, in the same
-  folder. The desktop shortcut is kept or left out as before: the installer also looks for the old
-  `PSG PDF.lnk`. The in-app updater (craft-update's `install_name`, a PSG patch) still finds the
-  install by its folder and registry key, and accepts both names in Programs and Features.
+  `PSG PDF` or `Pagewise` entry, shortcuts and menus are removed and the `Panopage` ones installed,
+  in the same folder. The desktop shortcut is kept or left out as before: the installer also looks
+  for the old `PSG PDF.lnk` and `Pagewise.lnk`. The in-app updater (craft-update's `install_name`, a
+  PSG patch) still finds the install by its folder and registry key, and accepts all three names in
+  Programs and Features (`psg_brand::Product::earlier_names`).
 - **macOS.** The bundle keeps its file name, so the in-app updater replaces `PSG PDF.app` in place
-  and Launch Services sees the same app; the Dock and menu bar read Pagewise from `Info.plist`.
+  and Launch Services sees the same app; the Dock and menu bar read Panopage from `Info.plist`. The
+  disk image's volume is still called `Pagewise` until its window background is drawn again
+  (`packaging/macos/dmg`).
 - **Linux.** Nothing moves: the package, desktop file id and binaries are the same.
 
 ### Finishing the rename
@@ -96,12 +99,13 @@ How each platform takes the rename:
 The kept names can move too, in two steps, because a copy only finds an update it knows the name
 of:
 
-1. **This release** (the first called Pagewise) teaches the updater the new names: it accepts
-   release files named `pagewise-<version>-…` as well as `psg-pdf-…`, and finds the macOS app as
-   `Pagewise.app` as well as `PSG PDF.app`, inside a downloaded disk image and in Applications.
+1. **This release** (the first called Panopage) teaches the updater the new names: it accepts
+   release files named `panopage-<version>-…` (and 0.21's `pagewise-<version>-…`) as well as
+   `psg-pdf-…`, and finds the macOS app as `Panopage.app` as well as `PSG PDF.app`, inside a
+   downloaded disk image and in Applications.
 2. **A later release**, once installed copies have had time to reach step 1, publishes its files
    under both stems (copies still on 0.20.x only know `psg-pdf-`) and ships the bundle as
-   `Pagewise.app`. Updating replaces the installed bundle where it is; moving it to the new file
+   `Panopage.app`. Updating replaces the installed bundle where it is; moving it to the new file
    name, and the Windows install folder, are part of that release's migration.
 
 ## Migrating from the suite
@@ -109,7 +113,7 @@ of:
 Every suite release is below 0.19.0 (`legacy_suite.split_version`); every independent release is
 at or above it, so packaging rules can tell them apart by version.
 
-**Windows.** The Pagewise (then PSG PDF) MSI keeps the suite's UpgradeCode, so installing it, or updating from
+**Windows.** The Panopage (then PSG PDF) MSI keeps the suite's UpgradeCode, so installing it, or updating from
 the suite's own updater, replaces the suite like any upgrade: settings stay, and the suite's copy of
 PSG Academic PDF is removed with it.
 
