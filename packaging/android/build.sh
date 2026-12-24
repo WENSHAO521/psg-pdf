@@ -100,6 +100,6 @@ else
   keytool -genkeypair -keystore "$keystore" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias test -keyalg RSA -keysize 2048 \
     -validity 10000 -dname "CN=Panopage test build" 2>/dev/null
 fi
-"$tools/apksigner" sign --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --out "$apk" "$work/aligned.apk"
+"$tools/apksigner" sign --v4-signing-enabled false --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --out "$apk" "$work/aligned.apk"
 "$tools/apksigner" verify --min-sdk-version "$min_sdk" "$apk"
 echo "$apk ($(du -h "$apk" | cut -f1))"

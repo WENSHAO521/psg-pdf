@@ -300,9 +300,11 @@ def zooming(app):
 def highlighting(app):
     app.tap("Comments")
     app.tap("Highlight")
-    left, top, right, bottom = app.state()["active"]["pages_on_screen"][0]["rect"]
+    active = app.state()["active"]
+    # A line of text in the page that begins on the screen.
+    left, top, right, bottom = next(p["rect"] for p in active["pages_on_screen"] if p["rect"][1] >= active["viewport"][1])
     scale = app.points()[2]
-    y = round((top + bottom) / 2 * scale)
+    y = round((top + (bottom - top) * 0.2) * scale)
     start_x, end_x = (round((left + (right - left) * part) * scale) for part in (0.15, 0.4))
     shell(f"input swipe {start_x} {y} {end_x} {y} 600")
     time.sleep(1)
@@ -337,6 +339,8 @@ def keyboard_shown():
 
 
 def saving(app):
+    if "/test/" in app.state()["documents"][0]["path"]:
+        from_another_app(app)
     before = hashlib.sha256((OUT / "sample.pdf").read_bytes()).hexdigest()
     if not app.state()["documents"][0]["dirty"]:
         app.ask("ui.command", id="page.rotate")
