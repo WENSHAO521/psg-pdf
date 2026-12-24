@@ -1,0 +1,36 @@
+[package]
+name = "panopage-android"
+description = "Panopage for Android: the activity around the interface (docs/android.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+# What the activity loads; empty on every other system.
+name = "panopage"
+crate-type = ["cdylib"]
+
+# The workspace's lints, except that `unsafe_code` is denied rather than forbidden: Android finds
+# its two entry points (src/lib.rs) by an unmangled name, and such an attribute counts as unsafe.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+cognitive_complexity = "deny"
+too_many_arguments = "deny"
+wildcard_imports = "deny"
+dbg_macro = "warn"
+todo = "warn"
+
+[target.'cfg(target_os = "android")'.dependencies]
+pdfcraft-ui-egui = { workspace = true }
+pdfcraft-engine = { workspace = true }
+psg-android = { workspace = true }
+eframe = { workspace = true, features = ["android-native-activity", "default_fonts", "wgpu", "glow", "persistence", "links"] }
+egui = { workspace = true, features = ["default_fonts", "monochrome_emoji_fonts"] }
+# `AndroidApp`, and calls into the activity; both already in the tree through eframe.
+winit = { version = "0.30", default-features = false }
+jni = "0.22"
+log = { workspace = true }
+serde_json = { workspace = true }

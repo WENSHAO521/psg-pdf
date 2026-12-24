@@ -9,6 +9,13 @@
 // The settings object in `persist` is one `json!` literal past the default limit of 128.
 #![recursion_limit = "256"]
 
+// Neither crate supports Android. `psg-android` has the parts of both that this crate uses, under
+// the same names, so the code below is the same everywhere.
+#[cfg(target_os = "android")]
+extern crate psg_android as arboard;
+#[cfg(target_os = "android")]
+extern crate psg_android as rfd;
+
 /// Panopage as craft-update knows it: releases come only from Panopage's own repository, never
 /// from PdfCraft's, so an update can't replace Panopage with PdfCraft. Nothing is checked at
 /// startup (the app works offline); Help ▸ Check for updates asks when the user chooses to.

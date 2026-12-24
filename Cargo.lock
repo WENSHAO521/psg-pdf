@@ -4221,6 +4221,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "panopage-android"
+version = "0.21.0"
+dependencies = [
+ "eframe",
+ "egui",
+ "jni",
+ "log",
+ "pdfcraft-engine",
+ "pdfcraft-ui-egui",
+ "psg-android",
+ "serde_json",
+ "winit",
+]
+
+[[package]]
 name = "parking"
 version = "2.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4799,6 +4814,7 @@ dependencies = [
  "pollster 1.0.1",
  "proptest",
  "psg-ai",
+ "psg-android",
  "psg-brand",
  "psg-desktop-ui",
  "psg-i18n",
@@ -5297,6 +5313,15 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "psg-android"
+version = "0.21.0"
+dependencies = [
+ "log",
+ "png 0.18.1",
+ "serde_json",
 ]
 
 [[package]]

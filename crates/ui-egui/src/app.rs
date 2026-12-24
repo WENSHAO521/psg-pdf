@@ -7,6 +7,8 @@ use super::state::{
 use super::state::{OpenOutcome, OpenRequest, PendingRemoteLink};
 use super::*;
 
+#[cfg(target_os = "android")]
+mod back;
 mod clipboard;
 mod commands;
 mod control;
