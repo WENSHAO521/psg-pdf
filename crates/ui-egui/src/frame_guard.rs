@@ -49,9 +49,12 @@ impl PdfCraftApp {
             self.panicking_frames = self.panicking_frames.saturating_add(1);
         }
         // Now, not at the next autosave tick. Guarded too: the session may be what panicked.
-        if let Err(e) = pdfcraft_engine::guard(|| self.autosave_now()) {
+        // Only what was written is promised: no recovery folder, a failed write or a panic here
+        // leaves the notice without the promise that unsaved changes were kept.
+        let kept = pdfcraft_engine::guard(|| self.autosave_now()).unwrap_or_else(|e| {
             log::error!("snapshotting unsaved documents after a frame panic failed: {e}");
-        }
+            false
+        });
         if self.panicking_frames >= MAX_PANICKING_FRAMES {
             // Every frame panics: the window can't be used or even closed from the app. End it as
             // before this guard; the snapshots above are offered for recovery on the next start.
@@ -60,7 +63,7 @@ impl PdfCraftApp {
         self.dialog = None;
         self.palette_open = false;
         self.keep_active_valid();
-        self.notify_internal("window", None, message, true);
+        self.notify_internal("window", None, message, kept);
         if let Some(ctx) = &self.ctx {
             ctx.request_repaint();
         }
@@ -175,6 +178,23 @@ mod tests {
         let details = h.state().toast_details.clone().unwrap_or_default();
         assert!(details.contains("Module: window") && details.contains("Message: injected Ui panic"), "{details}");
         assert_eq!(snapshots(&store), 1, "the edited tab was snapshotted for recovery at once");
+    }
+
+    #[test]
+    fn without_a_recovery_folder_the_notice_promises_nothing_was_kept() {
+        let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(|_cc| {
+            let mut app = PdfCraftApp::new();
+            app.set_option("language", "en").unwrap();
+            app.open_bytes("a.pdf", None, pdf("First")).unwrap();
+            app
+        });
+        h.run_steps(4);
+        assert!(h.state_mut().apply_edit(Edit::RotatePages { pages: vec![0], degrees: 90 }));
+        h.state_mut().panic_next = Some(FramePart::Ui);
+        h.run_steps(1);
+        h.state_mut().panic_next = None;
+        h.run_steps(2);
+        assert_eq!(toast(&h), "Something didn't finish because of an internal problem.", "nothing was written, so nothing is promised");
     }
 
     #[test]

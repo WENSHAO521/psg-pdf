@@ -89,3 +89,20 @@ fn news_has_no_close_button_and_goes_on_its_own() {
     h.run_steps(2);
     assert_eq!(toast(&h), None, "news is gone after 3.5 seconds");
 }
+
+#[test]
+fn a_form_scripts_message_after_an_internal_error_is_not_dressed_as_it() {
+    let mut h = harness();
+    h.state_mut().notify_internal("pages.rotate", Some("Rotate pages"), "boom", false);
+    h.state_mut().show_script_messages(vec![pdfcraft_engine::js::Message::plain("Please fill in the date")]);
+    h.run_steps(2);
+    // The error's time runs out and the waiting script message takes the toast.
+    let now = h.ctx.input(|i| i.time);
+    if let Some((_, start)) = h.state_mut().toast.as_mut() {
+        *start = now - 20.0;
+    }
+    h.run_steps(3);
+    assert_eq!(toast(&h).as_deref(), Some("Please fill in the date"));
+    assert_eq!(h.state().toast_kind, NoticeKind::Info, "no warning mark or error's time");
+    assert_eq!(h.state().toast_details, None, "no details of the earlier failure to copy");
+}
