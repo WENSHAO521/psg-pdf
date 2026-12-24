@@ -72,6 +72,7 @@ jobs:
         if: always()
         run: |
           tail -n 30 emulator-out/emulator.log || true
+          grep -o "DEBUGTOUCH.*" emulator-out/log.txt | cut -c1-420 | head -n 90 || true
           grep -E " (RustStdoutStderr|Panopage|AndroidRuntime|DEBUG|libc) *:" emulator-out/log.txt | tail -n 120 || true
       - name: Pictures in the log
         if: always()
