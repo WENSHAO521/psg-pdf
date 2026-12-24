@@ -186,6 +186,8 @@ impl PdfCraftApp {
             pinned_tools: Vec::new(),
             pin_tool_search: String::new(),
             toast: None,
+            toast_kind: NoticeKind::Info,
+            toast_details: None,
             toast_script: None,
             script_messages: std::collections::VecDeque::new(),
             script_messages_dropped: 0,
@@ -324,6 +326,9 @@ impl PdfCraftApp {
             page_keys: Default::default(),
             dialog_seen: None,
             dialog_epoch: 0,
+            focus_before_dialog: None,
+            dialog_was_open: false,
+            focus_restore_pending: false,
             ctx: None,
             #[cfg(not(target_arch = "wasm32"))]
             window_state: Default::default(),
@@ -387,6 +392,31 @@ impl PdfCraftApp {
         ((self.left_open && matches!(self.left, LeftPanel::Tool("form") | LeftPanel::CalculationOrder))
             || matches!(self.quick_tool, QuickTool::Field(_)))
             && !self.form_preview
+    }
+
+    /// Give the keyboard focus back to the control that had it before a dialog opened, once the
+    /// dialog closes (UI-13): a keyboard user who opened Word count from a button and pressed Escape
+    /// is back on that button, not at the top of the window. Read at the start of each frame while
+    /// no dialog is open, so the control the dialog was opened from is the one kept; a dialog that
+    /// takes the focus for its first field doesn't overwrite it. A control that is gone by then is
+    /// simply not focused.
+    pub(crate) fn keep_focus_across_dialogs(&mut self, ctx: &egui::Context) {
+        let open = self.dialog.is_some();
+        if open {
+            self.focus_restore_pending = false;
+        } else if self.dialog_was_open {
+            // The dialog's modal layer still holds the focus for the frame it closes in, and a
+            // focus asked for outside it then is dropped: give it back on the next frame.
+            self.focus_restore_pending = self.focus_before_dialog.is_some();
+        } else if self.focus_restore_pending {
+            self.focus_restore_pending = false;
+            if let Some(id) = self.focus_before_dialog {
+                ctx.memory_mut(|m| m.request_focus(id));
+            }
+        } else {
+            self.focus_before_dialog = ctx.memory(|m| m.focused());
+        }
+        self.dialog_was_open = open;
     }
 
     /// A number that changes whenever the open dialog changes (opened, closed or replaced by
@@ -478,6 +508,8 @@ impl PdfCraftApp {
         self.script_messages_dropped = self.script_messages_dropped.saturating_add(std::mem::take(&mut self.toast_dropped));
         self.toast = Some((msg.into(), 0.0));
         self.toast_script = None;
+        self.toast_kind = NoticeKind::Info;
+        self.toast_details = None;
     }
 
     /// Notify with a static message in the UI language.
@@ -486,9 +518,29 @@ impl PdfCraftApp {
     }
 
     /// Notify with an error's own text. Engine and OS messages are not translated: matching their
-    /// English wording would break silently whenever it changes.
+    /// English wording would break silently whenever it changes. Shown as an error: marked, kept
+    /// longer and closable (UI-12).
     pub fn notify_error(&mut self, error: impl std::fmt::Display) {
         self.notify(error.to_string());
+        self.toast_kind = NoticeKind::Error;
+    }
+
+    /// An internal error (a caught panic) stopped `action` in `module`: say so in plain words, never
+    /// with the program's own message, and offer that message, cleaned, among the details to copy
+    /// for a report. `action` is what the user asked for, in the interface language, when known.
+    /// `kept` says unsaved changes were written to the recovery folder.
+    pub fn notify_internal(&mut self, module: &str, action: Option<&str>, message: &str, kept: bool) {
+        log::error!("internal error in {module}: {message}");
+        let text = match (action, kept) {
+            (Some(action), _) => {
+                i18n::fmt(tl!("“{action}” didn't finish because of an internal problem. Your documents are unchanged."), &[("action", action)])
+            }
+            (None, true) => tl!("Something didn't finish because of an internal problem. Unsaved changes were kept for recovery.").to_string(),
+            (None, false) => tl!("Something didn't finish because of an internal problem.").to_string(),
+        };
+        self.notify(text);
+        self.toast_kind = NoticeKind::Internal;
+        self.toast_details = Some(crate::notice::internal_details(module, message));
     }
 
     /// Notify with a `{name}`-style template in the UI language (placeholders filled once).
@@ -606,6 +658,7 @@ impl PdfCraftApp {
         #[cfg(not(target_arch = "wasm32"))]
         self.window_state.repair(ctx);
         self.dialog_epoch();
+        self.keep_focus_across_dialogs(ctx);
         // Notices raised outside `ui` (opened files, OS events, the control channel) translate too.
         let lang = i18n::Lang::from_pref(&self.language);
         i18n::set_current(lang);

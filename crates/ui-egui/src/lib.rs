@@ -89,9 +89,11 @@ pub use print_ui::{
 };
 pub use redact_ui::{HiddenDraft, PagesDraft as RedactPagesDraft, RedactPrefs, SearchDraft as RedactSearchDraft, SearchMode as RedactSearchMode};
 pub mod i18n;
+mod notice;
 pub mod theme;
 pub mod viewer_prefs;
 mod widgets;
+pub use notice::NoticeKind;
 
 use pdfcraft_engine::{DocId, Session};
 
@@ -568,6 +570,10 @@ pub struct PdfCraftApp {
     /// Search query for the Pin a tool selection dialog.
     pub pin_tool_search: String,
     pub toast: Option<(String, f64)>,
+    /// What kind of notice the toast shows: news, an error, or an internal error (UI-12).
+    pub toast_kind: NoticeKind,
+    /// For an internal error, the details its Copy details button copies ([`notice::internal_details`]).
+    pub toast_details: Option<String>,
     /// The form script message the toast shows now, if it shows one: drawn with its title and
     /// icon (#4293).
     pub toast_script: Option<pdfcraft_engine::js::Message>,
@@ -832,6 +838,11 @@ pub struct PdfCraftApp {
     /// [`Self::dialog_epoch`]).
     dialog_seen: Option<Dialog>,
     dialog_epoch: u64,
+    /// The control that had the keyboard focus while no dialog was open, given it back when the
+    /// dialog closes (UI-13), and whether a dialog was open last frame.
+    focus_before_dialog: Option<egui::Id>,
+    dialog_was_open: bool,
+    focus_restore_pending: bool,
     /// The egui context, for commands that change window or theme state.
     ctx: Option<egui::Context>,
     /// The window's size and place kept across a minimized close (desktop).

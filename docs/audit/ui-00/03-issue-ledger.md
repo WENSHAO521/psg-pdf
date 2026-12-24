@@ -15,7 +15,7 @@ maintenance cost; P3 tidy-up.
 | UI-004 | P2 | widgets | Merged (#118, #120, #121) | UI-02 |
 | UI-005 | P3 | docs | Merged (#110) | UI-01 |
 | UI-006 | P2 | theme | Merged (#110) | UI-01 |
-| UI-007 | P2 | theme, accessibility | Planned (not reproduced) | UI-13 |
+| UI-007 | P2 | theme, accessibility | Verified (UI-02, UI-13) | UI-13 |
 | UI-008 | P0 if confirmed | interaction | Blocked (needs the report's details) | UI-05 |
 | UI-009 | — | gating | Verified, test merged (#105) | UI-05 |
 | UI-010 | — | dialog lifecycle | Verified, test merged (#105) | UI-05 |
@@ -110,6 +110,13 @@ maintenance cost; P3 tidy-up.
   screen.
 - **Next step:** UI-13 checks Tab through each screen and measures contrast. Not counted as a
   defect until then.
+- **Result (UI-13):** reproduced in part. UI-02 gave controls the shared 2-point focus ring in
+  the accent (`style::focus_ring`), but on the dark theme the vermilion is 2.84:1 on a card, under
+  3:1, and icon buttons and document tabs drew their own 1-point accent ring. Now the dark theme's
+  ring is the vermilion lightened a little toward the text (3:1 or more on cards, panels and the
+  bar), and icon buttons and tabs use the shared ring. Pinned by `desktop-ui`
+  `an_unticked_toggles_outline_stands_out_in_both_themes`, which fails on the old dark ring.
+  Closing a dialog now also gives the focus back to the control it came from (UI-042).
 
 ## UI-008 — The click error the user reported
 
@@ -568,6 +575,47 @@ Shortcuts are written the same way across the menus and tooltips; Rotate view cl
   `cargo xtask products check` (the volume name agrees with `package.sh` and `generate.py`), and
   the icon checked at 16, 24, 32 and 48 px.
 
+## UI-040: errors read like news, and an internal error showed the program's own message
+
+- **Module:** notices (`widgets::toast`, `notice.rs`), command and frame guards
+- **Status:** In Review (UI-12)
+- **Found:** every notice looked and behaved the same: an error was drawn like news and went after
+  3.5 seconds with no way to keep or close it. When a caught panic stopped a command, a frame or the
+  use of picked or received files, the notice read "That didn't work: an internal error stopped it
+  (…)" with the program's own panic message in the brackets, which can quote document text.
+- **Fix:** a notice has a kind (`NoticeKind`). An error is marked with the warning sign and the
+  danger edge, stays 8 seconds, stays while the pointer is over it and has a Close button. An
+  internal error says in plain words which action didn't finish and whether the documents are
+  unchanged or unsaved changes were kept for recovery; it stays 15 seconds and offers Copy details:
+  product, version, build, system, the module (the command id), an error code that matches the same
+  failure across documents, and the program's message with quoted text and paths left out.
+- **Left:** the 68 other error notices still show the engine's own reason after the action, not
+  "Couldn't {action}: {reason}"; giving each its action is the next part of UI-12.
+- **Test:** `notice::tests::*`, `notices::*` (Copy details copies the details, an error outlasts
+  news and closes, news has no Close), `frame_guard::tests`, `pickers::tests::a_panicking_follow_up_is_reported_and_the_next_pick_still_runs`,
+  and the click sweep now spots an internal error by its kind.
+## UI-041: on the light theme an unticked checkbox's outline was too faint
+
+- **Module:** shared checkbox and radio drawing (`psg-desktop-ui`, `widgets::toggle`)
+- **Status:** In Review (UI-13)
+- **Found:** UI-032 left the light theme's outline of an unticked checkbox or radio button at about
+  1.5:1 on a white card, under the 3:1 a control's edge needs (WCAG 1.4.11).
+- **Fix:** both themes now mix the plain hairline outline toward the muted text, 3:1 or more on
+  cards and panels. An outline the caller chose is kept; ticked controls and hover are unchanged.
+- **Test:** `desktop-ui` `an_unticked_toggles_outline_stands_out_in_both_themes` (fails with the
+  light theme left out), and the dark-theme render test from UI-032.
+
+## UI-042: closing a dialog dropped the keyboard focus
+
+- **Module:** dialogs (`PdfCraftApp::keep_focus_across_dialogs`)
+- **Status:** In Review (UI-13)
+- **Found:** a keyboard user who opened a dialog from a control and closed it with Escape or a
+  button ended with nothing focused, so the next Tab started again from the top of the window.
+- **Fix:** the control that had the focus while no dialog was open gets it back one frame after
+  the dialog closes (in the frame it closes, the dialog's modal layer still drops a focus asked
+  for outside it). A control that is gone by then is not focused.
+- **Test:** `keyboard_focus::closing_a_dialog_gives_the_focus_back_to_the_control_it_was_opened_from`
+  (fails with the fix taken out).
 ## UI-043: only the side panels had a snapshot of their controls
 
 - **Module:** UI tests (`tests/it/dialog_snapshots.rs`)
