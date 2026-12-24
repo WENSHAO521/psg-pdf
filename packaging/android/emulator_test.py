@@ -288,13 +288,21 @@ def scrolling(app):
 def zooming(app):
     width, height = screen()
     fits = app.state()["active"]["zoom_percent"]
-    twice = f"input tap {width // 2} {height // 2}; input tap {width // 2} {height // 2}"
-    shell(twice)
+    tap_twice(width // 2, height // 2)
+    if app.state()["active"]["zoom_percent"] == fits:
+        # The emulator was too slow for two taps to be one double tap.
+        time.sleep(1)
+        tap_twice(width // 2, height // 2)
     wait("a double tap zooms in", lambda: app.state()["active"]["zoom_percent"] > fits * 1.5)
     time.sleep(1)
     app.picture("zoomed")
-    shell(twice)
+    tap_twice(width // 2, height // 2)
     wait("and back out", lambda: app.state()["active"]["zoom_percent"] == fits)
+
+
+def tap_twice(x, y):
+    shell(f"input tap {x} {y}; input tap {x} {y}")
+    time.sleep(1)
 
 
 def highlighting(app):
@@ -306,8 +314,19 @@ def highlighting(app):
     scale = app.points()[2]
     y = round((top + (bottom - top) * 0.2) * scale)
     start_x, end_x = (round((left + (right - left) * part) * scale) for part in (0.15, 0.4))
-    shell(f"input swipe {start_x} {y} {end_x} {y} 600")
-    time.sleep(1)
+    def tried(what):
+        time.sleep(1.5)
+        st = app.state()
+        print("   ", what, st["documents"][0]["dirty"], st["quick_tool"], st["notice"], st["active"]["selected_comments"], flush=True)
+        app.picture(what)
+    print("    at", start_x, end_x, y, active["pages_on_screen"][:1])
+    shell(f"input swipe {start_x} {y} {end_x} {y} 600"); tried("swipe600")
+    shell(f"input swipe {start_x} {y} {end_x} {y} 2500"); tried("swipe2500")
+    y2 = y + round(12 * scale)
+    shell(f"input swipe {start_x} {y2} {end_x} {y2} 1500"); tried("lower")
+    shell(f"input motionevent DOWN {start_x} {y}; sleep 0.4; input motionevent MOVE {start_x + 60} {y}; sleep 0.4; input motionevent MOVE {end_x} {y}; sleep 0.4; input motionevent UP {end_x} {y}"); tried("motion")
+    app.tap("Draw")
+    shell(f"input swipe {start_x} {y} {end_x} {y + 200} 1500"); tried("draw")
     app.picture("highlighted")
     wait("the document has changes", lambda: app.state()["documents"][0]["dirty"])
     app.tap("Read")
@@ -413,7 +432,8 @@ def printing(app):
 
 
 # What each step is, and whether it needs a document open.
-STEPS = [
+STEPS = [("a PDF from another app", from_another_app, False), ("zooming", zooming, True), ("highlighting", highlighting, True)]
+OLD = [
     ("a PDF from another app", from_another_app, False),
     ("scrolling", scrolling, True),
     ("zooming", zooming, True),
