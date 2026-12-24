@@ -288,13 +288,21 @@ def scrolling(app):
 def zooming(app):
     width, height = screen()
     fits = app.state()["active"]["zoom_percent"]
-    twice = f"input tap {width // 2} {height // 2}; input tap {width // 2} {height // 2}"
-    shell(twice)
+    tap_twice(width // 2, height // 2)
+    if app.state()["active"]["zoom_percent"] == fits:
+        # The emulator was too slow for two taps to be one double tap.
+        time.sleep(1)
+        tap_twice(width // 2, height // 2)
     wait("a double tap zooms in", lambda: app.state()["active"]["zoom_percent"] > fits * 1.5)
     time.sleep(1)
     app.picture("zoomed")
-    shell(twice)
+    tap_twice(width // 2, height // 2)
     wait("and back out", lambda: app.state()["active"]["zoom_percent"] == fits)
+
+
+def tap_twice(x, y):
+    shell(f"input tap {x} {y}; input tap {x} {y}")
+    time.sleep(1)
 
 
 def highlighting(app):

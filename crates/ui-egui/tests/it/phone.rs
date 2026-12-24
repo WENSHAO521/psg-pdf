@@ -190,6 +190,18 @@ fn a_tool_that_draws_draws_with_one_finger() {
 }
 
 #[test]
+fn a_finger_highlights_the_words_it_passes_over() {
+    let mut h = phone(UPRIGHT);
+    press(&mut h, "Comments");
+    press(&mut h, "Highlight");
+    let (from, to) = (h.state().views[0].glyph_screen_pos(0, 1).unwrap(), h.state().views[0].glyph_screen_pos(0, 8).unwrap());
+    // Beginning a little above the line, as a finger does.
+    swipe(&mut h, from - vec2(0.0, 6.0), to);
+    let (_, id) = h.state().active_ids().unwrap();
+    assert_eq!(h.state().session.get(id).unwrap().info.annotations.len(), 1);
+}
+
+#[test]
 fn a_tap_places_a_mark_where_a_finger_still_scrolls() {
     let mut h = phone(UPRIGHT);
     press(&mut h, "Fill & Sign");
