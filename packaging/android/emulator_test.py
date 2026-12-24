@@ -11,7 +11,6 @@ it logs an internal error. Pictures and the system log go to emulator-out/ for l
 """
 
 import argparse
-import base64
 import hashlib
 import json
 import os
@@ -72,6 +71,7 @@ class App:
     def __init__(self):
         self.stream = None
         self.pictures = 0
+        self.errors = 0
 
     def connect(self):
         def try_once():
@@ -125,10 +125,20 @@ class App:
         self.pictures += 1
         (OUT / f"{self.pictures:02}-{name}.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
 
+    def describe(self):
+        """What the interface says it shows, for a step that failed."""
+        try:
+            print("state:", json.dumps(self.state())[:3000], file=sys.stderr)
+            print("to press:", ", ".join(w["label"] for w in self.widgets() if w["clickable"])[:3000], file=sys.stderr)
+        except (Failed, OSError, ValueError) as problem:
+            print(f"it doesn't answer: {problem}", file=sys.stderr)
+
     def check_alive(self):
         if not shell(f"pidof {APP}", check=False).strip():
             raise Failed("Panopage isn't running")
-        if "internal error" in log():
+        errors = log().count("internal error")
+        if errors > self.errors:
+            self.errors = errors
             raise Failed("Panopage logged an internal error")
 
 
@@ -151,18 +161,23 @@ def screen():
     return int(found[1]), int(found[2])
 
 
-def tap_android(text, seconds=20):
-    """Taps something of Android's own screens by its text."""
+def find_android(text):
+    """Where something of Android's own screens with this text is, if it is there."""
+    shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml", check=False)
+    for node in shell("cat /sdcard/ui.xml", check=False).split(">"):
+        if f'text="{text}"' in node or f'content-desc="{text}"' in node:
+            found = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+            return found and tuple(map(int, found.groups()))
+    return None
 
-    def find():
-        shell("uiautomator dump /sdcard/ui.xml", check=False)
-        for node in shell("cat /sdcard/ui.xml", check=False).split(">"):
-            if f'text="{text}"' in node or f'content-desc="{text}"' in node:
-                return re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-        return None
 
-    left, top, right, bottom = map(int, wait(f"Android shows “{text}”", find, seconds).groups())
+def tap_box(edges):
+    left, top, right, bottom = edges
     shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+
+
+def tap_android(text, seconds=20):
+    tap_box(wait(f"Android shows “{text}”", lambda: find_android(text), seconds))
 
 
 def sample_pdf():
@@ -214,10 +229,10 @@ def start_emulator(api, extra):
     return emulator
 
 
-def test(app, package):
+def prepare(app, package):
     adb("install", "-r", package)
     shell(f"pm clear {APP}")
-    adb("root")  # to read the control file, and to hand Panopage a document as another app would
+    adb("root")  # to read the control file and Panopage's own folder
     adb("wait-for-device")
     for scale in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
         shell(f"settings put global {scale} 0")
@@ -227,62 +242,81 @@ def test(app, package):
     subprocess.Popen([SDK / "platform-tools/adb", "logcat"], stdout=open(OUT / "log.txt", "w"), stderr=subprocess.DEVNULL)
     (OUT / "sample.pdf").write_bytes(sample_pdf())
     adb("push", OUT / "sample.pdf", "/sdcard/Download/sample.pdf")
+    start(app)
 
-    step("start")
+
+def start(app):
+    shell(f"am force-stop {APP}; rm -f /data/data/{APP}/files/control.json")
+    shell("wm size reset; wm density reset; settings put system user_rotation 0")
     shell(f"am start -W -n {APP}/.MainActivity --ez control true")
     app.connect()
     app.ask("ui.set", key="language", value="en")
-    app.picture("home")
 
-    step("a PDF from another app")
-    document = "content://com.android.externalstorage.documents/document/primary%3ADownload%2Fsample.pdf"
-    shell(
-        "am start -W -a android.intent.action.VIEW -t application/pdf --grant-read-uri-permission --grant-write-uri-permission "
-        f"-d '{document}' {APP}"
-    )
-    wait("sample.pdf opens", lambda: (app.state().get("active") or {}).get("name") == "sample.pdf")
+
+def from_another_app(app):
+    app.picture("home")
+    shell("am start -W -a android.intent.action.VIEW_DOWNLOADS")
+    tap_android("sample.pdf", 40)
+
+    def opened():
+        if (app.state().get("active") or {}).get("name") == "sample.pdf":
+            return True
+        # Android asks which app, when there is another one for PDFs.
+        for answer in ("Panopage", "Just once"):
+            found = find_android(answer)
+            if found:
+                tap_box(found)
+        return False
+
+    wait("sample.pdf opens", opened, 40)
     time.sleep(2)
     app.picture("document")
 
-    step("scrolling")
+
+def scrolling(app):
     width, height = screen()
+    before = app.state()["active"]["page"]
     for _ in range(3):
         shell(f"input swipe {width // 2} {height * 3 // 4} {width // 2} {height // 4} 150")
         time.sleep(1)
-    wait("another page shows", lambda: app.state()["active"]["page"] > 1)
+    wait("another page shows", lambda: app.state()["active"]["page"] > before)
     app.picture("scrolled")
 
-    step("a tap on the page count, and zooming")
+
+def zooming(app):
     width, height = screen()
     fits = app.state()["active"]["zoom_percent"]
-    for _ in range(2):
-        shell(f"input tap {width // 2} {height // 2}")
+    twice = f"input tap {width // 2} {height // 2} & input tap {width // 2} {height // 2}; wait"
+    shell(twice)
     wait("a double tap zooms in", lambda: app.state()["active"]["zoom_percent"] > fits * 1.5)
-    app.picture("zoomed")
     time.sleep(1)
-    shell(f"input tap {width // 2} {height // 2}; input tap {width // 2} {height // 2}")
+    app.picture("zoomed")
+    shell(twice)
     wait("and back out", lambda: app.state()["active"]["zoom_percent"] == fits)
 
-    step("highlighting")
+
+def highlighting(app):
     app.tap("Comments")
     app.tap("Highlight")
-    page = app.state()["active"]["pages_on_screen"][0]["rect"]
+    left, top, right, bottom = app.state()["active"]["pages_on_screen"][0]["rect"]
     scale = app.points()[2]
-    y = round((page[1] + (page[3] - page[1]) * 0.12) * scale)
-    left, right = (round((page[0] + (page[2] - page[0]) * part) * scale) for part in (0.12, 0.6))
-    shell(f"input swipe {left} {y} {right} {y} 600")
+    y = round((top + bottom) / 2 * scale)
+    start_x, end_x = (round((left + (right - left) * part) * scale) for part in (0.15, 0.4))
+    shell(f"input swipe {start_x} {y} {end_x} {y} 600")
     time.sleep(1)
     app.picture("highlighted")
     wait("the document has changes", lambda: app.state()["documents"][0]["dirty"])
     app.tap("Read")
 
-    step("typing")
+
+def typing(app):
     app.tap("Search")
     field = wait("the search field has the focus", lambda: next((w for w in app.widgets(role="TextInput") if w["focused"]), None))
     app.tap_rect(field["rect"])
-    wait("the keyboard shows", lambda: "mInputShown=true" in shell("dumpsys input_method"))
+    wait("the keyboard shows", keyboard_shown)
     time.sleep(2)
     app.picture("keyboard")
+    width, height = screen()
     # The middle of a keyboard's upper letter rows, whatever its layout.
     for x, y in ((0.35, 0.74), (0.55, 0.74), (0.45, 0.80)):
         shell(f"input tap {round(width * x)} {round(height * y)}")
@@ -291,66 +325,129 @@ def test(app, package):
     print(f"   typed: {typed}")
     app.picture("typed")
     shell("input keyevent KEYCODE_BACK")
-    wait("Back puts the keyboard away", lambda: "mInputShown=true" not in shell("dumpsys input_method"))
+    wait("Back puts the keyboard away", lambda: not keyboard_shown())
     shell("input keyevent KEYCODE_BACK")
     wait("Back closes the search", lambda: not app.state()["active"]["find_open"])
 
-    step("saving back to the document")
+
+def keyboard_shown():
+    return "mInputShown=true" in shell("dumpsys input_method")
+
+
+def saving(app):
     before = hashlib.sha256((OUT / "sample.pdf").read_bytes()).hexdigest()
+    if not app.state()["documents"][0]["dirty"]:
+        app.ask("ui.command", id="page.rotate")
     app.tap("Save")
     wait("the document in Downloads changes", lambda: before not in shell("sha256sum /sdcard/Download/sample.pdf"))
     app.picture("saved")
 
-    step("Android's own file screen")
+
+def picking(app):
     app.tap("Menu")
     app.tap("Open…")
     tap_android("sample.pdf", 40)
-    wait("the picked document opens", lambda: app.state()["active"])
+    wait("the picked document opens", lambda: app.state()["active"] and APP in resumed())
     time.sleep(2)
     app.picture("picked")
 
-    step("sharing")
+
+def sharing(app):
     app.tap("Share")
     wait("Android's list of apps shows", lambda: "hooser" in resumed(), 30)
     time.sleep(2)
     app.picture("share")
     shell("input keyevent KEYCODE_BACK")
     wait("and closes", lambda: APP in resumed())
-    app.check_alive()
 
-    step("Back, from a dialog and from a document")
+
+def going_back(app):
     app.ask("ui.command", id="app.preferences")
     wait("Preferences opens", lambda: app.state()["dialog"])
     shell("input keyevent KEYCODE_BACK")
     wait("Back closes Preferences", lambda: not app.state()["dialog"])
     shell("input keyevent KEYCODE_BACK")
     wait("Back goes Home", lambda: app.state()["home"])
+    app.picture("home-again")
 
-    step("leaving and coming back")
+
+def returning(app):
     shell("input keyevent KEYCODE_HOME")
     time.sleep(2)
     shell(f"am start -W -n {APP}/.MainActivity")
     time.sleep(3)
     app.picture("returned")
-    app.check_alive()
 
-    step("every screen")
-    app.ask("ui.open", path=shell(f"find /data/data/{APP}/files/documents -name sample.pdf").split()[0])
+
+def every_screen(app):
+    failed = []
     for name, across, down, density in SCREENS:
         shell(f"wm size {across}x{down}; wm density {density}")
         for turned in (0, 1):
             shell(f"settings put system user_rotation {turned}")
-            check_screen(app, f"{name}{'-turned' if turned else ''}", (down, across) if turned else (across, down))
-    shell("wm size reset; wm density reset; settings put system user_rotation 0")
+            try:
+                check_screen(app, f"{name}{'-turned' if turned else ''}", (down, across) if turned else (across, down))
+            except Failed as problem:
+                print(f"   {problem}", flush=True)
+                failed.append(name)
+                if app.state()["dialog"]:
+                    shell("input keyevent KEYCODE_BACK")
+    if failed:
+        raise Failed(f"screens: {', '.join(failed)}")
 
-    step("printing")
-    time.sleep(3)
+
+def printing(app):
     app.ask("ui.command", id="print.dialog")
     app.tap("Print")
     wait("Android's print screen shows", lambda: "printspooler" in resumed(), 40)
     time.sleep(3)
     app.picture("print-screen")
-    app.check_alive()
+
+
+# What each step is, and whether it needs a document open.
+STEPS = [
+    ("a PDF from another app", from_another_app, False),
+    ("scrolling", scrolling, True),
+    ("zooming", zooming, True),
+    ("highlighting", highlighting, True),
+    ("typing", typing, True),
+    ("saving back to the document", saving, True),
+    ("Android's own file screen", picking, True),
+    ("sharing", sharing, True),
+    ("Back, from a dialog and from a document", going_back, True),
+    ("leaving and coming back", returning, False),
+    ("printing", printing, True),
+    ("every screen", every_screen, True),
+]
+
+
+def run_steps(app):
+    """Every step, also after one fails, each with Panopage in the state it needs. The names of those that failed."""
+    failed = []
+    for name, step, needs_document in STEPS:
+        print(f"== {name}", flush=True)
+        try:
+            if needs_document and not app.state()["active"]:
+                open_document(app)
+            step(app)
+            app.check_alive()
+        except (Failed, OSError, ValueError) as problem:
+            print(f"FAILED: {name}: {problem}", file=sys.stderr, flush=True)
+            failed.append(name)
+            app.picture("failed")
+            app.describe()
+            start(app)
+    return failed
+
+
+def open_document(app):
+    """The sample as an earlier step left it, or a copy in Panopage's folder."""
+    folder = f"/data/data/{APP}/files/documents/test"
+    owner = shell(f"stat -c %u /data/data/{APP}/files").strip()
+    shell(f"mkdir -p {folder} && cp /sdcard/Download/sample.pdf {folder}/ && chown -R {owner}:{owner} {folder} && restorecon -R {folder}")
+    app.ask("ui.open", path=f"{folder}/sample.pdf")
+    wait("the document opens", lambda: app.state()["active"])
+    time.sleep(1)
 
 
 def resumed():
@@ -400,10 +497,6 @@ def outside(app, command):
     return off
 
 
-def step(name):
-    print(f"== {name}", flush=True)
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("package")
@@ -416,24 +509,18 @@ def main():
     emulator = None if options.running else start_emulator(options.api, options.emulator)
     app = App()
     try:
-        test(app, options.package)
-        app.check_alive()
-        print("every step passed")
-        return 0
-    except (Failed, OSError, subprocess.SubprocessError) as problem:
+        prepare(app, options.package)
+        failed = run_steps(app)
+        print(f"failed: {', '.join(failed)}" if failed else "every step passed", flush=True)
+        if failed:
+            print(log()[-6000:], file=sys.stderr)
+        return 1 if failed else 0
+    except (Failed, OSError, ValueError, subprocess.SubprocessError) as problem:
         print(f"FAILED: {problem}", file=sys.stderr)
         if emulator and emulator.poll() is not None:
             print(f"the emulator itself stopped ({emulator.returncode}):\n{(OUT / 'emulator.log').read_text()[-6000:]}", file=sys.stderr)
-            return 1
-        app.picture("failed")
-        if app.stream:
-            try:
-                (OUT / "failed-widgets.json").write_text(json.dumps(app.widgets(), indent=1, ensure_ascii=False))
-                shot = app.ask("ui.screenshot")
-                (OUT / "failed-interface.png").write_bytes(base64.b64decode(next(v for k, v in shot.items() if "png" in k or "base64" in k)))
-            except (Failed, OSError, ValueError, StopIteration, KeyError):
-                pass
-        print(log()[-6000:], file=sys.stderr)
+        else:
+            print(log()[-6000:], file=sys.stderr)
         return 1
     finally:
         if emulator:

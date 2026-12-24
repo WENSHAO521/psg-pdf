@@ -234,7 +234,12 @@ fn the_bars_lead_to_the_pages_the_tools_and_back() {
 fn everything_to_press_is_on_every_screen() {
     for (width, height) in SCREENS {
         let mut h = phone(vec2(width, height));
-        let screen = egui::Rect::from_min_size(Pos2::ZERO, vec2(width, height)).expand(1.0);
+        // Android's clock above and its Home gesture below, and a camera beside a phone on its side.
+        let camera = if height < 480.0 { 36.0 } else { 0.0 };
+        let covered = egui::epaint::MarginF32 { left: camera, right: 0.0, top: 30.0, bottom: 24.0 };
+        h.input_mut().safe_area_insets = Some(egui::SafeAreaInsets(covered));
+        h.run_steps(4);
+        let screen = (egui::Rect::from_min_size(Pos2::ZERO, vec2(width, height)) - covered).expand(1.0);
         let phone = width.min(height) < 480.0;
         let bars: &[&str] = if phone { &["Home", "Search", "Read", "Comments", "Fill & Sign", "Pages", "Tools"] } else { &["Home", "Next page"] };
         for name in bars {
@@ -252,6 +257,21 @@ fn everything_to_press_is_on_every_screen() {
     }
 }
 
+/// The on-screen keyboard covers the page, not the search field.
+#[test]
+fn the_keyboard_leaves_what_is_typed_in_view() {
+    for size in [UPRIGHT, vec2(890.0, 411.0)] {
+        let mut h = phone(size);
+        press(&mut h, "Search");
+        let clear = size.y * 0.5;
+        let covered = egui::epaint::MarginF32 { left: 0.0, right: 0.0, top: 30.0, bottom: size.y - clear };
+        h.input_mut().safe_area_insets = Some(egui::SafeAreaInsets(covered));
+        h.run_steps(4);
+        let field = h.get_all_by_role(Role::TextInput).next().unwrap().rect();
+        assert!(field.top() >= 30.0 && field.bottom() <= clear, "{size:?}: the search field is covered: {field:?}");
+    }
+}
+
 /// Pictures of the phone's screens for looking at: `PHONE_SHOTS=<folder> cargo test … -- --ignored`.
 #[test]
 #[ignore = "writes pictures, checks nothing"]
@@ -262,6 +282,7 @@ fn phone_pictures() {
         h.render().unwrap().save(folder.join(format!("{name}.png"))).unwrap();
     };
     let mut h = phone(UPRIGHT);
+    h.input_mut().safe_area_insets = Some(egui::SafeAreaInsets(egui::epaint::MarginF32 { left: 0.0, right: 0.0, top: 30.0, bottom: 24.0 }));
     let word = h.state().views[0].glyph_screen_pos(0, 6).unwrap();
     hold(&mut h, word);
     touches(&mut h, &[(1, TouchPhase::End, word)]);
@@ -277,4 +298,10 @@ fn phone_pictures() {
     shot(&mut h, "5-fill");
     press(&mut h, "Menu");
     shot(&mut h, "6-menu");
+    h.state_mut().execute("app.preferences");
+    shot(&mut h, "7-preferences");
+    h.state_mut().dialog = None;
+    h.run_steps(4);
+    press(&mut h, "Home");
+    shot(&mut h, "8-home");
 }

@@ -23,10 +23,31 @@ pub(crate) fn card_lift(ui: &egui::Ui, t: &Tokens, rect: Rect, press: theme::Pre
     }
 }
 
+/// The room between tool cards.
+const CARD_GAP: f32 = 14.0;
+
+/// How wide a tool card is in a row `room` wide. A phone's rows are filled, by two cards or by one,
+/// where cards of one size would leave half of the screen empty.
+fn card_width(phone: bool, room: f32) -> f32 {
+    let half = (room - CARD_GAP) / 2.0;
+    match (phone, half >= 145.0) {
+        (false, _) => 190.0,
+        (true, true) => half.floor(),
+        (true, false) => room.floor(),
+    }
+}
+
 /// Render a single tool card with the standard lift, styling, icon, title, description, and action.
 /// If `allow_unpin` is true, an unpin button is always accessible in the top right corner.
-fn tool_card(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static catalog::ToolGroup, allow_unpin: bool) -> Option<&'static str> {
-    let (rect, resp) = ui.allocate_exact_size(vec2(190.0, 104.0), Sense::click());
+fn tool_card(
+    app: &mut PdfCraftApp,
+    ui: &mut egui::Ui,
+    t: &Tokens,
+    g: &'static catalog::ToolGroup,
+    width: f32,
+    allow_unpin: bool,
+) -> Option<&'static str> {
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, 104.0), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!(g.label)));
     let press = theme::Press::track(ui, &resp);
     card_lift(ui, t, rect, press);
@@ -295,14 +316,15 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     ui.set_width(ui.available_width());
                     ui.label(egui::RichText::new(tl!("Recommended tools")).font(theme::semibold(crate::theme::size::HEADING)));
                     ui.add_space(10.0);
+                    let width = card_width(app.phone, ui.available_width());
                     ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing = vec2(14.0, 14.0);
+                        ui.spacing_mut().item_spacing = vec2(CARD_GAP, CARD_GAP);
                         for id in RECOMMENDED {
                             if app.is_tool_pinned(id) {
                                 continue;
                             }
                             let Some(g) = catalog::group(id) else { continue };
-                            tool_card(app, ui, &t, g, false);
+                            tool_card(app, ui, &t, g, width, false);
                         }
                     });
                 },
@@ -324,11 +346,12 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             } else {
                 ui.add_space(6.0);
                 let pinned = app.pinned_tools.clone();
+                let width = card_width(app.phone, ui.available_width());
                 ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = vec2(14.0, 14.0);
+                    ui.spacing_mut().item_spacing = vec2(CARD_GAP, CARD_GAP);
                     for id in &pinned {
                         let Some(g) = catalog::group(id) else { continue };
-                        if let Some(to_unpin) = tool_card(app, ui, &t, g, true) {
+                        if let Some(to_unpin) = tool_card(app, ui, &t, g, width, true) {
                             unpin_tool = Some(to_unpin);
                         }
                     }
