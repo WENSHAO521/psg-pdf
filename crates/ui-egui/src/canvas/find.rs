@@ -286,6 +286,9 @@ impl DocView {
     }
 }
 
+/// What the find bar takes beside its field, on a screen too narrow for the field's usual width.
+const FIND_BUTTONS: f32 = 260.0;
+
 /// Acrobat-style floating find bar at the top-right of the document area. In Edit text mode
 /// (`editing`) it offers a Replace row: Replace changes the highlighted match, Replace all every
 /// match, each inside its own paragraph.
@@ -316,7 +319,7 @@ pub(super) fn find_bar(view: &mut DocView, pages: usize, area: Rect, editing: bo
                         let edit = egui::TextEdit::singleline(&mut find.query)
                             .id(find_input_id(view.pane.key))
                             .hint_text(tl!("Find text"))
-                            .desired_width(220.0)
+                            .desired_width((area.width() - FIND_BUTTONS).clamp(80.0, 220.0))
                             .frame(egui::Frame::NONE);
                         let r = ui.add(edit).accessible_name(tl!("Find text"));
                         widgets::focus_selecting_all(ui, &r, &find.query, &mut find.focus);
@@ -381,7 +384,7 @@ pub(super) fn find_bar(view: &mut DocView, pages: usize, area: Rect, editing: bo
                             let edit = egui::TextEdit::singleline(&mut find.replacement)
                                 .id(egui::Id::unique("replace-input"))
                                 .hint_text(tl!("Replace with"))
-                                .desired_width(220.0)
+                                .desired_width((area.width() - FIND_BUTTONS).clamp(80.0, 220.0))
                                 .frame(egui::Frame::NONE);
                             let r = ui.add(edit).accessible_name(tl!("Replace with"));
                             if find.focus_replace {

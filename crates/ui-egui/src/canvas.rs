@@ -24,6 +24,7 @@ pub(crate) mod bars;
 mod cache;
 pub(super) mod crop;
 mod find;
+mod fingers;
 pub(super) mod fling;
 pub(super) mod image_pick;
 mod navigation;
@@ -81,7 +82,7 @@ const GAP: f32 = 14.0;
 const MARGIN: f32 = 28.0;
 /// Horizontal gutter that keeps pages clear of the floating quick-action bar.
 const SIDE: f32 = 70.0;
-/// The gutter on a phone while the quick-action bar is hidden: every point of width is legibility.
+/// The gutter on a phone, which has no quick-action bar: every point of width is legibility.
 const PHONE_SIDE: f32 = 6.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -3208,6 +3209,11 @@ fn fits_height(r: Rect, view_height: f32, pixels_per_point: f32) -> bool {
     r.height() <= view_height + slack
 }
 
+/// The least space beside the pages ([`SIDE`], [`PHONE_SIDE`]).
+fn side_gutter(phone: bool) -> f32 {
+    if phone { PHONE_SIDE } else { SIDE }
+}
+
 /// Draws the document tab at `index`: its notice bars, then its pages (or the Organize grid) in a
 /// scroll area with this frame's zoom, scrolling, tool input, overlays (form fields, comments,
 /// signature badges and sign tabs) and render requests.
@@ -3310,7 +3316,7 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
     };
     let avail = ui.available_rect_before_wrap();
     view.viewport_w = avail.width();
-    view.gutter = if !bar_shown && crate::on_a_phone(ui.ctx()) { PHONE_SIDE } else { SIDE };
+    view.gutter = side_gutter(app.phone);
     view.viewport_h = avail.height();
     let old_zoom = view.zoom;
     view.fit_zoom(info);
@@ -3554,6 +3560,7 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
             info,
             prefs,
             SelectionAllows { comment: allowed && !comments_hidden, copy: can_copy, translate: can_translate },
+            app.touch,
         );
     }
 

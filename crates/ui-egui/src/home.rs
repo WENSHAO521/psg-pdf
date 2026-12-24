@@ -93,6 +93,18 @@ fn hero(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
         // A child that doesn't move the cursor: the row's own allocation above did.
         add(&mut ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center))));
     };
+    if app.phone {
+        // The files come first on a phone: the button to open one, then the recent ones.
+        centred(ui, full, 44.0, &mut |ui| {
+            let button = psg_desktop_ui::widgets::ButtonKind::Primary;
+            ui.with_layout(egui::Layout::centered_and_justified(egui::Direction::LeftToRight), |ui| {
+                if psg_desktop_ui::widgets::button_large(ui, button, tl!("Open file")).clicked() {
+                    app.open_dialog();
+                }
+            });
+        });
+        return;
+    }
     ui.vertical_centered(|ui| {
         ui.label(egui::RichText::new(tl!("Welcome to Panopage")).color(t.text_muted).font(theme::medium(crate::theme::size::HEADING)));
         ui.add_space(4.0);
@@ -189,7 +201,8 @@ fn hero(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
 pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-        egui::Frame::NONE.inner_margin(egui::Margin { left: 36, right: 36, top: 28, bottom: 28 }).show(ui, |ui| {
+        let side = if app.phone { 16 } else { 36 };
+        egui::Frame::NONE.inner_margin(egui::Margin { left: side, right: side, top: side.min(28), bottom: 28 }).show(ui, |ui| {
             hero(app, ui, &t);
             ui.add_space(22.0);
 
@@ -207,7 +220,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     }
                 });
                 ui.add_space(8.0);
-                if app.recent.is_empty() {
+                if app.recent.is_empty() && !app.touch {
                     ui.label(egui::RichText::new(tl!("Files you open in Panopage appear here. Drop a PDF anywhere to open it.")).color(t.text_muted));
                 }
             }
@@ -225,7 +238,8 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 } else {
                     press.wash(ui, rect, 8, false);
                 }
-                if hovered {
+                // A finger hovers over nothing: the button is always there for it.
+                if hovered || app.touch {
                     // Remove just this file from the list (#430); the file itself is untouched.
                     let x_rect = Rect::from_center_size(rect.right_center() - vec2(26.0, 0.0), vec2(28.0, 28.0));
                     let x = ui.interact(x_rect, ui.scope_id().with(("remove-recent", &r.path)), Sense::click());
@@ -257,8 +271,9 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 );
                 // The name and path stop short of the page count; hovering shows the whole path.
                 let width = detail.left() - 16.0 - (body.left() + 46.0);
+                let path = if cfg!(target_os = "android") { "" } else { r.path.as_str() };
                 widgets::row_text(ui, body.min + vec2(46.0, 15.0), r.name.as_str(), theme::medium(crate::theme::size::BODY), t.text, width);
-                widgets::row_text(ui, body.min + vec2(46.0, 32.0), r.path.as_str(), theme::regular(crate::theme::size::CAPTION), t.text_faint, width);
+                widgets::row_text(ui, body.min + vec2(46.0, 32.0), path, theme::regular(crate::theme::size::CAPTION), t.text_faint, width);
                 if theme::hand(resp).on_hover_text(&r.path).clicked() {
                     open = Some(r.path.clone());
                 }

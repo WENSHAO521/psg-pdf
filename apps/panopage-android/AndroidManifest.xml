@@ -43,8 +43,8 @@
         </activity>
         <!-- Lets the app a picture is pasted into read that one file. -->
         <provider
-            android:name=".ClipboardFiles"
-            android:authorities="com.panoramascholarly.psgpdf.clipboard"
+            android:name=".LentFiles"
+            android:authorities="com.panoramascholarly.psgpdf.files"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>

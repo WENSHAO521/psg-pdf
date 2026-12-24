@@ -254,6 +254,12 @@ public final class MainActivity extends NativeActivity {
                 String title = args.getString("title");
                 runOnUiThread(() -> print(pdf, title));
                 break;
+            case "share_file":
+                return new JSONObject().put("path", LentFiles.next(this, LentFiles.DOCUMENTS, args.getString("name")).getPath());
+            case "share":
+                Uri shared = LentFiles.address(new File(args.getString("path")));
+                runOnUiThread(() -> share(shared));
+                break;
             case "keyboard":
                 boolean shown = args.getBoolean("shown");
                 runOnUiThread(() -> showKeyboard(shown));
@@ -275,9 +281,9 @@ public final class MainActivity extends NativeActivity {
             case "clipboard_image":
                 return new JSONObject().put("path", clipboardImage());
             case "clipboard_image_file":
-                return new JSONObject().put("path", ClipboardFiles.next(this).getPath());
+                return new JSONObject().put("path", LentFiles.next(this, LentFiles.PICTURES, "picture.png").getPath());
             case "clipboard_set_image":
-                Uri image = ClipboardFiles.address(new File(args.getString("path")));
+                Uri image = LentFiles.address(new File(args.getString("path")));
                 clipboard.setPrimaryClip(ClipData.newUri(getContentResolver(), TAG, image));
                 break;
             case "secret_save":
@@ -292,6 +298,15 @@ public final class MainActivity extends NativeActivity {
                 throw new IllegalArgumentException("unknown request " + op);
         }
         return JSONObject.NULL;
+    }
+
+    /** Android's list of apps to hand the document to. */
+    private void share(Uri document) {
+        Intent send = new Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, document)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        // The list itself shows the name, and passes the permission on.
+        send.setClipData(ClipData.newRawUri("", document));
+        startActivity(Intent.createChooser(send, null));
     }
 
     // ---- Documents ---------------------------------------------------------------------------

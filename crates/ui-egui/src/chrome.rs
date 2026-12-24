@@ -3,6 +3,8 @@
 use craft_ui::panes::{Rail, RailItem, RailRequest};
 use egui::{Align, Color32, CornerRadius, Layout, Rect, Sense, Stroke, vec2};
 
+pub(crate) mod phone;
+
 use crate::canvas::{DocView, Fit, PageLayout};
 use crate::panes::{Place, TabDrop};
 use crate::tab_context::Action;
@@ -118,20 +120,11 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 // It belongs to the toolbar, which a document may hide (`viewer_prefs`).
                 let search = !app.hidden_interface().toolbar;
                 let search_w = if search && full.width() >= SEARCH_IN_STRIP_MIN { STRIP_SEARCH_WIDTH } else { 0.0 };
-                // On a phone the tab's name needs the room: Open is its icon alone, and the theme and
-                // the shortcuts are in Preferences and the menu.
-                let phone = crate::on_a_phone(ui.ctx());
                 // Reserve the icon buttons, the search and their gaps outside the scrolling tabs.
-                let controls_width = (if search { 4.0 } else { 3.0 } - if phone { 2.0 } else { 0.0 }) * button
-                    + 58.0
-                    + search_w
-                    + window_controls::width(&controls.right);
+                let controls_width = (if search { 4.0 } else { 3.0 }) * button + 58.0 + search_w + window_controls::width(&controls.right);
                 // Open stays in sight after the tabs: its icon, text and padding, and the gaps around it.
-                let open_width = if phone {
-                    button + 12.0
-                } else {
-                    ui.fonts_mut(|f| f.layout_no_wrap(tl!("Open").into(), theme::medium(crate::theme::size::BODY), t.text).size().x) + 38.0 + 12.0
-                };
+                let open_width =
+                    ui.fonts_mut(|f| f.layout_no_wrap(tl!("Open").into(), theme::medium(crate::theme::size::BODY), t.text).size().x) + 38.0 + 12.0;
                 let mut tabs_width = (ui.available_width() - controls_width - open_width).max(0.0);
                 // Tabs shrink to share the strip (names end in "…") and scroll only once they reach
                 // their narrowest; then arrows either side say so and step through them.
@@ -344,12 +337,7 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 }
                 ui.add_space(4.0);
                 let tip = crate::commands::command_tip(ui.ctx(), tl!("Open a PDF ({key})"), "file.open");
-                let open = if phone {
-                    icons::button(ui, "plus", button, false, &tip)
-                } else {
-                    widgets::ghost_button_sized(ui, "plus", tl!("Open"), tab_h).on_hover_text(tip)
-                };
-                if open.clicked() {
+                if widgets::ghost_button_sized(ui, "plus", tl!("Open"), tab_h).on_hover_text(tip).clicked() {
                     app.open_dialog();
                 }
                 ui.with_layout(far_end, |ui| {
@@ -366,8 +354,24 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     if icons::button(ui, "settings", button, false, tl!("Preferences")).clicked() {
                         app.execute("app.preferences");
                     }
-                    if !phone {
-                        theme_and_help_buttons(app, ui, button);
+                    let (icon, label) = match app.theme_preference {
+                        ThemePreference::System => ("monitor", tl!("Use system setting")),
+                        ThemePreference::Light => ("sun", tl!("Light gray")),
+                        ThemePreference::Dark => ("moon", tl!("Dark gray")),
+                    };
+                    let tip = format!("{}: {label}", tl!("Display theme"));
+                    let response = icons::button(ui, icon, button, false, &tip);
+                    // A click cycles System, Light, Dark; a right-click opens the menu.
+                    if response.clicked() {
+                        app.execute(match app.theme_preference {
+                            ThemePreference::System => "view.theme.light",
+                            ThemePreference::Light => "view.theme.dark",
+                            ThemePreference::Dark => "view.theme.system",
+                        });
+                    }
+                    egui::Popup::context_menu(&response).id(response.id.with("theme_menu")).show(|ui| appearance_menu(app, ui));
+                    if icons::button(ui, "circle-help", button, false, tl!("Keyboard shortcuts")).clicked() {
+                        app.dialog = Some(Dialog::Shortcuts);
                     }
                     ui.add_space(4.0);
                     let opened = if !search {
@@ -576,29 +580,6 @@ pub(crate) fn pane_tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui, strip: Re
     }
     if let Some(action) = action {
         app.tab_action(action);
-    }
-}
-
-/// The tab strip's display theme and keyboard shortcuts buttons, laid out from its right end.
-fn theme_and_help_buttons(app: &mut PdfCraftApp, ui: &mut egui::Ui, button: f32) {
-    let (icon, label) = match app.theme_preference {
-        ThemePreference::System => ("monitor", tl!("Use system setting")),
-        ThemePreference::Light => ("sun", tl!("Light gray")),
-        ThemePreference::Dark => ("moon", tl!("Dark gray")),
-    };
-    let tip = format!("{}: {label}", tl!("Display theme"));
-    let response = icons::button(ui, icon, button, false, &tip);
-    // A click cycles System, Light, Dark; a right-click opens the menu.
-    if response.clicked() {
-        app.execute(match app.theme_preference {
-            ThemePreference::System => "view.theme.light",
-            ThemePreference::Light => "view.theme.dark",
-            ThemePreference::Dark => "view.theme.system",
-        });
-    }
-    egui::Popup::context_menu(&response).id(response.id.with("theme_menu")).show(|ui| appearance_menu(app, ui));
-    if icons::button(ui, "circle-help", button, false, tl!("Keyboard shortcuts")).clicked() {
-        app.dialog = Some(Dialog::Shortcuts);
     }
 }
 
@@ -1101,8 +1082,6 @@ pub fn status_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         .frame(egui::Frame::NONE.fill(t.pasteboard).inner_margin(egui::Margin::symmetric(12, 5)))
         .show(ui, |ui| {
             let compact = ui.max_rect().width() < STATUS_COMPACT;
-            // The unsaved mark is on the tab too, and rotating is in the View menu.
-            let phone = crate::on_a_phone(ui.ctx());
             let strip = |ui: &mut egui::Ui| {
                 egui::Frame::NONE
                     .fill(t.card)
@@ -1144,13 +1123,11 @@ pub fn status_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                 view.step_page(true);
                             }
                             status_divider(ui, &t);
-                            if !phone {
-                                // Whether the document has changes to save, in the room of the longer of the two.
-                                let (saved, changed) = (tl!("Saved"), tl!("Unsaved changes"));
-                                let (state, color) = if unsaved { (changed, t.accent_text) } else { (saved, t.text_muted) };
-                                status_text(ui, state, state, &[saved, changed], color);
-                                status_divider(ui, &t);
-                            }
+                            // Whether the document has changes to save, in the room of the longer of the two.
+                            let (saved, changed) = (tl!("Saved"), tl!("Unsaved changes"));
+                            let (state, color) = if unsaved { (changed, t.accent_text) } else { (saved, t.text_muted) };
+                            status_text(ui, state, state, &[saved, changed], color);
+                            status_divider(ui, &t);
                             let tip = crate::commands::key_tip(ui.ctx(), tl!("Zoom out ({key})"), crate::commands::ZOOM_OUT);
                             if icons::button(ui, "zoom-out", STATUS_CONTROL, false, &tip).clicked() {
                                 view.zoom_step(false);
@@ -1168,7 +1145,7 @@ pub fn status_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                 view.goto = Some((view.current, 0.0));
                             }
                             let tip = crate::commands::key_tip(ui.ctx(), tl!("Rotate view clockwise ({key})"), crate::commands::ROTATE_CW);
-                            if !phone && icons::button(ui, "rotate-cw", STATUS_CONTROL, false, &tip).clicked() {
+                            if icons::button(ui, "rotate-cw", STATUS_CONTROL, false, &tip).clicked() {
                                 view.rotate_view(true);
                             }
                             if !compact {

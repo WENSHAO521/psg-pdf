@@ -14,6 +14,7 @@ pub mod portable;
 pub(super) mod system_fonts;
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) mod timestamp_net;
+pub(super) mod touch;
 pub mod ui_scale;
 pub mod updates;
 pub mod window_controls;

@@ -89,6 +89,11 @@ impl DocView {
         Some(p.xyz_for_view(keep_x.then_some(x), keep_y.then_some(y)))
     }
 
+    /// Whether a jump is waiting for the pages to be drawn.
+    pub(crate) fn going_somewhere(&self) -> bool {
+        self.goto.is_some() || self.goto_point.is_some()
+    }
+
     pub fn go_to_page(&mut self, page: usize) {
         let page = page.min(self.page_count.saturating_sub(1));
         self.end_find_following();

@@ -39,6 +39,8 @@ pub fn run(android: AndroidApp) -> eframe::Result {
             app.printer_source = Some(std::sync::Arc::new(printers));
             app.spooler = Some(std::sync::Arc::new(print));
             app.os_key_store_ids = false;
+            app.touch = true;
+            app.share = Some(std::sync::Arc::new(psg_android::share));
             if let Some(dir) = pdfcraft_ui_egui::RecoveryStore::default_dir() {
                 app.enable_recovery(pdfcraft_ui_egui::RecoveryStore::new(dir));
             }

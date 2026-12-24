@@ -78,6 +78,17 @@ pub fn print(path: &std::path::Path, title: &str) -> Result<(), String> {
     request("print", &json!({ "path": path, "title": title })).map(|_| ())
 }
 
+/// Offers a PDF called `name` to the other apps: Android asks the user which.
+///
+/// # Errors
+/// When the copy couldn't be written or the list of apps shown.
+pub fn share(name: &str, pdf: &[u8]) -> Result<(), String> {
+    let made = request("share_file", &json!({ "name": name }))?;
+    let path = made.get("path").and_then(Value::as_str).ok_or("Android made no file to share")?;
+    std::fs::write(path, pdf).map_err(|e| e.to_string())?;
+    request("share", &json!({ "path": path })).map(|_| ())
+}
+
 /// Shows or hides the on-screen keyboard.
 ///
 /// # Errors

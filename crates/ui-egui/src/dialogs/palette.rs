@@ -156,7 +156,7 @@ pub fn show(app: &mut PdfCraftApp, ctx: &egui::Context) {
             egui::Frame::popup(ui.style()).corner_radius(CornerRadius::same(crate::theme::radius::DIALOG)).inner_margin(egui::Margin::same(10)).show(
                 ui,
                 |ui| {
-                    ui.set_width(560.0);
+                    ui.set_width((ui.ctx().content_rect().width() - 32.0).min(560.0));
                     ui.horizontal(|ui| {
                         ui.add(icons::image("search", 18.0, t.text_muted));
                         let r = ui

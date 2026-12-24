@@ -502,19 +502,13 @@ pub(crate) fn hide_dividers(ui: &mut egui::Ui) -> egui::Stroke {
     stroke
 }
 
-/// Whether the page gets the rail's width too: Read mode on a phone, where the
-/// rail would take a tenth of it. All tools has the rail, and so does an open panel.
-fn reading_on_a_phone(app: &PdfCraftApp, ctx: &egui::Context) -> bool {
-    app.mode == Mode::Read && app.right.is_none() && crate::on_a_phone(ctx)
-}
-
 /// Draws the rail and the open panes. Call after the top bars and before the central panel.
 pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     if let Some(panel) = app.right {
         app.last_right = panel;
     }
     // The rail first: it is the outermost panel on the right.
-    if app.active.is_some() && !reading_on_a_phone(app, ui.ctx()) {
+    if app.active.is_some() {
         crate::chrome::right_rail(app, ui);
     }
     // The expanded All tools view covers the panes.

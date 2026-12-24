@@ -114,11 +114,13 @@ pub use editing::download_mime_type;
 /// bar, tab strip and notice bars adapt below the old 820 minimum (#1913).
 pub const MIN_WINDOW_SIZE: [f32; 2] = [480.0, 520.0];
 
-/// Whether the interface is on a phone held upright: narrower than any desktop window
-/// ([`MIN_WINDOW_SIZE`]). The bars then keep to what a phone has room for, and Read mode gives the
-/// page the whole width (docs/android.md).
-pub fn on_a_phone(ctx: &egui::Context) -> bool {
-    ctx.content_rect().width() < MIN_WINDOW_SIZE[0]
+/// Whether the interface is on a phone, upright or on its side, or in a slice of a split screen as
+/// small: narrower than any desktop window ([`MIN_WINDOW_SIZE`]), or with `touch` as low. It then has the
+/// phone's bars (`chrome::phone`). The whole window counts, so the on-screen keyboard
+/// doesn't make a phone of a tablet.
+fn on_a_phone(ctx: &egui::Context, touch: bool) -> bool {
+    let window = ctx.viewport_rect();
+    window.width() < MIN_WINDOW_SIZE[0] || touch && window.height() < MIN_WINDOW_SIZE[0]
 }
 pub use editing::{CloseRequest, SaveTarget};
 pub use files::{ExtractDraft, FilePurpose, FileRequest, RotateDraft, SplitDraft, SplitMode, SplitPlan};
@@ -171,7 +173,7 @@ use dialogs::search_index_ui;
 use dialogs::standards_ui;
 use dialogs::word_count_ui;
 pub use home::folders_ui;
-pub use hooks::{FailedInbox, HostDirtyFn, HostSaveFn, Inbox, OsEvent, OsEventsFn};
+pub use hooks::{FailedInbox, HostDirtyFn, HostSaveFn, Inbox, OsEvent, OsEventsFn, ShareFn};
 use menus::tab_context;
 use panels::all_tools_ui;
 use panels::comments_panel;
@@ -201,6 +203,7 @@ use platform::pickers;
 pub use platform::portable;
 #[cfg(not(target_arch = "wasm32"))]
 use platform::system_fonts;
+use platform::touch;
 pub use platform::ui_scale;
 pub use platform::updates;
 pub use platform::window_controls;
@@ -443,6 +446,19 @@ pub struct PdfCraftApp {
     /// The desktop's text scaling (GNOME's text scaling factor), which the desktop app reads at
     /// launch. 1.0 elsewhere, so tests and screenshots don't depend on the machine.
     pub system_text_scale: f32,
+    /// The interface is made for fingers (the Android app): touches on the pages scroll, zoom and
+    /// select as they do in a phone's PDF viewer (`platform::touch`). Off on the desktop, where
+    /// Windows gives a pen's strokes as touches too.
+    pub touch: bool,
+    pub(crate) fingers: touch::Touch,
+    /// The interface has a phone's bars this frame ([`on_a_phone`]).
+    pub(crate) phone: bool,
+    pub(crate) phone_row: chrome::phone::Row,
+    /// The page number being typed after a tap on the page count.
+    pub(crate) phone_page: Option<String>,
+    /// Hands a copy of the document (its file name and bytes) to other apps, where the system has a
+    /// way to (the Android app sets it).
+    pub share: Option<ShareFn>,
     /// The interface size last given to egui ([`ui_scale::sync`]).
     ui_scale_applied: Option<f32>,
     /// Preferences: bake Fill & Sign marks into the page when saving. Off, so a normal save stays editable.

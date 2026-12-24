@@ -56,9 +56,34 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           python3 -I packaging/android/emulator_test.py dist/release/*x86_64*.apk
+      - name: Pictures in the log
+        if: always()
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet --break-system-packages pillow==12.0.0
+          python3 - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          files = sorted(glob.glob("emulator-out/*.png"))
+          for start in range(0, len(files), 6):
+              pictures = [Image.open(f).convert("RGB") for f in files[start:start + 6]]
+              for p in pictures: p.thumbnail((560, 640))
+              sheet = Image.new("RGB", (sum(p.width + 8 for p in pictures), max(p.height for p in pictures)), "red")
+              x = 0
+              for p in pictures:
+                  sheet.paste(p, (x, 0)); x += p.width + 8
+              out = io.BytesIO(); sheet.save(out, "JPEG", quality=62)
+              text = base64.b64encode(out.getvalue()).decode()
+              print("SHEET", start, *[os.path.basename(f) for f in files[start:start + 6]])
+              for i in range(0, len(text), 4000): print("DATA", text[i:i + 4000])
+          PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: emulator
-          path: emulator-out
+          path: |
+            emulator-out/*.png
+            emulator-out/*.txt
+            emulator-out/*.log
+            emulator-out/*.json
           retention-days: 3

@@ -193,14 +193,22 @@ def sample_pdf():
 def start_emulator(api):
     image = f"system-images;android-{api};google_apis;x86_64"
     tools = SDK / "cmdline-tools/latest/bin"
+    # The two tools look for it in different places when XDG_CONFIG_HOME is set.
+    os.environ["ANDROID_AVD_HOME"] = str((OUT / "avd").absolute())
+    (OUT / "avd").mkdir(exist_ok=True)
     subprocess.run([tools / "sdkmanager", "--install", "emulator", "platform-tools", image], input=b"y\n" * 50, stdout=subprocess.DEVNULL, check=True)
     subprocess.run([tools / "avdmanager", "create", "avd", "--force", "-n", "panopage", "-k", image, "-d", "pixel_5"], input=b"no\n", check=True)
     options = "-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096".split()
     emulator = subprocess.Popen(
         [SDK / "emulator/emulator", "-avd", "panopage", *options], stdout=open(OUT / "emulator.log", "w"), stderr=subprocess.STDOUT
     )
-    adb("wait-for-device")
-    wait("Android starts", lambda: shell("getprop sys.boot_completed", check=False).strip() == "1", 400)
+
+    def started():
+        if emulator.poll() is not None:
+            raise Failed(f"the emulator stopped: {(OUT / 'emulator.log').read_text()[-3000:]}")
+        return adb("shell", "getprop sys.boot_completed", check=False).strip() == "1"
+
+    wait("Android starts", started, 400)
     return emulator
 
 
@@ -240,8 +248,32 @@ def test(app, package):
     wait("another page shows", lambda: app.state()["active"]["page"] > 1)
     app.picture("scrolled")
 
+    step("a tap on the page count, and zooming")
+    width, height = screen()
+    fits = app.state()["active"]["zoom_percent"]
+    for _ in range(2):
+        shell(f"input tap {width // 2} {height // 2}")
+    wait("a double tap zooms in", lambda: app.state()["active"]["zoom_percent"] > fits * 1.5)
+    app.picture("zoomed")
+    time.sleep(1)
+    shell(f"input tap {width // 2} {height // 2}; input tap {width // 2} {height // 2}")
+    wait("and back out", lambda: app.state()["active"]["zoom_percent"] == fits)
+
+    step("highlighting")
+    app.tap("Comments")
+    app.tap("Highlight")
+    page = app.state()["active"]["pages_on_screen"][0]["rect"]
+    scale = app.points()[2]
+    y = round((page[1] + (page[3] - page[1]) * 0.12) * scale)
+    left, right = (round((page[0] + (page[2] - page[0]) * part) * scale) for part in (0.12, 0.6))
+    shell(f"input swipe {left} {y} {right} {y} 600")
+    time.sleep(1)
+    app.picture("highlighted")
+    wait("the document has changes", lambda: app.state()["documents"][0]["dirty"])
+    app.tap("Read")
+
     step("typing")
-    app.tap("Find tools and commands")
+    app.tap("Search")
     field = wait("the search field has the focus", lambda: next((w for w in app.widgets(role="TextInput") if w["focused"]), None))
     app.tap_rect(field["rect"])
     wait("the keyboard shows", lambda: "mInputShown=true" in shell("dumpsys input_method"))
@@ -257,20 +289,29 @@ def test(app, package):
     shell("input keyevent KEYCODE_BACK")
     wait("Back puts the keyboard away", lambda: "mInputShown=true" not in shell("dumpsys input_method"))
     shell("input keyevent KEYCODE_BACK")
-    wait("Back closes the search", lambda: not [w for w in app.widgets(role="TextInput") if w["focused"]])
+    wait("Back closes the search", lambda: not app.state()["active"]["find_open"])
 
     step("saving back to the document")
     before = hashlib.sha256((OUT / "sample.pdf").read_bytes()).hexdigest()
-    app.ask("ui.command", id="page.rotate")
     app.tap("Save")
     wait("the document in Downloads changes", lambda: before not in shell("sha256sum /sdcard/Download/sample.pdf"))
     app.picture("saved")
 
     step("Android's own file screen")
-    app.tap(open_label(app))
+    app.tap("Menu")
+    app.tap("Open…")
     tap_android("sample.pdf", 40)
-    time.sleep(3)
+    wait("the picked document opens", lambda: app.state()["active"])
+    time.sleep(2)
     app.picture("picked")
+
+    step("sharing")
+    app.tap("Share")
+    wait("Android's list of apps shows", lambda: "hooser" in resumed(), 30)
+    time.sleep(2)
+    app.picture("share")
+    shell("input keyevent KEYCODE_BACK")
+    wait("and closes", lambda: APP in resumed())
     app.check_alive()
 
     step("Back, from a dialog and from a document")
@@ -302,14 +343,15 @@ def test(app, package):
     time.sleep(3)
     app.ask("ui.command", id="print.dialog")
     app.tap("Print")
-    wait("Android's print screen shows", lambda: "printspooler" in shell("dumpsys activity activities | grep -i resumed"), 40)
+    wait("Android's print screen shows", lambda: "printspooler" in resumed(), 40)
     time.sleep(3)
     app.picture("print-screen")
     app.check_alive()
 
 
-def open_label(app):
-    return next(w["label"] for w in app.widgets(query="Open") if w["clickable"] and w["label"].startswith("Open"))
+def resumed():
+    """The screen in front."""
+    return shell("dumpsys activity activities | grep -i resumed", check=False)
 
 
 def check_screen(app, name, pixels):
@@ -342,7 +384,9 @@ def check_screen(app, name, pixels):
 def outside(app, command):
     """What must always be reachable and isn't wholly on the screen."""
     width, height, _ = app.points()
-    needed = {None: ["Home", "Save", "Print", "Next page", "Zoom in"], "app.preferences": ["OK"], "print.dialog": ["Print", "Cancel"]}[command]
+    # A phone's bars, or a tablet's.
+    bars = ["Home", "Search", "Read", "Tools"] if min(width, height) < 480 else ["Home", "Save", "Next page", "Zoom in"]
+    needed = {None: bars, "app.preferences": ["OK"], "print.dialog": ["Print", "Cancel"]}[command]
     off = []
     for label in needed:
         found = [w for w in app.widgets(query=label) if w["label"].split(" (")[0] == label and w["clickable"]]
