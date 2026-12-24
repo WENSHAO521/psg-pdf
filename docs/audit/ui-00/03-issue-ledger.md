@@ -567,3 +567,22 @@ Shortcuts are written the same way across the menus and tooltips; Rotate view cl
 - **Test:** `cargo xtask assets` (every regenerated file's hash re-recorded),
   `cargo xtask products check` (the volume name agrees with `package.sh` and `generate.py`), and
   the icon checked at 16, 24, 32 and 48 px.
+
+## UI-044: no written rules kept new screens from starting their own look
+
+- **Module:** docs (`docs/design-system.md`), cleanup review (UI-15)
+- **Status:** In Review (UI-15)
+- **Found:** the design system documented its tokens and components but not how a new screen,
+  dialog or panel joins them, nor what a UI change is checked for before it merges, so each
+  round's fixes (contrast, focus, errors, small windows, translations) depended on the reviewer
+  remembering them.
+- **Fix:** `docs/design-system.md` gains "Adding a screen, dialog or panel" and a nine-point UI
+  review checklist, and its shared-behaviour list now states the contrast, focus-return and
+  error-message rules that UI-12 and UI-13 put in code.
+- **Cleanup review:** 18 public components of `psg-desktop-ui` (`status_dot`, `release_badge`,
+  `selectable_card`, `form_grid`, `nav_rail` and others) have no caller in Panopage today. They are
+  kept: they are the documented component set of the shared PSG Desktop Design System crate, with
+  their own tests, and removing them is a change to that crate's public API, not a Panopage cleanup.
+  The `allow(dead_code)` attributes left in `ui-egui` are each tied to a platform (`wasm32`,
+  macOS or Windows only) and stay. Nothing else unreachable was found by the compiler or clippy.
+- **Test:** documentation only.

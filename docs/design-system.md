@@ -189,8 +189,16 @@ chrome recedes so the pages are what you see:
 - **Scale**: everything is sized in logical pixels, so per-monitor DPI and Ctrl/⌘ + / − / 0
   interface zoom scale the whole window.
 - **Keyboard**: every control is reachable with Tab, the focused control shows the accent focus
-  ring (`size::FOCUS_RING`, 2 pt; egui draws a focused or held stock widget with it), and the main
-  actions have shortcuts.
+  ring (`style::focus_ring`: `size::FOCUS_RING`, 2 pt; egui draws a focused or held stock widget
+  with it, and icon buttons and tabs pass it explicitly). On the dark theme the ring is the accent
+  lightened a little toward the text, so it keeps 3:1 on cards, panels and the bar. Closing a
+  dialog gives the focus back to the control that had it. The main actions have shortcuts.
+- **Contrast**: text 4.5:1, and a control's edge, a focus ring or an icon 3:1, on the ground it
+  sits on, in both themes. Colour is never the only sign of a state: an error notice also has the
+  warning icon, a selected tool its well.
+- **Errors**: say which action didn't finish, why, whether the documents are affected and what to
+  do, in the interface language. Never show the program's own message (a panic, an OS string) on
+  its own; an internal error offers it, cleaned of quoted text and paths, under Copy details.
 - **Accessibility**: components report their role, label and selection to AccessKit.
 - **Never fake a feature**: a planned feature may appear only as a disabled control that says it
   is planned, never as a button that does nothing.
@@ -200,6 +208,38 @@ chrome recedes so the pages are what you see:
 Add it to `crates/desktop-ui`, reading colours only through `Palette` and sizes only from
 `psg_brand`, give it an AccessKit role and label, and add a test in `crates/desktop-ui/src/tests.rs`.
 Then use it from both products where it fits, rather than copying it into one of them.
+
+## Adding a screen, dialog or panel
+
+- Build it from the shared components (`psg_desktop_ui::widgets`, `layout`, and Panopage's
+  `widgets` wrappers over them). Don't draw a new button, toggle, pill or notice in place.
+- Read colours from `Palette` / `Tokens` and sizes from `psg_brand`; a value that is not a token
+  goes in the table below in the same change.
+- Every interactive control has an AccessKit role and a label (an icon-only control a tooltip as
+  well), and can be reached and used with the keyboard.
+- New interface strings need their translations in the craft-i18n fork (`WENSHAO521/craft-i18n`)
+  before the change merges; `i18n::tests::psg_languages_are_complete` fails otherwise.
+- It fits the smallest window (480 × 520) in every interface language and in both themes; the
+  window-layout tests open every dialog at that size.
+- A command shows the same availability everywhere it appears (menu, toolbar, shortcut, palette,
+  automation), and a disabled control says why on hover.
+
+## UI review checklist
+
+Before a UI change merges, check:
+
+1. **Components:** only shared components; no copied styling, no literal colours or sizes.
+2. **States:** hover, pressed, focused, selected and disabled each look different, in both themes.
+3. **Keyboard:** Tab reaches it, the focus ring shows, Escape closes a dialog or menu, and focus
+   comes back where it was.
+4. **Contrast:** text 4.5:1, edges, rings and icons 3:1; colour is not the only signal.
+5. **Words:** sentence case, the action named the same everywhere, translated in all shipped
+   languages; errors say what didn't finish and what to do.
+6. **Sizes:** fits 480 × 520, at 100–200 % scale, with the longest language; nothing clipped.
+7. **Never fake a feature:** a planned feature is a disabled control that says so.
+8. **Tests:** a behaviour change has a test that fails without it; a control added, removed or
+   renamed on a snapshotted screen updates its snapshot (`UPDATE_SNAPSHOTS=1`, reviewed in the diff).
+9. **Ledger:** a problem found and fixed gets an entry in `docs/audit/ui-00/03-issue-ledger.md`.
 
 ## Exceptions
 
