@@ -616,6 +616,19 @@ Shortcuts are written the same way across the menus and tooltips; Rotate view cl
   for outside it). A control that is gone by then is not focused.
 - **Test:** `keyboard_focus::closing_a_dialog_gives_the_focus_back_to_the_control_it_was_opened_from`
   (fails with the fix taken out).
+## UI-043: only the side panels had a snapshot of their controls
+
+- **Module:** UI tests (`tests/it/dialog_snapshots.rs`)
+- **Status:** In Review (UI-14)
+- **Found:** the AccessKit snapshots (`panel_snapshots`) covered the eleven side panels. The home
+  page and the dialogs reached most had none, so a control dropped, renamed or greyed out there
+  showed in no test unless one happened to use it.
+- **Fix:** snapshots of the home page and of Preferences, Word count, Extract pages and Protect
+  Using Password, in the same text form as the panels' (roles, labels, values, states; no
+  positions). Print is left out because its printer list is the host's, and the window's top bar
+  because its menu differs on macOS.
+- **Test:** `dialog_snapshots::*`; a changed label in a snapshot makes it fail.
+  `UPDATE_SNAPSHOTS=1` rewrites the files after a deliberate change.
 ## UI-044: no written rules kept new screens from starting their own look
 
 - **Module:** docs (`docs/design-system.md`), cleanup review (UI-15)

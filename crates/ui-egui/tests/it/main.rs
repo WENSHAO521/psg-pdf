@@ -39,6 +39,7 @@ mod control;
 mod create;
 mod date_format;
 mod dialog_chrome;
+mod dialog_snapshots;
 mod document_links;
 mod download_mime;
 mod editing;
