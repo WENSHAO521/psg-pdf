@@ -17,6 +17,9 @@ fn harness(doc: bool) -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).with_os(egui::os::OperatingSystem::Nix).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        // Background work (Word count's counting) finishes before the frame that shows it, so
+        // the snapshot is of the result, not of "Counting words…", however loaded the runner.
+        app.run_inline = true;
         if doc {
             app.open_bytes("sample.pdf", None, crate::support::fixtures::pdf_pages(3)).expect("opens");
         }
