@@ -47,7 +47,9 @@ unmangled (`#[unsafe(no_mangle)]`). It contains no `unsafe` block.
 Android gives an app addresses of documents, not paths. `Documents.java` copies a picked document
 into the app's folder and the interface opens the copy. Saving writes the copy, then
 `psg_android::publish` writes the document it came from, and a save that doesn't get that far is
-reported as failed. The address is remembered, so a document from Recent files still saves to where
+reported as failed. Android can only write over a document, not swap it for another, so
+`Documents.java` keeps the old contents beside the copy meanwhile: it puts them back when the writing
+fails, and on the next start completes a document that was cut off. The address is remembered, so a document from Recent files still saves to where
 it came from. A document another app only lends for reading opens read-only, and Save offers Save As.
 
 A picked folder (export to images, split) works the same way: what is written into its stand-in is

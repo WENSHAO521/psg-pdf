@@ -96,6 +96,7 @@ public final class MainActivity extends NativeActivity {
         typing = new TypingView(this);
         addContentView(typing, new FrameLayout.LayoutParams(1, 1));
         followInsets();
+        files.execute(documents::finishSaves);
         // Android gives a remade activity its first file again; that one is open already.
         if (saved == null) open(getIntent());
         files.execute(documents::tidy);

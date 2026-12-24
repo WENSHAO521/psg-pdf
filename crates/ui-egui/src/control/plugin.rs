@@ -77,11 +77,8 @@ impl egui::Plugin for ControlPlugin {
         let Ok(mut s) = self.shared.lock() else { return };
         expire_input(&mut s, web_time::Instant::now());
         if std::mem::take(&mut s.cancel_pointer) {
-            // input_hook precedes Context::begin_pass. stop_dragging sets the OLD snapshot's
-            // drag_stopped; begin_pass replaces that snapshot without a release/click/drop.
-            ctx.input_mut(|i| i.pointer = Default::default());
-            ctx.stop_dragging();
-            egui::DragAndDrop::clear_payload(ctx);
+            // input_hook precedes Context::begin_pass, as this has to.
+            crate::touch::abandon_press(ctx);
         }
         input.events.append(&mut s.cleanup);
         s.in_pass = true;

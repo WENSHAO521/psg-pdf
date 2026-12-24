@@ -88,9 +88,33 @@ fn the_activity_and_the_interface_talk_through_the_host() {
     deliver(&json!({ "event": "commit", "text": "你" }));
     deliver(&json!({ "event": "insets", "top": 84, "bottom": -5 }));
     deliver(&json!({ "event": "delete", "before": 2 }));
+    deliver(&json!({ "event": "delete_utf16", "before": 2, "after": 1 }));
     deliver(&json!({ "event": "mystery" }));
     deliver(&json!(["not", "a", "message"]));
-    assert_eq!(take_events(), [Event::Compose("ni".into()), Event::Commit("你".into()), Event::Insets([0.0, 84.0, 0.0, 0.0]), Event::Delete(2, 0)]);
-    assert_eq!(woken.load(Ordering::SeqCst), 4);
+    assert_eq!(
+        take_events(),
+        [
+            Event::Compose("ni".into()),
+            Event::Commit("你".into()),
+            Event::Insets([0.0, 84.0, 0.0, 0.0]),
+            Event::Delete(2, 0),
+            Event::DeleteUtf16(2, 1)
+        ]
+    );
+    assert_eq!(woken.load(Ordering::SeqCst), 5);
     assert!(take_events().is_empty());
+}
+
+#[test]
+fn a_keyboard_deletes_whole_characters() {
+    let mut around = crate::Around::new("a😀", "字🎉b");
+    assert_eq!(around.characters(2, 1), (1, 1), "an emoji is two of Java's characters");
+    assert_eq!(around.characters(3, 3), (2, 2));
+    assert_eq!(around.characters(1, 0), (1, 0), "half of one is all of it");
+    around.deleted(1, 2);
+    around.typed("你😀");
+    assert_eq!(around.characters(3, 1), (2, 1));
+    assert_eq!(crate::Around::default().characters(2, 1), (2, 1), "nothing known: a password");
+    around.deleted(9, 9);
+    assert_eq!(around.characters(1, 1), (1, 1));
 }

@@ -450,6 +450,9 @@ pub struct PdfCraftApp {
     /// Windows gives a pen's strokes as touches too.
     pub touch: bool,
     pub(crate) fingers: touch::Touch,
+    /// The view ([`DocView::view_key`]) the fingers were put down on: with split view, not always
+    /// the active one.
+    pub(crate) fingers_on: Option<u64>,
     /// The interface has a phone's bars this frame ([`on_a_phone`]).
     pub(crate) phone: bool,
     pub(crate) phone_row: chrome::phone::Row,

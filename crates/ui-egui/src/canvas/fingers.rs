@@ -31,14 +31,32 @@ impl PdfCraftApp {
     pub(crate) fn read_touch(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         let now = raw.time.unwrap_or_else(|| ctx.input(|i| i.time));
         let mut reader = std::mem::take(&mut self.fingers);
-        let (asks, wake) = reader.read(&mut raw.events, now, |pos| self.under_finger(ctx, pos));
+        // Asked where a touch begins, which is where all of it acts.
+        let on = std::cell::Cell::new(self.fingers_on);
+        let (asks, wake) = reader.read(&mut raw.events, now, |pos| {
+            let view = self.view_at(pos);
+            on.set(view.map(DocView::view_key));
+            view.map_or(Under::Elsewhere, |view| self.under_finger(ctx, view, pos))
+        });
         self.fingers = reader;
+        self.fingers_on = on.get();
         if let Some(seconds) = wake {
             ctx.request_repaint_after(std::time::Duration::from_secs_f64(seconds.max(0.0)));
         }
-        let Some(view) = self.active.and_then(|i| self.views.get_mut(i)) else { return };
+        if asks.contains(&Ask::Abandon) {
+            crate::touch::abandon_press(ctx);
+            for view in &mut self.views {
+                // As Escape does: the markup a selection's end would make is not made.
+                if view.selection_drag {
+                    view.clear_selection();
+                }
+                view.cancel_pointer_gestures();
+            }
+        }
+        let Some(view) = self.views.iter_mut().find(|view| Some(view.view_key()) == self.fingers_on) else { return };
         for ask in asks {
             match ask {
+                Ask::Abandon => {}
                 Ask::Word(pos) => {
                     // The press that follows is then the double click's second.
                     view.clicks = 1;
@@ -51,11 +69,15 @@ impl PdfCraftApp {
         }
     }
 
-    fn under_finger(&self, ctx: &egui::Context, pos: Pos2) -> Under {
-        let Some(view) = self.active.and_then(|i| self.views.get(i)) else { return Under::Elsewhere };
+    /// The view whose pages are at `pos`: split view and a comparison show two.
+    fn view_at(&self, pos: Pos2) -> Option<&DocView> {
+        self.views_on_screen().into_iter().filter_map(|i| self.views.get(i)).find(|view| view.viewport_rect().contains(pos))
+    }
+
+    fn under_finger(&self, ctx: &egui::Context, view: &DocView, pos: Pos2) -> Under {
         // A bar, menu or window over the pages, or a panel beside them.
         let covered = ctx.layer_id_at(pos).is_some_and(|layer| layer.order != egui::Order::Background);
-        if covered || self.modal_open() || self.palette_open || egui::Popup::is_any_open(ctx) || !view.viewport_rect().contains(pos) {
+        if covered || self.modal_open() || self.palette_open || egui::Popup::is_any_open(ctx) {
             return Under::Elsewhere;
         }
         if view.organize {

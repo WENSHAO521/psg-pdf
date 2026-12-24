@@ -89,13 +89,14 @@ final class TypingView extends View {
 
         @Override
         public boolean deleteSurroundingText(int before, int after) {
-            activity.tell(MainActivity.event("delete", "before", before, "after", after));
+            activity.tell(MainActivity.event("delete_utf16", "before", before, "after", after));
             return true;
         }
 
         @Override
         public boolean deleteSurroundingTextInCodePoints(int before, int after) {
-            return deleteSurroundingText(before, after);
+            activity.tell(MainActivity.event("delete", "before", before, "after", after));
+            return true;
         }
 
         @Override
