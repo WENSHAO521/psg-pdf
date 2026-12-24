@@ -61,6 +61,26 @@ pub(crate) enum Ask {
     ToggleZoom(Pos2),
     /// The selected text's end moves here.
     MoveSelectionEnd { start: bool, to: Pos2 },
+    /// Android took the touch away (its own gesture, a call): what it was doing isn't done, and the
+    /// mouse button is up without a release ([`abandon_press`]).
+    Abandon,
+}
+
+/// Lets go of the mouse button without the release that would finish what it was doing. Only
+/// before egui reads the frame's input: `stop_dragging` marks the drag as stopped in the frame
+/// before, which that replaces, so nothing sees a release, a click or a drop.
+pub(crate) fn abandon_press(ctx: &egui::Context) {
+    ctx.input_mut(|i| i.pointer = Default::default());
+    ctx.stop_dragging();
+    egui::DragAndDrop::clear_payload(ctx);
+}
+
+/// Takes back a press that this pass would still have brought.
+fn drop_held_press(events: &mut Vec<Event>) {
+    let last = events.iter().rposition(|e| matches!(e, Event::PointerButton { button: PointerButton::Primary, .. }));
+    if let Some(at) = last.filter(|&at| matches!(events[at], Event::PointerButton { pressed: true, .. })) {
+        events.remove(at);
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -98,6 +118,8 @@ pub(crate) struct Touch {
     last_tap: Option<(f64, Pos2)>,
     /// The pointer was left on the page for one pass, to scroll or click there.
     leaves: bool,
+    /// A touch that may hold the mouse button was cancelled in this pass.
+    cancelled: bool,
 }
 
 fn wheel(phase: TouchPhase, delta: Vec2) -> Event {
@@ -124,6 +146,10 @@ impl Touch {
                 Event::PointerMoved(_) | Event::PointerButton { .. } | Event::PointerGone if self.owns() || self.leaves => {}
                 event => out.push(event),
             }
+            if std::mem::take(&mut self.cancelled) {
+                drop_held_press(&mut out);
+                asks.push(Ask::Abandon);
+            }
         }
         let wake = self.waited(now, &mut out, &mut asks);
         *events = out;
@@ -147,6 +173,7 @@ impl Touch {
             }
             if self.fingers.is_empty() {
                 self.gesture = Gesture::None;
+                self.cancelled = phase == TouchPhase::Cancel;
             }
             return false;
         }
@@ -264,7 +291,9 @@ impl Touch {
                 return;
             }
             Gesture::Press if finger == 0 => {
-                if !cancelled {
+                if cancelled {
+                    self.cancelled = true;
+                } else {
                     out.push(button(pos, PointerButton::Primary, false));
                 }
                 self.gesture = Gesture::Over;
@@ -410,6 +439,28 @@ mod tests {
             out,
             [Event::PointerMoved(pos2(10.0, 10.0)), button(pos2(10.0, 10.0), PointerButton::Primary, true), Event::PointerMoved(pos2(40.0, 10.0))]
         );
+    }
+
+    #[test]
+    fn a_cancelled_touch_lets_go_of_what_it_held() {
+        // Android's own Back swipe takes the finger over: no release, which would finish the mark.
+        let mut t = Touch::default();
+        pass(&mut t, 0.0, Under::Drag, &[touch(1, TouchPhase::Start, 10.0, 10.0)]);
+        pass(&mut t, 0.02, Under::Drag, &[touch(1, TouchPhase::Move, 40.0, 10.0)]);
+        let (out, asks) = pass(&mut t, 0.04, Under::Drag, &[touch(1, TouchPhase::Cancel, 40.0, 10.0)]);
+        assert_eq!((presses(&out), asks), (vec![], vec![Ask::Abandon]));
+        // Within one pass the press never comes, and an earlier tap's click stays.
+        let tap = [touch(2, TouchPhase::Start, 90.0, 90.0), touch(2, TouchPhase::End, 90.0, 90.0)];
+        let drag = [touch(3, TouchPhase::Start, 10.0, 10.0), touch(3, TouchPhase::Move, 40.0, 10.0), touch(3, TouchPhase::Cancel, 40.0, 10.0)];
+        let (out, asks) = pass(&mut t, 0.06, Under::Drag, &[tap.as_slice(), &drag].concat());
+        assert_eq!((presses(&out), asks), (vec![(PointerButton::Primary, true), (PointerButton::Primary, false)], vec![Ask::Abandon]));
+        // egui presses for a touch elsewhere, and doesn't let go of it either.
+        pass(&mut t, 0.1, Under::Elsewhere, &[touch(4, TouchPhase::Start, 5.0, 5.0), button(pos2(5.0, 5.0), PointerButton::Primary, true)]);
+        assert_eq!(pass(&mut t, 0.12, Under::Elsewhere, &[touch(4, TouchPhase::Cancel, 5.0, 5.0)]).1, [Ask::Abandon]);
+        // A scroll holds nothing.
+        pass(&mut t, 0.2, READING, &[touch(5, TouchPhase::Start, 50.0, 50.0)]);
+        pass(&mut t, 0.22, READING, &[touch(5, TouchPhase::Move, 50.0, 90.0)]);
+        assert_eq!(pass(&mut t, 0.24, READING, &[touch(5, TouchPhase::Cancel, 50.0, 90.0)]).1, []);
     }
 
     #[test]

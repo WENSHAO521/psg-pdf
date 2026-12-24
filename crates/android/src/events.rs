@@ -18,6 +18,8 @@ pub enum Event {
     Compose(String),
     /// Delete this many characters before and after the cursor.
     Delete(usize, usize),
+    /// The same counted as Java counts, in UTF-16 units: an emoji is two ([`crate::Around`]).
+    DeleteUtf16(usize, usize),
     /// Enter, from the keyboard's own Enter or Done key.
     Enter,
     /// What the system bars, a camera cut-out and the keyboard cover, in pixels:
@@ -85,6 +87,7 @@ fn parse(message: &Value) -> Option<Event> {
         "commit" => Event::Commit(text("text")?),
         "compose" => Event::Compose(text("text")?),
         "delete" => Event::Delete(count("before"), count("after")),
+        "delete_utf16" => Event::DeleteUtf16(count("before"), count("after")),
         "enter" => Event::Enter,
         "insets" => Event::Insets([edge("left"), edge("top"), edge("right"), edge("bottom")]),
         "text_scale" => Event::TextScale(message.get("scale").and_then(Value::as_f64).map_or(1.0, |s| s.clamp(0.5, 3.0) as f32)),

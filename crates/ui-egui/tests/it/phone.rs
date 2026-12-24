@@ -202,6 +202,42 @@ fn a_finger_highlights_the_words_it_passes_over() {
 }
 
 #[test]
+fn a_touch_android_takes_away_draws_nothing_and_lets_go() {
+    let mut h = phone(UPRIGHT);
+    press(&mut h, "Comments");
+    press(&mut h, "Draw");
+    let drawn = |h: &Harness<'_, PdfCraftApp>| h.state().active_ids().and_then(|(_, id)| Some(h.state().session.get(id)?.info.annotations.len()));
+    touches(&mut h, &[(1, TouchPhase::Start, pos2(100.0, 300.0))]);
+    touches(&mut h, &[(1, TouchPhase::Move, pos2(160.0, 330.0))]);
+    touches(&mut h, &[(1, TouchPhase::Move, pos2(220.0, 360.0))]);
+    assert!(h.ctx.input(|i| i.pointer.primary_down()));
+    touches(&mut h, &[(1, TouchPhase::Cancel, pos2(220.0, 360.0))]);
+    assert!(!h.ctx.input(|i| i.pointer.any_down()));
+    h.run_steps(5);
+    assert_eq!(drawn(&h), Some(0));
+    swipe(&mut h, pos2(100.0, 500.0), pos2(300.0, 520.0));
+    assert_eq!(drawn(&h), Some(1), "the next one draws from where it starts");
+}
+
+#[test]
+fn a_finger_scrolls_the_pane_it_is_on() {
+    let mut h = phone(vec2(1280.0, 800.0));
+    h.state_mut().split_tab(0, false);
+    settle(&mut h);
+    let active = h.state().active.unwrap();
+    let other = 1 - active;
+    let before = h.state().views[active].current;
+    // The other pane isn't the active one until a press, which a scroll doesn't make.
+    let at = h.state().views[other].viewport_rect().center();
+    for _ in 0..3 {
+        swipe(&mut h, at + vec2(0.0, 200.0), at - vec2(0.0, 200.0));
+    }
+    assert!(h.state().views[other].current > 0, "it scrolled");
+    assert_eq!(h.state().views[active].current, before);
+    assert!(h.state().views[other].selected_text().is_none(), "and selected nothing");
+}
+
+#[test]
 fn a_tap_places_a_mark_where_a_finger_still_scrolls() {
     let mut h = phone(UPRIGHT);
     press(&mut h, "Fill & Sign");

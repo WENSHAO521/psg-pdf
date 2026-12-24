@@ -118,6 +118,7 @@ impl PdfCraftApp {
             system_text_scale: 1.0,
             touch: false,
             fingers: Default::default(),
+            fingers_on: None,
             phone: false,
             phone_row: Default::default(),
             phone_page: None,
