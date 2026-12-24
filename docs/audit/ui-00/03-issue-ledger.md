@@ -567,3 +567,17 @@ Shortcuts are written the same way across the menus and tooltips; Rotate view cl
 - **Test:** `cargo xtask assets` (every regenerated file's hash re-recorded),
   `cargo xtask products check` (the volume name agrees with `package.sh` and `generate.py`), and
   the icon checked at 16, 24, 32 and 48 px.
+
+## UI-043: only the side panels had a snapshot of their controls
+
+- **Module:** UI tests (`tests/it/dialog_snapshots.rs`)
+- **Status:** In Review (UI-14)
+- **Found:** the AccessKit snapshots (`panel_snapshots`) covered the eleven side panels. The home
+  page and the dialogs reached most had none, so a control dropped, renamed or greyed out there
+  showed in no test unless one happened to use it.
+- **Fix:** snapshots of the home page and of Preferences, Word count, Extract pages and Protect
+  Using Password, in the same text form as the panels' (roles, labels, values, states; no
+  positions). Print is left out because its printer list is the host's, and the window's top bar
+  because its menu differs on macOS.
+- **Test:** `dialog_snapshots::*`; a changed label in a snapshot makes it fail.
+  `UPDATE_SNAPSHOTS=1` rewrites the files after a deliberate change.
