@@ -3,7 +3,7 @@
 //! runs nor in the frames that draw what it opened, nor when that is closed again.
 //!
 //! The guards in `execute` and `frame_guard` keep a panic from ending the app, but the user still
-//! sees "That didn't work: an internal error stopped it" and loses the dialog they were in. This
+//! sees a notice that an internal problem stopped it and loses the dialog they were in. This
 //! sweep finds those paths, so each one is fixed at its cause.
 
 use std::cell::RefCell;
@@ -126,9 +126,11 @@ const SKIP: &[(&str, &str)] = &[
     ("create.clipboard", "system clipboard"),
 ];
 
-/// The toast the user sees, if it reports an internal error.
+/// The toast the user sees, with its details, if it reports an internal error.
 fn internal_error(h: &Harness<'static, PdfCraftApp>) -> Option<String> {
-    h.state().toast.as_ref().map(|t| t.0.clone()).filter(|t| t.contains("internal error"))
+    let app = h.state();
+    (app.toast_kind == pdfcraft_ui_egui::NoticeKind::Internal)
+        .then(|| format!("{} {}", app.toast.as_ref().map(|t| t.0.as_str()).unwrap_or_default(), app.toast_details.as_deref().unwrap_or_default()))
 }
 
 /// Run `id` in `state`, draw what it opened, then close it with Escape: what went wrong, if anything.

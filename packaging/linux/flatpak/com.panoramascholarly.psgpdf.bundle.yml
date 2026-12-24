@@ -123,5 +123,5 @@ modules:
         path: stage
       - type: git
         url: https://github.com/WENSHAO521/craft-i18n
-        commit: 68e80a7ea726527a254c1a0f331a66669b4aa9e6
+        commit: 5d474aab2be64335709ddbbdccd11f732dc6d1e6
         dest: craft-i18n

@@ -557,7 +557,7 @@ impl PdfCraftApp {
                 }
             });
             if let Err(m) = used {
-                self.notify_fmt("That didn't work: an internal error stopped it ({m}).", &[("m", m.as_str())]);
+                self.notify_internal("received files", None, &m, false);
             }
         }
     }
