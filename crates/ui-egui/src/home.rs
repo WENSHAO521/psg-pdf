@@ -363,8 +363,9 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 app.unpin_tool(id);
             }
 
+            // Android lends no folder to list (`pin_folder_dialog`).
             #[cfg(not(target_arch = "wasm32"))]
-            {
+            if !cfg!(target_os = "android") {
                 ui.add_space(26.0);
                 crate::folders_ui::section(app, ui);
             }
