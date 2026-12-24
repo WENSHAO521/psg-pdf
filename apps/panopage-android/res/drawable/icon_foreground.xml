@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Panopage logo (assets/brand/psg-logo-master.svg, #psg-pdf .detail) without its field, which
+     Android cuts to the launcher's own shape. Scaled so that every launcher shows all of it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="1460" android:viewportHeight="1460">
+    <group android:translateX="218" android:translateY="218">
+        <path android:fillColor="#c9c1b1" android:pathData="M160,240L360,288V736L160,784Z" />
+        <path android:fillColor="#f2eee5" android:pathData="M376,288H648V736H376Z" />
+        <path android:fillColor="#c9c1b1" android:pathData="M664,288L864,240V784L664,736Z" />
+        <path android:fillColor="#d9432b" android:pathData="M412.3,576A100,100 0 0 1 611.7,576Z" />
+        <path android:fillColor="#d9432b" android:pathData="M160,580L360,572V600L160,612Z" />
+        <path android:fillColor="#d9432b" android:pathData="M376,572H648V600H376Z" />
+        <path android:fillColor="#d9432b" android:pathData="M664,572L864,580V612L664,600Z" />
+    </group>
+</vector>

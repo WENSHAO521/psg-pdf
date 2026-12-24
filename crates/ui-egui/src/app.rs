@@ -7,6 +7,7 @@ use super::state::{
 use super::state::{OpenOutcome, OpenRequest, PendingRemoteLink};
 use super::*;
 
+mod back;
 mod clipboard;
 mod commands;
 mod control;
@@ -115,6 +116,12 @@ impl PdfCraftApp {
             language: i18n::AUTO.to_string(),
             ui_scale: None,
             system_text_scale: 1.0,
+            touch: false,
+            fingers: Default::default(),
+            phone: false,
+            phone_row: Default::default(),
+            phone_page: None,
+            share: None,
             ui_scale_applied: None,
             flatten_fill_sign_on_save: false,
             ask_to_lock_signatures: true,
@@ -475,7 +482,7 @@ impl PdfCraftApp {
 
     /// Read mode and full screen hide the hotbar (the quick tools), and its tools window with it.
     pub(crate) fn hotbar_hidden(&self) -> bool {
-        self.mode == crate::Mode::Read || self.full_screen
+        self.mode == crate::Mode::Read || self.full_screen || self.phone
     }
 
     /// The pages are covered, and no page key reaches them, a menu click's included: by a dialog or
@@ -606,6 +613,9 @@ impl eframe::App for PdfCraftApp {
         let size = ctx.input(|i| i.viewport().inner_rect).map_or(egui::Vec2::ZERO, |r| r.size());
         drag_pointer::locate_wheel(raw, known, size, || drag_pointer::in_window(ctx));
         self.prepare_raw_input(ctx, raw);
+        if self.touch {
+            self.read_touch(ctx, raw);
+        }
         if raw.hovered_files.is_empty() && raw.dropped_files.is_empty() {
             return;
         }
@@ -906,7 +916,9 @@ impl PdfCraftApp {
         // The accessible window takes the same name, so a screen reader (AT-SPI on Linux, UIA on
         // Windows) can tell it apart (#4614). egui builds the root node afresh every pass.
         ctx.accesskit_node_builder(egui::accesskit_root_id(), |root| root.set_label(self.window_title.as_str()));
-        if self.full_screen && self.active.is_some() {
+        let full_screen = self.full_screen && self.active.is_some();
+        frame::keep_clear(ui, if full_screen { egui::Color32::BLACK } else { theme::Tokens::get(&ctx).chrome });
+        if full_screen {
             // Full screen: the page on black, nothing else, as Acrobat's Full Screen Mode (Esc
             // or ⌘L to leave).
             egui::CentralPanel::default().frame(egui::Frame::NONE.fill(egui::Color32::BLACK)).show(ui, |ui| {
@@ -936,11 +948,21 @@ impl PdfCraftApp {
         let dividers = side_panels::hide_dividers(ui);
         // The ground those hidden lines' room shows: the bars' paper, not the clear colour.
         ui.painter().rect_filled(ui.max_rect(), 0.0, theme::Tokens::get(&ctx).chrome);
-        chrome::tab_strip(self, ui);
+        let phone = self.touch && on_a_phone(&ctx);
+        if phone && !std::mem::replace(&mut self.phone, phone) {
+            // Folded, or put in half a screen: the tools that stood beside the page would cover it.
+            self.left_open = false;
+        }
+        self.phone = phone;
+        if self.phone {
+            chrome::phone::top_bar(self, ui);
+        } else {
+            chrome::tab_strip(self, ui);
+        }
         // A document can hide the toolbars, the menu and the panels around it in its tab (ISO
         // 32000-2 Table 147); the tab strip stays, and F8 brings the rest back (`viewer_prefs`).
         let hidden = self.hidden_interface();
-        if !hidden.mode_bar() {
+        if !hidden.mode_bar() && !self.phone {
             chrome::mode_bar(self, ui);
         }
         // Another mode or the Home tab puts the OCR Verify screen away, as Exit does; Correct
@@ -975,19 +997,28 @@ impl PdfCraftApp {
         // margin around them (the Panopage "paper" frame), so the gaps show the same ground as the
         // page area.
         ui.painter().rect_filled(ui.available_rect_before_wrap(), 0.0, t.pasteboard);
-        if !hidden.window_ui {
+        let mut covered = false;
+        if self.phone {
+            chrome::phone::bottom_bars(self, ui);
+            covered = chrome::phone::panel(self, ui);
+        } else if !hidden.window_ui {
             // Under the panels, across the window, as the "paper" frame's mockups place it.
             chrome::status_bar(self, ui);
             side_panels::show(self, ui);
         }
         ui.style_mut().visuals.widgets.noninteractive.bg_stroke = dividers;
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.pasteboard)).show(ui, |ui| {
-            if self.mode == Mode::AllTools && self.all_tools_full && !hidden.window_ui {
+        let page_area = egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.pasteboard)).show(ui, |ui| {
+            if covered {
+                // A phone's panel has the whole page area.
+            } else if self.mode == Mode::AllTools && self.all_tools_full && !hidden.window_ui {
                 all_tools_ui::show(self, ui);
             } else {
                 panes::page_area(self, ui);
             }
         });
+        if self.phone && !covered {
+            chrome::phone::page_pill(self, ui, page_area.response.rect);
+        }
         // FitWindow and CenterWindow, once the document just opened is laid out.
         self.window_preferences_frame(&ctx);
         self.process_pending_edits();

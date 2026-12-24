@@ -24,6 +24,7 @@ pub(crate) mod bars;
 mod cache;
 pub(super) mod crop;
 mod find;
+mod fingers;
 pub(super) mod fling;
 pub(super) mod image_pick;
 mod navigation;
@@ -81,6 +82,8 @@ const GAP: f32 = 14.0;
 const MARGIN: f32 = 28.0;
 /// Horizontal gutter that keeps pages clear of the floating quick-action bar.
 const SIDE: f32 = 70.0;
+/// The gutter on a phone, which has no quick-action bar: every point of width is legibility.
+const PHONE_SIDE: f32 = 6.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fit {
@@ -630,6 +633,10 @@ pub struct DocView {
     /// shows before a raster arrives can be looked at however fast the renderer is.
     pub hold_rasters: bool,
     viewport_w: f32,
+    /// The least space beside the pages ([`SIDE`], or [`PHONE_SIDE`]).
+    gutter: f32,
+    /// Fingers work here ([`PdfCraftApp::touch`]).
+    touch: bool,
     viewport_h: f32,
     page_count: usize,
     /// Page sizes (width, height) in points (view space), for mapping text positions to scroll offsets.
@@ -1109,6 +1116,8 @@ impl DocView {
             last_queue: Vec::new(),
             hold_rasters: false,
             viewport_w: 800.0,
+            gutter: SIDE,
+            touch: false,
             viewport_h: 600.0,
             page_count: info.pages.len(),
             page_sizes: info.pages.iter().map(|p| (p.width, p.height)).collect(),
@@ -1276,6 +1285,8 @@ impl DocView {
         fresh.pages = std::mem::take(&mut self.pages);
         fresh.thumbs = std::mem::take(&mut self.thumbs);
         fresh.viewport_w = self.viewport_w;
+        fresh.gutter = self.gutter;
+        fresh.touch = self.touch;
         fresh.viewport_h = self.viewport_h;
         fresh.viewport_screen = self.viewport_screen;
         fresh.pane = self.pane.clone();
@@ -3202,6 +3213,11 @@ fn fits_height(r: Rect, view_height: f32, pixels_per_point: f32) -> bool {
     r.height() <= view_height + slack
 }
 
+/// The least space beside the pages ([`SIDE`], [`PHONE_SIDE`]).
+fn side_gutter(phone: bool) -> f32 {
+    if phone { PHONE_SIDE } else { SIDE }
+}
+
 /// Draws the document tab at `index`: its notice bars, then its pages (or the Organize grid) in a
 /// scroll area with this frame's zoom, scrolling, tool input, overlays (form fields, comments,
 /// signature badges and sign tabs) and render requests.
@@ -3304,6 +3320,8 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
     };
     let avail = ui.available_rect_before_wrap();
     view.viewport_w = avail.width();
+    view.gutter = side_gutter(app.phone);
+    view.touch = app.touch;
     view.viewport_h = avail.height();
     let old_zoom = view.zoom;
     view.fit_zoom(info);
@@ -3547,6 +3565,7 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
             info,
             prefs,
             SelectionAllows { comment: allowed && !comments_hidden, copy: can_copy, translate: can_translate },
+            app.touch,
         );
     }
 

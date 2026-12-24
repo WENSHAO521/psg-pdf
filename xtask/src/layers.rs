@@ -92,12 +92,15 @@ pub const TABLE: &[(&str, Class)] = &[
     ("psg-i18n", Class::Standalone(0)),
     // The PSG Desktop Design System: egui theme, fonts and components both apps share
     ("psg-desktop-ui", Class::Layer(7)),
+    // What the interface asks of Android (pickers, clipboard, keyboard); no workspace deps
+    ("psg-android", Class::Layer(7)),
     // The bring-your-own AI provider: presets, profiles, requests, keys (no workspace deps)
     ("psg-ai", Class::Layer(4)),
     // Panopage Translate: providers, segments, protected spans, jobs (uses psg-ai sideways)
     ("psg-translate", Class::Layer(4)),
     // L8 apps + tooling
     ("psg-pdf", Class::Exempt),
+    ("panopage-android", Class::Exempt),
     ("cli", Class::Exempt),
     ("web", Class::Exempt),
     ("ocr-worker", Class::Exempt),
@@ -118,6 +121,7 @@ pub const SIDEWAYS: &[(&str, &str)] = &[
     ("ui-egui", "ui-common"),
     ("ui-egui", "platform"),
     ("ui-egui", "psg-desktop-ui"),
+    ("ui-egui", "psg-android"),
     ("automation", "platform"),
     // Translation can use the AI assistant's providers; psg-ai never depends back.
     ("psg-translate", "psg-ai"),

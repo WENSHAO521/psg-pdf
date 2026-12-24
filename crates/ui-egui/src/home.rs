@@ -23,10 +23,31 @@ pub(crate) fn card_lift(ui: &egui::Ui, t: &Tokens, rect: Rect, press: theme::Pre
     }
 }
 
+/// The room between tool cards.
+const CARD_GAP: f32 = 14.0;
+
+/// How wide a tool card is in a row `room` wide. A phone's rows are filled, by two cards or by one,
+/// where cards of one size would leave half of the screen empty.
+fn card_width(phone: bool, room: f32) -> f32 {
+    let half = (room - CARD_GAP) / 2.0;
+    match (phone, half >= 145.0) {
+        (false, _) => 190.0,
+        (true, true) => half.floor(),
+        (true, false) => room.floor(),
+    }
+}
+
 /// Render a single tool card with the standard lift, styling, icon, title, description, and action.
 /// If `allow_unpin` is true, an unpin button is always accessible in the top right corner.
-fn tool_card(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static catalog::ToolGroup, allow_unpin: bool) -> Option<&'static str> {
-    let (rect, resp) = ui.allocate_exact_size(vec2(190.0, 104.0), Sense::click());
+fn tool_card(
+    app: &mut PdfCraftApp,
+    ui: &mut egui::Ui,
+    t: &Tokens,
+    g: &'static catalog::ToolGroup,
+    width: f32,
+    allow_unpin: bool,
+) -> Option<&'static str> {
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, 104.0), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!(g.label)));
     let press = theme::Press::track(ui, &resp);
     card_lift(ui, t, rect, press);
@@ -93,6 +114,18 @@ fn hero(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
         // A child that doesn't move the cursor: the row's own allocation above did.
         add(&mut ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center))));
     };
+    if app.phone {
+        // The files come first on a phone: the button to open one, then the recent ones.
+        centred(ui, full, 44.0, &mut |ui| {
+            let button = psg_desktop_ui::widgets::ButtonKind::Primary;
+            ui.with_layout(egui::Layout::centered_and_justified(egui::Direction::LeftToRight), |ui| {
+                if psg_desktop_ui::widgets::button_large(ui, button, tl!("Open file")).clicked() {
+                    app.open_dialog();
+                }
+            });
+        });
+        return;
+    }
     ui.vertical_centered(|ui| {
         ui.label(egui::RichText::new(tl!("Welcome to Panopage")).color(t.text_muted).font(theme::medium(crate::theme::size::HEADING)));
         ui.add_space(4.0);
@@ -189,7 +222,8 @@ fn hero(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
 pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-        egui::Frame::NONE.inner_margin(egui::Margin { left: 36, right: 36, top: 28, bottom: 28 }).show(ui, |ui| {
+        let side = if app.phone { 16 } else { 36 };
+        egui::Frame::NONE.inner_margin(egui::Margin { left: side, right: side, top: side.min(28), bottom: 28 }).show(ui, |ui| {
             hero(app, ui, &t);
             ui.add_space(22.0);
 
@@ -207,7 +241,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     }
                 });
                 ui.add_space(8.0);
-                if app.recent.is_empty() {
+                if app.recent.is_empty() && !app.touch {
                     ui.label(egui::RichText::new(tl!("Files you open in Panopage appear here. Drop a PDF anywhere to open it.")).color(t.text_muted));
                 }
             }
@@ -225,7 +259,8 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 } else {
                     press.wash(ui, rect, 8, false);
                 }
-                if hovered {
+                // A finger hovers over nothing: the button is always there for it.
+                if hovered || app.touch {
                     // Remove just this file from the list (#430); the file itself is untouched.
                     let x_rect = Rect::from_center_size(rect.right_center() - vec2(26.0, 0.0), vec2(28.0, 28.0));
                     let x = ui.interact(x_rect, ui.scope_id().with(("remove-recent", &r.path)), Sense::click());
@@ -247,19 +282,22 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     22.0,
                     egui::Color32::from_rgb(0xE0, 0x3E, 0x3E),
                 );
-                // Room on the right for the remove button.
-                let detail = ui.painter().text(
-                    body.right_center() - vec2(48.0, 0.0),
-                    Align2::RIGHT_CENTER,
-                    format!("{}  ·  {}", crate::i18n::trn(crate::i18n::current(), r.pages as u64, "{n} page", "{n} pages"), human_size(r.size)),
-                    theme::regular(crate::theme::size::SMALL),
-                    t.text_muted,
-                );
+                let size =
+                    format!("{}  ·  {}", crate::i18n::trn(crate::i18n::current(), r.pages as u64, "{n} page", "{n} pages"), human_size(r.size));
+                // Under the name on a phone, which has no room beside it. Else on the right, where the
+                // remove button keeps its room, with the path under the name.
+                let (under, end) = if app.phone {
+                    (size.as_str(), body.right() - 48.0)
+                } else {
+                    let place = body.right_center() - vec2(48.0, 0.0);
+                    let detail = ui.painter().text(place, Align2::RIGHT_CENTER, &size, theme::regular(crate::theme::size::SMALL), t.text_muted);
+                    (if cfg!(target_os = "android") { "" } else { r.path.as_str() }, detail.left() - 16.0)
+                };
                 // The name and path stop short of the page count; hovering shows the whole path.
-                let width = detail.left() - 16.0 - (body.left() + 46.0);
+                let width = end - (body.left() + 46.0);
                 widgets::row_text(ui, body.min + vec2(46.0, 15.0), r.name.as_str(), theme::medium(crate::theme::size::BODY), t.text, width);
-                widgets::row_text(ui, body.min + vec2(46.0, 32.0), r.path.as_str(), theme::regular(crate::theme::size::CAPTION), t.text_faint, width);
-                if theme::hand(resp).on_hover_text(&r.path).clicked() {
+                widgets::row_text(ui, body.min + vec2(46.0, 32.0), under, theme::regular(crate::theme::size::CAPTION), t.text_faint, width);
+                if theme::hand(resp).on_hover_text(if cfg!(target_os = "android") { &r.name } else { &r.path }).clicked() {
                     open = Some(r.path.clone());
                 }
             }
@@ -280,14 +318,15 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     ui.set_width(ui.available_width());
                     ui.label(egui::RichText::new(tl!("Recommended tools")).font(theme::semibold(crate::theme::size::HEADING)));
                     ui.add_space(10.0);
+                    let width = card_width(app.phone, ui.available_width());
                     ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing = vec2(14.0, 14.0);
+                        ui.spacing_mut().item_spacing = vec2(CARD_GAP, CARD_GAP);
                         for id in RECOMMENDED {
                             if app.is_tool_pinned(id) {
                                 continue;
                             }
                             let Some(g) = catalog::group(id) else { continue };
-                            tool_card(app, ui, &t, g, false);
+                            tool_card(app, ui, &t, g, width, false);
                         }
                     });
                 },
@@ -309,11 +348,12 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             } else {
                 ui.add_space(6.0);
                 let pinned = app.pinned_tools.clone();
+                let width = card_width(app.phone, ui.available_width());
                 ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = vec2(14.0, 14.0);
+                    ui.spacing_mut().item_spacing = vec2(CARD_GAP, CARD_GAP);
                     for id in &pinned {
                         let Some(g) = catalog::group(id) else { continue };
-                        if let Some(to_unpin) = tool_card(app, ui, &t, g, true) {
+                        if let Some(to_unpin) = tool_card(app, ui, &t, g, width, true) {
                             unpin_tool = Some(to_unpin);
                         }
                     }
@@ -323,8 +363,9 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 app.unpin_tool(id);
             }
 
+            // Android lends no folder to list (`pin_folder_dialog`).
             #[cfg(not(target_arch = "wasm32"))]
-            {
+            if !cfg!(target_os = "android") {
                 ui.add_space(26.0);
                 crate::folders_ui::section(app, ui);
             }

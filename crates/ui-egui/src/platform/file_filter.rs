@@ -2,10 +2,10 @@
 //!
 //! On Linux and the BSDs, rfd gives each extension to the XDG portal, GTK or Zenity as the glob
 //! `*.<ext>`, and those match it case-sensitively: a "PDF" filter of `pdf` hid `Report.PDF`.
-//! Windows, macOS and the browser already ignore case, so there the extension passes unchanged.
+//! Windows, macOS, Android and the browser already ignore case, so there the extension passes unchanged.
 
 /// Whether the platform's pickers match filter globs case-sensitively.
-const CASE_SENSITIVE_GLOBS: bool = cfg!(all(unix, not(target_os = "macos")));
+const CASE_SENSITIVE_GLOBS: bool = cfg!(all(unix, not(any(target_os = "macos", target_os = "android"))));
 
 /// [`rfd::AsyncFileDialog::add_filter`], with each extension matched in any letter case.
 pub(crate) trait AddFilterAnyCase {

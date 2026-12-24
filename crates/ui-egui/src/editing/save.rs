@@ -427,7 +427,11 @@ pub(super) fn write_atomically_syncing(
     suffixes: impl IntoIterator<Item = u64>,
     sync_all: impl FnOnce(&std::fs::File) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
-    pdfcraft_platform::staging::write_atomically_with(std::path::Path::new(path), bytes, StagingName::TagThenSuffix, suffixes, sync_all)
+    pdfcraft_platform::staging::write_atomically_with(std::path::Path::new(path), bytes, StagingName::TagThenSuffix, suffixes, sync_all)?;
+    // Android: `path` may be the app's copy of a document the user picked; only the document counts.
+    #[cfg(target_os = "android")]
+    psg_android::publish(std::path::Path::new(path))?;
+    Ok(())
 }
 
 #[cfg(not(target_arch = "wasm32"))]
