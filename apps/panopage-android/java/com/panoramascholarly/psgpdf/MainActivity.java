@@ -4,6 +4,7 @@ import android.app.NativeActivity;
 import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -306,7 +307,11 @@ public final class MainActivity extends NativeActivity {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         // The list itself shows the name, and passes the permission on.
         send.setClipData(ClipData.newRawUri("", document));
-        startActivity(Intent.createChooser(send, null));
+        Intent list = Intent.createChooser(send, null);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            list.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[] {getComponentName()});
+        }
+        startActivity(list);
     }
 
     // ---- Documents ---------------------------------------------------------------------------
