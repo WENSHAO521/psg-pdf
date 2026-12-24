@@ -24,7 +24,7 @@ const STILL: f32 = 10.0;
 const LONG_PRESS: f64 = 0.4;
 /// Seconds a drawing tool waits for the second finger of a pinch before it starts a mark.
 const SECOND_FINGER: f64 = 0.08;
-/// Seconds and points between the taps of a double tap.
+/// Seconds from one tap's end to the next one's start, and points between them, in a double tap.
 const DOUBLE_TAP: f64 = 0.3;
 const DOUBLE_TAP_APART: f32 = 40.0;
 
@@ -141,7 +141,21 @@ impl Touch {
         }
         for event in std::mem::take(events) {
             match event {
-                Event::Touch { id, phase, pos, .. } if self.mine(phase, pos, &under) => self.finger(id, phase, pos, now, &under, &mut out, &mut asks),
+                Event::Touch { id, phase, pos, .. } => {
+                    // Down twice: the finger's end never came. It mustn't stay down for ever, or
+                    // every touch after it is a second finger's.
+                    if phase == TouchPhase::Start
+                        && self.fingers.iter().any(|(finger, _)| *finger == id)
+                        && self.mine(id, TouchPhase::Cancel, pos, &under)
+                    {
+                        self.finger(id, TouchPhase::Cancel, pos, now, &under, &mut out, &mut asks);
+                    }
+                    if self.mine(id, phase, pos, &under) {
+                        self.finger(id, phase, pos, now, &under, &mut out, &mut asks);
+                    } else {
+                        out.push(event);
+                    }
+                }
                 // egui-winit follows the first finger with the mouse: not over the pages.
                 Event::PointerMoved(_) | Event::PointerButton { .. } | Event::PointerGone if self.owns() || self.leaves => {}
                 event => out.push(event),
@@ -162,13 +176,11 @@ impl Touch {
 
     /// Whether a touch event is this module's. One finger down elsewhere gives egui all that
     /// follow, until no finger is left.
-    fn mine(&mut self, phase: TouchPhase, pos: Pos2, under: impl Fn(Pos2) -> Under) -> bool {
+    fn mine(&mut self, id: TouchId, phase: TouchPhase, pos: Pos2, under: impl Fn(Pos2) -> Under) -> bool {
         if self.gesture == Gesture::Elsewhere {
             match phase {
-                TouchPhase::Start => self.fingers.push((TouchId(0), pos)),
-                TouchPhase::End | TouchPhase::Cancel => {
-                    self.fingers.pop();
-                }
+                TouchPhase::Start => self.fingers.push((id, pos)),
+                TouchPhase::End | TouchPhase::Cancel => self.fingers.retain(|(finger, _)| *finger != id),
                 TouchPhase::Move => {}
             }
             if self.fingers.is_empty() {
@@ -179,7 +191,7 @@ impl Touch {
         }
         if self.gesture == Gesture::None && phase == TouchPhase::Start && under(pos) == Under::Elsewhere {
             self.gesture = Gesture::Elsewhere;
-            self.fingers = vec![(TouchId(0), pos)];
+            self.fingers = vec![(id, pos)];
             return false;
         }
         self.owns() || phase == TouchPhase::Start
@@ -268,8 +280,8 @@ impl Touch {
 
     fn lifted(&mut self, finger: usize, cancelled: bool, pos: Pos2, now: f64, out: &mut Vec<Event>, asks: &mut Vec<Ask>) {
         match self.gesture {
-            Gesture::Waiting { under, .. } if !cancelled => {
-                let double = self.last_tap.take().is_some_and(|(at, there)| now - at <= DOUBLE_TAP && there.distance(pos) <= DOUBLE_TAP_APART);
+            Gesture::Waiting { under, since, .. } if !cancelled => {
+                let double = self.last_tap.take().is_some_and(|(at, there)| since - at <= DOUBLE_TAP && there.distance(pos) <= DOUBLE_TAP_APART);
                 if double && matches!(under, Under::Page { held: Held::Word | Held::Menu }) {
                     asks.push(Ask::ToggleZoom(pos));
                 } else {
@@ -391,6 +403,15 @@ mod tests {
         let (second, asks) = pass(&mut t, 0.25, READING, &[touch(2, TouchPhase::End, 55.0, 50.0)]);
         assert_eq!(presses(&second), []);
         assert_eq!(asks, [Ask::ToggleZoom(pos2(55.0, 50.0))]);
+        // How long the second tap itself takes doesn't count, only the time between them.
+        for (start, zooms) in [(1.35, true), (2.0, false)] {
+            let mut t = Touch::default();
+            pass(&mut t, 1.0, READING, &[touch(1, TouchPhase::Start, 50.0, 50.0)]);
+            pass(&mut t, 1.1, READING, &[touch(1, TouchPhase::End, 50.0, 50.0)]);
+            pass(&mut t, start, READING, &[touch(2, TouchPhase::Start, 50.0, 50.0)]);
+            let (_, asks) = pass(&mut t, start + 0.2, READING, &[touch(2, TouchPhase::End, 50.0, 50.0)]);
+            assert_eq!(!asks.is_empty(), zooms, "{start}");
+        }
     }
 
     #[test]
@@ -461,6 +482,19 @@ mod tests {
         pass(&mut t, 0.2, READING, &[touch(5, TouchPhase::Start, 50.0, 50.0)]);
         pass(&mut t, 0.22, READING, &[touch(5, TouchPhase::Move, 50.0, 90.0)]);
         assert_eq!(pass(&mut t, 0.24, READING, &[touch(5, TouchPhase::Cancel, 50.0, 90.0)]).1, []);
+    }
+
+    #[test]
+    fn a_finger_whose_end_was_lost_does_not_stay_down() {
+        for under in [READING, Under::Elsewhere] {
+            let mut t = Touch::default();
+            // The same finger is put down twice and lifted once.
+            pass(&mut t, 0.0, under, &[touch(0, TouchPhase::Start, 50.0, 50.0), touch(0, TouchPhase::Start, 50.0, 50.0)]);
+            pass(&mut t, 0.1, under, &[touch(0, TouchPhase::End, 50.0, 50.0)]);
+            pass(&mut t, 1.0, READING, &[touch(0, TouchPhase::Start, 50.0, 50.0)]);
+            let (scroll, _) = pass(&mut t, 1.1, READING, &[touch(0, TouchPhase::Move, 50.0, 90.0)]);
+            assert_eq!(scrolled(&scroll), vec2(0.0, 40.0), "one finger, not the second of two");
+        }
     }
 
     #[test]
