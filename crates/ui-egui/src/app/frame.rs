@@ -1,5 +1,26 @@
 use super::*;
 
+/// Takes the edges of the window that something else covers (a phone's system bars, a camera, the
+/// on-screen keyboard: `RawInput::safe_area_insets`) out of `ui`, and fills them with `ground`.
+pub(super) fn keep_clear(ui: &mut egui::Ui, ground: egui::Color32) {
+    let (window, clear) = ui.input(|i| (i.viewport_rect(), i.content_rect()));
+    if window == clear {
+        return;
+    }
+    ui.painter().rect_filled(window, 0.0, ground);
+    let edges = [
+        (egui::Panel::top("covered_top"), clear.top() - window.top()),
+        (egui::Panel::bottom("covered_bottom"), window.bottom() - clear.bottom()),
+        (egui::Panel::left("covered_left"), clear.left() - window.left()),
+        (egui::Panel::right("covered_right"), window.right() - clear.right()),
+    ];
+    for (panel, size) in edges {
+        if size > 0.0 {
+            panel.exact_size(size).resizable(false).show_separator_line(false).frame(egui::Frame::NONE).show(ui, |_| {});
+        }
+    }
+}
+
 impl PdfCraftApp {
     /// Draw the running job's progress card and pass a Cancel click on to the job.
     pub(super) fn show_progress(&mut self, ctx: &egui::Context) {

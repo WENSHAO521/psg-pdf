@@ -110,7 +110,7 @@ pub(crate) fn tool_families() -> Vec<(&'static str, Vec<&'static ToolGroup>)> {
 }
 
 /// Height of a row of the All tools sidebar.
-const TOOL_ROW: f32 = 36.0;
+pub(super) const TOOL_ROW: f32 = 36.0;
 /// The size of a tool's icon in the sidebar, and its left inset.
 const TOOL_ICON: f32 = 18.0;
 const TOOL_INSET: f32 = 8.0;
@@ -132,6 +132,8 @@ fn all_tools(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         clear_of_scrollbar(ui);
         ui.spacing_mut().item_spacing.y = 0.0;
+        // A finger needs more room than a pointer.
+        let height = if app.touch { TOOL_ROW + 8.0 } else { TOOL_ROW };
         let shown: Vec<&str> =
             TOOL_GROUPS.iter().take(if app.all_tools_expanded { TOOL_GROUPS.len() } else { COLLAPSED_TOOLS }).map(|g| g.id).collect();
         for (heading, tools) in tool_families() {
@@ -141,7 +143,7 @@ fn all_tools(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
             }
             family_heading(ui, t, tl!(heading));
             for g in tools {
-                let (resp, pin_clicked) = tool_row(ui, t, g, app.is_tool_pinned(g.id));
+                let (resp, pin_clicked) = tool_row(ui, t, g, app.is_tool_pinned(g.id), height);
                 if pin_clicked {
                     app.toggle_pin_tool(g.id);
                 } else if resp.clicked() {
@@ -151,7 +153,7 @@ fn all_tools(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
         }
         ui.add_space(psg_brand::space::XS);
         let (icon, more) = if app.all_tools_expanded { ("chevron-up", "View less") } else { ("chevron-down", "View more") };
-        if expander_row(ui, t, icon, tl!(more), app.all_tools_expanded).clicked() {
+        if expander_row(ui, t, icon, tl!(more), app.all_tools_expanded, height).clicked() {
             app.all_tools_expanded = !app.all_tools_expanded;
         }
     });
@@ -166,17 +168,17 @@ fn family_heading(ui: &mut egui::Ui, t: &Tokens, text: &str) {
 }
 
 /// A row that shows or hides more of a list: a chevron where the tools have their icons and the
-/// label in the muted text colour, the height of a tool row. A button for assistive tech, which
-/// also says whether the list is expanded.
-pub(crate) fn expander_row(ui: &mut egui::Ui, t: &Tokens, icon: &str, label: &str, expanded: bool) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), TOOL_ROW), Sense::click());
+/// label in the muted text colour, the height of a tool row ([`TOOL_ROW`] for a pointer). A button
+/// for assistive tech, which also says whether the list is expanded.
+pub(crate) fn expander_row(ui: &mut egui::Ui, t: &Tokens, icon: &str, label: &str, expanded: bool, height: f32) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, expanded, label));
     let press = theme::Press::track(ui, &resp);
     press.wash(ui, rect, psg_brand::radius::CONTROL, false);
     let body = rect.translate(press.offset());
     icons::paint(
         ui,
-        Rect::from_min_size(body.min + vec2(TOOL_INSET, (TOOL_ROW - TOOL_ICON) / 2.0), vec2(TOOL_ICON, TOOL_ICON)),
+        Rect::from_min_size(body.min + vec2(TOOL_INSET, (height - TOOL_ICON) / 2.0), vec2(TOOL_ICON, TOOL_ICON)),
         icon,
         16.0,
         t.text_muted,
@@ -204,13 +206,13 @@ pub(super) fn row_label(ui: &mut egui::Ui, text: &str, font: egui::FontId, color
 }
 
 /// Draw one tool-group row with its icon, label, badge and availability hint.
-fn tool_row(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, is_pinned: bool) -> (egui::Response, bool) {
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), TOOL_ROW), Sense::click());
+fn tool_row(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, is_pinned: bool, height: f32) -> (egui::Response, bool) {
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!(g.label)));
     let press = theme::Press::track(ui, &resp);
     press.wash(ui, rect, psg_brand::radius::CONTROL, false);
     let body = rect.translate(press.offset());
-    let icon = Rect::from_min_size(body.min + vec2(TOOL_INSET, (TOOL_ROW - TOOL_ICON) / 2.0), vec2(TOOL_ICON, TOOL_ICON));
+    let icon = Rect::from_min_size(body.min + vec2(TOOL_INSET, (height - TOOL_ICON) / 2.0), vec2(TOOL_ICON, TOOL_ICON));
     icons::paint(ui, icon, g.icon, TOOL_ICON, theme::tool_tint(t, false));
 
     let pin_rect = Rect::from_center_size(body.right_center() - vec2(14.0, 0.0), vec2(22.0, 22.0));

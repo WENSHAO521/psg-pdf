@@ -98,6 +98,8 @@ fn organize_toolbar(view: &mut DocView, info: &DocInfo, editable: bool, dirty: b
     let n = info.pages.len();
     let (first, last) = (targets.first().copied().unwrap_or(0), targets.last().copied().unwrap_or(0));
     egui::Frame::NONE.fill(t.chrome).inner_margin(egui::Margin::symmetric(16, 8)).show(ui, |ui| {
+        // On a phone two fingers size the pages, and the selection shows on them and in the panel.
+        let narrow = ui.available_width() < crate::MIN_WINDOW_SIZE[0] - 32.0;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             let label = match view.selected.len() {
@@ -106,10 +108,12 @@ fn organize_toolbar(view: &mut DocView, info: &DocInfo, editable: bool, dirty: b
                 k => crate::i18n::fmt(tl!("{n} pages selected"), &[("n", &k.to_string())]),
             };
             // Fixed width so the buttons never shift as the selection text changes.
-            ui.add_sized(
-                [150.0, 30.0],
-                egui::Label::new(egui::RichText::new(label).font(theme::medium(crate::theme::size::BODY)).color(t.text_muted)).truncate(),
-            );
+            if !narrow {
+                ui.add_sized(
+                    [150.0, 30.0],
+                    egui::Label::new(egui::RichText::new(label).font(theme::medium(crate::theme::size::BODY)).color(t.text_muted)).truncate(),
+                );
+            }
             ui.add_enabled_ui(editable, |ui| {
                 ui.add_space(8.0);
                 if ui.add_enabled_ui(first > 0, |ui| icons::button(ui, "chevron-left", 30.0, false, tl!("Move earlier"))).inner.clicked() {
@@ -127,6 +131,9 @@ fn organize_toolbar(view: &mut DocView, info: &DocInfo, editable: bool, dirty: b
                 let save = widgets::pill_button_enabled(ui, dirty, tl!("Save pages"), true);
                 if save.on_hover_text(tl!("Save these pages as one PDF")).on_disabled_hover_text(tl!("No changes to save")).clicked() {
                     view.pending_action = Some(ViewAction::Save);
+                }
+                if narrow {
+                    return;
                 }
                 ui.add_space(8.0);
                 // Page size in the grid (right to left: in, the percentage, out).

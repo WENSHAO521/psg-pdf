@@ -9,6 +9,13 @@
 // The settings object in `persist` is one `json!` literal past the default limit of 128.
 #![recursion_limit = "256"]
 
+// Neither crate supports Android. `psg-android` has the parts of both that this crate uses, under
+// the same names, so the code below is the same everywhere.
+#[cfg(target_os = "android")]
+extern crate psg_android as arboard;
+#[cfg(target_os = "android")]
+extern crate psg_android as rfd;
+
 /// Panopage as craft-update knows it: releases come only from Panopage's own repository, never
 /// from PdfCraft's, so an update can't replace Panopage with PdfCraft. Nothing is checked at
 /// startup (the app works offline); Help ▸ Check for updates asks when the user chooses to.
@@ -106,6 +113,14 @@ pub use editing::download_mime_type;
 /// 1440-wide screen at 150 % scaling, the tightest common half-screen split on Windows; the mode
 /// bar, tab strip and notice bars adapt below the old 820 minimum (#1913).
 pub const MIN_WINDOW_SIZE: [f32; 2] = [480.0, 520.0];
+
+/// Whether an interface for fingers ([`PdfCraftApp::touch`]) is on a phone, upright or on its side, or
+/// in a slice of a split screen as small: less than any desktop window across
+/// ([`MIN_WINDOW_SIZE`]) either way. It then has the phone's bars (`chrome::phone`). The whole window
+/// counts, so the on-screen keyboard doesn't make a phone of a tablet.
+fn on_a_phone(ctx: &egui::Context) -> bool {
+    ctx.viewport_rect().size().min_elem() < MIN_WINDOW_SIZE[0]
+}
 pub use editing::{CloseRequest, SaveTarget};
 pub use files::{ExtractDraft, FilePurpose, FileRequest, RotateDraft, SplitDraft, SplitMode, SplitPlan};
 pub use recovery::{AUTOSAVE_SECS, RecoveryMeta, RecoveryStore, default_dictionary_dir};
@@ -157,7 +172,7 @@ use dialogs::search_index_ui;
 use dialogs::standards_ui;
 use dialogs::word_count_ui;
 pub use home::folders_ui;
-pub use hooks::{FailedInbox, HostDirtyFn, HostSaveFn, Inbox, OsEvent, OsEventsFn};
+pub use hooks::{FailedInbox, HostDirtyFn, HostSaveFn, Inbox, OsEvent, OsEventsFn, ShareFn};
 use menus::tab_context;
 use panels::all_tools_ui;
 use panels::comments_panel;
@@ -187,6 +202,7 @@ use platform::pickers;
 pub use platform::portable;
 #[cfg(not(target_arch = "wasm32"))]
 use platform::system_fonts;
+use platform::touch;
 pub use platform::ui_scale;
 pub use platform::updates;
 pub use platform::window_controls;
@@ -429,6 +445,22 @@ pub struct PdfCraftApp {
     /// The desktop's text scaling (GNOME's text scaling factor), which the desktop app reads at
     /// launch. 1.0 elsewhere, so tests and screenshots don't depend on the machine.
     pub system_text_scale: f32,
+    /// The interface is made for fingers (the Android app): touches on the pages scroll, zoom and
+    /// select as they do in a phone's PDF viewer (`platform::touch`). Off on the desktop, where
+    /// Windows gives a pen's strokes as touches too.
+    pub touch: bool,
+    pub(crate) fingers: touch::Touch,
+    /// The view ([`DocView::view_key`]) the fingers were put down on: with split view, not always
+    /// the active one.
+    pub(crate) fingers_on: Option<u64>,
+    /// The interface has a phone's bars this frame ([`on_a_phone`]).
+    pub(crate) phone: bool,
+    pub(crate) phone_row: chrome::phone::Row,
+    /// The page number being typed after a tap on the page count.
+    pub(crate) phone_page: Option<String>,
+    /// Hands a copy of the document (its file name and bytes) to other apps, where the system has a
+    /// way to (the Android app sets it).
+    pub share: Option<ShareFn>,
     /// The interface size last given to egui ([`ui_scale::sync`]).
     ui_scale_applied: Option<f32>,
     /// Preferences: bake Fill & Sign marks into the page when saving. Off, so a normal save stays editable.

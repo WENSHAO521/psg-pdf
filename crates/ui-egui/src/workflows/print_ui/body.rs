@@ -260,11 +260,11 @@ pub(crate) fn body(
     // on a short screen, or with the driver's own Properties… panel expanded below, this row can
     // otherwise grow taller than the display and push the Print/Cancel buttons off both edges.
     // The title and the button row stay outside, so they are always reachable.
-    // `viewport_rect()` is egui's own idea of the current viewport, kept from the latest
+    // `content_rect()` is egui's own idea of the current viewport (without a phone's system bars), kept from the latest
     // `RawInput::screen_rect` it was handed — unlike reading `raw.screen_rect` directly, it
     // does not go blank on a frame where the backend didn't resend it.
-    let screen_h = ui.ctx().input(|i| i.viewport_rect().height());
-    let max_h = (screen_h - 220.0).max(300.0);
+    let screen_h = ui.ctx().input(|i| i.content_rect().height());
+    let max_h = (screen_h - 220.0).max(120.0);
     // The viewport is `max_h` itself, not what the modal offers this frame: when a different
     // dialog was shown before, the shared modal remeasures from a height of zero (#5118) and
     // offers less, which would size this area by the dialog shown before. `auto_shrink` still
@@ -721,12 +721,23 @@ pub(crate) fn body(
                 }
             }
             ui.add_space(6.0);
+            // On a phone the last two get a row of their own: a name is broken up, letter by letter,
+            // rather than moved to the next row.
+            let narrow = ui.available_width() < 400.0;
+            let sideways = |ui: &mut egui::Ui, d: &mut PrintDraft| {
+                widgets::radio_value(ui, &mut d.orientation, Orientation::Portrait, tl!("Portrait"));
+                widgets::radio_value(ui, &mut d.orientation, Orientation::Landscape, tl!("Landscape"));
+            };
             crate::widgets::row_or_wrap(ui, |ui| {
                 ui.label(tl!("Orientation:"));
                 widgets::radio_value(ui, &mut d.orientation, Orientation::Auto, tl!("Auto portrait/landscape"));
-                widgets::radio_value(ui, &mut d.orientation, Orientation::Portrait, tl!("Portrait"));
-                widgets::radio_value(ui, &mut d.orientation, Orientation::Landscape, tl!("Landscape"));
+                if !narrow {
+                    sideways(ui, d);
+                }
             });
+            if narrow {
+                ui.horizontal(|ui| sideways(ui, d));
+            }
             ui.add_space(6.0);
             widgets::section_title(ui, tl!("Comments & Forms"));
             combo(

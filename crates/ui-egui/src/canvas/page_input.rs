@@ -205,9 +205,10 @@ pub(super) fn page_tool_input(ui: &mut egui::Ui, view: &mut DocView, frame: &mut
     let area_tool = tool == QuickTool::Redact && can_modify || tool == QuickTool::Comment(comments::CommentTool::Highlight) && allowed;
     let boxing = area_tool && {
         let text = view.page_text(i);
+        let touch = view.touch;
         let over_text = |p: Pos2| {
             let (vx, vy) = xf.screen_to_view(p);
-            text.as_ref().is_some_and(|t| t.glyph_at(vx, vy).is_some())
+            text.as_ref().is_some_and(|t| if touch { super::fingers::near_text(t, &xf, p) } else { t.glyph_at(vx, vy).is_some() })
         };
         crate::redact_ui::page_input(cx, over_text, press == PagePress::Free, view)
     };

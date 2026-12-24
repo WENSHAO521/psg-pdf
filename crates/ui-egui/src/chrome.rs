@@ -3,6 +3,8 @@
 use craft_ui::panes::{Rail, RailItem, RailRequest};
 use egui::{Align, Color32, CornerRadius, Layout, Rect, Sense, Stroke, vec2};
 
+pub(crate) mod phone;
+
 use crate::canvas::{DocView, Fit, PageLayout};
 use crate::panes::{Place, TabDrop};
 use crate::tab_context::Action;
@@ -455,7 +457,7 @@ fn tab_menu(app: &PdfCraftApp, ui: &mut egui::Ui, index: usize, action: &mut Opt
         ui.close();
     }
     ui.separator();
-    let reveal = cfg!(not(target_arch = "wasm32")) && app.session.get(id).is_some_and(|d| d.path.is_some());
+    let reveal = cfg!(not(any(target_arch = "wasm32", target_os = "android"))) && app.session.get(id).is_some_and(|d| d.path.is_some());
     let label = if cfg!(target_os = "macos") { tl!("Reveal in Finder") } else { tl!("Reveal in File Explorer") };
     if ui.add_enabled(reveal, egui::Button::new(label)).clicked() {
         *action = Some(Action::Reveal(id));

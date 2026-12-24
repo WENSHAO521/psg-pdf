@@ -36,7 +36,7 @@ pub fn modal(ctx: &egui::Context, id: impl std::hash::Hash + std::fmt::Debug) ->
 /// The most a dialog's contents may take, as (width, height): the window less the card's
 /// padding and a margin around the card, and never less than a small dialog needs.
 pub fn dialog_room(ctx: &egui::Context) -> (f32, f32) {
-    let window = ctx.input(|i| i.viewport_rect().size());
+    let window = ctx.content_rect().size();
     let pad = egui::vec2(f32::from(DIALOG_PAD_X), f32::from(DIALOG_PAD_Y)) * 2.0;
     // A small window keeps a thinner margin beside the card, so the card has the room it needs.
     let margin = if window.x < 640.0 { 8.0 } else { 16.0 } * 2.0;
@@ -129,7 +129,7 @@ pub fn row_or_wrap_inset<R>(ui: &mut egui::Ui, inset: f32, add: impl FnOnce(&mut
 /// How far past its room a dialog's contents may reach before the card would leave the window:
 /// the margin beside the card on a window too small for the dialog.
 pub fn dialog_slack(ctx: &egui::Context) -> f32 {
-    let window = ctx.input(|i| i.viewport_rect().width());
+    let window = ctx.content_rect().width();
     (window - 2.0 * f32::from(DIALOG_PAD_X) - dialog_room(ctx).0).max(0.0)
 }
 
@@ -152,7 +152,7 @@ pub fn ran_wide(ui: &egui::Ui, salt: impl std::hash::Hash + std::fmt::Debug) -> 
 pub fn check_row(ui: &egui::Ui, salt: impl std::hash::Hash + std::fmt::Debug, row: Rect) {
     // Past the room, a row may still take the margin beside the card; only a row that would
     // push the card out of the window changes, so rows that fitted before look as they did.
-    let window = ui.ctx().input(|i| i.viewport_rect().width());
+    let window = ui.ctx().content_rect().width();
     let most = window - 2.0 * f32::from(DIALOG_PAD_X);
     let left = ui.data(|d| d.get_temp::<f32>(content_left_id()));
     if left.is_some_and(|left| row.right() - left > most + 0.5) {
