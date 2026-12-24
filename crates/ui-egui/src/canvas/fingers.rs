@@ -4,7 +4,7 @@
 use egui::{Pos2, Rect, pos2, vec2};
 
 use super::selection::{Selection, Span};
-use super::{DocView, Fit};
+use super::{DocView, Fit, PageText, PageXform};
 use crate::touch::{Ask, Held, Under};
 use crate::{PdfCraftApp, QuickTool, comments};
 
@@ -15,6 +15,16 @@ const HANDLE_RADIUS: f32 = 8.0;
 const COMMENT_REACH: f32 = 18.0;
 /// A double tap zooms this much past the page's width.
 const DOUBLE_TAP_ZOOM: f32 = 2.0;
+
+/// How far from the words a finger may start and still mean them, in points: half a line, or the
+/// gap between two.
+const TEXT_REACH: f32 = 14.0;
+
+/// Whether a finger at `pos` means the page's text there.
+pub(super) fn near_text(text: &PageText, xf: &PageXform, pos: Pos2) -> bool {
+    let (x, y) = xf.screen_to_view(pos);
+    text.nearest(x, y).and_then(|n| text.glyphs.get(n)).is_some_and(|glyph| xf.view_rect(glyph.rect).expand(TEXT_REACH).contains(pos))
+}
 
 impl PdfCraftApp {
     /// The touches on the pages, read as a phone's viewer reads them ([`Self::touch`]).

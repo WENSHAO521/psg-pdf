@@ -635,6 +635,8 @@ pub struct DocView {
     viewport_w: f32,
     /// The least space beside the pages ([`SIDE`], or [`PHONE_SIDE`]).
     gutter: f32,
+    /// Fingers work here ([`PdfCraftApp::touch`]).
+    touch: bool,
     viewport_h: f32,
     page_count: usize,
     /// Page sizes (width, height) in points (view space), for mapping text positions to scroll offsets.
@@ -1115,6 +1117,7 @@ impl DocView {
             hold_rasters: false,
             viewport_w: 800.0,
             gutter: SIDE,
+            touch: false,
             viewport_h: 600.0,
             page_count: info.pages.len(),
             page_sizes: info.pages.iter().map(|p| (p.width, p.height)).collect(),
@@ -1283,6 +1286,7 @@ impl DocView {
         fresh.thumbs = std::mem::take(&mut self.thumbs);
         fresh.viewport_w = self.viewport_w;
         fresh.gutter = self.gutter;
+        fresh.touch = self.touch;
         fresh.viewport_h = self.viewport_h;
         fresh.viewport_screen = self.viewport_screen;
         fresh.pane = self.pane.clone();
@@ -3317,6 +3321,7 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
     let avail = ui.available_rect_before_wrap();
     view.viewport_w = avail.width();
     view.gutter = side_gutter(app.phone);
+    view.touch = app.touch;
     view.viewport_h = avail.height();
     let old_zoom = view.zoom;
     view.fit_zoom(info);
