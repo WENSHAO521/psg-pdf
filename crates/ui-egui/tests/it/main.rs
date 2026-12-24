@@ -54,6 +54,7 @@ mod frame_controls;
 mod geo_measure;
 mod identity;
 mod javascript;
+mod keyboard_focus;
 mod layer_actions;
 mod links;
 mod marks;

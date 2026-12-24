@@ -17,7 +17,8 @@ fn each_product_installs_its_own_accent_for_both_themes() {
             let s = ctx.style_of(theme);
             let p = Palette::new(product, dark);
             assert_eq!(s.visuals.hyperlink_color, p.accent_text, "{product:?} dark={dark}");
-            assert_eq!(s.visuals.widgets.active.bg_stroke.color, p.accent, "{product:?} dark={dark}: focus ring");
+            // The ring is the product's accent, lightened on the dark theme to keep 3:1 (UI-13).
+            assert_eq!(s.visuals.widgets.active.bg_stroke.color, style::focus_ring(&p).color, "{product:?} dark={dark}: focus ring");
             assert_eq!(s.visuals.panel_fill, p.panel);
             assert_eq!(s.visuals.dark_mode, dark);
         }
@@ -475,4 +476,37 @@ fn a_long_search_hint_is_cut_short_before_the_shortcut() {
     let (_, shortcut) = texts.iter().find(|(_, t)| t.galley.job.text == "Ctrl+K").expect("the shortcut is drawn");
     assert!(shown.galley.elided, "the hint is elided");
     assert!(clip.right() < shortcut.pos.x, "the hint stops before the shortcut");
+}
+
+/// An unticked checkbox's box or radio button's circle stands out from the card or panel behind it
+/// at 3:1 or more in both themes; drawn in the plain border it was about 1.3:1 on the dark theme
+/// and 1.5:1 on the light one (UI-032, UI-041).
+#[test]
+fn an_unticked_toggles_outline_stands_out_in_both_themes() {
+    fn luminance(c: egui::Color32) -> f64 {
+        let lin = |v: u8| {
+            let v = f64::from(v) / 255.0;
+            if v <= 0.040_45 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
+    }
+    let contrast = |a, b| {
+        let (x, y) = (luminance(a), luminance(b));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    };
+    for dark in [false, true] {
+        let p = Palette::new(Product::Pdf, dark);
+        let outline = widgets::toggle_outline(&p, p.border);
+        for (name, behind) in [("card", p.card), ("panel", p.panel)] {
+            assert!(contrast(outline, behind) >= 3.0, "dark={dark}: {:.2}:1 on the {name}", contrast(outline, behind));
+        }
+        // The keyboard focus ring is seen on the same grounds (UI-007).
+        let ring = style::focus_ring(&p);
+        assert!(ring.width >= 2.0, "dark={dark}: the focus ring is at least 2 points wide");
+        for (name, behind) in [("card", p.card), ("panel", p.panel), ("bar", p.chrome)] {
+            assert!(contrast(ring.color, behind) >= 3.0, "dark={dark}: the focus ring is {:.2}:1 on the {name}", contrast(ring.color, behind));
+        }
+        let chosen = egui::Color32::from_rgb(0x12, 0x34, 0x56);
+        assert_eq!(widgets::toggle_outline(&p, chosen), chosen, "an outline the caller chose is kept");
+    }
 }
