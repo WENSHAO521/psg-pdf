@@ -544,10 +544,26 @@ Shortcuts are written the same way across the menus and tooltips; Rotate view cl
   installs registered as Pagewise or PSG PDF (`Product::earlier_names`, the `Pagewise.lnk` desktop
   shortcut search). Identity keys (app id, bundle id, UpgradeCode, install, settings and data
   folders, file associations, release stems, automation names) are unchanged.
-- **Left:** the macOS disk image's volume is still `Pagewise`, because its window background and
-  layout are drawn for that name and regenerating them needs tools (resvg, usvg, ds_store,
-  mac_alias) not installed here; the website's social preview image still shows Pagewise.
+- **Left:** none. The macOS disk image's volume, window background and Finder layout, and the
+  website's social preview image, were redrawn for Panopage with the new mark (UI-039).
 - **Test:** `i18n::tests::the_catalogs_name_panopage_in_each_language`,
   `platform::updates::tests::the_rename_keeps_the_install_footprint`,
   `the_updater_knows_the_msis_own_uninstall_record`.
 
+## UI-039: the mark still drew Pagewise's level line
+
+- **Module:** brand, app icons, macOS disk image, website
+- **Status:** In Review (UI-11 follow-up)
+- **Found:** after the rename to Panopage (UI-038) the icon still drew Pagewise's level line (衡線,
+  a page crossed by a line with a bubble), which stood for 頁衡; the disk image's volume and window
+  still said Pagewise, and the website's social preview still showed Pagewise 頁衡.
+- **Fix:** a new mark for the name, chosen by the owner on 2026-12-24 from four original studies:
+  全景, the panorama, three paper panels round a vermilion horizon with the sun rising in the middle
+  panel. Drawn in the master (`assets/brand/psg-logo-master.svg`, with a compact variant for 48 px
+  and below), every platform icon regenerated with `packaging/psg-icons.py`, the disk image's
+  background and layout regenerated for the volume `Panopage` (`packaging/macos/dmg/generate.py`,
+  `products.toml`, `package.sh`), and the website's mark and social preview redrawn
+  (`docs/images/panopage/`). Brand colours are unchanged.
+- **Test:** `cargo xtask assets` (every regenerated file's hash re-recorded),
+  `cargo xtask products check` (the volume name agrees with `package.sh` and `generate.py`), and
+  the icon checked at 16, 24, 32 and 48 px.

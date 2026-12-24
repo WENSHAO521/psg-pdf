@@ -12,7 +12,7 @@ page is the guide. The values live in code in [`crates/brand`](../crates/brand/s
 |---|---|---|
 | Role | Professional PDF reading, editing and management | Scholarly typesetting and publication-grade PDF production |
 | One line (installers, shortcuts) | Reading, organizing and protecting PDFs | Typesetting accepted articles with pdfLaTeX |
-| Brand colour | Vermilion `#C8381F` (the logo's level line, `#D9432B`, deepened for white text) on ink `#1B1F27` and paper `#F2EEE5` | Academic purple `#5B2A78` |
+| Brand colour | Vermilion `#C8381F` (the logo's horizon and sun, `#D9432B`, deepened for white text) on ink `#1B1F27` and paper `#F2EEE5` | Academic purple `#5B2A78` |
 | Character | Simple, modern, professional | Refined, rigorous, academic |
 | Mark | Gold line-art page with a folded corner in a rounded hexagon | Letter P whose stem is a pen nib and whose bowl is a rolled page, gold keyline and corner flourishes |
 
@@ -42,17 +42,19 @@ One editable SVG master, [`assets/brand/psg-logo-master.svg`](../assets/brand/ps
 draws the app icons; [`assets/brand/README.md`](../assets/brand/README.md) explains its
 groups and how to regenerate every icon. Do not redraw the marks.
 
-Panopage's mark is **衡線, the level line**: a paper page with its corner folded on an ink tile,
-crossed by one vermilion level line with a bubble at its centre. Its colours are ink `#1B1F27`,
-paper `#F2EEE5` and vermilion `#D9432B`. The lockup sets the mark beside "Panopage 全景頁" with the
+Panopage's mark is **全景, the panorama**: three paper panels stand round the viewer on an ink tile,
+the outer two turned inward, and one vermilion horizon runs across all three with the sun rising on
+it in the middle panel: the whole page in view. It replaced Pagewise's level line (衡線) in December
+2026, chosen by the owner from four original studies. Its colours are ink `#1B1F27`, paper
+`#F2EEE5`, side panels `#C9C1B1` and vermilion `#D9432B`. The lockup sets the mark beside "Panopage 全景頁" with the
 line "A Panorama Scholarly Group product" (PSG 出品); the website uses it
-(`docs/images/pagewise/`).
+(`docs/images/panopage/`).
 
 - Every platform icon is generated from the master by `packaging/psg-icons.py`: Windows `.ico`
   (16 to 256 px), macOS `.icns`, Linux hicolor PNGs (16 to 512 px) and SVG, the window icon, and
   the DMG backgrounds.
-- Icons of 48 px and smaller use the master's compact variant: the same design with a heavier
-  line and a larger bubble, never a different mark.
+- Icons of 48 px and smaller use the master's compact variant: the same design with wider gaps
+  between the panels and a heavier horizon and sun, never a different mark.
 - The tile is opaque (ink for Panopage) on a transparent canvas with rounded corners, so the
   icon reads on light and dark docks, taskbars and Start menus alike.
 - Keep clear space of at least a quarter of the icon's width around it. Don't recolour, rotate,

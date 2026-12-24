@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regenerate the macOS DMG window files, one set per product (see README.md here):
 
-    background.svg / background.tiff / dmg-layout.DS_Store  Pagewise (product id psg-pdf)
+    background.svg / background.tiff / dmg-layout.DS_Store  Panopage (product id psg-pdf)
 
 Needs resvg and usvg on PATH and:
     pip install 'pillow>=12' ds_store==1.3.3 mac_alias==2.2.3
@@ -32,11 +32,11 @@ FONTS = [os.path.join(ROOT, "assets", "fonts", f) for f in ("Inter-SemiBold.ttf"
 # Keep in sync with package.sh (volume and app names) and README.md (layout).
 VARIANTS = {
     "psg-pdf": {
-        # The volume says Pagewise; the bundle keeps its file name from before the rename, so
+        # The volume says Panopage; the bundle keeps its file name from before the rename, so
         # dragging it onto Applications replaces an installed PSG PDF.app (docs/products.md).
-        "volume": "Pagewise",
+        "volume": "Panopage",
         "app": "PSG PDF.app",
-        "title": "Pagewise",
+        "title": "Panopage",
         "icon": "../../../assets/app-icon/psg-pdf.svg",
         "field": "#1b1f27",
         "accent": "#d9432b",

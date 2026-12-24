@@ -2579,7 +2579,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "image"
 usage = "Finder window of the Panopage macOS DMG; rendered to background.tiff by packaging/macos/dmg/generate.py"
-sha256 = "03febf261a4f29308b759a8a22cac997b22a2fef01e426a2fe688de45a1da356"
+sha256 = "6fe2b11fbdc87ec7e0b9697f86600695559726dbf3bf3cb058029d260547384e"
 
 [[asset]]
 path = "packaging/macos/dmg/background.tiff"
@@ -2590,7 +2590,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "image"
 usage = "1x + 2x HiDPI 16-colour palette TIFF copied into the Panopage macOS DMG by packaging/macos/package.sh; includes the free LittleCMS built-in sRGB profile"
-sha256 = "ce809acb39f33d45725cda2749b7bee0d7ec009ed015896314aa3800f65457e1"
+sha256 = "ac131b5abfa4a1b35efaaabf5a3102d62c0baa53ad2508e8f40a39a7e241ff7f"
 
 [[asset]]
 path = "assets/brand/psg-logo-master.svg"
@@ -2601,7 +2601,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "logo"
 usage = "The one editable source of both product logos; packaging/psg-icons.py renders every platform icon from it (assets/brand/README.md)"
-sha256 = "5cbaffb82eedee8bb71acde705ce674bda1f469e82ce1c78e415ce6ed0890500"
+sha256 = "a9d84a354fc9768385804bb1c2a5a8ca54437f3e7f3c1cf1c027e8fc76a18f87"
 
 [[asset]]
 path = "assets/app-icon-academic/hicolor/24x24/apps/com.panoramascholarly.psgacademicpdf.png"
@@ -2804,7 +2804,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Panopage window, taskbar, Dock and launcher icon; rendered by packaging/psg-icons.py"
-sha256 = "a0ce2eba0c53905da794781036c924e7038d8c4b034cfbc83f3d3d49dfd4e7b4"
+sha256 = "35ab254580e445befcee8787568eb4308d448c0dcaf644d4d2e8c70ccd487ec4"
 
 [[asset]]
 path = "assets/app-icon/hicolor/16x16/apps/com.panoramascholarly.psgpdf.png"
@@ -2815,7 +2815,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Panopage window, taskbar, Dock and launcher icon; rendered by packaging/psg-icons.py"
-sha256 = "d5692db4578323e2573e7c680d2ab0b742f09a612daf6803e14a7bdbf577e6c1"
+sha256 = "dbac726f1043ddb0242a29293bef64e2536cc1fa31fc1a9a93aaddc0541af51d"
 
 [[asset]]
 path = "assets/app-icon/hicolor/24x24/apps/com.panoramascholarly.psgpdf.png"
@@ -2826,7 +2826,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Panopage window, taskbar, Dock and launcher icon; rendered by packaging/psg-icons.py"
-sha256 = "b5d27be4328bb2f96f1a630b2489d2ef3b84226aae5369dec2dcafa7643c0709"
+sha256 = "5c32c36797e54115e5a403f9e339e9232d9ccc8dd30a006799b3a6cbfdeecfab"
 
 [[asset]]
 path = "assets/app-icon/hicolor/256x256/apps/com.panoramascholarly.psgpdf.png"
@@ -2837,7 +2837,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Panopage window, taskbar, Dock and launcher icon; rendered by packaging/psg-icons.py"
-sha256 = "896ba13c9608d1ad370b41ceee97d8d98344eb243362ff83d6a09c9aa95439d0"
+sha256 = "192c22034bbdc7ed26475beac61319a00061baa200f7d8700a79ec65d6b66128"
 
 [[asset]]
 path = "assets/app-icon/hicolor/32x32/apps/com.panoramascholarly.psgpdf.png"
@@ -2848,7 +2848,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Panopage window, taskbar, Dock and launcher icon; rendered by packaging/psg-icons.py"
-sha256 = "cd1103fa59c98d6a98d20748e700e274a0ede48f5d21a8e8dd1f59086e10518f"
+sha256 = "61063de3149230cf5782b5f0c400eb3a12acaafceb6fc68bc8c4e896e928d136"
 
 [[asset]]
 path = "assets/app-icon/hicolor/48x48/apps/com.panoramascholarly.psgpdf.png"
@@ -2859,7 +2859,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Panopage window, taskbar, Dock and launcher icon; rendered by packaging/psg-icons.py"
-sha256 = "675672a167432a55a41eed72d942bae41a3777a3476a9d44e2dba582489b1944"
+sha256 = "a670ccd637dbaafa5d99c061c15dd7800f0944058de6b7f3fae6cd7ceb2a60fa"
 
 [[asset]]
 path = "assets/app-icon/hicolor/512x512/apps/com.panoramascholarly.psgpdf.png"
@@ -2870,7 +2870,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Panopage window, taskbar, Dock and launcher icon; rendered by packaging/psg-icons.py"
-sha256 = "653f43457378bf9c6fc48daf79c9cee1c057c2cb3b10239d7950dbb8313bdba5"
+sha256 = "e760429592ab0728ca8e5dac8ca55047f36d97b3ef55eba9cbd4ecead9534d5f"
 
 [[asset]]
 path = "assets/app-icon/hicolor/64x64/apps/com.panoramascholarly.psgpdf.png"
@@ -2881,7 +2881,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Panopage window, taskbar, Dock and launcher icon; rendered by packaging/psg-icons.py"
-sha256 = "95a35a9e5012a7e5abe8eb6d8ba53919ba638ecb908edd159ccb61d6ad798594"
+sha256 = "ecec2fe4c9ee250251c48a7be56b59932c1e339131466b0e24b023ad91a62dce"
 
 [[asset]]
 path = "assets/app-icon/hicolor/scalable/apps/com.panoramascholarly.psgpdf.svg"
@@ -2892,7 +2892,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Panopage window, taskbar, Dock and launcher icon; rendered by packaging/psg-icons.py"
-sha256 = "71df8736e77f66fd5915693ed35401b258271030d1aa2308f867903ffdcae21d"
+sha256 = "03f6e93a2c51b9e2016165586b3a373e69690d58e862cb6c5996e1db9f33785b"
 
 [[asset]]
 path = "assets/app-icon/psg-pdf-1024.png"
@@ -2903,7 +2903,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Panopage window, taskbar, Dock and launcher icon; rendered by packaging/psg-icons.py"
-sha256 = "e09d0a64cb06ec149e4ed026396206f115f169973e1aacc358d5bf8cf1ef017e"
+sha256 = "a651988c2105b7e9c87c148e7b624d87b6f86c9253839f380cd712ca2c78d0c0"
 
 [[asset]]
 path = "assets/app-icon/psg-pdf-256.png"
@@ -2914,7 +2914,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Panopage window, taskbar, Dock and launcher icon; rendered by packaging/psg-icons.py"
-sha256 = "896ba13c9608d1ad370b41ceee97d8d98344eb243362ff83d6a09c9aa95439d0"
+sha256 = "192c22034bbdc7ed26475beac61319a00061baa200f7d8700a79ec65d6b66128"
 
 [[asset]]
 path = "assets/app-icon/psg-pdf.icns"
@@ -2925,7 +2925,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Panopage window, taskbar, Dock and launcher icon; rendered by packaging/psg-icons.py"
-sha256 = "acbf0ccec1de080183b58edb31da6a1091aaa1643f23a8e91d67d0cf49f48c42"
+sha256 = "9537c4659d21f0ffeacc562a54875e3986aed67dc7a2c8071bd0412ab42d3821"
 
 [[asset]]
 path = "assets/app-icon/psg-pdf.ico"
@@ -2936,7 +2936,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Panopage window, taskbar, Dock and launcher icon; rendered by packaging/psg-icons.py"
-sha256 = "f061e851afa22485982abc34064ad54d61ce3c88c65e42b5cc893c74206a70a9"
+sha256 = "e1948533c7aabed20c58dd679652dffa5bc16969e7bb85be320780aa246af59e"
 
 [[asset]]
 path = "assets/app-icon/psg-pdf.svg"
@@ -2947,7 +2947,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Panopage window, taskbar, Dock and launcher icon; rendered by packaging/psg-icons.py"
-sha256 = "71df8736e77f66fd5915693ed35401b258271030d1aa2308f867903ffdcae21d"
+sha256 = "03f6e93a2c51b9e2016165586b3a373e69690d58e862cb6c5996e1db9f33785b"
 
 [[asset]]
 path = "assets/app-icon-academic/hicolor/128x128/apps/com.panoramascholarly.psgacademicpdf.png"
@@ -3115,23 +3115,23 @@ usage = "Open Graph image of the product website and the repository's social pre
 sha256 = "e5bfb35a76bc8d7b211849c8c39031ae53accfe738febee3b8bd65e9e34f52f6"
 
 [[asset]]
-path = "docs/images/pagewise/pagewise.svg"
-title = "Panopage (全景頁) logo: a page crossed by a level line"
+path = "docs/images/panopage/panopage.svg"
+title = "Panopage (全景頁) logo: three panels round a horizon with the sun rising (全景)"
 author = "PSG PDF contributors"
 source = "Contributor-original, drawn for the Panopage rebrand (2026-12)"
 licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "icon"
 usage = "Logo and favicon on the product website (docs/index.html, GitHub Pages)"
-sha256 = "96b4472508781de2e5f1fd816a2eaa7d5b2e0d65f0031f5ca73b0e94458d4668"
+sha256 = "5cbfb3d01713ee67099f80498bcb37e2d2539867840cd75a274885fff9aef56e"
 
 [[asset]]
-path = "docs/images/pagewise/social-preview.png"
+path = "docs/images/panopage/social-preview.png"
 title = "Panopage social preview card (1280x640)"
 author = "PSG PDF contributors"
-source = "Contributor-original, rendered with Chromium from the Panopage logo and text set in Inter (OFL-1.1) and Noto Sans TC (OFL-1.1)"
+source = "Contributor-original, rendered with resvg from the Panopage logo and text set in Inter (OFL-1.1) and Noto Sans CJK (OFL-1.1), outlined into the image"
 licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "image"
 usage = "Open Graph image of the product website"
-sha256 = "5ebd2174ced72d03b4675bf450fff46dd6f0c34d5a1b89bc0fb47db68fe74bb8"
+sha256 = "45b89233b0bfa30e79f290b2382b4e946fb475e3f740245d59ebddc9e2361ef8"

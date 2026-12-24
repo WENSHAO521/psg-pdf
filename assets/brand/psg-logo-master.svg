@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  PSG brand master: the Pagewise (頁衡, formerly PSG PDF) and the retired PSG Academic PDF app
-  icons, side by side.
+  PSG brand master: the Panopage (全景頁, formerly PSG PDF and Pagewise) and the retired PSG
+  Academic PDF app icons, side by side.
 
   This is the one editable source of every icon, DMG background and installer image of both
   products. Edit it in any SVG editor (Inkscape, Illustrator, Figma, a text editor), keep the ids
@@ -9,14 +9,14 @@
   (assets/brand/README.md).
 
   Ids the generator reads:
-    #psg-pdf, #psg-academic-pdf  one 1024 x 1024 icon each (#psg-pdf is Pagewise: the group keeps
+    #psg-pdf, #psg-academic-pdf  one 1024 x 1024 icon each (#psg-pdf is Panopage: the group keeps
                                  the product id, which installs and updates still use) (their translate() is only for this
                                  side-by-side view and is dropped)
     class="detail"               drawn at 64 px and up, left out of the 16-48 px icons, where
                                  hairlines turn into noise
     class="compact"              drawn only in the 16-48 px icons: the same line art with heavier
                                  strokes (never a different mark); this side-by-side view hides it
-  Pagewise has its own palette (ink, paper, vermilion); the retired Academic icon keeps the old
+  Panopage has its own palette (ink, paper, vermilion); the retired Academic icon keeps the old
   PSG one (rounded tile, gold keyline, cream ink on purple).
 
   Contributor-original artwork, no fonts, no third-party graphics. MIT OR Apache-2.0.
@@ -37,23 +37,33 @@
   </defs>
 
   <g id="psg-pdf" transform="translate(32,32)">
-    <!-- Pagewise (頁衡), formerly PSG PDF: the level line (衡線). A paper page with its corner
-         folded on an ink tile, crossed by one vermilion level line with its bubble at the centre:
-         the page held true. Ink #1b1f27, paper #f2eee5, fold #c9c1b1, vermilion #d9432b. -->
+    <!-- Panopage (全景頁), formerly PSG PDF and Pagewise: the panorama (全景). Three paper panels
+         stand round the viewer like a wide view, the outer two turned inward, and one vermilion
+         horizon runs across all three with the sun rising on it in the middle panel: the whole
+         page in view. Ink #1b1f27, paper #f2eee5, side panels #c9c1b1, vermilion #d9432b. -->
     <rect x="40" y="40" width="944" height="944" rx="208" fill="#1b1f27"/>
-    <g transform="translate(40,40) scale(0.921875)">
-      <path d="M320,168H576L704,296V792H320Z" fill="#f2eee5"/>
-      <path d="M576,168V296H704Z" fill="#c9c1b1"/>
-      <!-- 64 px and up: the line and bubble as drawn in the logo. -->
-      <g class="detail">
-        <rect x="176" y="520" width="672" height="56" fill="#d9432b"/>
-        <circle cx="512" cy="548" r="16" fill="#f2eee5"/>
-      </g>
-      <!-- 16-48 px: the same line and bubble, heavier, so the bubble survives at 16 px. -->
-      <g class="compact">
-        <rect x="160" y="500" width="704" height="96" fill="#d9432b"/>
-        <circle cx="512" cy="548" r="28" fill="#f2eee5"/>
-      </g>
+    <clipPath id="pnp-sky"><rect x="376" y="288" width="272" height="288"/></clipPath>
+    <clipPath id="pnp-sky-compact"><rect x="384" y="272" width="256" height="300"/></clipPath>
+    <!-- 64 px and up: the panels with a narrow gap and the horizon as drawn in the logo. -->
+    <g class="detail">
+      <path d="M160,240L360,288V736L160,784Z" fill="#c9c1b1"/>
+      <path d="M376,288H648V736H376Z" fill="#f2eee5"/>
+      <path d="M664,288L864,240V784L664,736Z" fill="#c9c1b1"/>
+      <g clip-path="url(#pnp-sky)"><circle cx="512" cy="584" r="100" fill="#d9432b"/></g>
+      <path d="M160,580L360,572V600L160,612Z" fill="#d9432b"/>
+      <rect x="376" y="572" width="272" height="28" fill="#d9432b"/>
+      <path d="M664,572L864,580V612L664,600Z" fill="#d9432b"/>
+    </g>
+    <!-- 16-48 px: the same panels with wider gaps and a heavier horizon and sun, so the three
+         panels and the sun still read at 16 px. -->
+    <g class="compact">
+      <path d="M144,224L352,276V748L144,800Z" fill="#c9c1b1"/>
+      <path d="M384,272H640V752H384Z" fill="#f2eee5"/>
+      <path d="M672,276L880,224V800L672,748Z" fill="#c9c1b1"/>
+      <g clip-path="url(#pnp-sky-compact)"><circle cx="512" cy="580" r="124" fill="#d9432b"/></g>
+      <path d="M144,572L352,564V616L144,632Z" fill="#d9432b"/>
+      <rect x="384" y="564" width="256" height="52" fill="#d9432b"/>
+      <path d="M672,564L880,572V632L672,616Z" fill="#d9432b"/>
     </g>
   </g>
 
