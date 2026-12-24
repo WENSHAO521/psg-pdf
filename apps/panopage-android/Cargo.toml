@@ -35,5 +35,7 @@ jni = "0.22"
 # Every connection's certificates, checked by Android; it has to be told of the activity. Already
 # in the tree through ureq.
 rustls-platform-verifier = "0.7"
+# Asks for the GPU before there is a window; already in the tree through the interface.
+pollster = "1.0"
 log = { workspace = true }
 serde_json = { workspace = true }

@@ -19,13 +19,13 @@ const MIN_SCALE: f32 = 0.75;
 pub fn run(android: AndroidApp) -> eframe::Result {
     let mut native = eframe::NativeOptions {
         android_app: Some(android),
-        renderer: eframe::Renderer::Wgpu,
         // HOME is the app's own folder (MainActivity).
         persistence_path: std::env::home_dir().map(|home| home.join("app.ron")),
         ..Default::default()
     };
     // As on the desktop (apps/psg-pdf): Panopage finds its own fallback face.
     native.system_font_fallback = false;
+    choose_renderer(&mut native);
     eframe::run_native(
         pdfcraft_ui_egui::brand::APP_NAME,
         native,
@@ -62,6 +62,30 @@ pub fn run(android: AndroidApp) -> eframe::Result {
             Ok(Box::new(Phone { app, opened, typing: None, insets: [0.0; 4], text_scale: 1.0, dark: None, first_start: saved.is_none() }))
         }),
     )
+}
+
+/// Draws with Vulkan where the phone's GPU has it, and otherwise with eframe's own OpenGL renderer.
+///
+/// Decided before the window exists, because one window takes one of the two: once Vulkan has been
+/// tried on it, Android refuses it to OpenGL (`BadAlloc`), and wgpu, which by default tries both,
+/// ended the app there.
+fn choose_renderer(native: &mut eframe::NativeOptions) {
+    use eframe::wgpu;
+    let vulkan = wgpu::Backends::VULKAN;
+    let mut only_vulkan = wgpu::InstanceDescriptor::new_without_display_handle();
+    only_vulkan.backends = vulkan;
+    let adapters = pollster::block_on(wgpu::Instance::new(only_vulkan).enumerate_adapters(vulkan));
+    // What egui asks of a device; a software Vulkan is slower than the phone's own OpenGL.
+    let draws = |a: &wgpu::Adapter| a.get_info().device_type != wgpu::DeviceType::Cpu && a.limits().max_texture_dimension_2d >= 8192;
+    if adapters.iter().any(draws)
+        && let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut native.wgpu_options.wgpu_setup
+    {
+        native.renderer = eframe::Renderer::Wgpu;
+        setup.instance_descriptor.backends = vulkan;
+    } else {
+        native.renderer = eframe::Renderer::Glow;
+    }
+    log::info!("renderer: {} ({} Vulkan adapters)", native.renderer, adapters.len());
 }
 
 /// Where the test finds the control channel (`pdfcraft_ui_egui::control`): in the app's own folder,

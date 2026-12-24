@@ -4230,6 +4230,7 @@ dependencies = [
  "log",
  "pdfcraft-engine",
  "pdfcraft-ui-egui",
+ "pollster 1.0.1",
  "psg-android",
  "rustls-platform-verifier",
  "serde_json",
