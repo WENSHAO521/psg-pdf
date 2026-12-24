@@ -34,9 +34,9 @@ pub const ISSUES: &str = "https://github.com/WENSHAO521/psg-pdf/issues";
 
 /// Panopage's ink: the logo tile, text, and the filled marker of a selected mode (light theme).
 pub const INK: Rgb = [0x1b, 0x1f, 0x27];
-/// Panopage's paper: the logo's page, and the warm ground of the light theme's chrome.
+/// Panopage's paper: the logo's middle panel, and the warm ground of the light theme's chrome.
 pub const PAPER: Rgb = [0xf2, 0xee, 0xe5];
-/// Panopage's vermilion as an interface colour: the logo's level line (#D9432B) deepened so white
+/// Panopage's vermilion as an interface colour: the logo's horizon and sun (#D9432B) deepened so white
 /// text on it keeps 4.5:1. Primary buttons, the active tool, focus, progress.
 pub const VERMILION: Rgb = [0xc8, 0x38, 0x1f];
 
