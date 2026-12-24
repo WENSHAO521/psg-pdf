@@ -278,7 +278,7 @@ impl PdfCraftApp {
             // Last-resort guard (AGENTS.md §4), as for commands: this work used to run inside
             // the command that asked, and a panic in it must not take the app down.
             if let Err(m) = pdfcraft_engine::guard(|| then(self, paths)) {
-                self.notify_fmt("That didn't work: an internal error stopped it ({m}).", &[("m", m.as_str())]);
+                self.notify_internal("picked files", None, &m, false);
             }
         }
         // After the closures, so a picker one of them asked for comes before the waiting ones.
@@ -648,7 +648,9 @@ mod tests {
         app.process_picked();
         assert_eq!(*got.lock().unwrap(), vec![PathBuf::from("y.pdf")]);
         let toast = app.toast.as_ref().map(|(m, _)| m.clone()).unwrap_or_default();
-        assert!(toast.contains("internal error"), "the user is told: {toast:?}");
+        assert_eq!(toast, "Something didn't finish because of an internal problem.", "the user is told");
+        assert_eq!(app.toast_kind, crate::NoticeKind::Internal);
+        assert!(app.toast_details.as_deref().unwrap_or_default().contains("Message: follow-up failed"));
         assert!(!app.pickers.showing.load(Ordering::SeqCst));
     }
 }

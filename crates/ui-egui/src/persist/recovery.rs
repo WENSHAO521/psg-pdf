@@ -348,8 +348,10 @@ impl PdfCraftApp {
     }
 
     /// Write snapshots of documents changed since the last autosave (called periodically).
-    pub fn autosave_now(&mut self) {
-        let Some(store) = self.recovery.clone() else { return };
+    /// Returns whether unsaved changes were written: at least one document's, and none failed.
+    pub fn autosave_now(&mut self) -> bool {
+        let Some(store) = self.recovery.clone() else { return false };
+        let (mut written, mut failed) = (0usize, false);
         for snap in self.session.autosave_snapshots() {
             let key = self.recovery_keys.entry(snap.doc).or_insert_with(|| format!("{}-{}-{}", now_secs(), std::process::id(), snap.doc.0)).clone();
             let meta =
@@ -359,8 +361,12 @@ impl PdfCraftApp {
                 // Still due: the next autosave writes it. After `renew_recovery` there is no
                 // older snapshot to fall back on.
                 self.session.autosave_failed(snap.doc);
+                failed = true;
+            } else {
+                written += 1;
             }
         }
+        written > 0 && !failed
     }
 
     /// Drop a document's recovery entry (it was saved, discarded or closed).
@@ -378,7 +384,7 @@ impl PdfCraftApp {
     /// holds what went, until the next autosave, and for good if the app is killed before then.
     pub(crate) fn renew_recovery(&mut self, doc: pdfcraft_engine::DocId) {
         self.forget_recovery(doc);
-        self.autosave_now();
+        let _ = self.autosave_now();
     }
 
     /// Autosave when the interval has passed (called by `logic`, which also runs while hidden).
@@ -400,7 +406,7 @@ impl PdfCraftApp {
         };
         if now.duration_since(last).as_secs_f64() >= AUTOSAVE_SECS {
             self.last_autosave = Some(now);
-            self.autosave_now();
+            let _ = self.autosave_now();
         }
         // An idle native window has no input-driven frames. Wake it at the existing
         // autosave deadline, without keeping clean or already-snapshotted documents awake.
@@ -713,7 +719,7 @@ mod sidecar_tests {
             let bytes = crashed.session.create_blank(200.0, 300.0, 1).unwrap();
             crashed.open_bytes("work.pdf", Some(named.to_string_lossy().into_owned()), bytes.to_vec()).unwrap();
             assert!(crashed.apply_edit(pdfcraft_engine::Edit::RotatePages { pages: vec![0], degrees: 90 }));
-            crashed.autosave_now();
+            let _ = crashed.autosave_now();
         }
 
         let mut app = PdfCraftApp::new();

@@ -186,6 +186,8 @@ impl PdfCraftApp {
             pinned_tools: Vec::new(),
             pin_tool_search: String::new(),
             toast: None,
+            toast_kind: NoticeKind::Info,
+            toast_details: None,
             toast_script: None,
             script_messages: std::collections::VecDeque::new(),
             script_messages_dropped: 0,
@@ -506,6 +508,8 @@ impl PdfCraftApp {
         self.script_messages_dropped = self.script_messages_dropped.saturating_add(std::mem::take(&mut self.toast_dropped));
         self.toast = Some((msg.into(), 0.0));
         self.toast_script = None;
+        self.toast_kind = NoticeKind::Info;
+        self.toast_details = None;
     }
 
     /// Notify with a static message in the UI language.
@@ -514,9 +518,29 @@ impl PdfCraftApp {
     }
 
     /// Notify with an error's own text. Engine and OS messages are not translated: matching their
-    /// English wording would break silently whenever it changes.
+    /// English wording would break silently whenever it changes. Shown as an error: marked, kept
+    /// longer and closable (UI-12).
     pub fn notify_error(&mut self, error: impl std::fmt::Display) {
         self.notify(error.to_string());
+        self.toast_kind = NoticeKind::Error;
+    }
+
+    /// An internal error (a caught panic) stopped `action` in `module`: say so in plain words, never
+    /// with the program's own message, and offer that message, cleaned, among the details to copy
+    /// for a report. `action` is what the user asked for, in the interface language, when known.
+    /// `kept` says unsaved changes were written to the recovery folder.
+    pub fn notify_internal(&mut self, module: &str, action: Option<&str>, message: &str, kept: bool) {
+        log::error!("internal error in {module}: {message}");
+        let text = match (action, kept) {
+            (Some(action), _) => {
+                i18n::fmt(tl!("“{action}” didn't finish because of an internal problem. Your documents are unchanged."), &[("action", action)])
+            }
+            (None, true) => tl!("Something didn't finish because of an internal problem. Unsaved changes were kept for recovery.").to_string(),
+            (None, false) => tl!("Something didn't finish because of an internal problem.").to_string(),
+        };
+        self.notify(text);
+        self.toast_kind = NoticeKind::Internal;
+        self.toast_details = Some(crate::notice::internal_details(module, message));
     }
 
     /// Notify with a `{name}`-style template in the UI language (placeholders filled once).

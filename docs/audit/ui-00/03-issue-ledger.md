@@ -575,6 +575,25 @@ Shortcuts are written the same way across the menus and tooltips; Rotate view cl
   `cargo xtask products check` (the volume name agrees with `package.sh` and `generate.py`), and
   the icon checked at 16, 24, 32 and 48 px.
 
+## UI-040: errors read like news, and an internal error showed the program's own message
+
+- **Module:** notices (`widgets::toast`, `notice.rs`), command and frame guards
+- **Status:** In Review (UI-12)
+- **Found:** every notice looked and behaved the same: an error was drawn like news and went after
+  3.5 seconds with no way to keep or close it. When a caught panic stopped a command, a frame or the
+  use of picked or received files, the notice read "That didn't work: an internal error stopped it
+  (…)" with the program's own panic message in the brackets, which can quote document text.
+- **Fix:** a notice has a kind (`NoticeKind`). An error is marked with the warning sign and the
+  danger edge, stays 8 seconds, stays while the pointer is over it and has a Close button. An
+  internal error says in plain words which action didn't finish and whether the documents are
+  unchanged or unsaved changes were kept for recovery; it stays 15 seconds and offers Copy details:
+  product, version, build, system, the module (the command id), an error code that matches the same
+  failure across documents, and the program's message with quoted text and paths left out.
+- **Left:** the 68 other error notices still show the engine's own reason after the action, not
+  "Couldn't {action}: {reason}"; giving each its action is the next part of UI-12.
+- **Test:** `notice::tests::*`, `notices::*` (Copy details copies the details, an error outlasts
+  news and closes, news has no Close), `frame_guard::tests`, `pickers::tests::a_panicking_follow_up_is_reported_and_the_next_pick_still_runs`,
+  and the click sweep now spots an internal error by its kind.
 ## UI-041: on the light theme an unticked checkbox's outline was too faint
 
 - **Module:** shared checkbox and radio drawing (`psg-desktop-ui`, `widgets::toggle`)
