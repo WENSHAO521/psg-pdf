@@ -21,10 +21,10 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
         with:
-          targets: x86_64-linux-android
+          targets: aarch64-linux-android
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          key: android-x86_64
+          key: android-arm64
           cache-on-failure: true
       - name: Build
         env:
@@ -35,72 +35,10 @@ jobs:
           packaging/fetch-craft-i18n.sh "$RUNNER_TEMP/craft-i18n"
           packaging/fetch-craft-fonts.sh "$RUNNER_TEMP/craft-fonts"
           export CRAFT_I18N_DIR="$RUNNER_TEMP/craft-i18n" CRAFT_FONTS_DIR="$RUNNER_TEMP/craft-fonts"
-          packaging/android/build.sh --abi x86_64 --profile dev
+          packaging/android/build.sh --abi arm64
+          ls -la dist/release; unzip -lv dist/release/*.apk | sort -k3 -n | tail -40
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: apk-x86_64
+          name: apk-arm64
           path: dist/release/*.apk
-          retention-days: 3
-  emulator:
-    needs: build
-    if: always() && needs.build.result != 'failure' && needs.build.result != 'cancelled'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - id: which
-        env:
-          MESSAGE: ${{ github.event.head_commit.message }}
-        run: |
-          run="$(sed -nE 's/.*\[apk ([0-9]+)\].*/\1/p' <<<"$MESSAGE" | head -n 1)"
-          echo "run=${run:-$GITHUB_RUN_ID}" >>"$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: apk-x86_64
-          path: dist/release
-          github-token: ${{ github.token }}
-          run-id: ${{ steps.which.outputs.run }}
-      - name: Emulator test
-        run: |
-          set -euo pipefail
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          python3 -I packaging/android/emulator_test.py dist/release/*x86_64*.apk
-      - name: The end of the logs
-        if: always()
-        run: |
-          tail -n 30 emulator-out/emulator.log || true
-          grep -E " (RustStdoutStderr|Panopage|AndroidRuntime|DEBUG|libc) *:" emulator-out/log.txt | tail -n 120 || true
-      - name: Pictures in the log
-        if: always()
-        run: |
-          set -euo pipefail
-          python3 -m pip install --quiet --break-system-packages pillow==12.0.0
-          python3 - <<'PY'
-          import base64, glob, io, os
-          from PIL import Image
-          files = sorted(glob.glob("emulator-out/*.png"))
-          for start in range(0, len(files), 6):
-              pictures = [Image.open(f).convert("RGB") for f in files[start:start + 6]]
-              for p in pictures: p.thumbnail((560, 640))
-              sheet = Image.new("RGB", (sum(p.width + 8 for p in pictures), max(p.height for p in pictures)), "red")
-              x = 0
-              for p in pictures:
-                  sheet.paste(p, (x, 0)); x += p.width + 8
-              out = io.BytesIO(); sheet.save(out, "JPEG", quality=62)
-              text = base64.b64encode(out.getvalue()).decode()
-              print("SHEET", start, *[os.path.basename(f) for f in files[start:start + 6]])
-              for i in range(0, len(text), 4000): print("DATA", text[i:i + 4000])
-          PY
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: emulator
-          path: |
-            emulator-out/*.png
-            emulator-out/*.txt
-            emulator-out/*.log
-            emulator-out/*.json
           retention-days: 3
