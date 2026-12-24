@@ -60,7 +60,7 @@ impl PdfCraftApp {
         self.dialog = None;
         self.palette_open = false;
         self.keep_active_valid();
-        self.notify_fmt("That didn't work: an internal error stopped it ({m}).", &[("m", message)]);
+        self.notify_internal("window", None, message, true);
         if let Some(ctx) = &self.ctx {
             ctx.request_repaint();
         }
@@ -170,7 +170,10 @@ mod tests {
         assert_eq!(app.active, Some(1));
         assert!(app.dialog.is_none(), "the dialog that was showing is dropped");
         assert_eq!(app.panicking_frames, 0, "a frame that draws resets the count");
-        assert!(toast(&h).starts_with("That didn't work: an internal error stopped it (injected Ui panic)"), "{}", toast(&h));
+        assert_eq!(toast(&h), "Something didn't finish because of an internal problem. Unsaved changes were kept for recovery.");
+        assert_eq!(h.state().toast_kind, crate::NoticeKind::Internal);
+        let details = h.state().toast_details.clone().unwrap_or_default();
+        assert!(details.contains("Module: window") && details.contains("Message: injected Ui panic"), "{details}");
         assert_eq!(snapshots(&store), 1, "the edited tab was snapshotted for recovery at once");
     }
 
@@ -183,7 +186,8 @@ mod tests {
         h.state_mut().panic_next = None;
         h.run_steps(2);
         assert_eq!(h.state().views.len(), 2);
-        assert!(toast(&h).contains("injected Logic panic"), "{}", toast(&h));
+        assert!(!toast(&h).contains("injected"), "the program's own message stays out of the notice: {}", toast(&h));
+        assert!(h.state().toast_details.as_deref().unwrap_or_default().contains("Message: injected Logic panic"));
         assert_eq!(snapshots(&store), 1);
     }
 

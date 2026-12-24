@@ -540,7 +540,8 @@ pub fn toast(app: &mut PdfCraftApp, ctx: &egui::Context) {
     let now = ctx.input(|i| i.time);
     let start = if start == 0.0 { now } else { start };
     app.toast = Some((msg.clone(), start));
-    if now - start > 3.5 {
+    let kind = app.toast_kind;
+    if now - start > kind.seconds() {
         app.toast = None;
         app.toast_script = None;
         // Shown its time: a left-out count it said is done.
@@ -559,7 +560,10 @@ pub fn toast(app: &mut PdfCraftApp, ctx: &egui::Context) {
     // A running batch keeps its toast up (poll_ocr re-notifies), so it can carry the one
     // control a long job needs: Cancel — the file in flight finishes, the rest are not run.
     let batch_running = app.ocr_batch.is_some();
-    egui::Area::new(egui::Id::unique("toast"))
+    let details = app.toast_details.clone();
+    let mut closed = false;
+    let mut copied = false;
+    let area = egui::Area::new(egui::Id::unique("toast"))
         .order(egui::Order::Tooltip)
         .pivot(Align2::CENTER_BOTTOM)
         .fixed_pos(screen.center_bottom() - vec2(0.0, lift))
@@ -581,9 +585,20 @@ pub fn toast(app: &mut PdfCraftApp, ctx: &egui::Context) {
                     let ink = t.text;
                     let text = |ui: &mut egui::Ui| {
                         ui.horizontal_wrapped(|ui| {
+                            // An error is marked with the warning sign as well as its colour, so
+                            // colour is not the only thing that tells it from news.
+                            if kind.is_error() {
+                                ui.add(icons::image("triangle-alert", 16.0, t.danger));
+                            }
                             ui.add(egui::Label::new(egui::RichText::new(msg).color(ink)).wrap());
                             if batch_running && crate::widgets::pill_button(ui, crate::i18n::t("Cancel"), false).clicked() {
                                 app.cancel_ocr_batch();
+                            }
+                            if details.is_some() && crate::widgets::pill_button(ui, crate::i18n::t("Copy details"), false).clicked() {
+                                copied = true;
+                            }
+                            if kind.is_error() && icons::labeled_button(ui, "x", 24.0, false, crate::i18n::t("Close"), "").clicked() {
+                                closed = true;
                             }
                         });
                     };
@@ -606,8 +621,24 @@ pub fn toast(app: &mut PdfCraftApp, ctx: &egui::Context) {
                 });
             let r = shown.response.rect;
             let edge = egui::Rect::from_min_size(r.min + vec2(8.0, 10.0), vec2(3.0, (r.height() - 20.0).max(4.0)));
-            ui.painter().rect_filled(edge, CornerRadius::same(crate::theme::radius::MARK), t.accent);
+            ui.painter().rect_filled(edge, CornerRadius::same(crate::theme::radius::MARK), if kind.is_error() { t.danger } else { t.accent });
         });
+    // A notice under the pointer stays until the pointer leaves, so an error can be read through.
+    if area.response.contains_pointer()
+        && kind.is_error()
+        && let Some((_, start)) = app.toast.as_mut()
+    {
+        *start = (*start).max(now - kind.seconds() + 1.0);
+    }
+    if copied && let Some(details) = details {
+        ctx.copy_text(details);
+        app.notify_tr("Copied to the clipboard");
+    } else if closed {
+        app.toast = None;
+        app.toast_script = None;
+        app.toast_details = None;
+        app.toast_kind = crate::NoticeKind::Info;
+    }
     ctx.request_repaint_after(std::time::Duration::from_millis(100));
 }
 

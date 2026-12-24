@@ -119,7 +119,8 @@ impl PdfCraftApp {
                 // A command stopped part way through closing or replacing a tab must not leave
                 // the next frame pointing past the last one (#3914).
                 self.keep_active_valid();
-                self.notify_fmt("That didn't work: an internal error stopped it ({m}). Your documents are unchanged.", &[("m", m.as_str())]);
+                let action = commands::command(id).map(|spec| tl!(spec.label).trim_end_matches(['…', '.']).to_string());
+                self.notify_internal(id, action.as_deref(), &m, false);
                 true
             }
         };
