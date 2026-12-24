@@ -1,0 +1,12 @@
+Label = "Protect Using Password"
+Label = "Requires user to enter a password for:"
+RadioButton "Viewing" [on]
+RadioButton "Editing" [off]
+Label = "Type Password"
+PasswordInput "Type Password"
+Label = "Re-type Password"
+PasswordInput "Re-type Password"
+Button "Advanced Options ⌄"
+Label = "Anyone opening the document will need this password. It's applied when you save."
+Button "Apply" [disabled]
+Button "Cancel"

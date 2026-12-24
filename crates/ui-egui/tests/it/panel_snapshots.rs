@@ -97,7 +97,7 @@ fn panel<'h>(h: &'h Harness<'static, PdfCraftApp>) -> Node<'h> {
 
 /// One line per node that says something: layout containers are skipped (their children move up a
 /// level) and text runs repeat their label.
-fn describe(node: &Node<'_>, depth: usize, out: &mut String) {
+pub(crate) fn describe(node: &Node<'_>, depth: usize, out: &mut String) {
     let n = node.accesskit_node();
     let quiet = n.role() == Role::GenericContainer && n.label().is_none() && n.value().is_none();
     let next = if quiet || n.role() == Role::TextRun {

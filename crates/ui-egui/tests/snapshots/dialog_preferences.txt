@@ -1,0 +1,45 @@
+Label = "Preferences"
+TextInput "Search settings…"
+Button "General & Interface" [on]
+Button "Appearance" [off]
+Button "Documents and view" [off]
+Button "Comment" [off]
+Button "Fill & Sign" [off]
+Button "JavaScript" [off]
+Button "AI assistant" [off]
+Image
+Label = "General & Interface"
+Label = "Interface language"
+ComboBox "Interface language" = "English"
+Label = "Interface size"
+ComboBox "Interface size" = "Auto (100%)"
+Label = "Auto follows the system's text size. Pages always render at the display's full resolution."
+Label = "Tools panel side"
+RadioButton "Left" [on]
+RadioButton "Right" [off]
+Label = "Navigation rail side"
+RadioButton "Navigation rail side: Left" [off]
+RadioButton "Navigation rail side: Right" [on]
+Label = "Animation effects"
+RadioButton "Use system setting" [on]
+RadioButton "On" [off]
+RadioButton "Off" [off]
+CheckBox "Reopen the files that were open when Panopage last closed" [off]
+CheckBox "Restore the last view (page, zoom and page display) when a document is opened again" [on]
+CheckBox "Reload documents when their files change on disk" [on]
+CheckBox "Check for updates when Panopage starts" [on]
+CheckBox "Get beta updates" [off]
+Label = "Betas update to the newest release, beta or stable, and get new features first. Off, only stable releases are installed."
+CheckBox "Show a notice when a document is secured" [on]
+Label = "Recent files to keep"
+SpinButton "Recent files to keep" = "12"
+Label = "Lowering this forgets the oldest files. At 0 there is no list."
+Image
+Label = "Appearance"
+CheckBox "Show Page Edge Shadows" [on]
+Label = "Appearance"
+Label = "Appearance mode"
+ComboBox "Appearance mode" = "Use system setting"
+Label = "Active"
+ScrollBar
+Button "OK"
