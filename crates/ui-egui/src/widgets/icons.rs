@@ -66,7 +66,8 @@ fn icon_button(ui: &mut egui::Ui, name: &str, box_size: f32, selected: bool, lab
         pressed: Some(clear(t.icon)),
         selected: clear(theme::active_colors(&t).1),
         corner_radius: t.radius.into(),
-        focus_stroke: Stroke::new(1.0, t.accent),
+        // The shared keyboard focus ring (UI-02, UI-13): 2 points, 3:1 or more in both themes.
+        focus_stroke: psg_desktop_ui::style::focus_ring(&psg_desktop_ui::Palette::of(ui)),
     };
     let label = if label.is_empty() { name } else { label };
     // The wash eases from the response, so reserve its place under the icon and focus ring.

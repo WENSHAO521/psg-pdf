@@ -190,6 +190,9 @@ impl PdfCraftApp {
         };
         self.toast = Some((m.text.clone(), 0.0));
         self.toast_script = Some(m);
+        // The script's own message, not the error it follows: no warning mark, no details.
+        self.toast_kind = crate::NoticeKind::Info;
+        self.toast_details = None;
         true
     }
 

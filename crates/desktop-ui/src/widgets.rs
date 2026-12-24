@@ -657,10 +657,11 @@ pub fn radio_value<'a, V: PartialEq>(ui: &mut Ui, current: &mut V, alternative: 
     response
 }
 
-/// The outline of an unticked checkbox or radio button on the dark theme: the border mixed
-/// toward the muted text, 3:1 or more on cards and panels.
-fn toggle_outline(p: &Palette) -> egui::Color32 {
-    p.border.lerp_to_gamma(p.text_muted, 0.75)
+/// The outline of an unticked checkbox or radio button whose stroke is `stroke`: the plain
+/// hairline border is mixed toward the muted text, 3:1 or more on cards and panels in both themes
+/// (a control's edge, WCAG 1.4.11); an outline the caller chose is kept.
+pub(crate) fn toggle_outline(p: &Palette, stroke: egui::Color32) -> egui::Color32 {
+    if stroke == p.border { p.border.lerp_to_gamma(p.text_muted, 0.75) } else { stroke }
 }
 
 /// The box of a checkbox or the circle of a radio button. egui draws it with the widgets' visuals
@@ -686,12 +687,11 @@ fn toggle<'a>(widget: impl egui::Widget + 'a, radius: Option<u8>) -> impl egui::
             if w.inactive.bg_stroke.is_empty() {
                 w.inactive.bg_stroke = Stroke::new(1.0, p.border);
             }
-            // On the dark theme the hairline border all but vanishes on a card or a panel
-            // (1.3:1), so an unticked box or radio showed only its label; its outline is mixed
-            // toward the muted text until it stands out at 3:1, as a control's edge should.
-            if p.dark && w.inactive.bg_stroke.color == p.border {
-                w.inactive.bg_stroke.color = toggle_outline(&p);
-            }
+            // The hairline border all but vanishes on a card or a panel (1.3:1 on the dark theme,
+            // 1.5:1 on the light one), so an unticked box or radio showed little more than its
+            // label; its outline is mixed toward the muted text until it stands out at 3:1, as a
+            // control's edge should (UI-032, UI-041).
+            w.inactive.bg_stroke.color = toggle_outline(&p, w.inactive.bg_stroke.color);
             if w.hovered.bg_stroke.is_empty() {
                 w.hovered.bg_stroke = Stroke::new(1.0, p.text_muted);
             }
