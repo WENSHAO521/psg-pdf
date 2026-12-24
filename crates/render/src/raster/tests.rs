@@ -11011,8 +11011,8 @@ mod gbk_glyphs;
 /// Chinese and Korean CID fonts that aren't embedded (Adobe-CNS1 `MSung-Light`, Adobe-GB1
 /// `STSong-Light`, Adobe-Korea1 `HYGoThic-Medium`; Acrobat also writes Japanese `KozGoPr6N`
 /// text boxes without the font) drew nothing, because craft-fonts has only Japanese faces.
-/// They now draw in a face already installed on the machine, read at runtime. A machine
-/// without such a face draws nothing, as before, so each check is skipped there.
+/// They now draw in a face already installed on the machine, read at runtime, or else in one of
+/// the interface's own. A build without those draws nothing, as before, so each check is skipped.
 #[test]
 fn non_embedded_chinese_and_korean_cid_fonts_draw_with_an_installed_face() {
     use hayro::hayro_interpret::font::FallbackFontQuery;
@@ -11039,8 +11039,8 @@ fn non_embedded_chinese_and_korean_cid_fonts_draw_with_an_installed_face() {
             character_collection: Some(CharacterCollection { family, supplement: 2 }),
             ..FallbackFontQuery::default()
         });
-        if super::system_fallback(&query).is_none() {
-            eprintln!("no installed face for {base_font} (or PDFCRAFT_SYSTEM_FONTS=0): skipped");
+        if super::system_fallback(&query).or_else(|| super::interface_fallback(&query)).is_none() {
+            eprintln!("no face for {base_font}: skipped");
             continue;
         }
         let content = format!("BT /F1 40 Tf 5 15 Td <{code}> Tj ET");

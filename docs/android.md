@@ -59,8 +59,8 @@ created in the picked folder.
 - Not available: Tesseract text recognition (the built-in engine works), copying an image as a file,
   pinning a folder to Home, drag and drop from other apps, screen readers (TalkBack). accesskit_winit
   needs GameActivity for that.
-- **Chinese, Japanese and Korean text whose font isn't in the PDF** needs an installed font Panopage
-  may use (`AGENTS.md` §1.4), and Android's own is one it may not.
+- **Chinese and Korean text whose font isn't in the PDF** shows in the interface's own faces
+  (霞鶩文楷, Gowun Batang): Android's own isn't one Panopage may use (`AGENTS.md` §1.4).
 
 ## Building
 
