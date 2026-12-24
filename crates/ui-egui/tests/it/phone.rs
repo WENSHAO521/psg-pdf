@@ -283,6 +283,7 @@ fn phone_pictures() {
     };
     let mut h = phone(UPRIGHT);
     h.input_mut().safe_area_insets = Some(egui::SafeAreaInsets(egui::epaint::MarginF32 { left: 0.0, right: 0.0, top: 30.0, bottom: 24.0 }));
+    settle(&mut h);
     let word = h.state().views[0].glyph_screen_pos(0, 6).unwrap();
     hold(&mut h, word);
     touches(&mut h, &[(1, TouchPhase::End, word)]);
