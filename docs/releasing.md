@@ -101,6 +101,7 @@ headings are `## vX.Y.Z (YYYY-MM-DD)`, newest first.
 | macOS 11+ (universal: Apple silicon + Intel) | `psg-pdf-<v>-macos-universal.dmg`, `pdfcraft-cli-<v>-macos-universal.zip` | `macos-latest` |
 | Windows 10+ x64 | `psg-pdf-<v>-windows-x64.msi`, `psg-pdf-<v>-windows-x64-portable.zip` | `windows-latest` |
 | Linux x86_64 | `psg-pdf-<v>-linux-x86_64.{deb,rpm,AppImage,tar.gz}`, `pdfcraft-cli-<v>-linux-x86_64.tar.gz` | `ubuntu-22.04` |
+| Android 5+ (64-bit ARM) | `psg-pdf-<v>-android-arm64.apk`, once its signing key is set up ([android.md](android.md#the-signing-key)) | `ubuntu-24.04` |
 
 Each platform is one build job (`cargo xtask products matrix`) that builds every product in turn
 on one Cargo target directory (`packaging/ci/build-products.sh`); every file must be named after
