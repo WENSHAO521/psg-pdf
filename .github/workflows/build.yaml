@@ -257,6 +257,67 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  # The Android package has no other product or platform to share a job with: it needs neither the
+  # Linux job's old system nor its installers' tools (docs/android.md). A job of its own needs the
+  # owner's exception to "No other jobs" (AGENTS.md, "CI workflows"): no shared workflow builds for
+  # Android.
+  android:
+    name: Build · android-arm64 (PSG PDF)
+    needs: plan
+    if: needs.plan.outputs.mode == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      CRAFT_I18N_REQUIRED: "1"
+      CRAFT_FONTS_REQUIRED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: build-android-arm64
+          save-if: ${{ github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/main' }}
+      - name: Build and sign the package
+        id: package
+        env:
+          # Only for what may be published. Without the key the package is for testing, and a release
+          # goes out without Android (docs/android.md, "The signing key").
+          KEYSTORE: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          ANDROID_KEY_ALIAS: ${{ github.event_name == 'push' && secrets.ANDROID_KEY_ALIAS || '' }}
+        run: |
+          set -euo pipefail
+          packaging/fetch-craft-i18n.sh "$RUNNER_TEMP/craft-i18n"
+          packaging/fetch-craft-fonts.sh "$RUNNER_TEMP/craft-fonts"
+          export CRAFT_I18N_DIR="$RUNNER_TEMP/craft-i18n" CRAFT_FONTS_DIR="$RUNNER_TEMP/craft-fonts"
+          if [[ -n "$VERSION" && "$(cargo xtask version)" != "$VERSION" ]]; then cargo xtask version set "$VERSION"; fi
+          name=untested-android-arm64
+          if [[ -n "$KEYSTORE" ]]; then
+            name=psg-pdf-android-arm64
+            umask 077
+            base64 -d <<<"$KEYSTORE" >"$RUNNER_TEMP/panopage.keystore"
+            export ANDROID_KEYSTORE="$RUNNER_TEMP/panopage.keystore"
+          else
+            unset ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS
+            echo "::warning::no ANDROID_KEYSTORE secret in this run: the Android package has a test key and is not released"
+          fi
+          packaging/android/build.sh
+          rm -f "$RUNNER_TEMP/panopage.keystore"
+          cd dist/release
+          sha256sum -- *-android-arm64*.apk >"SHA256SUMS-psg-pdf-android-arm64.txt"
+          echo "name=$name" >>"$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: dist/release/*
+          if-no-files-found: error
+          retention-days: 7
+
   # ---- Quality -------------------------------------------------------------------------------
   sonarcloud:
     name: Quality · SonarCloud
@@ -358,12 +419,13 @@ jobs:
   # ---- Release -------------------------------------------------------------------------------
   release:
     name: Release · ${{ needs.plan.outputs.tag }}
-    needs: [plan, gate, build]
+    needs: [plan, gate, build, android]
     # Both release channels require every product to build and pass install tests on all
     # platforms. release-files.sh also checks that every platform's installers were uploaded.
     if: >-
       !cancelled() && needs.plan.outputs.tag != '' &&
-      needs.plan.result == 'success' && needs.gate.result == 'success' && needs.build.result == 'success'
+      needs.plan.result == 'success' && needs.gate.result == 'success' && needs.build.result == 'success' &&
+      needs.android.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -391,6 +453,8 @@ jobs:
         env:
           # Signs SHA256SUMS.txt for the in-app updaters (docs/update-signing.md).
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          # Once there is a key for the Android package, every release has the package.
+          ANDROID_REQUIRED: ${{ secrets.ANDROID_KEYSTORE != '' && '1' || '0' }}
         run: |
           set -euo pipefail
           packaging/ci/release-files.sh "$TAG" release-files

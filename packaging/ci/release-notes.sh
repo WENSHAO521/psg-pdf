@@ -71,6 +71,9 @@ for product in "${products[@]}"; do
   echo "| Windows 10 and 11 (x64) | \`$s-$version-windows-x64.msi\` (installer) · \`$s-$version-windows-x64-portable.zip\` (portable) |"
   echo "| macOS 11 or later (Apple silicon and Intel) | \`$s-$version-macos-universal.dmg\` |"
   echo "| Linux (x86_64) | \`.deb\` (Debian, Ubuntu) · \`.rpm\` (Fedora, openSUSE) · \`.AppImage\` · \`.tar.gz\` |"
+  if [[ -e "$FILES/$s-$version-android-arm64.apk" ]]; then
+    echo "| Android 5 or later (64-bit ARM phones and tablets) | \`$s-$version-android-arm64.apk\` |"
+  fi
   echo
   echo "SHA-256 checksums: \`SHA256SUMS-$s.txt\`"
   echo

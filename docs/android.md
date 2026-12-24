@@ -85,11 +85,16 @@ Android installs an update only when it is signed with the same key as the insta
 means every user has to uninstall first, so the release key is made once, by the owner, and kept:
 
 ```sh
-keytool -genkeypair -keystore panopage-android.keystore -alias panopage -keyalg RSA -keysize 4096 -validity 20000
+packaging/android/new-key.sh ~/panopage-android-key --store   # on Windows, in Git Bash
 ```
 
+`--store` puts it into the repository's secrets with the GitHub CLI; without it, add them by hand as the
+script says. Keep the folder somewhere safe and private: GitHub never shows a secret again.
+
 `build.sh` takes it from `ANDROID_KEYSTORE` (the file), `ANDROID_KEYSTORE_PASSWORD` and
-`ANDROID_KEY_ALIAS`.
+`ANDROID_KEY_ALIAS`. The release workflow takes them from the repository secrets `ANDROID_KEYSTORE` (the
+file in base64), `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`; until they exist, releases have no
+Android package.
 
 ## Testing
 
