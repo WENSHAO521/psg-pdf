@@ -16,7 +16,7 @@ sha256 = "cd7032ea33b71427f188e34ffb4aee9d6868a57fd196037c5c8b2be03a2a0352"
 [[document]]
 source = "NOTICE"
 destination = "NOTICE"
-sha256 = "241b11c78e4183bec3ab27fb1e6533007a1635d341ed0a62bf98fe60663af2e9"
+sha256 = "361ba6dd93890507fe4754c88baa0aff1e293aa6be3ab07f1c052fcaeb2fd498"
 
 [[document]]
 source = "vendor/craft-docx/LICENSE-MIT"
@@ -51,11 +51,6 @@ sha256 = "64a3137e3d5cc41e5b78d2ad8dd9ddddd6588283f9f7b3128aa6a8a50852fb9a"
 source = "assets/app-icon/LICENSE.txt"
 destination = "assets/app-icon/LICENSE.txt"
 sha256 = "28f6fa7bb375df2c4080579ad26e67156dcf8b4e1e509daee450f06c808c4e82"
-
-[[document]]
-source = "assets/app-icon-academic/LICENSE.txt"
-destination = "assets/app-icon-academic/LICENSE.txt"
-sha256 = "08815b4684f7fa8966758497ca301d63faf1a79262fcbb7f9deb77592b89e6af"
 
 [[document]]
 source = "assets/fonts/OFL-DancingScript.txt"
