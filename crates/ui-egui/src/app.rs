@@ -989,8 +989,9 @@ impl PdfCraftApp {
             }
             return;
         }
-        // Whichever way another tab came to the front, it shows instead of the expanded view.
-        if self.all_tools_full && self.all_tools_tab != self.shown_tab() {
+        // Whichever way another tab came to the front, it shows instead of the expanded view. On a
+        // phone the list of tools has the whole screen already.
+        if self.all_tools_full && (self.phone || self.all_tools_tab != self.shown_tab()) {
             self.all_tools_full = false;
         }
         let t = theme::Tokens::get(&ctx);

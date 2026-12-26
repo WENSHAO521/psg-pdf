@@ -65,8 +65,9 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             let field = ui.add(
                 widgets::line(&mut app.all_tools_query).hint_text(tl!("Search tools and commands…")).desired_width(ui.available_width().min(520.0)),
             );
-            // Typing goes straight to the search, as in Acrobat's tools view.
-            if !ui.memory(|m| m.focused().is_some()) {
+            // Typing goes straight to the search, as in Acrobat's tools view. By touch that would
+            // bring the on-screen keyboard up over the tools.
+            if !app.touch && !ui.memory(|m| m.focused().is_some()) {
                 field.request_focus();
             }
         });

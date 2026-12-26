@@ -2,12 +2,14 @@ use super::*;
 
 /// Takes the edges of the window that something else covers (a phone's system bars, a camera, the
 /// on-screen keyboard: `RawInput::safe_area_insets`) out of `ui`, and fills them with `ground`.
+///
+/// An edge that nothing covers uses up its panel's id all the same: the widgets after it are
+/// numbered on from there, and a text field with a new id loses the focus as the keyboard rises.
 pub(super) fn keep_clear(ui: &mut egui::Ui, ground: egui::Color32) {
     let (window, clear) = ui.input(|i| (i.viewport_rect(), i.content_rect()));
-    if window == clear {
-        return;
+    if window != clear {
+        ui.painter().rect_filled(window, 0.0, ground);
     }
-    ui.painter().rect_filled(window, 0.0, ground);
     let edges = [
         (egui::Panel::top("covered_top"), clear.top() - window.top()),
         (egui::Panel::bottom("covered_bottom"), window.bottom() - clear.bottom()),
@@ -17,6 +19,8 @@ pub(super) fn keep_clear(ui: &mut egui::Ui, ground: egui::Color32) {
     for (panel, size) in edges {
         if size > 0.0 {
             panel.exact_size(size).resizable(false).show_separator_line(false).frame(egui::Frame::NONE).show(ui, |_| {});
+        } else {
+            ui.skip_ahead_auto_ids(1);
         }
     }
 }

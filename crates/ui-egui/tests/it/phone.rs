@@ -331,6 +331,56 @@ fn the_keyboard_leaves_what_is_typed_in_view() {
     }
 }
 
+/// Android's keyboard rises and falls over some frames after it is asked to. The bars that make room
+/// for it numbered the page's widgets anew: the field lost the focus, the keyboard was sent away,
+/// the bars came back, and so on, flickering.
+#[test]
+fn a_text_field_keeps_the_focus_while_the_keyboard_moves() {
+    let cover = |h: &mut Harness<'_, PdfCraftApp>, bottom: f32| {
+        h.input_mut().safe_area_insets = Some(egui::SafeAreaInsets(egui::epaint::MarginF32 { left: 0.0, right: 0.0, top: 30.0, bottom }));
+        h.step();
+    };
+    // The panel's button is numbered as most fields are; Search's field has a name of its own.
+    for (home, panel) in [(0.0, None), (24.0, None), (0.0, Some(RightPanel::Comments)), (24.0, Some(RightPanel::Comments))] {
+        let mut h = phone(UPRIGHT);
+        cover(&mut h, home);
+        h.state_mut().right = panel;
+        h.run_steps(4);
+        if panel.is_some() {
+            h.get_by_role_and_label(Role::Button, "Attachments").focus();
+            h.run_steps(2);
+        } else {
+            press(&mut h, "Search");
+        }
+        let field = h.ctx.memory(|m| m.focused());
+        assert!(field.is_some());
+        let raised = (0..=10).map(|n| home + 30.0 * n as f32);
+        for bottom in raised.clone().chain(raised.rev()) {
+            cover(&mut h, bottom);
+            assert_eq!(h.ctx.memory(|m| m.focused()), field, "{panel:?} with {bottom} covered (Home bar {home})");
+        }
+    }
+}
+
+/// The desktop's view of tiles, over the page and with its cursor in the search, is for a window
+/// that a side panel leaves room in.
+#[test]
+fn all_tools_is_one_list_and_leaves_the_keyboard_down() {
+    let mut h = phone(UPRIGHT);
+    press(&mut h, "Tools");
+    assert!(h.query_by_label("Expand all tools").is_none());
+    h.state_mut().set_option("tools", "full").unwrap();
+    h.run_steps(4);
+    assert!(!h.state().all_tools_full);
+    assert_eq!(h.ctx.memory(|m| m.focused()), None);
+    // A tablet has the tiles; its keyboard waits for a tap on the search.
+    let mut h = phone(vec2(1280.0, 800.0));
+    h.state_mut().set_option("tools", "full").unwrap();
+    h.run_steps(4);
+    assert!(h.state().all_tools_full);
+    assert_eq!(h.ctx.memory(|m| m.focused()), None);
+}
+
 /// Pictures of the phone's screens for looking at: `PHONE_SHOTS=<folder> cargo test … -- --ignored`.
 #[test]
 #[ignore = "writes pictures, checks nothing"]

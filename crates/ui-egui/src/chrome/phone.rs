@@ -73,7 +73,7 @@ pub(crate) fn top_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
                 let open = app.active.is_some();
-                if open || app.combine_showing() || app.all_tools_full {
+                if open || app.combine_showing() {
                     if icons::button(ui, "chevron-left", TOUCH, false, tl!("Home")).clicked() {
                         app.go_home();
                     }
@@ -203,11 +203,14 @@ fn title(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     });
 }
 
-/// The five things a phone's viewer has under the thumb, and the row of the chosen one's tools.
+/// The five things a phone's viewer has under the thumb, and the row of the chosen one's tools. A
+/// bar that stays away uses up its id, as an edge does in [`crate::app`]'s `keep_clear`: the page's
+/// text fields keep theirs, and the focus, when the keyboard takes the bars' place.
 pub(crate) fn bottom_bars(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     // The keyboard takes half of the screen; what is typed into needs the other half.
     let keyboard = ui.input(|i| i.viewport_rect().bottom() - i.content_rect().bottom()) > KEYBOARD;
     if app.active.is_none() || keyboard || ui.available_height() < LOW {
+        ui.skip_ahead_auto_ids(2);
         return;
     }
     // A tool taken up from Tools or the menu shows among its like.
@@ -233,6 +236,8 @@ pub(crate) fn bottom_bars(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 });
             });
         });
+    } else {
+        ui.skip_ahead_auto_ids(1);
     }
 }
 
