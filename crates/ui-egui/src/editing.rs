@@ -17,9 +17,9 @@ pub use save::PendingOverwrite;
 pub(crate) use save::download;
 #[doc(hidden)]
 pub use save::download_mime_type;
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) use save::in_document_folder;
 pub use save::{SaveTarget, write_atomically};
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use save::{bring_up_to_date, in_document_folder};
 #[cfg(test)]
 pub(crate) use save::{is_mail_temp_copy, save_dialog_folder};
 #[cfg(test)]

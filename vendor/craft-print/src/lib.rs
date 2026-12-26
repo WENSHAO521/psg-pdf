@@ -1317,7 +1317,10 @@ impl Cancel {
 
     /// The last point before anything reaches the spooler: the job is being sent from here on,
     /// unless it was cancelled or has waited past its limit.
-    pub(crate) fn start_sending(&self) -> Result<(), Error> {
+    ///
+    /// PSG patch: public, for a caller that sends the job somewhere else itself (Android's print
+    /// screen).
+    pub fn start_sending(&self) -> Result<(), Error> {
         use std::sync::atomic::Ordering::{AcqRel, Acquire};
         self.expire();
         match self.0.compare_exchange(PENDING, SENDING, AcqRel, Acquire) {

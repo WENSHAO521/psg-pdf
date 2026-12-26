@@ -507,6 +507,7 @@ impl PdfCraftApp {
             || self.pending_link.is_some()
             || self.pending_remote_link.is_some()
             || self.updates.open
+            || self.phone_page.is_some()
     }
 
     /// Show `msg` in the toast now, in place of whatever it showed. Script messages still waiting
@@ -1039,6 +1040,8 @@ impl PdfCraftApp {
         });
         if self.phone && !covered {
             chrome::phone::page_pill(self, ui, page_area.response.rect);
+        } else {
+            self.phone_page = None;
         }
         // FitWindow and CenterWindow, once the document just opened is laid out.
         self.window_preferences_frame(&ctx);

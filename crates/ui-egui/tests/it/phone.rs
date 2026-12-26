@@ -259,6 +259,34 @@ fn the_page_count_leads_to_a_page() {
     assert_eq!(h.state().views[0].current, 6);
 }
 
+/// With a keyboard connected, a shortcut must not reach the document behind the question.
+#[test]
+fn the_page_question_keeps_the_keyboard_from_the_document() {
+    let mut h = phone(UPRIGHT);
+    press(&mut h, "Page 1 / 12");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::W);
+    h.run_steps(3);
+    assert_eq!(h.state().views.len(), 1, "the document stays open");
+    press(&mut h, "Cancel");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::W);
+    h.run_steps(3);
+    assert!(h.state().views.is_empty(), "the shortcut works again");
+}
+
+/// Asked for where no page shows, the question must not stay open unseen: it holds the keyboard.
+#[test]
+fn the_page_question_ends_when_the_page_goes() {
+    let mut h = phone(UPRIGHT);
+    press(&mut h, "Page 1 / 12");
+    h.state_mut().leave_document();
+    h.run_steps(3);
+    h.state_mut().open_bytes("other.pdf", None, sample(1)).unwrap();
+    h.run_steps(3);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::W);
+    h.run_steps(3);
+    assert_eq!(h.state().views.len(), 1);
+}
+
 #[test]
 fn the_bars_lead_to_the_pages_the_tools_and_back() {
     let mut h = phone(UPRIGHT);

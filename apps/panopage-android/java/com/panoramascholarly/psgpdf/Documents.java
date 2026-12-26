@@ -19,6 +19,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.security.DigestOutputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -26,14 +29,15 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
  * The documents the user picked, each with a copy in the app's own folder, because the interface
- * works on files and Android hands out addresses. {@link #take} makes the copy; {@link #publish}
- * sends a saved copy back.
+ * works on files and Android hands out addresses. {@link #take} makes the copy, {@link #refresh}
+ * brings it up to date with the document, and {@link #publish} sends a saved copy back.
  *
  * <p>{@code addresses} remembers which address a copy belongs to, across starts, so a document from
  * Recent files still saves to where it came from.
@@ -50,6 +54,8 @@ final class Documents {
     private final ContentResolver resolver;
     private final File folder;
     private final SharedPreferences addresses;
+    /** By copy: the digest of what its document held when Panopage last read or wrote it. */
+    private final Map<String, byte[]> seen = new ConcurrentHashMap<>();
 
     Documents(Context context) {
         this.context = context;
@@ -110,20 +116,65 @@ final class Documents {
         String name = name(uri);
         if (name.indexOf('.') < 0 && "application/pdf".equals(resolver.getType(uri))) name += ".pdf";
         File copy = place(uri, name);
-        File arriving = new File(copy.getParentFile(), ".arriving");
+        // The interface says so on Save, and offers Save As, when a file is read-only.
+        bring(uri, copy, writable(uri, flags));
+        remember(copy, uri);
+        return copy;
+    }
+
+    /**
+     * Brings the copy up to date when another app, or a cloud, has changed the document since. The
+     * interface then finds a changed file, and treats it as any other: it asks before it saves over
+     * it. A copy that is up to date isn't touched; files that are no copies are left alone.
+     */
+    void refresh(File copy) throws IOException {
+        String address = addresses.getString(copy.getPath(), null);
+        if (address == null || copy.isDirectory()) return;
+        bring(Uri.parse(address), copy, !copy.exists() || copy.canWrite());
+    }
+
+    /** Makes {@code copy} hold what the document at {@code uri} holds now. */
+    private void bring(Uri uri, File copy, boolean writable) throws IOException {
+        // A save that was cut off is completed first: half a document is no newer version.
+        if (before(copy).isFile()) finish(copy, uri);
+        File arriving = File.createTempFile(".arriving", null, copy.getParentFile());
         try {
-            try (InputStream in = resolver.openInputStream(uri); OutputStream out = new FileOutputStream(arriving)) {
-                if (in == null) throw new FileNotFoundException(name);
-                pour(in, out);
+            byte[] now = read(uri, arriving);
+            if (!copy.isFile() || copy.canWrite() != writable || !Arrays.equals(now, digest(copy))) {
+                if (!writable) arriving.setReadOnly();
+                if (!arriving.renameTo(copy)) throw new IOException("the document couldn't be copied");
             }
-            // The interface says so on Save, and offers Save As, when a file is read-only.
-            if (!writable(uri, flags)) arriving.setReadOnly();
-            if (!arriving.renameTo(copy)) throw new IOException("the document couldn't be copied");
+            seen.put(copy.getPath(), now);
         } finally {
             arriving.delete();
         }
-        remember(copy, uri);
-        return copy;
+    }
+
+    /** Copies the document at {@code uri} to {@code to}; the digest of what it holds. */
+    private byte[] read(Uri uri, File to) throws IOException {
+        MessageDigest digest = sha256();
+        try (InputStream in = resolver.openInputStream(uri); OutputStream out = new DigestOutputStream(new FileOutputStream(to), digest)) {
+            if (in == null) throw new FileNotFoundException("the document can't be read");
+            pour(in, out);
+        }
+        return digest.digest();
+    }
+
+    private static byte[] digest(File file) throws IOException {
+        MessageDigest digest = sha256();
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] buffer = new byte[1 << 16];
+            for (int n; (n = in.read(buffer)) >= 0; ) digest.update(buffer, 0, n);
+        }
+        return digest.digest();
+    }
+
+    private static MessageDigest sha256() throws IOException {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IOException(e); // Every Android has it.
+        }
     }
 
     /** Whether {@code uri} is a picked folder: {@code DocumentsContract.isTreeUri} begins with Android 7. */
@@ -149,12 +200,23 @@ final class Documents {
         // Android offers no way to swap a document for another, only to write over it. So what it
         // holds is kept until all of the new contents are in.
         File before = before(copy);
-        try (InputStream in = resolver.openInputStream(uri); OutputStream out = new FileOutputStream(before)) {
-            if (in == null) throw new IOException("the document can't be read");
-            pour(in, out);
-        } catch (IOException | RuntimeException e) {
-            before.delete();
-            throw new IOException("the document couldn't be kept safe while saving, so it wasn't changed; use Save As", e);
+        // One is there already when an earlier save was cut off: the document is incomplete, and
+        // that is still its last whole version.
+        if (!before.isFile()) {
+            byte[] now;
+            try {
+                now = read(uri, before);
+            } catch (IOException | RuntimeException e) {
+                before.delete();
+                throw new IOException("the document couldn't be kept safe while saving, so it wasn't changed; use Save As", e);
+            }
+            // The interface refreshes and asks before a save, so this is a change made since then,
+            // or one it couldn't see.
+            byte[] known = seen.get(copy.getPath());
+            if (known != null && !Arrays.equals(known, now)) {
+                before.delete();
+                throw new IOException("another app has changed the document meanwhile, so it wasn't saved over; save again to choose");
+            }
         }
         try {
             write(copy, uri);
@@ -171,6 +233,7 @@ final class Documents {
             throw e;
         }
         before.delete();
+        seen.put(copy.getPath(), digest(copy));
     }
 
     /** Where the old contents of {@code copy}'s document are while it is written. */
@@ -186,28 +249,32 @@ final class Documents {
         }
     }
 
+    /** Completes every document whose writing was cut off ({@link #finish}). */
+    void finishSaves() {
+        for (Map.Entry<String, ?> known : addresses.getAll().entrySet()) {
+            File copy = new File(known.getKey());
+            if (!before(copy).isFile()) continue;
+            try {
+                finish(copy, Uri.parse(String.valueOf(known.getValue())));
+            } catch (IOException | RuntimeException e) {
+                Log.w(MainActivity.TAG, "a document is still incomplete", e);
+            }
+        }
+    }
+
     /**
      * Completes a document whose writing was cut off: the app was ended meanwhile, or neither the
      * new contents nor the old would go in. One that isn't cut off is left alone: another app may
      * have changed it since.
      */
-    void finishSaves() {
-        for (Map.Entry<String, ?> known : addresses.getAll().entrySet()) {
-            File copy = new File(known.getKey());
-            File before = before(copy);
-            if (!before.isFile()) continue;
-            Uri uri = Uri.parse(String.valueOf(known.getValue()));
-            try {
-                for (File whole : new File[] {copy, before}) {
-                    if (!cutOff(uri, whole)) continue;
-                    write(whole, uri);
-                    break;
-                }
-                before.delete();
-            } catch (IOException | RuntimeException e) {
-                Log.w(MainActivity.TAG, "a document is still incomplete", e);
-            }
+    private void finish(File copy, Uri uri) throws IOException {
+        File before = before(copy);
+        for (File whole : new File[] {copy, before}) {
+            if (!cutOff(uri, whole)) continue;
+            write(whole, uri);
+            break;
         }
+        before.delete();
     }
 
     /** Whether the document holds only the beginning of {@code whole}. */

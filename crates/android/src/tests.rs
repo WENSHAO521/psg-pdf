@@ -29,6 +29,7 @@ impl Host for Fake {
                 deliver(&json!({ "event": "picked", "id": args["id"], "paths": paths }));
                 Ok(Value::Null)
             }
+            "refresh" if args["path"] == "/docs/1/offline.pdf" => Err("offline".into()),
             "publish" if self.refuse_publish.load(Ordering::SeqCst) => Err("the document is gone".into()),
             "clipboard_text" => Ok(json!({ "text": *self.text.lock().unwrap() })),
             "clipboard_set_text" => {
@@ -62,6 +63,11 @@ fn the_activity_and_the_interface_talk_through_the_host() {
     assert_eq!(ready(AsyncFileDialog::new().pick_files()), None);
     let (_, asked) = host.asked.lock().unwrap()[0].clone();
     assert_eq!((&asked["name"], &asked["extensions"]), (&json!("new.pdf"), &json!(["pdf"])));
+
+    // A copy is brought up to date, or says why not.
+    assert_eq!(refresh(Path::new("/docs/1/new.pdf")), Ok(()));
+    assert_eq!(host.asked.lock().unwrap().last(), Some(&("refresh".into(), json!({ "path": "/docs/1/new.pdf" }))));
+    assert_eq!(refresh(Path::new("/docs/1/offline.pdf")), Err("offline".into()));
 
     // A document that refuses the new contents fails the save.
     assert!(publish(Path::new("/docs/1/new.pdf")).is_ok());

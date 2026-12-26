@@ -836,7 +836,8 @@ impl PdfCraftApp {
             let flatten = job.printer.as_deref().is_some_and(spool::gdi_driver);
             let bytes = pdfcraft_engine::spooler::spooler_copy(bytes, &mut job, flatten);
             match &spooler {
-                Some(submit) => submit(&bytes, &job),
+                // It can't look at `cancel`, so the last moment to cancel is before it begins.
+                Some(submit) => cancel.start_sending().map_err(|e| e.to_string()).and_then(|()| submit(&bytes, &job)),
                 None => spool::submit_cancellable(&bytes, &job, progress, cancel).map_err(|e| e.to_string()),
             }
         });
@@ -1480,6 +1481,35 @@ mod tests {
         app.poll_print();
         assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("Print to Office cancelled. Nothing was sent."));
         assert_eq!(sent.load(Ordering::SeqCst), 0, "nothing reached the printer");
+    }
+
+    /// What stands in for the spooler (Android's print screen) begins only on a job nobody has
+    /// cancelled, and from then on Cancel says that it is too late instead of promising otherwise.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_job_on_its_way_to_a_custom_spooler_is_not_called_cancelled() {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        let page = pdfcraft_engine::Session::new().create_blank(595.0, 842.0, 1).unwrap();
+        app.open_bytes("a.pdf", None, page.to_vec()).unwrap();
+        let (began, begun) = std::sync::mpsc::channel::<()>();
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let wait = std::sync::Mutex::new(wait);
+        app.spooler = Some(std::sync::Arc::new(move |_: &[u8], _: &spool::Job| {
+            began.send(()).unwrap();
+            wait.lock().unwrap().recv_timeout(STEP).unwrap();
+            Ok("Android".into())
+        }));
+        app.print_draft.printer = Some("Android".into());
+        assert!(app.print_now());
+        begun.recv_timeout(STEP).unwrap();
+        app.poll_print();
+        app.cancel_print();
+        assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("The job is already on its way to Android. Cancel it from the printer's queue."));
+        let id = app.print_tasks.jobs.list().first().map(|j| j.id).unwrap();
+        go.send(()).unwrap();
+        let ended = app.print_tasks.jobs.wait(id, STEP).unwrap();
+        assert!(matches!(ended.state, print::jobs::JobState::Submitted(_)), "{ended:?}");
     }
 
     /// Save as PDF builds its print-ready PDF on a job of its own, as a print to a printer does:

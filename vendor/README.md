@@ -18,6 +18,9 @@ are optional. Panopage uses Windows' PDF printing backend and leaves PDFium off,
 so it no longer builds the unused Sigstore packages that depended on Chrono.
 Switch back to the shared crate when its published pin includes this fix.
 
+PSG patch, marked in the source: `Cancel::start_sending` is public, so that a job Panopage hands to
+Android's print screen can be cancelled as one for a printer can.
+
 Tests: `cargo xtask vendored-tests` runs its library tests from its own manifest and lock file.
 It is a step of `cargo xtask ci` and of the gate's Windows leg, so CI runs them on Linux and
 Windows (upstream's `print.yml` is not copied).

@@ -9,6 +9,7 @@
 //! the activity can read. The activity copies it into the app's own folder and answers with that
 //! path, which the rest of Panopage opens like any other. A save writes the copy and then
 //! [`publish`] sends it back to the document it came from; a save counts only once that worked.
+//! [`refresh`] brings a copy up to date before it is opened or saved over.
 //!
 //! `ui-egui` uses this crate in place of `rfd` and `arboard`, which don't support Android: the
 //! names it needs from them ([`AsyncFileDialog`], [`FileHandle`], [`Clipboard`], [`ImageData`],
@@ -61,6 +62,16 @@ pub fn request(op: &str, args: &Value) -> Result<Value, String> {
     host.ok_or_else(|| "Android isn't ready yet".to_string())?.request(op, args)
 }
 
+/// Brings the file at `path` up to date with the document it is the copy of, which another app or a
+/// cloud may have changed since. A file that is up to date, or no copy, isn't touched.
+///
+/// # Errors
+/// When the document can't be read now: the copy stays as it was.
+pub fn refresh(path: &std::path::Path) -> Result<(), String> {
+    let Some(path) = path.to_str() else { return Ok(()) };
+    request("refresh", &json!({ "path": path })).map(|_| ())
+}
+
 /// Sends the file at `path`, just written, to the document it is the copy of. Files the user
 /// didn't pick (settings, recovery) have none and are left alone.
 ///
@@ -100,7 +111,7 @@ pub fn can_install_updates() -> bool {
 /// there; Android then closes the app to replace it.
 ///
 /// # Errors
-/// When the installer couldn't be asked for.
+/// When the installer didn't open, with what to do instead.
 pub fn install_update(package: &std::path::Path) -> Result<(), String> {
     let path = package.to_str().ok_or("the package's name isn't text")?;
     request("install", &json!({ "path": path })).map(|_| ())
