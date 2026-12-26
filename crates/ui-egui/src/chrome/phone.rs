@@ -419,11 +419,17 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) -> bool {
 
 /// Where the reader is, over the page's foot: "3 / 12". A tap asks for a page.
 pub(crate) fn page_pill(app: &mut PdfCraftApp, ui: &egui::Ui, area: Rect) {
-    let Some((index, id)) = app.active_ids() else { return };
-    let Some(count) = app.session.get(id).map(|d| d.info.pages.len()) else { return };
-    let Some(view) = app.views.get(index).filter(|v| !v.organize) else { return };
+    let shown = app.active_ids().and_then(|(index, id)| {
+        let view = app.views.get(index).filter(|v| !v.organize)?;
+        Some((index, view.current, app.session.get(id)?.info.pages.len()))
+    });
+    let Some((index, current, count)) = shown else {
+        // The question is modal, so it can't be left unasked.
+        app.phone_page = None;
+        return;
+    };
     let t = Tokens::get(ui.ctx());
-    let text = format!("{} / {count}", (view.current + 1).min(count));
+    let text = format!("{} / {count}", (current + 1).min(count));
     let clicked = egui::Area::new(egui::Id::unique("phone-page"))
         .order(egui::Order::Middle)
         .pivot(egui::Align2::CENTER_BOTTOM)

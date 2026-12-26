@@ -90,6 +90,30 @@ fn open_prepare_keeps_control_and_existing_tabs_live_until_atomic_commit() {
     let _ = std::fs::remove_file(path);
 }
 
+/// A file rewritten while its open waits (Android brings its copy up to date then) opens as it is
+/// now, and doesn't count as changed since.
+#[test]
+#[allow(clippy::expect_used)]
+fn a_file_that_changes_before_it_is_read_is_not_a_change_after() {
+    let (mut harness, _client) = harness();
+    let (gate, started, release, finished) = open_worker::prepare_gate();
+    harness.state_mut().open_prepare_gate = Some(gate);
+    let path = std::env::temp_dir().join(format!("pdfcraft-open-newest-{}.pdf", std::process::id()));
+    std::fs::write(&path, fixture(2)).expect("write test PDF");
+    let name = path.to_string_lossy().into_owned();
+    harness.state_mut().open_recent(&name);
+    started.recv_timeout(Duration::from_secs(5)).expect("worker reached prepare barrier");
+    std::fs::write(&path, fixture(5)).expect("rewrite test PDF");
+    release.send(()).expect("release prepare barrier");
+    finished.recv_timeout(Duration::from_secs(5)).expect("worker finished preparation");
+    harness.step();
+    let app = harness.state();
+    let id = app.views[1].id;
+    assert_eq!(app.session.get(id).expect("new tab").info.pages.len(), 5);
+    assert!(!app.watch.disk_differs(id, &name, None), "the version opened is the one on disk");
+    let _ = std::fs::remove_file(path);
+}
+
 struct ToolOpenFile(std::path::PathBuf);
 
 impl Drop for ToolOpenFile {
@@ -767,7 +791,11 @@ fn launch_layout_waits_for_cli_opens_and_preserves_restored_tabs() {
                     });
                     replies.push((
                         sender,
-                        open_worker::ResultMessage { token, kind: open_worker::ResultKind::Prepared { bytes, result: Box::new(prepared) } },
+                        open_worker::ResultMessage {
+                            token,
+                            stamp: None,
+                            kind: open_worker::ResultKind::Prepared { bytes, result: Box::new(prepared) },
+                        },
                     ));
                 }
                 app.set_launch_layout("single").unwrap();
@@ -830,7 +858,7 @@ fn launch_layout_failed_or_cancelled_opens_do_not_target_existing_documents() {
         } else {
             open_worker::ResultKind::ReadFailed("synthetic read failure".into())
         };
-        sender.send(open_worker::ResultMessage { token: 0, kind }).unwrap();
+        sender.send(open_worker::ResultMessage { token: 0, stamp: None, kind }).unwrap();
         app.poll_pending_opens();
         if cancel {
             app.submit_password(None);

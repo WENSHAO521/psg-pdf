@@ -249,6 +249,9 @@ public final class MainActivity extends NativeActivity {
                 int id = args.getInt("id");
                 runOnUiThread(() -> pick(screen, id));
                 break;
+            case "refresh":
+                documents.refresh(new File(args.getString("path")));
+                break;
             case "publish":
                 documents.publish(new File(args.getString("path")));
                 break;
@@ -267,8 +270,8 @@ public final class MainActivity extends NativeActivity {
                 // The installer of Android 5 and 6 can't read an app's private file.
                 return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N;
             case "install":
-                Uri update = LentFiles.update(this, new File(args.getString("path")));
-                runOnUiThread(() -> install(update));
+                // On this thread, any may start a screen: so a device without an installer is the answer.
+                install(LentFiles.update(this, new File(args.getString("path"))));
                 break;
             case "keyboard":
                 boolean shown = args.getBoolean("shown");
@@ -325,13 +328,13 @@ public final class MainActivity extends NativeActivity {
 
     /** Android's installer. It asks the user, and first to let Panopage install, and then closes Panopage. */
     @SuppressWarnings("deprecation") // Its successor shows nothing when it is done: no way back into the app.
-    private void install(Uri update) {
+    private void install(Uri update) throws IOException {
         Intent installer = new Intent(Intent.ACTION_INSTALL_PACKAGE).setDataAndType(update, LentFiles.PACKAGE)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
             startActivity(installer);
         } catch (RuntimeException e) {
-            Log.e(TAG, "no installer", e);
+            throw new IOException("Android's installer didn't open here; install Panopage from its release page instead", e);
         }
     }
 

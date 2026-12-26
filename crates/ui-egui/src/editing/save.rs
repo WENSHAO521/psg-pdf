@@ -185,6 +185,9 @@ impl PdfCraftApp {
     #[cfg(not(target_arch = "wasm32"))]
     fn save_doc_to_then(&mut self, id: pdfcraft_engine::DocId, dest: &str, target: SaveTarget, after: Box<dyn FnOnce(&mut Self) + Send>) -> bool {
         let own = self.session.get(id).and_then(|d| d.path.as_deref()).is_some_and(|p| crate::same_file(p, dest));
+        if own {
+            bring_up_to_date(std::path::Path::new(dest));
+        }
         if own && self.watch.disk_differs(id, dest, self.session.get(id).map(|d| d.saved_bytes())) {
             self.pending_overwrite = Some(PendingOverwrite { id, dest: dest.to_string(), target, after });
             self.dialog = Some(crate::Dialog::OverwriteChanged);
@@ -433,6 +436,20 @@ pub(super) fn write_atomically_syncing(
     #[cfg(target_os = "android")]
     psg_android::publish(std::path::Path::new(path))?;
     Ok(())
+}
+
+/// Android: `path` may be the app's copy of a document that another app or a cloud has changed
+/// since. The copy then gets those changes, and counts as changed on disk like any other file.
+/// Elsewhere the file is the document itself.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn bring_up_to_date(path: &std::path::Path) {
+    #[cfg(target_os = "android")]
+    if let Err(e) = psg_android::refresh(path) {
+        // Out of reach now: the copy is what there is, and saving says why it can't.
+        log::warn!("a document couldn't be looked at again: {e}");
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = path;
 }
 
 #[cfg(not(target_arch = "wasm32"))]

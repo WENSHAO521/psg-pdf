@@ -365,6 +365,41 @@ def saving(app):
     app.picture("saved")
 
 
+def changed_elsewhere(app):
+    """Another app writes the document while it is open here: Save asks before it writes over that."""
+    from_another_app(app)
+    app.ask("ui.command", id="page.rotate")
+    # As another app does, through Android; twelve pages again, so that only the bytes tell.
+    changed = OUT / "changed.pdf"
+    changed.write_bytes(sample_pdf().replace(b"line 1 of", b"LINE 1 of"))
+    adb("push", changed, "/sdcard/Download/sample.pdf")
+    theirs = hashlib.sha256(changed.read_bytes()).hexdigest()
+    app.tap("Save")
+    wait("Save asks first", lambda: app.state()["dialog"])
+    app.picture("changed-elsewhere")
+    if theirs not in shell("sha256sum /sdcard/Download/sample.pdf"):
+        raise Failed("the other app's changes were written over without asking")
+    app.tap("Save anyway")
+    wait("and saves when told to", lambda: theirs not in shell("sha256sum /sdcard/Download/sample.pdf"))
+    wait("nothing is left to save", lambda: not next(d for d in app.state()["documents"] if d["active"])["dirty"])
+
+
+def newest(app):
+    """A document from Recent files opens as it is now, not as it was here last."""
+    path = next(d for d in app.state()["documents"] if d["active"])["path"]
+    app.ask("ui.command", id="file.close")
+    wait("it closes", lambda: not any(d["path"] == path for d in app.state()["documents"]))
+    changed = OUT / "newest.pdf"
+    changed.write_bytes(sample_pdf().replace(b"line 2 of", b"LINE 2 of"))
+    adb("push", changed, "/sdcard/Download/sample.pdf")
+    app.ask("ui.open", path=path)
+    wait("it opens again", lambda: any(d["path"] == path for d in app.state()["documents"]))
+    theirs = hashlib.sha256(changed.read_bytes()).hexdigest()
+    if theirs not in shell(f"sha256sum '{path}'"):
+        raise Failed("an old copy opened")
+    app.picture("newest")
+
+
 def picking(app):
     app.tap("Menu")
     app.tap("Open…")
@@ -436,6 +471,8 @@ STEPS = [
     ("highlighting", highlighting, True),
     ("typing", typing, True),
     ("saving back to the document", saving, True),
+    ("saving over another app's changes", changed_elsewhere, False),
+    ("opening what another app changed", newest, True),
     ("Android's own file screen", picking, True),
     ("sharing", sharing, True),
     ("Back, from a dialog and from a document", going_back, True),

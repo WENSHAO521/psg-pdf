@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
+use super::file_watch::Stamp;
 use crate::RecoveryStore;
 use pdfcraft_engine::{OpenContext, PreparedDocument, SourceKind};
 use pdfcraft_render::OpenError;
@@ -29,6 +30,8 @@ pub(crate) enum ResultKind {
 
 pub(crate) struct ResultMessage {
     pub token: u64,
+    /// The version of [`Input::Path`]'s file that was read, taken just before reading it.
+    pub stamp: Option<Stamp>,
     pub kind: ResultKind,
 }
 
@@ -180,9 +183,16 @@ fn run(queue: Arc<(Mutex<Queue>, Condvar)>) {
         let reply = job.reply.clone();
         #[cfg(test)]
         let gate = job.gate.clone();
+        let stamp = match &job.input {
+            Input::Path(path) => {
+                crate::editing::bring_up_to_date(path);
+                path.to_str().and_then(Stamp::at)
+            }
+            _ => None,
+        };
         let kind = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| prepare(job)))
             .unwrap_or_else(|_| ResultKind::Failed("opening failed unexpectedly in the background worker".into()));
-        let _ = reply.send(ResultMessage { token, kind });
+        let _ = reply.send(ResultMessage { token, stamp, kind });
         let repaint = {
             let (lock, _) = &*queue;
             lock.lock().unwrap_or_else(PoisonError::into_inner).repaint.clone()
