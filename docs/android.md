@@ -98,6 +98,13 @@ script says. Keep the folder somewhere safe and private: GitHub never shows a se
 file in base64), `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`; until they exist, releases have no
 Android package.
 
+The key was made in December 2026. Its certificate has this SHA-256, which a downloaded package must show
+too (`apksigner verify --print-certs <package>`):
+
+```
+d904e870d9ca1c9290ddb78fc16bc44c6647fc43d2f58359f9907bb47d1f723c
+```
+
 ## Testing
 
 ```sh
