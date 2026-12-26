@@ -46,14 +46,24 @@ pub fn segmented_pill_choice_a11y_query<T: PartialEq + Copy>(
     egui::Frame::new()
         .fill(t.field)
         .stroke(Stroke::new(1.0, t.border))
-        .corner_radius(CornerRadius::same(14))
+        .corner_radius(CornerRadius::same(crate::theme::radius::SHEET))
         .inner_margin(Margin::symmetric(2, 2))
         .show(ui, |ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing = egui::vec2(2.0, 2.0);
+            // Choices go on to a second line where they are wider than the room beside their
+            // label: a language whose words run long, or a narrow window. Where they fit they
+            // keep the one row they always had.
+            let font = theme::medium(crate::theme::size::SMALL);
+            let wide: f32 =
+                options.iter().map(|&(_, label, _)| layout_pill_label(ui, label, query, font.clone(), t.text).size().x + 18.0 + 2.0).sum::<f32>()
+                    - 2.0;
+            let row = |ui: &mut egui::Ui, add: &mut dyn FnMut(&mut egui::Ui)| {
+                if wide <= ui.available_width() { ui.horizontal(|ui| add(ui)) } else { ui.horizontal_wrapped(|ui| add(ui)) }
+            };
+            row(ui, &mut |ui| {
                 for &(value, label, a11y_label) in options {
                     let is_active = *current == value;
-                    let font = theme::medium(12.0);
+                    let font = theme::medium(crate::theme::size::SMALL);
                     // The chosen segment wears the mode pills' well (`theme::active_colors`).
                     let (well, _, on_well) = theme::active_colors(t);
                     let text_color = if is_active { on_well } else { t.text };
@@ -67,18 +77,18 @@ pub fn segmented_pill_choice_a11y_query<T: PartialEq + Copy>(
                     }
 
                     if is_active {
-                        ui.painter().rect(rect, CornerRadius::same(12), well, Stroke::NONE, egui::StrokeKind::Inside);
+                        ui.painter().rect(rect, CornerRadius::same(crate::theme::radius::PILL), well, Stroke::NONE, egui::StrokeKind::Inside);
                     } else {
                         let press = theme::Press::track(ui, &resp);
                         let fill = press.fill(Color32::TRANSPARENT, t.hover, t.pressed);
-                        ui.painter().rect(rect, CornerRadius::same(12), fill, Stroke::NONE, egui::StrokeKind::Inside);
+                        ui.painter().rect(rect, CornerRadius::same(crate::theme::radius::PILL), fill, Stroke::NONE, egui::StrokeKind::Inside);
                     }
                     ui.painter().galley(rect.center() - label_galley.size() / 2.0, label_galley, text_color);
 
                     if resp.has_focus() {
                         ui.painter().rect_stroke(
                             rect.expand(1.0),
-                            CornerRadius::same(13),
+                            CornerRadius::same(crate::theme::radius::PILL),
                             Stroke::new(2.0, t.accent_text),
                             egui::StrokeKind::Outside,
                         );
@@ -101,7 +111,7 @@ pub fn segmented_pill_choice_a11y_query<T: PartialEq + Copy>(
 pub fn toggle_pill_query(ui: &mut egui::Ui, t: &Tokens, active: &mut bool, label: &str, query: &str) -> (bool, egui::Response) {
     let mut changed = false;
     let is_active = *active;
-    let font = theme::medium(12.0);
+    let font = theme::medium(crate::theme::size::SMALL);
     let text_color = if is_active { Color32::WHITE } else { t.text };
     let label_galley = layout_pill_label(ui, label, query, font, text_color);
     let w = label_galley.size().x;
@@ -114,11 +124,16 @@ pub fn toggle_pill_query(ui: &mut egui::Ui, t: &Tokens, active: &mut bool, label
         let press = theme::Press::track(ui, &resp);
         (press.fill(t.field, t.hover, t.pressed), Stroke::new(1.0, t.border))
     };
-    ui.painter().rect(rect, CornerRadius::same(13), fill, stroke, egui::StrokeKind::Inside);
+    ui.painter().rect(rect, CornerRadius::same(crate::theme::radius::PILL), fill, stroke, egui::StrokeKind::Inside);
     ui.painter().galley(rect.center() - label_galley.size() / 2.0, label_galley, text_color);
 
     if resp.has_focus() {
-        ui.painter().rect_stroke(rect.expand(1.0), CornerRadius::same(14), Stroke::new(2.0, t.accent_text), egui::StrokeKind::Outside);
+        ui.painter().rect_stroke(
+            rect.expand(1.0),
+            CornerRadius::same(crate::theme::radius::SHEET),
+            Stroke::new(2.0, t.accent_text),
+            egui::StrokeKind::Outside,
+        );
     }
 
     let resp = theme::hand(resp);
@@ -150,7 +165,7 @@ pub fn preference_card<R>(
     ctx: &mut PrefSearchContext,
     content: impl FnOnce(&mut egui::Ui, &mut PrefSearchContext) -> R,
 ) -> R {
-    // A card in the panel colour without an outline (the Pagewise "paper" frame has no hairlines).
+    // A card in the panel colour without an outline (the Panopage "paper" frame has no hairlines).
     let section = ctx.next_section;
     ctx.next_section = section.saturating_add(1);
     let shown = egui::Frame::new()
@@ -195,7 +210,7 @@ pub(crate) fn sections() -> [(&'static str, &'static str); 7] {
     ]
 }
 
-/// The side list of the Preferences dialog (the Pagewise "paper" frame's settings page): one row
+/// The side list of the Preferences dialog (the Panopage "paper" frame's settings page): one row
 /// per section, the one in view marked as an ink pill; a click scrolls its card to the top.
 pub(crate) fn preferences_nav(ui: &mut egui::Ui, t: &Tokens) {
     let target_id = egui::Id::unique("pdfcraft_pref_nav_target");
@@ -204,7 +219,7 @@ pub(crate) fn preferences_nav(ui: &mut egui::Ui, t: &Tokens) {
     ui.spacing_mut().item_spacing.y = 2.0;
     for (i, (icon, title)) in sections().into_iter().enumerate() {
         let active = i == current;
-        let font = if active { theme::semibold(13.5) } else { theme::regular(13.5) };
+        let font = if active { theme::semibold(crate::theme::size::BODY) } else { theme::regular(crate::theme::size::BODY) };
         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, title));
         let rgb = |[r, g, b]: psg_brand::Rgb| Color32::from_rgb(r, g, b);
@@ -213,17 +228,69 @@ pub(crate) fn preferences_nav(ui: &mut egui::Ui, t: &Tokens) {
             (true, true) => (rgb(psg_brand::PAPER), rgb(psg_brand::INK), t.accent),
             (false, _) => (if resp.hovered() { t.hover } else { Color32::TRANSPARENT }, t.text, t.icon),
         };
-        ui.painter().rect_filled(rect, CornerRadius::same(9), fill);
+        ui.painter().rect_filled(rect, CornerRadius::same(crate::theme::radius::CARD), fill);
         let icon_rect = Rect::from_center_size(pos2(rect.left() + 12.0 + 8.0, rect.center().y), vec2(16.0, 16.0));
         crate::icons::paint(ui, icon_rect, icon, 16.0, glyph);
         ui.painter().text(pos2(icon_rect.right() + 10.0, rect.center().y), egui::Align2::LEFT_CENTER, title, font, text);
         if theme::hand(resp).clicked() {
+            let now = ui.input(|i| i.time);
             ui.data_mut(|d| {
                 d.insert_temp(target_id, i);
                 d.insert_temp(current_id, i);
+                d.insert_temp(nav_pin_id(), NavPin { since: now, offset: None });
             });
         }
     }
+}
+
+/// A row of the side list the person clicked, kept marked until they scroll the settings
+/// themselves. The last cards are shorter than the scroll, so a click cannot bring them to its
+/// top, and marking whichever card is at the top would move the mark back to an earlier one.
+#[derive(Clone, Copy, Debug)]
+struct NavPin {
+    /// When the row was clicked, in egui's seconds.
+    since: f64,
+    /// The scroll offset once the scroll the click started has finished.
+    offset: Option<f32>,
+}
+
+/// The egui id holding the [`NavPin`], if any.
+fn nav_pin_id() -> egui::Id {
+    egui::Id::unique("pdfcraft_pref_nav_pin")
+}
+
+/// How long the scroll a side-list click starts may move before the offset counts as the
+/// person's own (the dialog animates it for 0.25 s).
+const NAV_SCROLL_SETTLE: f64 = 0.4;
+
+/// Whether a side-list click still decides the marked row this frame: until the scroll it
+/// started has finished and the person then scrolls (wheel, scroll bar, keys or a search).
+fn nav_pinned(ui: &mut egui::Ui, offset: f32) -> bool {
+    let Some(mut pin) = ui.data(|d| d.get_temp::<NavPin>(nav_pin_id())) else { return false };
+    let now = ui.input(|i| i.time);
+    let wheel = ui.rect_contains_pointer(ui.clip_rect()) && ui.input(|i| i.smooth_scroll_delta() != egui::Vec2::ZERO);
+    let keep = match pin.offset {
+        _ if wheel => false,
+        Some(settled) => (settled - offset).abs() < 0.5,
+        None => {
+            if now - pin.since >= NAV_SCROLL_SETTLE {
+                pin.offset = Some(offset);
+            }
+            true
+        }
+    };
+    ui.data_mut(|d| {
+        if keep {
+            d.insert_temp(nav_pin_id(), pin);
+        } else {
+            d.remove::<NavPin>(nav_pin_id());
+        }
+    });
+    if keep && pin.offset.is_none() {
+        // Come back once the scroll has settled, to take its offset.
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+    }
+    keep
 }
 
 /// Folds a character for case-insensitive search, folding dotted/dotless i variants
@@ -374,7 +441,7 @@ impl<'a> PrefSearchContext<'a> {
     }
 
     pub fn checkbox(&mut self, ui: &mut egui::Ui, checked: &mut bool, label: &str, t: &Tokens) -> egui::Response {
-        let (widget_text, count) = highlight_widget_text(label, self.query, theme::regular(13.0), t.text);
+        let (widget_text, count) = highlight_widget_text(label, self.query, theme::regular(crate::theme::size::BODY), t.text);
         self.total_matches += count;
         let resp = ui.add(widgets::checkbox(checked, widget_text));
         self.scroll_if_first_match(&resp, count);
@@ -390,15 +457,15 @@ impl<'a> PrefSearchContext<'a> {
     }
 
     pub fn label_primary(&mut self, ui: &mut egui::Ui, text: &str, t: &Tokens) -> egui::Response {
-        self.label(ui, text, theme::regular(13.0), t.text)
+        self.label(ui, text, theme::regular(crate::theme::size::BODY), t.text)
     }
 
     pub fn label_secondary(&mut self, ui: &mut egui::Ui, text: &str, t: &Tokens) -> egui::Response {
-        self.label(ui, text, theme::regular(11.5), t.text_muted)
+        self.label(ui, text, theme::regular(crate::theme::size::SMALL), t.text_muted)
     }
 
     pub fn card_title(&mut self, ui: &mut egui::Ui, title: &str, t: &Tokens) -> egui::Response {
-        self.label(ui, title, theme::semibold(13.5), t.text)
+        self.label(ui, title, theme::semibold(crate::theme::size::BODY), t.text)
     }
 
     pub fn pill_choice<T: PartialEq + Copy>(&mut self, ui: &mut egui::Ui, t: &Tokens, current: &mut T, options: &[(T, &str)]) -> bool {
@@ -446,7 +513,7 @@ fn picker_text_is_drawable(ui: &egui::Ui, text: &str) -> bool {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        ui.fonts_mut(|fonts| fonts.has_glyphs(&egui::FontId::proportional(13.0), text))
+        ui.fonts_mut(|fonts| fonts.has_glyphs(&egui::FontId::proportional(crate::theme::size::BODY), text))
     }
 }
 
@@ -461,7 +528,7 @@ pub(crate) fn date_language_picker_name(l: &pdfcraft_engine::dates::DateLanguage
 /// Interactive search box widget at the top of Preferences.
 fn preference_search_box_at(ui: &mut egui::Ui, t: &Tokens, query: &mut String, matches_count: Option<usize>, rect: Rect) {
     let stroke = Stroke::new(1.0, t.border);
-    ui.painter().rect(rect, CornerRadius::same(15), t.field, stroke, egui::StrokeKind::Inside);
+    ui.painter().rect(rect, CornerRadius::same(crate::theme::radius::PILL), t.field, stroke, egui::StrokeKind::Inside);
 
     // Magnifying glass icon: 14pt icon centered vertically at (rect.min.x + 16, rect.center().y)
     let icon_rect = Rect::from_center_size(pos2(rect.min.x + 16.0, rect.center().y), vec2(14.0, 14.0));
@@ -491,7 +558,7 @@ fn preference_search_box_at(ui: &mut egui::Ui, t: &Tokens, query: &mut String, m
     }
 
     if let Some(ref text) = badge_text {
-        let font = theme::medium(11.0);
+        let font = theme::medium(crate::theme::size::CAPTION);
         let count = matches_count.unwrap_or(0);
         let badge_color = if count > 0 { t.accent_text } else { t.text_muted };
         let galley = crate::bidi::layout_ui(ui, text.clone(), font, badge_color);
@@ -539,7 +606,7 @@ pub(crate) fn preferences_header(ui: &mut egui::Ui, t: &Tokens) {
     // Title on the left, vertically centered in the header row:
     let title_rect = Rect::from_min_max(header_rect.min, pos2(header_rect.min.x + 240.0, header_rect.max.y));
     let mut title_ui = ui.new_child(egui::UiBuilder::new().max_rect(title_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    title_ui.label(RichText::new(tl!("Preferences")).font(theme::semibold(18.0)).color(t.text));
+    title_ui.label(RichText::new(tl!("Preferences")).font(theme::semibold(crate::theme::size::LARGE_HEADING)).color(t.text));
 
     // Search bar on the right, right edge flush with the card box boundary:
     let search_w = 230.0;
@@ -567,6 +634,8 @@ pub(crate) fn preferences_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
     let target_id = egui::Id::unique("pdfcraft_pref_nav_target");
     ctx.nav_target = ui.data_mut(|d| d.remove_temp::<usize>(target_id));
     let asked = ctx.nav_target;
+    // How far the settings are scrolled: the content starts above the visible part by that much.
+    let pinned = nav_pinned(ui, ui.clip_rect().top() - ui.max_rect().top());
 
     // Card 1: General & Interface
     let title1 = tl!("General & Interface");
@@ -616,8 +685,10 @@ pub(crate) fn preferences_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
     });
     ui.add_space(12.0);
 
-    // The side list marks the card in view, except on the frame a click scrolls to another.
+    // The side list marks the card in view, except on the frame a click scrolls to another and
+    // while that click's row stays marked.
     if asked.is_none()
+        && !pinned
         && let Some(current) = ctx.nav_current
     {
         let current_id = egui::Id::unique("pdfcraft_pref_nav_current");
@@ -638,9 +709,66 @@ pub(crate) fn preferences_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
     }
 }
 
+/// A setting's label and its controls: on one row where the card has room, the controls under
+/// the label on a narrow window.
+fn pref_row<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    if ui.available_width() >= PREF_ROW { ui.horizontal(add).inner } else { ui.vertical(add).inner }
+}
+
+/// The narrowest a card is with its settings' labels and controls side by side: the widest such
+/// row (the default workspace mode, the default page display) fits.
+const PREF_ROW: f32 = 490.0;
+
+/// How wide the interface language and size are on one row in English.
+const LANGUAGE_AND_SIZE_ROW: f32 = 530.0;
+/// How wide the tools panel's and the navigation rail's sides are on one row in English.
+const PANEL_SIDES_ROW: f32 = 430.0;
+
+/// One part of a row of two settings: draws one setting's label and controls.
+type PrefPart<'a> = &'a dyn Fn(&mut egui::Ui, &mut PdfCraftApp, &mut PrefSearchContext);
+
+/// Two settings side by side where the card has room for both as they were last drawn, and a
+/// row each where it hasn't. Their widths are measured in the language shown, so a translation
+/// longer than the English takes two rows rather than running past the card. Until they are
+/// measured in that language (the dialog's first frame, or just after the language changes)
+/// they take a row each, unless the card is wider than they ever need: a row too wide for one
+/// frame would widen the dialog for good, since a modal keeps the width it grew to.
+fn pair_row(ui: &mut egui::Ui, app: &mut PdfCraftApp, ctx: &mut PrefSearchContext, salt: &str, english: f32, a: PrefPart<'_>, b: PrefPart<'_>) {
+    const GAP: f32 = 16.0;
+    let id = ui.scope_id().with(("pref pair", salt, crate::i18n::current().code()));
+    let measured: Option<[f32; 2]> = ui.data(|d| d.get_temp(id));
+    let one_row = match measured {
+        Some([wa, wb]) => wa + GAP + wb <= ui.available_width(),
+        // Twice the English: room for any of the ten languages' labels.
+        None => ui.available_width() >= 2.0 * english,
+    };
+    let widths = if one_row {
+        // Both on one row, as they always were; each one's width is where it moved the cursor.
+        ui.horizontal(|ui| {
+            let start = ui.cursor().min.x;
+            a(ui, app, ctx);
+            let wa = ui.cursor().min.x - start - ui.spacing().item_spacing.x;
+            ui.add_space(GAP);
+            let middle = ui.cursor().min.x;
+            b(ui, app, ctx);
+            let wb = ui.min_rect().right() - middle;
+            [wa, wb]
+        })
+        .inner
+    } else {
+        [ui.horizontal(|ui| a(ui, app, ctx)).response.rect.width(), ui.horizontal(|ui| b(ui, app, ctx)).response.rect.width()]
+    };
+    if measured != Some(widths) {
+        ui.data_mut(|d| d.insert_temp(id, widths));
+        ui.ctx().request_repaint();
+    }
+}
+
 /// Content for Card 1: General & Interface
 fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
-    ui.horizontal(|ui| {
+    // The language and the interface size share a row where the card has room for both, and
+    // take a row each on a narrow window or in a language whose labels need more.
+    let language = |ui: &mut egui::Ui, app: &mut PdfCraftApp, ctx: &mut PrefSearchContext| {
         let label = ctx.label_primary(ui, tl!("Interface language"), t);
         let (selected, picker) = {
             let drawable = |text: &str| picker_text_is_drawable(ui, text);
@@ -671,8 +799,8 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
         if app.language != before {
             crate::i18n::set_current(crate::i18n::Lang::from_pref(&app.language));
         }
-
-        ui.add_space(16.0);
+    };
+    let size = |ui: &mut egui::Ui, app: &mut PdfCraftApp, ctx: &mut PrefSearchContext| {
         use crate::ui_scale;
         let label_size = ctx.label_primary(ui, tl!("Interface size"), t);
         let native = ui.ctx().native_pixels_per_point().unwrap_or(1.0);
@@ -696,19 +824,21 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
             })
             .response
             .labelled_by(label_size.id);
-    });
+    };
+    pair_row(ui, app, ctx, "language and size", LANGUAGE_AND_SIZE_ROW, &language, &size);
     ctx.label_secondary(ui, tl!("Auto follows the system's text size. Pages always render at the display's full resolution."), t);
     ui.add_space(6.0);
 
-    ui.horizontal(|ui| {
+    // The two sides share a row where the card has room, and take a row each where it hasn't.
+    let tools_side = |ui: &mut egui::Ui, app: &mut PdfCraftApp, ctx: &mut PrefSearchContext| {
         ctx.label_primary(ui, tl!("Tools panel side"), t);
         let right = app.side_panels.tools_on_right();
         let mut side = if right { ToolsSide::Right } else { ToolsSide::Left };
         if ctx.pill_choice(ui, t, &mut side, &[(ToolsSide::Left, tl!("Left")), (ToolsSide::Right, tl!("Right"))]) {
             app.side_panels.tools_side = side;
         }
-
-        ui.add_space(16.0);
+    };
+    let rail_side = |ui: &mut egui::Ui, app: &mut PdfCraftApp, ctx: &mut PrefSearchContext| {
         ctx.label_primary(ui, tl!("Navigation rail side"), t);
         let rail_right = app.side_panels.rail_on_right();
         let mut rside = if rail_right { ToolsSide::Right } else { ToolsSide::Left };
@@ -717,10 +847,11 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
         if ctx.pill_choice_a11y(ui, t, &mut rside, &[(ToolsSide::Left, tl!("Left"), &left_a11y), (ToolsSide::Right, tl!("Right"), &right_a11y)]) {
             app.side_panels.rail_side = rside;
         }
-    });
+    };
+    pair_row(ui, app, ctx, "panel sides", PANEL_SIDES_ROW, &tools_side, &rail_side);
     ui.add_space(6.0);
 
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         ctx.label_primary(ui, tl!("Animation effects"), t);
         ctx.pill_choice(
             ui,
@@ -736,13 +867,13 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
     ui.add_space(6.0);
 
     #[cfg(not(target_arch = "wasm32"))]
-    ctx.checkbox(ui, &mut app.reopen_last_session, tl!("Reopen the files that were open when Pagewise last closed"), t);
+    ctx.checkbox(ui, &mut app.reopen_last_session, tl!("Reopen the files that were open when Panopage last closed"), t);
     #[cfg(not(target_arch = "wasm32"))]
     ctx.checkbox(ui, &mut app.restore_last_view, tl!("Restore the last view (page, zoom and page display) when a document is opened again"), t);
     #[cfg(not(target_arch = "wasm32"))]
     ctx.checkbox(ui, &mut app.reload_changed_files, tl!("Reload documents when their files change on disk"), t);
     #[cfg(not(target_arch = "wasm32"))]
-    ctx.checkbox(ui, &mut app.update_check_at_start, tl!("Check for updates when Pagewise starts"), t);
+    ctx.checkbox(ui, &mut app.update_check_at_start, tl!("Check for updates when Panopage starts"), t);
     #[cfg(not(target_arch = "wasm32"))]
     beta_channel(ui, app, t, ctx);
     ctx.checkbox(ui, &mut app.show_secured_notice, tl!("Show a notice when a document is secured"), t);
@@ -782,26 +913,26 @@ fn beta_channel(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
         let (question, confirm) = if join {
             (
                 tl!(
-                    "Join the beta channel? Betas can have unfinished features and bugs. Pagewise then updates to every new beta, and to each stable release as soon as it is newer."
+                    "Join the beta channel? Betas can have unfinished features and bugs. Panopage then updates to every new beta, and to each stable release as soon as it is newer."
                 ),
                 tl!("Join beta"),
             )
         } else {
             (
                 tl!(
-                    "Leave the beta channel? Pagewise keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version."
+                    "Leave the beta channel? Panopage keeps the version it has and updates again with the first stable release newer than it. It never goes back to an older version."
                 ),
                 tl!("Leave beta"),
             )
         };
         ui.label(question);
         ui.horizontal(|ui| {
-            if ui.button(confirm).clicked() {
+            if crate::widgets::pill_button(ui, confirm, false).clicked() {
                 app.beta_updates = join;
                 app.beta_updates_chosen = true;
                 app.beta_updates_pending = None;
             }
-            if ui.button(tl!("Cancel")).clicked() {
+            if crate::widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
                 app.beta_updates_pending = None;
             }
         });
@@ -876,7 +1007,7 @@ fn apply_view_pref_changes(view: &mut crate::DocView, defaults: &ViewDefaults, c
 
 /// Content for Card 3: Documents and View
 fn card_documents_and_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         ctx.label_primary(ui, tl!("Default workspace mode"), t);
         ctx.pill_choice(
             ui,
@@ -898,7 +1029,7 @@ fn card_documents_and_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens,
     let mut continuous = app.view_defaults.continuous;
     let mut layout_changed = false;
     let mut continuous_changed = false;
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         ctx.label_primary(ui, tl!("Default page display"), t);
         if ctx.pill_choice(ui, t, &mut layout_choice, &[(PageLayout::Single, tl!("Single page")), (PageLayout::TwoUp, tl!("Two-page view"))]) {
             app.view_defaults.layout = layout_choice;
@@ -923,7 +1054,7 @@ fn card_documents_and_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens,
 
     let mut fit_changed = false;
     let mut zoom_changed = false;
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         ctx.label_primary(ui, tl!("Default zoom"), t);
         let mut fit = app.view_defaults.fit;
         if ctx.pill_choice(ui, t, &mut fit, &[(Fit::Width, tl!("Fit to width")), (Fit::Page, tl!("Zoom to page level")), (Fit::None, tl!("Custom"))])
@@ -958,10 +1089,10 @@ fn card_documents_and_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens,
         apply_view_pref_changes(&mut app.views[i], &defaults, ViewPrefChanges { always_reset: false, ..changes });
     }
     ctx.checkbox(ui, &mut app.text_links, tl!("Open web and email addresses written in the page text"), t);
-    ctx.label_secondary(ui, tl!("Only web (http, https) and email addresses open, and Pagewise asks first, as for other links."), t);
+    ctx.label_secondary(ui, tl!("Only web (http, https) and email addresses open, and Panopage asks first, as for other links."), t);
     ui.add_space(6.0);
 
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         ctx.label_primary(ui, tl!("Units"), t);
         ctx.pill_choice(
             ui,
@@ -982,7 +1113,7 @@ fn card_documents_and_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens,
 
 /// The scroll speed and the middle button's direction, in Card 3.
 fn scrolling(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         ctx.label_primary(ui, tl!("Scroll speed (mouse wheel and arrow keys)"), t);
         ctx.pill_choice(
             ui,
@@ -1002,7 +1133,7 @@ fn scrolling(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut Pre
 
 /// Content for Card 4: Identity
 fn card_identity(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         let label = ctx.label_primary(ui, tl!("Name on new comments"), t);
         ui.add(crate::widgets::line(&mut app.comment_prefs.author).desired_width(240.0).char_limit(crate::MAX_AUTHOR_CHARS)).labelled_by(label.id);
     });
@@ -1052,9 +1183,9 @@ pub(crate) fn preferences_buttons(ui: &mut egui::Ui) -> bool {
 /// Fill & Sign date pattern and date language picker.
 fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
     use pdfcraft_engine::dates::{DATE_FORMATS, DATE_LANGUAGES, MAX_DATE_FORMAT_CHARS};
-    ctx.label(ui, tl!("Date format"), theme::semibold(12.5), t.text);
+    ctx.label(ui, tl!("Date format"), theme::semibold(crate::theme::size::BODY), t.text);
     let sample = |app: &PdfCraftApp, f: &str| format!("{}   {f}", app.date_text(Some(f)).unwrap_or_default());
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         let label = ctx.label_primary(ui, tl!("Fill & Sign dates"), t);
         let current = app.session.date_format().to_string();
         let selected = if DATE_FORMATS.contains(&current.as_str()) { sample(app, &current) } else { tl!("Custom").to_string() };
@@ -1072,7 +1203,7 @@ fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut P
             .response
             .labelled_by(label.id);
     });
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         let label = ctx.label_primary(ui, tl!("Pattern"), t);
         let mut text = app.date_format_draft.clone().unwrap_or_else(|| app.session.date_format().to_string());
         let edit = ui.add(egui::TextEdit::singleline(&mut text).desired_width(160.0).char_limit(MAX_DATE_FORMAT_CHARS)).labelled_by(label.id);
@@ -1089,7 +1220,7 @@ fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut P
                 ctx.label_secondary(ui, &today_str, t);
             }
             Err(e) => {
-                ctx.label(ui, &e, theme::regular(13.0), Color32::from_rgb(0xD1, 0x3B, 0x3B));
+                ctx.label(ui, &e, theme::regular(crate::theme::size::BODY), t.danger);
             }
         };
     });
@@ -1099,9 +1230,9 @@ fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut P
             tl!("{chars} can't be written into the PDF yet: Fill & Sign text is Western European only. Pick a numeric format such as dd.mm.yyyy."),
             &[("chars", &bad)],
         );
-        ctx.label(ui, &bad_msg, theme::regular(13.0), Color32::from_rgb(0xD1, 0x3B, 0x3B));
+        ctx.label(ui, &bad_msg, theme::regular(crate::theme::size::BODY), t.danger);
     }
-    ui.horizontal(|ui| {
+    pref_row(ui, |ui| {
         let label = ctx.label_primary(ui, tl!("Language"), t);
         let (follow, selected, current, names) = {
             let drawable = |text: &str| picker_text_is_drawable(ui, text);
@@ -1143,46 +1274,57 @@ fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut P
 
 /// Reading colours settings: presets, preview and custom replacement options.
 fn reading_colours_section(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
-    ctx.label(ui, tl!("Reading colours"), theme::semibold(13.0), t.text);
+    ctx.label(ui, tl!("Reading colours"), theme::semibold(crate::theme::size::BODY), t.text);
     let mode = app.reading_colors.mode_name();
-    ui.horizontal_wrapped(|ui| {
-        for (name, label, colors) in [
-            ("off", "Off", pdfcraft_render::ReadingColors::default()),
-            ("black-on-white", "Black on white", pdfcraft_render::ReadingColors::BLACK_ON_WHITE),
-            ("white-on-black", "White on black", pdfcraft_render::ReadingColors::WHITE_ON_BLACK),
-            ("yellow-on-black", "Yellow on black", pdfcraft_render::ReadingColors::YELLOW_ON_BLACK),
-            ("green-on-black", "Green on black", pdfcraft_render::ReadingColors::GREEN_ON_BLACK),
-        ] {
-            let params = colors.params.unwrap_or(pdfcraft_render::ReadingParams {
-                text: [0, 0, 0],
-                background: [255, 255, 255],
-                only_black: false,
-                line_art: true,
-            });
-            ui.vertical(|ui| {
-                ui.set_width(100.0);
-                let sample = RichText::new("Aa").size(20.0).color(Color32::from_rgb(params.text[0], params.text[1], params.text[2]));
-                let button = egui::Button::new(sample)
-                    .fill(Color32::from_rgb(params.background[0], params.background[1], params.background[2]))
-                    .min_size(vec2(90.0, 40.0))
-                    .stroke(Stroke::new(if mode == name { 2.0 } else { 1.0 }, if mode == name { t.accent } else { t.border }));
-                let response = ui.add(button);
-                response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, mode == name, tl!(label)));
-                if response.clicked() {
-                    app.set_reading_colors(colors);
-                }
-                ctx.label(ui, tl!(label), theme::regular(12.0), t.text);
-            });
-        }
-    });
+    let choices = [
+        ("off", "Off", pdfcraft_render::ReadingColors::default()),
+        ("black-on-white", "Black on white", pdfcraft_render::ReadingColors::BLACK_ON_WHITE),
+        ("white-on-black", "White on black", pdfcraft_render::ReadingColors::WHITE_ON_BLACK),
+        ("yellow-on-black", "Yellow on black", pdfcraft_render::ReadingColors::YELLOW_ON_BLACK),
+        ("green-on-black", "Green on black", pdfcraft_render::ReadingColors::GREEN_ON_BLACK),
+    ];
+    // As many 100-point choices to a row as the card has room for (a wrapping row does not wrap
+    // the column each choice is drawn in).
+    let per_row = ((ui.available_width() + ui.spacing().item_spacing.x) / (100.0 + ui.spacing().item_spacing.x)).floor().max(1.0) as usize;
+    for row in choices.chunks(per_row) {
+        ui.horizontal(|ui| {
+            for &(name, label, colors) in row {
+                let params = colors.params.unwrap_or(pdfcraft_render::ReadingParams {
+                    text: [0, 0, 0],
+                    background: [255, 255, 255],
+                    only_black: false,
+                    line_art: true,
+                });
+                ui.vertical(|ui| {
+                    ui.set_width(100.0);
+                    let sample = RichText::new("Aa").size(20.0).color(Color32::from_rgb(params.text[0], params.text[1], params.text[2])); // page's own size: a sample of the page's text
+                    let button = egui::Button::new(sample)
+                        .fill(Color32::from_rgb(params.background[0], params.background[1], params.background[2]))
+                        .min_size(vec2(90.0, 40.0))
+                        .stroke(Stroke::new(if mode == name { 2.0 } else { 1.0 }, if mode == name { t.accent } else { t.border }));
+                    let response = ui.add(button);
+                    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, mode == name, tl!(label)));
+                    if response.clicked() {
+                        app.set_reading_colors(colors);
+                    }
+                    ctx.label(ui, tl!(label), theme::regular(crate::theme::size::SMALL), t.text);
+                });
+            }
+        });
+    }
     ui.add_space(4.0);
     if let Some(params) = app.reading_colors.params {
         let text = Color32::from_rgb(params.text[0], params.text[1], params.text[2]);
         let background = Color32::from_rgb(params.background[0], params.background[1], params.background[2]);
-        egui::Frame::new().fill(background).inner_margin(12.0).corner_radius(CornerRadius::same(6)).show(ui, |ui| {
+        egui::Frame::new().fill(background).inner_margin(12.0).corner_radius(CornerRadius::same(crate::theme::radius::CONTROL)).show(ui, |ui| {
             ui.set_min_width((ui.available_width() - 24.0).max(0.0));
-            ctx.label(ui, tl!("Reading colours"), theme::semibold(16.0), text);
-            ctx.label(ui, tl!("Colours are remapped while rendering; the document itself never changes."), theme::regular(13.0), text);
+            ctx.label(ui, tl!("Reading colours"), theme::semibold(crate::theme::size::HEADING), text);
+            ctx.label(
+                ui,
+                tl!("Colours are remapped while rendering; the document itself never changes."),
+                theme::regular(crate::theme::size::BODY),
+                text,
+            );
         });
     } else {
         ctx.label_primary(ui, tl!("Original"), t);

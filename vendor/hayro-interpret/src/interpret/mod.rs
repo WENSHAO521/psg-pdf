@@ -790,7 +790,12 @@ fn interpret_window<'a>(
                 // 1. A Name that references an entry in the Resources/Properties dictionary
                 // 2. An inline dictionary with an OC key
 
-                let mcid = dict_or_stream(bdc.1).and_then(|(props, _)| props.get::<i32>(MCID));
+                // PdfCraft patch (105): a property list named in the resources' `/Properties`
+                // gives its `/MCID` too, as an inline one does.
+                let mcid = dict_or_stream(bdc.1).and_then(|(props, _)| props.get::<i32>(MCID)).or_else(|| {
+                    let name = bdc.1.clone().into_name()?;
+                    resources.properties.get::<Dict<'_>>(name).and_then(|props| props.get::<i32>(MCID))
+                });
 
                 let oc = bdc
                     .1

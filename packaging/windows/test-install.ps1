@@ -26,7 +26,7 @@ function Find-Msi([string] $Stem) {
   return $msi.FullName
 }
 $PdfMsi = Find-Msi 'psg-pdf'
-Write-Host "Pagewise: $PdfMsi"
+Write-Host "Panopage: $PdfMsi"
 
 function Step([string] $What) { Write-Host ''; Write-Host "==> $What" }
 # Wait for a started process, but not forever: a hung msiexec or app used to hold the runner until
@@ -90,14 +90,14 @@ function Assert-Gone([string] $Name, [string] $Exe, [string] $OldPath) {
   if ($OldPath -and (Test-Path -LiteralPath $OldPath)) { throw "$OldPath is still there" }
 }
 
-Step 'Pagewise alone'
+Step 'Panopage alone'
 Install $PdfMsi 'psg-pdf'
-$pdfExe = Assert-Installed 'Pagewise' 'psg-pdf.exe' @('--version')
-if (Get-AppPath 'psg-academic-pdf.exe') { throw 'Pagewise installed psg-academic-pdf.exe' }
+$pdfExe = Assert-Installed 'Panopage' 'psg-pdf.exe' @('--version')
+if (Get-AppPath 'psg-academic-pdf.exe') { throw 'Panopage installed psg-academic-pdf.exe' }
 
-Step 'Uninstalling Pagewise'
+Step 'Uninstalling Panopage'
 Uninstall $PdfMsi 'psg-pdf'
-Assert-Gone 'Pagewise' 'psg-pdf.exe' $pdfExe
+Assert-Gone 'Panopage' 'psg-pdf.exe' $pdfExe
 
 if ($SuiteMsi) {
   Step "Migrating from the PSG PDF Suite ($SuiteMsi)"
@@ -110,14 +110,14 @@ if ($SuiteMsi) {
   }
   # PSG PDF replaces the suite (major upgrade over the same UpgradeCode).
   Install $PdfMsi 'psg-pdf-over-suite'
-  if (@(Get-Entries 'PSG PDF Suite').Count -ne 0) { throw 'the suite is still installed after Pagewise replaced it' }
-  # Pagewise was PSG PDF: the upgrade renames the entry rather than leaving one under the old name.
-  if (@(Get-Entries 'PSG PDF').Count -ne 0) { throw "a 'PSG PDF' entry is left beside Pagewise" }
+  if (@(Get-Entries 'PSG PDF Suite').Count -ne 0) { throw 'the suite is still installed after Panopage replaced it' }
+  # Panopage was PSG PDF: the upgrade renames the entry rather than leaving one under the old name.
+  if (@(Get-Entries 'PSG PDF').Count -ne 0) { throw "a 'PSG PDF' entry is left beside Panopage" }
   if (Test-Path -LiteralPath $suiteAcademic) { throw "the suite's $suiteAcademic is still there" }
-  $pdfExe = Assert-Installed 'Pagewise' 'psg-pdf.exe' @('--version')
+  $pdfExe = Assert-Installed 'Panopage' 'psg-pdf.exe' @('--version')
   if (Get-AppPath 'psg-academic-pdf.exe') { throw "the suite's psg-academic-pdf.exe is still registered" }
   Uninstall $PdfMsi 'psg-pdf'
-  Assert-Gone 'Pagewise' 'psg-pdf.exe' $pdfExe
+  Assert-Gone 'Panopage' 'psg-pdf.exe' $pdfExe
 }
 
 Write-Host ''

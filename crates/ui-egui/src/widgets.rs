@@ -23,7 +23,7 @@ fn dialog_frame(ctx: &egui::Context) -> egui::Frame {
     egui::Frame::new()
         .fill(t.card)
         .stroke(Stroke::new(1.0, t.border))
-        .corner_radius(CornerRadius::same(10))
+        .corner_radius(CornerRadius::same(crate::theme::radius::DIALOG))
         .inner_margin(egui::Margin::symmetric(DIALOG_PAD_X, DIALOG_PAD_Y))
         .shadow(ctx.global_style().visuals.window_shadow)
 }
@@ -31,6 +31,23 @@ fn dialog_frame(ctx: &egui::Context) -> egui::Frame {
 /// A modal with the card fill, a 10-point corner and room around its contents.
 pub fn modal(ctx: &egui::Context, id: impl std::hash::Hash + std::fmt::Debug) -> egui::Modal {
     egui::Modal::new(egui::Id::unique(id)).frame(dialog_frame(ctx))
+}
+
+/// The most a dialog's contents may take, as (width, height): the window less the card's
+/// padding and a margin around the card, and never less than a small dialog needs.
+pub fn dialog_room(ctx: &egui::Context) -> (f32, f32) {
+    let window = ctx.content_rect().size();
+    let pad = egui::vec2(f32::from(DIALOG_PAD_X), f32::from(DIALOG_PAD_Y)) * 2.0;
+    // A small window keeps a thinner margin beside the card, so the card has the room it needs.
+    let margin = if window.x < 640.0 { 8.0 } else { 16.0 } * 2.0;
+    ((window.x - pad.x - margin).max(240.0), (window.y - pad.y - 16.0 * 2.0).max(160.0))
+}
+
+/// Set a dialog's (or a part of it) width to `width`, or the window's room for a dialog where
+/// that is less, so a dialog on a small window keeps inside it.
+pub fn fit_width(ui: &mut egui::Ui, width: f32) {
+    let room = dialog_room(ui.ctx()).0;
+    ui.set_width(width.min(room));
 }
 
 /// Show [`modal`], outline its controls, and remember the card rect for layout checks.
@@ -51,14 +68,113 @@ pub fn show_modal_sized<R>(ctx: &egui::Context, id: &str, remeasure: bool, conte
         // The card is centred on the height it ends with: draw once more at that height.
         ctx.request_repaint();
     }
-    modal(ctx, id).show(ctx, |ui| {
+    let shown = modal(ctx, id).show(ctx, |ui| {
         begin_dialog(ui);
+        // No wider than the window has room for, so rows that wrap wrap inside it.
+        ui.set_max_width(dialog_room(ui.ctx()).0);
+        ui.ctx().data_mut(|d| d.insert_temp(content_left_id(), ui.max_rect().left()));
         let inner = content(ui);
         // The frame's stroke sits outside this content rect; the stored card is the fill.
         let card = ui.min_rect().expand2(egui::vec2(f32::from(DIALOG_PAD_X), f32::from(DIALOG_PAD_Y)));
-        ui.ctx().data_mut(|d| d.insert_temp(stored.with("card"), card));
+        ui.ctx().data_mut(|d| {
+            d.insert_temp(stored.with("card"), card);
+            d.remove_temp::<f32>(content_left_id());
+        });
         inner
+    });
+    // A row that ran past the room switched to wrapping (`row_or_wrap`): the card keeps the
+    // width it grew to unless it measures again, from the narrower contents.
+    if ctx.data_mut(|d| d.remove_temp::<bool>(regrow_id())).unwrap_or(false)
+        && let Some(mut state) = egui::AreaState::load(ctx, stored)
+    {
+        state.size = state.size.map(|s| egui::vec2(0.0, s.y));
+        ctx.memory_mut(|m| m.areas_mut().set_state(egui::Modal::default_area(stored).layer(), state));
+        ctx.request_repaint();
+    }
+    shown
+}
+
+/// Where the contents of the dialog being drawn start, which [`row_or_wrap`] measures from.
+fn content_left_id() -> egui::Id {
+    egui::Id::unique("dialog content left")
+}
+
+/// Set when a row of the dialog being drawn switched to wrapping, so the card measures again.
+fn regrow_id() -> egui::Id {
+    egui::Id::unique("dialog regrow")
+}
+
+/// Lay out `add` side by side like `ui.horizontal`, or wrapped onto further rows where side by
+/// side it would push the dialog out of the window: a small window, or a language whose words
+/// run long. Which of the two is remembered for the language and the room, so a row that fits
+/// keeps its one line and looks exactly as it did; one that doesn't wraps from the next frame.
+/// Outside a dialog it is `ui.horizontal`. Not for a cell of a grid, whose rows keep the height
+/// they had a frame before: there, [`ran_wide`] and [`check_row`] move part of a row to the next.
+pub fn row_or_wrap<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    row_or_wrap_inset(ui, 0.0, add)
+}
+
+/// [`row_or_wrap`] for a row inside a frame whose margin, `inset` points, comes after the row:
+/// the card has to take in the margin too.
+pub fn row_or_wrap_inset<R>(ui: &mut egui::Ui, inset: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let key = ui.next_auto_id();
+    if ran_wide(ui, key) {
+        return ui.horizontal_wrapped(add).inner;
+    }
+    let row = ui.horizontal(add);
+    check_row(ui, key, row.response.rect.expand2(egui::vec2(inset, 0.0)));
+    row.inner
+}
+
+/// How far past its room a dialog's contents may reach before the card would leave the window:
+/// the margin beside the card on a window too small for the dialog.
+pub fn dialog_slack(ctx: &egui::Context) -> f32 {
+    let window = ctx.content_rect().width();
+    (window - 2.0 * f32::from(DIALOG_PAD_X) - dialog_room(ctx).0).max(0.0)
+}
+
+/// The memory of whether the dialog row `salt` ran past the room, for this language and room.
+fn wide_row_id(ui: &egui::Ui, salt: impl std::hash::Hash + std::fmt::Debug) -> egui::Id {
+    let room = dialog_room(ui.ctx()).0;
+    egui::Id::unique(("dialog row ran wide", salt, crate::i18n::current().code(), room.round() as i32))
+}
+
+/// Whether the dialog row `salt`, laid out on one line, would push the dialog out of the window
+/// (see [`check_row`]) in this language and this size of window.
+pub fn ran_wide(ui: &egui::Ui, salt: impl std::hash::Hash + std::fmt::Debug) -> bool {
+    let id = wide_row_id(ui, salt);
+    ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false)
+}
+
+/// Note whether `row`, the dialog row `salt` laid out on one line, would push the dialog out of
+/// the window; if it does, the dialog measures its width again next frame, when the row is laid
+/// out to fit (see [`ran_wide`]). Outside a dialog nothing is noted.
+pub fn check_row(ui: &egui::Ui, salt: impl std::hash::Hash + std::fmt::Debug, row: Rect) {
+    // Past the room, a row may still take the margin beside the card; only a row that would
+    // push the card out of the window changes, so rows that fitted before look as they did.
+    let window = ui.ctx().content_rect().width();
+    let most = window - 2.0 * f32::from(DIALOG_PAD_X);
+    let left = ui.data(|d| d.get_temp::<f32>(content_left_id()));
+    if left.is_some_and(|left| row.right() - left > most + 0.5) {
+        let id = wide_row_id(ui, salt);
+        ui.data_mut(|d| {
+            d.insert_temp(id, true);
+            d.insert_temp(regrow_id(), true);
+        });
+    }
+}
+
+/// A slider whose rail shows on any surface. egui paints the rail in the resting widget fill,
+/// which the shared style makes the field colour: on a card or a popup, both white in the light
+/// theme, only the knob showed. The rail takes the outline colour, which stands off cards,
+/// popups and panels in both themes.
+pub fn slider(ui: &mut egui::Ui, slider: egui::Slider<'_>) -> Response {
+    let t = Tokens::get(ui.ctx());
+    ui.scope(|ui| {
+        ui.visuals_mut().widgets.inactive.bg_fill = t.border;
+        ui.add(slider)
     })
+    .inner
 }
 
 /// Outlined controls at a shared 30-point height, with a focus stroke and 4-point corners.
@@ -74,7 +190,7 @@ pub fn begin_dialog(ui: &mut egui::Ui) {
     w.inactive.bg_fill = t.hover;
     w.hovered.bg_stroke = Stroke::new(1.0, t.text_muted);
     for state in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
-        state.corner_radius = CornerRadius::same(4);
+        state.corner_radius = CornerRadius::same(crate::theme::radius::SMALL);
     }
     ui.visuals_mut().selection.stroke = Stroke::new(1.5, t.accent);
     ui.spacing_mut().interact_size.y = FIELD_MIN_HEIGHT;
@@ -182,89 +298,14 @@ pub(crate) fn paint_left(ui: &egui::Ui, pos: egui::Pos2, text: &str, font: egui:
     ui.painter().with_clip_rect(clip).text(pos, Align2::LEFT_CENTER, shown, font, color);
 }
 
-/// A mode-bar tab: text with an underline when active.
-/// The text size of [`mode_tab`], which the menu titles beside the tabs share.
-pub const MODE_TAB_SIZE: f32 = 13.5;
-/// The height of [`mode_tab`], whose label is centred in it.
-pub const MODE_TAB_HEIGHT: f32 = 48.0;
+/// A mode-bar tab, and the width and spacing of the mode pills: the design system's shared ones.
+pub use psg_desktop_ui::widgets::{MODE_PILL_GAP, mode_pill_width, mode_tab};
 
-pub fn mode_tab(ui: &mut egui::Ui, label: &str, active: bool) -> Response {
-    let t = Tokens::get(ui.ctx());
-    let font = if active { theme::semibold(MODE_TAB_SIZE) } else { theme::medium(MODE_TAB_SIZE) };
-    let w = ui.fonts_mut(|f| f.layout_no_wrap(label.to_owned(), font.clone(), t.text).size().x);
-    // Keep in step with `mode_tab_width`.
-    let (rect, resp) = ui.allocate_exact_size(vec2(w + 22.0, MODE_TAB_HEIGHT), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), active, label));
-    let press = theme::Press::track(ui, &resp);
-    let well = rect.shrink2(vec2(2.0, 9.0));
-    if active {
-        if press.down > 0.01 {
-            ui.painter().rect_filled(well, CornerRadius::same(6), t.pressed.gamma_multiply(press.down));
-        }
-    } else {
-        press.wash(ui, well, 6, false);
-    }
-    let body = rect.translate(press.offset());
-    ui.painter().text(body.center(), Align2::CENTER_CENTER, label, font, if active { t.text } else { t.text_muted });
-    if active {
-        let r = Rect::from_min_max(rect.left_bottom() + vec2(10.0, -2.0), rect.right_bottom() - vec2(10.0, 0.0));
-        ui.painter().rect_filled(r, CornerRadius { nw: 1, ne: 1, sw: 0, se: 0 }, t.accent);
-    }
-    theme::hand(resp)
-}
-
-/// The height of [`mode_pill`]'s filled well, inside the mode bar's row.
-pub const MODE_PILL_HEIGHT: f32 = 34.0;
-
-/// Gap between two [`mode_pill`]s.
-pub const MODE_PILL_GAP: f32 = 2.0;
-
-/// One of the mode bar's modes, as a pill with an icon (the Pagewise "paper" frame): the active
-/// mode is filled with ink in the light theme and paper in the dark one, its icon in vermilion,
-/// so the current mode reads at a glance without a second accent colour in the bar. Without
-/// `show_label` (a bar too narrow for every name) the pill is its icon alone, named by its tooltip
-/// and for assistive tech.
+/// One of the mode bar's modes, as a pill with an icon: the design system's shared
+/// [`psg_desktop_ui::widgets::mode_pill`], with the label laid out in the interface's direction.
 pub fn mode_pill(ui: &mut egui::Ui, icon: &str, label: &str, active: bool, show_label: bool) -> Response {
-    let t = Tokens::get(ui.ctx());
-    let font = if active { theme::semibold(MODE_TAB_SIZE) } else { theme::medium(MODE_TAB_SIZE) };
-    let (fill, text, glyph) = if active {
-        let (fill, glyph, text) = theme::active_colors(&t);
-        (fill, text, glyph)
-    } else {
-        (Color32::TRANSPARENT, t.text_muted, t.icon)
-    };
-    let galley = crate::bidi::layout_ui(ui, label.to_owned(), font, text);
-    // Keep in step with `mode_pill_width`.
-    let (rect, resp) = ui.allocate_exact_size(vec2(mode_pill_width(ui, label, show_label), MODE_TAB_HEIGHT), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), active, label));
-    let press = theme::Press::track(ui, &resp);
-    let well = Rect::from_center_size(rect.center(), vec2(rect.width(), MODE_PILL_HEIGHT));
-    if active {
-        ui.painter().rect_filled(well, CornerRadius::same(9), fill);
-    } else {
-        press.wash(ui, well, 9, false);
-    }
-    let body = well.translate(press.offset());
-    if !show_label {
-        crate::icons::paint(ui, Rect::from_center_size(body.center(), egui::Vec2::splat(16.0)), icon, 16.0, glyph);
-        return theme::hand(resp).on_hover_text(label);
-    }
-    let icon_rect = Rect::from_center_size(egui::pos2(body.left() + 14.0 + 8.0, body.center().y), egui::Vec2::splat(16.0));
-    crate::icons::paint(ui, icon_rect, icon, 16.0, glyph);
-    let text_pos = egui::pos2(icon_rect.right() + 7.0, body.center().y - galley.size().y / 2.0);
-    ui.painter().galley(text_pos, galley, text);
-    theme::hand(resp)
-}
-
-/// Width [`mode_pill`] takes for `label`: padding, the icon, the gap and the (semibold) label, or
-/// the padding and the icon alone without `show_label`.
-pub fn mode_pill_width(ui: &egui::Ui, label: &str, show_label: bool) -> f32 {
-    if !show_label {
-        return 14.0 + 16.0 + 14.0;
-    }
-    let t = Tokens::get(ui.ctx());
-    let w = ui.fonts_mut(|f| f.layout_no_wrap(label.to_owned(), theme::semibold(MODE_TAB_SIZE), t.text).size().x);
-    (14.0 + 16.0 + 7.0 + w + 14.0).ceil()
+    let galley = crate::bidi::layout_ui(ui, label.to_owned(), psg_desktop_ui::widgets::mode_pill_font(active), Color32::PLACEHOLDER);
+    psg_desktop_ui::widgets::mode_pill(ui, galley, label, active, show_label, |ui, rect, tint| icons::paint(ui, rect, icon, 16.0, tint))
 }
 
 /// Rounded pill button; `primary` fills with the accent.
@@ -272,32 +313,27 @@ pub fn pill_button(ui: &mut egui::Ui, label: &str, primary: bool) -> Response {
     pill_button_marked(ui, label, primary, false)
 }
 
+/// [`pill_button`] that is greyed out and inert unless `enabled`. Drawn in `ui` itself, not a
+/// child, so a wrapping row still wraps it.
+pub fn pill_button_enabled(ui: &mut egui::Ui, enabled: bool, label: &str, primary: bool) -> Response {
+    ui.add_enabled(enabled, |ui: &mut egui::Ui| pill_button(ui, label, primary))
+}
+
+/// A row of a menu or a pick list: egui's own button, framed by the shared style (flat until the
+/// pointer comes over it). An action in a panel or a dialog is a [`pill_button`] instead; clippy
+/// disallows egui's `Ui::button` and `Ui::small_button` everywhere else, so a new one can't drift.
+#[expect(clippy::disallowed_methods, reason = "the one place egui's own button is drawn for a menu row")]
+pub fn item_button(ui: &mut egui::Ui, label: impl Into<egui::WidgetText>) -> Response {
+    ui.button(label)
+}
+
 /// [`pill_button`] that, when `marked`, is the keyboard's choice: it takes egui focus (so
 /// assistive tech follows it) and shows a ring in the accent colour around the pill.
 pub fn pill_button_marked(ui: &mut egui::Ui, label: &str, primary: bool, marked: bool) -> Response {
-    let t = Tokens::get(ui.ctx());
-    let font = theme::medium(12.5);
-    let text_color = if primary { Color32::WHITE } else { t.text };
     // Dialog buttons are translated UI text: an explicit RTL base keeps an Arabic label right
     // to left even when its first strong character is Latin or a placeholder.
-    let label_galley = crate::bidi::layout_ui(ui, label.to_owned(), font, text_color);
-    let w = label_galley.size().x;
-    let (rect, resp) = ui.allocate_exact_size(vec2(w + 26.0, 28.0), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
-    let press = theme::Press::track(ui, &resp);
-    let (fill, stroke) = if primary {
-        (press.fill(t.accent, t.accent_text, t.accent.lerp_to_gamma(Color32::BLACK, 0.22)), Stroke::NONE)
-    } else {
-        (press.fill(t.card, t.hover, t.pressed), Stroke::new(1.0, t.border))
-    };
-    ui.painter().rect(rect, CornerRadius::same(14), fill, stroke, egui::StrokeKind::Inside);
-    if marked {
-        resp.request_focus();
-        ui.painter().rect_stroke(rect.expand(2.0), CornerRadius::same(16), Stroke::new(2.0, t.accent), egui::StrokeKind::Outside);
-    }
-    let body = rect.translate(press.offset());
-    ui.painter().galley(body.center() - label_galley.size() / 2.0, label_galley, text_color);
-    theme::hand(resp)
+    let galley = crate::bidi::layout_ui(ui, label.to_owned(), psg_desktop_ui::widgets::pill_font(), Color32::PLACEHOLDER);
+    psg_desktop_ui::widgets::pill_button(ui, galley, label, primary, marked)
 }
 
 /// Icon + label, transparent until hovered.
@@ -307,86 +343,22 @@ pub fn ghost_button(ui: &mut egui::Ui, icon: &str, label: &str) -> Response {
 
 /// [`ghost_button`] at a given height (the macOS title bar is shorter than the tab strip elsewhere).
 pub fn ghost_button_sized(ui: &mut egui::Ui, icon: &str, label: &str, height: f32) -> Response {
-    let t = Tokens::get(ui.ctx());
-    let font = theme::medium(13.0);
-    let label_galley = crate::bidi::layout_ui(ui, label.to_owned(), font, t.text);
-    let w = label_galley.size().x;
-    let (rect, resp) = ui.allocate_exact_size(vec2(w + 38.0, height), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
-    let press = theme::Press::track(ui, &resp);
-    press.wash(ui, rect, 6, false);
-    let body = rect.translate(press.offset());
-    icons::paint(ui, Rect::from_min_size(body.min + vec2(6.0, (height - 18.0) / 2.0), vec2(18.0, 18.0)), icon, 17.0, t.icon);
-    ui.painter().galley(body.left_center() + vec2(30.0, -label_galley.size().y / 2.0), label_galley, t.text);
-    theme::hand(resp)
+    let galley = crate::bidi::layout_ui(ui, label.to_owned(), psg_desktop_ui::widgets::ghost_font(), Color32::PLACEHOLDER);
+    psg_desktop_ui::widgets::ghost_button(ui, galley, label, height, |ui, rect, tint| icons::paint(ui, rect, icon, 17.0, tint))
 }
 
-/// A search-field lookalike that opens the command palette.
+/// A search-field lookalike that opens the command palette: the design system's shared
+/// [`psg_desktop_ui::widgets::search_box`], showing the palette's shortcut.
 pub fn search_box(ui: &mut egui::Ui, placeholder: &str, width: f32) -> Response {
-    let t = Tokens::get(ui.ctx());
-    let (rect, resp) = ui.allocate_exact_size(vec2(width, 32.0), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), placeholder));
-    let press = theme::Press::track(ui, &resp);
-    let fill = press.fill(t.field, t.hover, t.pressed);
-    let edge = t.border.lerp_to_gamma(t.text_muted, press.hover * 0.35);
-    ui.painter().rect(rect, CornerRadius::same(16), fill, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
-    icons::paint(ui, Rect::from_min_size(rect.min + vec2(10.0, 8.0), vec2(16.0, 16.0)), "search", 15.0, t.text_muted);
     let shortcut = crate::commands::command_shortcut_label(ui.ctx(), "view.palette");
-    let shortcut = ui.painter().layout_no_wrap(shortcut, theme::regular(11.5), t.text_faint);
-    let shortcut_pos = rect.right_center() - vec2(12.0 + shortcut.size().x, shortcut.size().y * 0.5);
-    // Reserve the measured shortcut width in every language; long translations are elided
-    // within the remaining space rather than painted underneath the shortcut.
-    let text_right = (shortcut_pos.x - 10.0).max(rect.left());
-    let text_left = (rect.left() + 34.0).min(text_right);
-    let text_rect = Rect::from_min_max(egui::pos2(text_left, rect.top()), egui::pos2(text_right, rect.bottom()));
-    let mut job = egui::text::LayoutJob::simple_singleline(placeholder.to_owned(), theme::regular(13.0), t.text_faint);
-    job.direction = crate::bidi::ui_direction();
-    job.wrap = egui::text::TextWrapping { max_width: text_rect.width(), max_rows: 1, break_anywhere: true, ..Default::default() };
-    let text = ui.fonts_mut(|f| f.layout_job(job));
-    let elided = text.elided;
-    ui.painter().with_clip_rect(text_rect).galley(egui::pos2(text_left, rect.center().y - text.size().y * 0.5), text, t.text_faint);
-    ui.painter().with_clip_rect(rect).galley(shortcut_pos, shortcut, t.text_faint);
-    let resp = resp.on_hover_cursor(egui::CursorIcon::Text);
-    if elided { resp.on_hover_text(placeholder) } else { resp }
+    psg_desktop_ui::widgets::search_box(ui, placeholder, crate::bidi::ui_direction(), shortcut, width, |ui, rect, tint| {
+        icons::paint(ui, rect, "search", 15.0, tint)
+    })
 }
 
-/// Corner radius of a checkbox's box. With the widgets' radius (`Tokens::radius`, 6) egui's 14 px
-/// box is a circle, the shape of a radio button, and View ▸ Page display has both.
-const CHECKBOX_RADIUS: u8 = 3;
-
-/// A checkbox whose box is an outlined rounded square, never mistaken for a radio button. Every
-/// checkbox goes through here: clippy.toml disallows `ui.checkbox` and `egui::Checkbox`.
-pub fn checkbox<'a>(checked: &'a mut bool, atoms: impl egui::IntoAtoms<'a>) -> impl egui::Widget + 'a {
-    #[expect(clippy::disallowed_methods, reason = "the one place that styles the box")]
-    let widget = egui::Checkbox::new(checked, atoms);
-    toggle(widget, Some(CHECKBOX_RADIUS))
-}
-
-/// [`checkbox`] without a label: the selection box on Organize Pages thumbnails.
-pub fn checkbox_without_text(checked: &mut bool) -> impl egui::Widget + '_ {
-    #[expect(clippy::disallowed_methods, reason = "the one place that styles the box")]
-    let widget = egui::Checkbox::without_text(checked);
-    toggle(widget, Some(CHECKBOX_RADIUS))
-}
-
-/// A radio button with an outline and a fill, like [`checkbox`]. Every radio button goes through
-/// here or [`radio_value`]: clippy.toml disallows `ui.radio`, `ui.radio_value` and
-/// `egui::RadioButton`.
-pub fn radio<'a>(selected: bool, atoms: impl egui::IntoAtoms<'a>) -> impl egui::Widget + 'a {
-    #[expect(clippy::disallowed_methods, reason = "the one place that styles the circle")]
-    let widget = egui::RadioButton::new(selected, atoms);
-    toggle(widget, None)
-}
-
-/// [`radio`] selected while `*current == alternative`; a click selects it (`Ui::radio_value`).
-pub fn radio_value<'a, V: PartialEq>(ui: &mut egui::Ui, current: &mut V, alternative: V, atoms: impl egui::IntoAtoms<'a>) -> Response {
-    let mut response = ui.add(radio(*current == alternative, atoms));
-    if response.clicked() && *current != alternative {
-        *current = alternative;
-        response.mark_changed();
-    }
-    response
-}
+/// Checkboxes and radio buttons: the design system's shared ones (an outlined rounded square, an
+/// outlined circle). Every one goes through here: clippy.toml disallows egui's own.
+pub use psg_desktop_ui::widgets::{checkbox, checkbox_without_text, radio, radio_value};
 
 /// Keeps the end of a "from … to …" page range at or after its start, but not while `typing` into the
 /// end's `DragValue` ([`typing_into`]): the half-typed "1" of "12" is below `from`, and raising it
@@ -405,38 +377,6 @@ pub fn typing_into(field: &Response) -> bool {
     field.ctx.memory(|m| m.has_focus(field.id))
 }
 
-/// The box of a checkbox or the circle of a radio button. egui draws it with the widgets' visuals
-/// and has no style of its own for it, so it is set in a scope around the widget, keeping what
-/// the caller set (dialogs and the search panel already outline theirs):
-/// - an outline, darker on hover;
-/// - on the light theme, the plain fill (`Tokens::hover`), as dialogs have: the field colour is
-///   the panels' white, so the box would vanish;
-/// - for a checkbox, a corner radius small enough to keep the box square.
-fn toggle<'a>(widget: impl egui::Widget + 'a, radius: Option<u8>) -> impl egui::Widget + 'a {
-    move |ui: &mut egui::Ui| {
-        ui.scope(|ui| {
-            let t = Tokens::get(ui.ctx());
-            let w = &mut ui.visuals_mut().widgets;
-            if let Some(radius) = radius {
-                for v in [&mut w.noninteractive, &mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
-                    v.corner_radius = CornerRadius::same(radius);
-                }
-            }
-            if !t.dark() && w.inactive.bg_fill == t.field {
-                w.inactive.bg_fill = t.hover;
-            }
-            if w.inactive.bg_stroke.is_empty() {
-                w.inactive.bg_stroke = Stroke::new(1.0, t.border);
-            }
-            if w.hovered.bg_stroke.is_empty() {
-                w.hovered.bg_stroke = Stroke::new(1.0, t.text_muted);
-            }
-            ui.add(widget)
-        })
-        .inner
-    }
-}
-
 /// Draw a panel section heading with explicit paragraph direction and letter spacing.
 pub fn section_title(ui: &mut egui::Ui, text: &str) {
     let t = Tokens::get(ui.ctx());
@@ -444,7 +384,12 @@ pub fn section_title(ui: &mut egui::Ui, text: &str) {
     // Section titles across every panel go through here, so one translation point covers them.
     // The paragraph direction is explicit: an Arabic title beginning with Latin or a placeholder
     // must not inherit a left-to-right base from its first strong character.
-    let mut job = egui::text::LayoutJob::simple(crate::i18n::upper_label(text), theme::semibold(10.5), t.text_faint, ui.available_width().max(0.0));
+    let mut job = egui::text::LayoutJob::simple(
+        crate::i18n::upper_label(text),
+        theme::semibold(crate::theme::size::CAPTION),
+        t.text_faint,
+        ui.available_width().max(0.0),
+    );
     job.direction = crate::bidi::ui_direction();
     if let Some(section) = job.sections.first_mut() {
         section.format.extra_letter_spacing = 0.6;
@@ -595,7 +540,8 @@ pub fn toast(app: &mut PdfCraftApp, ctx: &egui::Context) {
     let now = ctx.input(|i| i.time);
     let start = if start == 0.0 { now } else { start };
     app.toast = Some((msg.clone(), start));
-    if now - start > 3.5 {
+    let kind = app.toast_kind;
+    if now - start > kind.seconds() {
         app.toast = None;
         app.toast_script = None;
         // Shown its time: a left-out count it said is done.
@@ -614,7 +560,10 @@ pub fn toast(app: &mut PdfCraftApp, ctx: &egui::Context) {
     // A running batch keeps its toast up (poll_ocr re-notifies), so it can carry the one
     // control a long job needs: Cancel — the file in flight finishes, the rest are not run.
     let batch_running = app.ocr_batch.is_some();
-    egui::Area::new(egui::Id::unique("toast"))
+    let details = app.toast_details.clone();
+    let mut closed = false;
+    let mut copied = false;
+    let area = egui::Area::new(egui::Id::unique("toast"))
         .order(egui::Order::Tooltip)
         .pivot(Align2::CENTER_BOTTOM)
         .fixed_pos(screen.center_bottom() - vec2(0.0, lift))
@@ -636,9 +585,20 @@ pub fn toast(app: &mut PdfCraftApp, ctx: &egui::Context) {
                     let ink = t.text;
                     let text = |ui: &mut egui::Ui| {
                         ui.horizontal_wrapped(|ui| {
+                            // An error is marked with the warning sign as well as its colour, so
+                            // colour is not the only thing that tells it from news.
+                            if kind.is_error() {
+                                ui.add(icons::image("triangle-alert", 16.0, t.danger));
+                            }
                             ui.add(egui::Label::new(egui::RichText::new(msg).color(ink)).wrap());
-                            if batch_running && ui.small_button(crate::i18n::t("Cancel")).clicked() {
+                            if batch_running && crate::widgets::pill_button(ui, crate::i18n::t("Cancel"), false).clicked() {
                                 app.cancel_ocr_batch();
+                            }
+                            if details.is_some() && crate::widgets::pill_button(ui, crate::i18n::t("Copy details"), false).clicked() {
+                                copied = true;
+                            }
+                            if kind.is_error() && icons::labeled_button(ui, "x", 24.0, false, crate::i18n::t("Close"), "").clicked() {
+                                closed = true;
                             }
                         });
                     };
@@ -661,8 +621,24 @@ pub fn toast(app: &mut PdfCraftApp, ctx: &egui::Context) {
                 });
             let r = shown.response.rect;
             let edge = egui::Rect::from_min_size(r.min + vec2(8.0, 10.0), vec2(3.0, (r.height() - 20.0).max(4.0)));
-            ui.painter().rect_filled(edge, CornerRadius::same(2), t.accent);
+            ui.painter().rect_filled(edge, CornerRadius::same(crate::theme::radius::MARK), if kind.is_error() { t.danger } else { t.accent });
         });
+    // A notice under the pointer stays until the pointer leaves, so an error can be read through.
+    if area.response.contains_pointer()
+        && kind.is_error()
+        && let Some((_, start)) = app.toast.as_mut()
+    {
+        *start = (*start).max(now - kind.seconds() + 1.0);
+    }
+    if copied && let Some(details) = details {
+        ctx.copy_text(details);
+        app.notify_tr("Copied to the clipboard");
+    } else if closed {
+        app.toast = None;
+        app.toast_script = None;
+        app.toast_details = None;
+        app.toast_kind = crate::NoticeKind::Info;
+    }
     ctx.request_repaint_after(std::time::Duration::from_millis(100));
 }
 
@@ -703,55 +679,64 @@ pub fn progress_notice(app: &PdfCraftApp, ctx: &egui::Context) -> bool {
         .pivot(Align2::CENTER_BOTTOM)
         .fixed_pos(screen.center_bottom() - vec2(0.0, 28.0))
         .show(ctx, |ui| {
-            egui::Frame::NONE.fill(fill).corner_radius(CornerRadius::same(10)).inner_margin(egui::Margin::symmetric(16, 12)).show(ui, |ui| {
-                let width = 340.0_f32.min(screen.width() - 64.0).max(160.0);
-                ui.set_width(width);
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new(&p.label).color(text));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(egui::RichText::new(format!("{:.0}%", shown * 100.0)).font(theme::medium(12.0)).color(text.gamma_multiply(0.7)));
+            egui::Frame::NONE
+                .fill(fill)
+                .corner_radius(CornerRadius::same(crate::theme::radius::DIALOG))
+                .inner_margin(egui::Margin::symmetric(16, 12))
+                .show(ui, |ui| {
+                    let width = 340.0_f32.min(screen.width() - 64.0).max(160.0);
+                    ui.set_width(width);
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(&p.label).color(text));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(
+                                egui::RichText::new(format!("{:.0}%", shown * 100.0))
+                                    .font(theme::medium(crate::theme::size::SMALL))
+                                    .color(text.gamma_multiply(0.7)),
+                            );
+                        });
                     });
-                });
-                ui.add_space(6.0);
-                let (track, resp) = ui.allocate_exact_size(vec2(width, 6.0), Sense::hover());
-                // The label above names the job; the bar carries the percentage.
-                resp.widget_info(|| {
-                    let mut info = egui::WidgetInfo::new(egui::Role::ProgressIndicator);
-                    info.value = Some(f64::from(fraction) * 100.0);
-                    info
-                });
-                let painter = ui.painter();
-                painter.rect_filled(track, CornerRadius::same(3), text.gamma_multiply(0.18));
-                let done = Rect::from_min_size(track.min, vec2(track.width() * shown, track.height()));
-                if done.width() > 0.5 {
-                    painter.rect_filled(done, CornerRadius::same(3), t.accent);
-                    // A soft light sweeping along the filled part says the job is alive between
-                    // updates.
-                    if animated {
-                        let band = 48.0;
-                        let x = done.left() - band + ((now * 160.0) % f64::from(done.width() + band)) as f32;
-                        let clip = painter.with_clip_rect(done);
-                        for (i, a) in [0.10_f32, 0.22, 0.10].into_iter().enumerate() {
-                            let r = Rect::from_min_size(egui::pos2(x + i as f32 * band / 3.0, done.top()), vec2(band / 3.0, done.height()));
-                            clip.rect_filled(r, CornerRadius::ZERO, Color32::WHITE.gamma_multiply(a));
+                    ui.add_space(6.0);
+                    let (track, resp) = ui.allocate_exact_size(vec2(width, 6.0), Sense::hover());
+                    // The label above names the job; the bar carries the percentage.
+                    resp.widget_info(|| {
+                        let mut info = egui::WidgetInfo::new(egui::Role::ProgressIndicator);
+                        info.value = Some(f64::from(fraction) * 100.0);
+                        info
+                    });
+                    let painter = ui.painter();
+                    painter.rect_filled(track, CornerRadius::same(crate::theme::radius::PILL), text.gamma_multiply(0.18));
+                    let done = Rect::from_min_size(track.min, vec2(track.width() * shown, track.height()));
+                    if done.width() > 0.5 {
+                        painter.rect_filled(done, CornerRadius::same(crate::theme::radius::PILL), t.accent);
+                        // A soft light sweeping along the filled part says the job is alive between
+                        // updates.
+                        if animated {
+                            let band = 48.0;
+                            let x = done.left() - band + ((now * 160.0) % f64::from(done.width() + band)) as f32;
+                            let clip = painter.with_clip_rect(done);
+                            for (i, a) in [0.10_f32, 0.22, 0.10].into_iter().enumerate() {
+                                let r = Rect::from_min_size(egui::pos2(x + i as f32 * band / 3.0, done.top()), vec2(band / 3.0, done.height()));
+                                clip.rect_filled(r, CornerRadius::ZERO, Color32::WHITE.gamma_multiply(a));
+                            }
                         }
                     }
-                }
-                if p.cancellable {
-                    ui.add_space(4.0);
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let b = egui::Button::new(egui::RichText::new(tl!("Cancel")).font(theme::medium(12.5)).color(text)).frame(false);
-                        cancel = ui.add(b).clicked();
-                    });
-                }
-            });
+                    if p.cancellable {
+                        ui.add_space(4.0);
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let b = egui::Button::new(egui::RichText::new(tl!("Cancel")).font(theme::medium(crate::theme::size::BODY)).color(text))
+                                .frame(false);
+                            cancel = ui.add(b).clicked();
+                        });
+                    }
+                });
         });
     ctx.data_mut(|d| d.insert_temp(egui::Id::unique(PROGRESS_HEIGHT), area.response.rect.height()));
     ctx.request_repaint_after(std::time::Duration::from_millis(33));
     cancel
 }
 
-/// The Pagewise mark (assets/app-icon/psg-pdf.svg), `size` points square.
+/// The Panopage mark (assets/app-icon/psg-pdf.svg), `size` points square.
 pub fn psg_mark(ui: &mut egui::Ui, size: f32) -> Response {
     ui.add(
         egui::Image::from_bytes("bytes://psg-pdf.svg", include_bytes!("../../../assets/app-icon/psg-pdf.svg"))
@@ -780,7 +765,7 @@ pub fn community_links(ui: &mut egui::Ui) -> Option<&'static str> {
 /// main button's response and the ▾'s (give it to `egui::Popup::menu`).
 pub fn split_pill(ui: &mut egui::Ui, icon: &str, label: &str, more: &str) -> (Response, Response) {
     let t = Tokens::get(ui.ctx());
-    let font = theme::medium(12.5);
+    let font = theme::medium(crate::theme::size::BODY);
     let w = ui.fonts_mut(|f| f.layout_no_wrap(label.to_owned(), font.clone(), t.text).size().x);
     let (rect, _) = ui.allocate_exact_size(vec2(w + 46.0 + 28.0, 30.0), Sense::hover());
     let (main_rect, more_rect) = rect.split_left_right_at_x(rect.right() - 28.0);
@@ -788,10 +773,10 @@ pub fn split_pill(ui: &mut egui::Ui, icon: &str, label: &str, more: &str) -> (Re
     let arrow = ui.interact(more_rect, ui.scope_id().with(("split-pill-more", label)), Sense::click());
     main.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
     arrow.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), more));
-    let radius = CornerRadius::same(15);
+    let radius = CornerRadius::same(crate::theme::radius::PILL);
     ui.painter().rect(rect, radius, t.card, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
-    let left = CornerRadius { nw: 15, sw: 15, ne: 0, se: 0 };
-    let right = CornerRadius { nw: 0, sw: 0, ne: 15, se: 15 };
+    let left = CornerRadius { nw: crate::theme::radius::PILL, sw: crate::theme::radius::PILL, ne: 0, se: 0 };
+    let right = CornerRadius { nw: 0, sw: 0, ne: crate::theme::radius::PILL, se: crate::theme::radius::PILL };
     let main_press = theme::Press::track(ui, &main);
     let arrow_press = theme::Press::track(ui, &arrow);
     for (r, press, corners) in [(main_rect, main_press, left), (more_rect, arrow_press, right)] {
@@ -809,24 +794,10 @@ pub fn split_pill(ui: &mut egui::Ui, icon: &str, label: &str, more: &str) -> (Re
     (theme::hand(main).on_hover_text(label), theme::hand(arrow).on_hover_text(more))
 }
 
-/// A pill button with an icon (primary = filled accent).
+/// A pill button with an icon (primary = filled accent): the design system's shared
+/// [`psg_desktop_ui::widgets::icon_pill`].
 pub fn icon_pill(ui: &mut egui::Ui, icon: &str, label: &str, primary: bool) -> Response {
-    let t = Tokens::get(ui.ctx());
-    let font = theme::medium(12.5);
-    let w = ui.fonts_mut(|f| f.layout_no_wrap(label.to_owned(), font.clone(), t.text).size().x);
-    let (rect, resp) = ui.allocate_exact_size(vec2(w + 46.0, 30.0), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
-    let press = theme::Press::track(ui, &resp);
-    let (fill, stroke, text) = if primary {
-        (press.fill(t.accent, t.accent_text, t.accent.lerp_to_gamma(Color32::BLACK, 0.22)), Stroke::NONE, Color32::WHITE)
-    } else {
-        (press.fill(t.card, t.hover, t.pressed), Stroke::new(1.0, t.border), t.text)
-    };
-    ui.painter().rect(rect, CornerRadius::same(15), fill, stroke, egui::StrokeKind::Inside);
-    let body = rect.translate(press.offset());
-    crate::icons::paint(ui, Rect::from_min_size(body.min + vec2(12.0, 7.0), vec2(16.0, 16.0)), icon, 15.0, text);
-    ui.painter().text(body.left_center() + vec2(34.0, 0.0), Align2::LEFT_CENTER, label, font, text);
-    theme::hand(resp)
+    psg_desktop_ui::widgets::icon_pill(ui, label, primary, |ui, rect, tint| icons::paint(ui, rect, icon, 15.0, tint))
 }
 
 #[cfg(test)]

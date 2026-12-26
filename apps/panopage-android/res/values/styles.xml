@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What shows until the interface has drawn: its own background (psg-brand's light canvas). -->
+    <color name="background">#F2EEE5</color>
+    <color name="icon_field">#1B1F27</color>
+    <style name="Panopage" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

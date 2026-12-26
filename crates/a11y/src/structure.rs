@@ -211,7 +211,8 @@ fn struct_root(doc: &Document) -> Option<Arc<Object>> {
 }
 
 /// Whether the document has a structure tree.
-pub(crate) fn has_struct_tree(doc: &Document) -> bool {
+/// Whether the catalog has a structure tree: a `/StructTreeRoot` that resolves to a dictionary.
+pub fn has_struct_tree(doc: &Document) -> bool {
     struct_root(doc).is_some()
 }
 

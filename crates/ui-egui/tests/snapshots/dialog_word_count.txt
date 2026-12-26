@@ -1,0 +1,15 @@
+Label = "Word count"
+CheckBox "Current page only" [off]
+CheckBox "Exclude tagged tables" [off]
+CheckBox "Exclude tagged code blocks" [off]
+CheckBox "Exclude image/OCR text" [off]
+Label = "Exclusions use PDF tags. Untagged tables and code remain included. Image exclusion also removes invisible text."
+Label = "Words"
+Label = "12"
+Label = "Characters"
+Label = "57"
+Label = "Characters without spaces"
+Label = "48"
+Label = "Pages counted"
+Label = "3"
+Button "Close"

@@ -106,7 +106,7 @@ pub(super) fn edit_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g
             ui.add_space(4.0);
             let label = if more { tl!("Less") } else { tl!("More") };
             // The same chevron row as the tools list's "View more".
-            let resp = super::tools::expander_row(ui, t, if more { "chevron-up" } else { "chevron-down" }, label, more);
+            let resp = super::tools::expander_row(ui, t, if more { "chevron-up" } else { "chevron-down" }, label, more, super::tools::TOOL_ROW);
             if resp.clicked() {
                 ui.data_mut(|d| d.insert_temp(more_id, !more));
             }
@@ -162,20 +162,23 @@ pub(super) fn actions_menu(
 /// One row of the Edit panel: a monochrome icon and the label, as Acrobat draws them. A planned
 /// item is muted and says when it ships when hovered.
 fn edit_row(ui: &mut egui::Ui, t: &Tokens, icon: &str, label: &str, availability: Availability) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+    // A planned item can't be pressed: it would only say that it doesn't work yet.
+    let planned = matches!(availability, Availability::Planned(_));
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), if planned { Sense::hover() } else { Sense::click() });
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, !planned, label));
     let press = theme::Press::track(ui, &resp);
-    press.wash(ui, rect, 6, false);
+    if !planned {
+        press.wash(ui, rect, 6, false);
+    }
     let body = rect.translate(press.offset());
     let ready = availability == Availability::Ready;
     let fg = if ready { t.text } else { t.text_muted };
     icons::paint(ui, Rect::from_min_size(body.min + vec2(6.0, 8.0), vec2(18.0, 18.0)), icon, 17.0, if ready { t.text } else { t.text_faint });
-    row_label(ui, label, theme::regular(13.5), fg, body.left_center() + vec2(34.0, 0.0), rect.width() - 42.0);
-    let resp = theme::hand(resp);
+    row_label(ui, label, theme::regular(crate::theme::size::BODY), fg, body.left_center() + vec2(34.0, 0.0), rect.width() - 42.0);
     match availability {
-        Availability::Ready => resp,
+        Availability::Ready => theme::hand(resp),
         Availability::Planned(m) => resp.on_hover_text(format!("{} {m}", tl!("Planned for milestone"))),
-        Availability::Provider => resp.on_hover_text(tl!("Optional: needs an AI provider you configure")),
+        Availability::Provider => theme::hand(resp).on_hover_text(tl!("Optional: needs an AI provider you configure")),
     }
 }
 
@@ -213,7 +216,7 @@ pub(super) fn stamp_palette(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens
                     ];
                     ui.painter().add(egui::Shape::convex_polygon(pts, col, Stroke::NONE));
                     let label = kind.label();
-                    let font = theme::semibold(11.0);
+                    let font = theme::semibold(crate::theme::size::CAPTION);
                     let shown = crate::widgets::fit_line(label, (chip.width() - 10.0).max(0.0), |s| crate::widgets::text_width(ui, s, &font));
                     ui.painter().with_clip_rect(chip.shrink(3.0)).text(
                         chip.center() + vec2(tip / 2.0, 0.0),
@@ -223,14 +226,20 @@ pub(super) fn stamp_palette(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens
                         Color32::WHITE,
                     );
                 } else {
-                    ui.painter().rect(chip, CornerRadius::same(5), col.gamma_multiply(0.1), Stroke::new(1.5, col), egui::StrokeKind::Inside);
+                    ui.painter().rect(
+                        chip,
+                        CornerRadius::same(crate::theme::radius::CONTROL),
+                        col.gamma_multiply(0.1),
+                        Stroke::new(1.5, col),
+                        egui::StrokeKind::Inside,
+                    );
                     let y = if group == StampGroup::Dynamic { chip.center().y - 4.0 } else { chip.center().y };
-                    let font = theme::semibold(11.0);
+                    let font = theme::semibold(crate::theme::size::CAPTION);
                     let shown = crate::widgets::fit_line(kind.label(), (chip.width() - 10.0).max(0.0), |s| crate::widgets::text_width(ui, s, &font));
                     ui.painter().with_clip_rect(chip.shrink(3.0)).text(egui::pos2(chip.center().x, y), Align2::CENTER_CENTER, shown, font, col);
                     if group == StampGroup::Dynamic {
                         let by = "By name at time, date";
-                        let by_font = theme::regular(7.5);
+                        let by_font = theme::regular(7.5); // page's own size: the stamp's face, in miniature
                         let by_shown = crate::widgets::fit_line(by, (chip.width() - 8.0).max(0.0), |s| crate::widgets::text_width(ui, s, &by_font));
                         ui.painter().with_clip_rect(chip.shrink(2.0)).text(
                             egui::pos2(chip.center().x, chip.bottom() - 6.0),

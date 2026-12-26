@@ -107,7 +107,8 @@ impl RenderConfig {
     }
 
     /// Build interpreter settings with layer and comment preferences and a font resolver that
-    /// tries bundled Japanese faces, then opt-in installed CJK faces, then standard substitutes.
+    /// tries bundled Japanese faces, then opt-in installed CJK faces and the interface's own, then
+    /// standard substitutes.
     /// Passwords belong to parser construction; request-specific preview overrides are applied
     /// by `render_page`, which also preserves the caller's warning and cancellation hooks.
     pub(crate) fn settings(&self) -> InterpreterSettings {
@@ -119,7 +120,9 @@ impl RenderConfig {
             view_auto_state: !self.for_print,
             hide_comments: self.hide_comments,
             font_resolver: Arc::new(move |query| {
-                japanese_fallback(query).or_else(|| system_fonts.then(|| system_fallback(query)).flatten()).or_else(|| standard(query))
+                japanese_fallback(query)
+                    .or_else(|| system_fonts.then(|| system_fallback(query).or_else(|| interface_fallback(query))).flatten())
+                    .or_else(|| standard(query))
             }),
             jbig2_work: self.jbig2_work.unwrap_or(defaults.jbig2_work),
             ..defaults
@@ -160,6 +163,22 @@ fn japanese_fallback(query: &FontQuery) -> Option<(FontData, u32)> {
 fn system_fallback(query: &FontQuery) -> Option<(FontData, u32)> {
     let FontQuery::Fallback(f) = query else { return None };
     crate::system_font::fallback(f)
+}
+
+/// One of the interface's own Chinese and Korean faces for a font [`system_fallback`] found nothing
+/// for, as on Android, whose installed CJK face is never a candidate (AGENTS.md §1.4). In the
+/// interface's hand-written look, but readable where the page would have a gap.
+fn interface_fallback(query: &FontQuery) -> Option<(FontData, u32)> {
+    let FontQuery::Fallback(f) = query else { return None };
+    let bold = f.is_bold || f.font_weight >= 600;
+    let (family, heavy) = match f.character_collection.as_ref()?.family {
+        CidFamily::AdobeGB1 => ("LXGW WenKai Lite", "Medium"),
+        CidFamily::AdobeCNS1 => ("LXGW WenKai TC", "Medium"),
+        CidFamily::AdobeKorea1 => ("Gowun Batang", "Bold"),
+        _ => return None,
+    };
+    let face = pdfcraft_fonts::psg_ui_font(family, if bold { heavy } else { "Regular" })?;
+    Some((Arc::new(face.bytes), 0))
 }
 
 #[derive(Debug, PartialEq)]
@@ -545,6 +564,15 @@ impl PageRenderer {
         self.stats.text_interpretations = self.stats.text_interpretations.saturating_add(1);
         catch_unwind(AssertUnwindSafe(|| crate::text::extract_page_filtered(pdf, page, &self.settings, filter)))
             .map_err(|e| format!("text extraction failed: {}", panic_message(&e)))?
+    }
+
+    /// The box each page-local marked-content id draws on `page`, in page view space. Never
+    /// rasterizes or panics.
+    pub fn mark_boxes(&mut self, page: usize) -> Result<std::collections::HashMap<i32, [f32; 4]>, String> {
+        let pdf = self.pdf.as_ref().ok_or("the document could not be parsed")?;
+        self.stats.text_interpretations = self.stats.text_interpretations.saturating_add(1);
+        catch_unwind(AssertUnwindSafe(|| crate::text::mark_boxes(pdf, page, &self.settings)))
+            .map_err(|e| format!("reading the page failed: {}", panic_message(&e)))?
     }
 
     /// Render one page. Never panics.

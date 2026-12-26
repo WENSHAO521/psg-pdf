@@ -24,6 +24,7 @@ pub(crate) mod bars;
 mod cache;
 pub(super) mod crop;
 mod find;
+mod fingers;
 pub(super) mod fling;
 pub(super) mod image_pick;
 mod navigation;
@@ -81,6 +82,8 @@ const GAP: f32 = 14.0;
 const MARGIN: f32 = 28.0;
 /// Horizontal gutter that keeps pages clear of the floating quick-action bar.
 const SIDE: f32 = 70.0;
+/// The gutter on a phone, which has no quick-action bar: every point of width is legibility.
+const PHONE_SIDE: f32 = 6.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fit {
@@ -630,6 +633,10 @@ pub struct DocView {
     /// shows before a raster arrives can be looked at however fast the renderer is.
     pub hold_rasters: bool,
     viewport_w: f32,
+    /// The least space beside the pages ([`SIDE`], or [`PHONE_SIDE`]).
+    gutter: f32,
+    /// Fingers work here ([`PdfCraftApp::touch`]).
+    touch: bool,
     viewport_h: f32,
     page_count: usize,
     /// Page sizes (width, height) in points (view space), for mapping text positions to scroll offsets.
@@ -716,6 +723,8 @@ pub struct DocView {
     pub prepare: crate::prepare::PrepareView,
     /// Prepare a form ▸ Calculation order.
     pub(crate) calc_order: crate::calc_order_ui::CalcOrderView,
+    /// Fix reading order: the tags' boxes and numbers on the pages.
+    pub(crate) reading_order: crate::reading_order_ui::OrderView,
     /// Edit a PDF: the selected added item, the text being typed.
     pub content: crate::content_ui::ContentView,
     /// Edit a PDF ▸ Link tool state.
@@ -962,7 +971,7 @@ pub(crate) fn default_page_context_menu(ui: &mut egui::Ui, page: usize, at: [f64
         A::Paste(page, at),
     );
     if perms.can_paste_comments {
-        pick(ui.button(tl!("Paste comments")), ui, A::PasteComments(page, at));
+        pick(crate::widgets::item_button(ui, tl!("Paste comments")), ui, A::PasteComments(page, at));
     }
 
     ui.separator();
@@ -984,9 +993,9 @@ pub(crate) fn default_page_context_menu(ui: &mut egui::Ui, page: usize, at: [f64
 
     ui.separator();
 
-    pick(ui.button(tl!("Find text or tools")), ui, A::Find);
-    pick(ui.button(tl!("Rotate view clockwise")), ui, A::RotateCW);
-    pick(ui.button(tl!("Document properties…")), ui, A::DocProperties);
+    pick(crate::widgets::item_button(ui, tl!("Find text or tools")), ui, A::Find);
+    pick(crate::widgets::item_button(ui, tl!("Rotate view clockwise")), ui, A::RotateCW);
+    pick(crate::widgets::item_button(ui, tl!("Document properties…")), ui, A::DocProperties);
 }
 
 impl DocView {
@@ -1107,6 +1116,8 @@ impl DocView {
             last_queue: Vec::new(),
             hold_rasters: false,
             viewport_w: 800.0,
+            gutter: SIDE,
+            touch: false,
             viewport_h: 600.0,
             page_count: info.pages.len(),
             page_sizes: info.pages.iter().map(|p| (p.width, p.height)).collect(),
@@ -1171,6 +1182,7 @@ impl DocView {
             forms: Default::default(),
             prepare: Default::default(),
             calc_order: Default::default(),
+            reading_order: Default::default(),
             content: Default::default(),
             links: Default::default(),
             redact_drag: None,
@@ -1273,6 +1285,8 @@ impl DocView {
         fresh.pages = std::mem::take(&mut self.pages);
         fresh.thumbs = std::mem::take(&mut self.thumbs);
         fresh.viewport_w = self.viewport_w;
+        fresh.gutter = self.gutter;
+        fresh.touch = self.touch;
         fresh.viewport_h = self.viewport_h;
         fresh.viewport_screen = self.viewport_screen;
         fresh.pane = self.pane.clone();
@@ -1352,6 +1366,8 @@ struct PageEnv<'a> {
     coarse_scroll: Vec2,
     by_line: &'a String,
     calc_order: bool,
+    /// The Tags panel shows the reading order on the pages.
+    reading_order: bool,
     can_copy: bool,
     /// Copied comments wait to be pasted.
     can_paste_comments: bool,
@@ -1584,7 +1600,9 @@ fn paint_page_surface(ui: &mut egui::Ui, view: &mut DocView, frame: &mut PageFra
             Color32::from_rgb(0xC8, 0x3A, 0x3A),
         );
         let message = crate::i18n::fmt(tl!("This page couldn't be displayed.\n{e}"), &[("e", err)]);
-        let msg = ui.fonts_mut(|f| f.layout(message, theme::regular(12.5), Color32::from_rgb(0x6A, 0x2A, 0x2A), (r.width() - 40.0).max(80.0)));
+        let msg = ui.fonts_mut(|f| {
+            f.layout(message, theme::regular(crate::theme::size::BODY), Color32::from_rgb(0x6A, 0x2A, 0x2A), (r.width() - 40.0).max(80.0))
+        });
         painter.galley(pos2(r.center().x - msg.size().x / 2.0, r.center().y), msg, Color32::BLACK);
     } else {
         let (pw_pt, ph_pt) = (info.pages[i].width.max(1.0), info.pages[i].height.max(1.0));
@@ -1638,7 +1656,7 @@ fn paint_page_surface(ui: &mut egui::Ui, view: &mut DocView, frame: &mut PageFra
                 let now = ui.input(|inp| inp.time);
                 let since = *view.waiting_since.entry(i).or_insert(now);
                 let msg = if now - since > 6.0 { "Still rendering — this page is unusually complex…" } else { "Rendering…" };
-                painter.text(r.center(), Align2::CENTER_CENTER, tl!(msg), theme::regular(12.0), t.text_faint);
+                painter.text(r.center(), Align2::CENTER_CENTER, tl!(msg), theme::regular(crate::theme::size::SMALL), t.text_faint);
             }
         }
         if tiled && r.intersects(visible) {
@@ -2120,7 +2138,7 @@ fn draw_pages(
                 });
                 ui.separator();
             }
-            if ui.button(tl!("Properties…")).clicked() {
+            if crate::widgets::item_button(ui, tl!("Properties…")).clicked() {
                 field_menu = Some(FieldMenu::Properties);
                 ui.close();
             }
@@ -2139,7 +2157,7 @@ fn draw_pages(
         if matches!(menu_for, Some(Owner::Link { .. }))
             && let Some((page, index)) = view.links.context
         {
-            if ui.button(tl!("Properties…")).clicked() {
+            if crate::widgets::item_button(ui, tl!("Properties…")).clicked() {
                 view.links.open_existing = Some((page, index));
                 ui.close();
             }
@@ -2193,11 +2211,11 @@ fn draw_pages(
             // On a page still being read, these items appear when the answer comes.
             let hit = view.pictures.get(ui.ctx(), doc, page).and_then(|pictures| pdfcraft_engine::picture_at(pictures, at)).map(|(index, _)| *index);
             if let Some(image) = hit {
-                if ui.button(tl!("Copy Image")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Copy Image")).clicked() {
                     copy_image = Some(comments::CanvasAction::CopyImage(page, image));
                     ui.close();
                 }
-                if ui.button(tl!("Copy Image in Original Format")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Copy Image in Original Format")).clicked() {
                     copy_image = Some(comments::CanvasAction::CopyImageFile(page, image));
                     ui.close();
                 }
@@ -2602,7 +2620,13 @@ fn plan_renders(ui: &egui::Ui, view: &mut DocView, info: &DocInfo, renders: Page
     let mut text_pages: Vec<usize> = if hand { Vec::new() } else { visible_now.iter().copied().filter(need_text).collect() };
     if view.find.as_ref().is_some_and(|f| !f.case_query.trim().is_empty()) {
         let n = info.pages.len();
-        let rest: Vec<usize> = (0..n).map(|k| (cur + k) % n).filter(need_text).filter(|p| !text_pages.contains(p)).collect();
+        let mut rest: Vec<usize> = (0..n).map(|k| (cur + k) % n).filter(need_text).filter(|p| !text_pages.contains(p)).collect();
+        // Pages the document's embedded index found the query on are read first, so their
+        // matches come before the rest of a long document has been read.
+        if let Some(f) = view.find.as_ref() {
+            let hits: std::collections::HashSet<usize> = f.index_pages().iter().copied().collect();
+            rest.sort_by_key(|p| !hits.contains(p));
+        }
         text_pages.extend(rest);
     }
     queue.extend(text_pages.into_iter().map(|page| RenderRequest {
@@ -3189,6 +3213,11 @@ fn fits_height(r: Rect, view_height: f32, pixels_per_point: f32) -> bool {
     r.height() <= view_height + slack
 }
 
+/// The least space beside the pages ([`SIDE`], [`PHONE_SIDE`]).
+fn side_gutter(phone: bool) -> f32 {
+    if phone { PHONE_SIDE } else { SIDE }
+}
+
 /// Draws the document tab at `index`: its notice bars, then its pages (or the Organize grid) in a
 /// scroll area with this frame's zoom, scrolling, tool input, overlays (form fields, comments,
 /// signature badges and sign tabs) and render requests.
@@ -3238,6 +3267,8 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
     let preparing = app.is_preparing();
     // Prepare a form ▸ Calculation order: the order's steps and links on the page.
     let calc_order = preparing && app.left_open && app.left == crate::LeftPanel::CalculationOrder;
+    // Tags panel ▸ Show reading order: each tag's box and number on the page.
+    let reading_order = app.right == Some(crate::RightPanel::Tags) && app.views[index].reading_order.shown;
     // Edit a PDF: added text and images can be selected, moved and edited.
     let editing_content =
         (app.left_open && app.left == crate::LeftPanel::Tool("edit")) || matches!(app.quick_tool, QuickTool::AddText | QuickTool::EditText);
@@ -3256,7 +3287,7 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
     // Security, stay as they are.
     let secured = show_secured_notice && doc.security_summary().is_some_and(|s| !(s.owner || (s.permissions.modify() && s.permissions.assemble())));
     let repaired = !doc.repair_log().is_empty();
-    let notice = notices(view, doc, secured, repaired, lock_offer, crate::sign_ui::banner(&doc.signatures), ui, &t);
+    let notice = notices(view, doc, secured, repaired, lock_offer, crate::sign_ui::banner(&doc.signatures, &t), ui, &t);
     apply_notice(app, index, notice);
     let Some(doc) = app.session.get(app.views[index].id) else { return };
     let info = &doc.info;
@@ -3279,7 +3310,7 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
         return;
     }
 
-    // The default quick tools bar stands in a strip of its own above the pages (the Pagewise
+    // The default quick tools bar stands in a strip of its own above the pages (the Panopage
     // "paper" frame), shown when the bar is (as below).
     let strip = if bar_shown && strip_h > 0.0 {
         let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), strip_h), egui::Sense::hover());
@@ -3289,6 +3320,8 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
     };
     let avail = ui.available_rect_before_wrap();
     view.viewport_w = avail.width();
+    view.gutter = side_gutter(app.phone);
+    view.touch = app.touch;
     view.viewport_h = avail.height();
     let old_zoom = view.zoom;
     view.fit_zoom(info);
@@ -3412,6 +3445,7 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
         coarse_scroll,
         by_line: &by_line,
         calc_order,
+        reading_order,
         can_copy,
         can_paste_comments,
         placing,
@@ -3531,6 +3565,7 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
             info,
             prefs,
             SelectionAllows { comment: allowed && !comments_hidden, copy: can_copy, translate: can_translate },
+            app.touch,
         );
     }
 
@@ -3541,6 +3576,9 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
     // the workers cannot cancel mid-operator. Fresh tiles go out once the pan settles;
     // pages with nothing on screen yet still queue.
     let pan_held = track_scroll(ui, view, &out, glide);
+    if let Some(f) = view.find.as_mut() {
+        f.refresh_index(env.doc);
+    }
     plan_renders(ui, view, info, out.inner, &RenderPlan { visible_pages: &visible_pages, tag, scale, sharp_held, pan_held, hand });
 
     let text_done = frame_overlays(ui, view, &env, primary_down, hover_text);

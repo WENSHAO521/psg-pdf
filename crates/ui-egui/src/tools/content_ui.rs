@@ -52,10 +52,10 @@ pub(crate) fn undrawable_message(c: char) -> String {
 pub(crate) fn undrawn_message(n: &pdfcraft_engine::TextNotice) -> String {
     let template = if n.redrawn_elsewhere {
         tl!(
-            "This field's font can't draw “{c}” ({code}), so Pagewise shows ? in its place. The value is saved, and other PDF viewers redraw the field from it."
+            "This field's font can't draw “{c}” ({code}), so Panopage shows ? in its place. The value is saved, and other PDF viewers redraw the field from it."
         )
     } else {
-        tl!("The fonts Pagewise writes with can't draw “{c}” ({code}), so it shows as ? in every PDF viewer. The text is saved.")
+        tl!("The fonts Panopage writes with can't draw “{c}” ({code}), so it shows as ? in every PDF viewer. The text is saved.")
     };
     crate::i18n::fmt(template, &[("c", &n.ch.to_string()), ("code", &format!("U+{:04X}", u32::from(n.ch)))])
 }
@@ -803,7 +803,7 @@ pub(crate) fn editor(ctx: &egui::Context, keys: PageKeys, view: &mut DocView, in
                 let buttons = egui::Frame::NONE
                     .fill(tokens.card)
                     .stroke(Stroke::new(1.0, tokens.border))
-                    .corner_radius(CornerRadius::same(6))
+                    .corner_radius(CornerRadius::same(crate::theme::radius::CONTROL))
                     .inner_margin(2)
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing = egui::vec2(2.0, 2.0);
@@ -1055,7 +1055,7 @@ impl crate::PdfCraftApp {
     pub(crate) fn cut_page_image(&mut self, page: usize, index: usize) -> bool {
         let Some((view, id)) = self.active_ids() else { return false };
         if self.session.get(id).is_some_and(|doc| !doc.allows_modification()) {
-            self.notify_error(tl!("The document's security settings don't allow this change"));
+            self.notify_failed(tl!("Cut"), tl!("The document's security settings don't allow this change"));
             return false;
         }
         if !self.copy_page_image(page, index) || !self.apply_edit(Edit::EditPageImage { page, index, change: pdfcraft_engine::ImageEdit::Delete }) {
@@ -1164,7 +1164,7 @@ impl crate::PdfCraftApp {
             || pixels != Some(image.pixels.len())
             || bytes.is_none_or(|n| n > crate::create_ui::MAX_IMAGE_BYTES)
         {
-            self.notify_error("the clipboard image is empty, malformed or exceeds size limits");
+            self.notify_failed(tl!("Paste"), "the clipboard image is empty, malformed or exceeds size limits");
             return false;
         }
         let rgba = image.pixels.iter().flat_map(egui::Color32::to_srgba_unmultiplied).collect();
@@ -1212,7 +1212,7 @@ impl crate::PdfCraftApp {
         if let Some(doc) = self.session.get(id)
             && !doc.allows_modification()
         {
-            self.notify_error(tl!("The document's security settings don't allow this change"));
+            self.notify_failed(tl!("Paste"), tl!("The document's security settings don't allow this change"));
             return false;
         }
 

@@ -12,6 +12,8 @@ disallowed-methods = [
     { path = "egui::Ui::radio", reason = "use radio from crates/ui-egui/src/widgets.rs, which is outlined and filled" },
     { path = "egui::Ui::radio_value", reason = "use radio_value from crates/ui-egui/src/widgets.rs, which is outlined and filled" },
     { path = "egui::RadioButton::new", reason = "use radio from crates/ui-egui/src/widgets.rs, which is outlined and filled" },
+    { path = "egui::Ui::button", reason = "use pill_button from crates/ui-egui/src/widgets.rs for an action, item_button for a menu or list row" },
+    { path = "egui::Ui::small_button", reason = "use pill_button from crates/ui-egui/src/widgets.rs for an action, item_button for a menu or list row" },
 ]
 cognitive-complexity-threshold = 30
 

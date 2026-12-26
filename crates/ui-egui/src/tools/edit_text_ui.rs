@@ -836,7 +836,7 @@ pub(crate) fn page_input(cx: PageToolContext<'_>, lines: &[pdfcraft_engine::Text
         if active != Some(i) {
             painter.rect_stroke(
                 *b,
-                CornerRadius::same(2),
+                CornerRadius::same(crate::theme::radius::MARK),
                 Stroke::new(0.75, crate::theme::PAGE_SELECTION.gamma_multiply(0.35)),
                 egui::StrokeKind::Outside,
             );
@@ -872,7 +872,13 @@ pub(crate) fn page_input(cx: PageToolContext<'_>, lines: &[pdfcraft_engine::Text
     let upright = has_edges(info, page);
     let draw_handles = |b: Rect| {
         for h in width_handles(b) {
-            painter.rect(h, CornerRadius::same(2), Color32::WHITE, Stroke::new(1.0, crate::theme::PAGE_SELECTION), egui::StrokeKind::Middle);
+            painter.rect(
+                h,
+                CornerRadius::same(crate::theme::radius::MARK),
+                Color32::WHITE,
+                Stroke::new(1.0, crate::theme::PAGE_SELECTION),
+                egui::StrokeKind::Middle,
+            );
         }
     };
     // A drag in progress: the box follows the pointer (or the grabbed edge does); releasing applies it.
@@ -886,7 +892,12 @@ pub(crate) fn page_input(cx: PageToolContext<'_>, lines: &[pdfcraft_engine::Text
             Grip::Left => Rect::from_min_max(Pos2::new((b.left() + dx).min(b.right() - 12.0), b.min.y), b.max),
             Grip::Right => Rect::from_min_max(b.min, Pos2::new((b.right() + dx).max(b.left() + 12.0), b.max.y)),
         };
-        painter.rect_stroke(preview, CornerRadius::same(2), Stroke::new(1.5, crate::theme::PAGE_SELECTION), egui::StrokeKind::Outside);
+        painter.rect_stroke(
+            preview,
+            CornerRadius::same(crate::theme::radius::MARK),
+            Stroke::new(1.5, crate::theme::PAGE_SELECTION),
+            egui::StrokeKind::Outside,
+        );
         let resizing = d.grip != Grip::Move;
         if resizing {
             draw_handles(preview);
@@ -954,7 +965,12 @@ pub(crate) fn page_input(cx: PageToolContext<'_>, lines: &[pdfcraft_engine::Text
     };
     if let Some(b) = hovered.filter(|_| !view.objects.holds(page) && !view.content.moving_on(page)).and_then(|h| boxes.get(h).map(|b| (h, *b))) {
         if active != Some(b.0) {
-            painter.rect_stroke(b.1, CornerRadius::same(2), Stroke::new(1.5, crate::theme::PAGE_SELECTION), egui::StrokeKind::Outside);
+            painter.rect_stroke(
+                b.1,
+                CornerRadius::same(crate::theme::radius::MARK),
+                Stroke::new(1.5, crate::theme::PAGE_SELECTION),
+                egui::StrokeKind::Outside,
+            );
         }
         if upright && active.is_none() {
             draw_handles(b.1);

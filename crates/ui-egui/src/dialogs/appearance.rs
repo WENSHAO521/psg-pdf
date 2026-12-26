@@ -87,12 +87,15 @@ fn card(ui: &mut egui::Ui, t: &Tokens, title: &str, active: bool, themes: &[(The
     let mut card_clicked = false;
     let frame_stroke = if active { Stroke::new(1.5, t.accent) } else { Stroke::new(1.0, t.border) };
     let scope_res = ui.scope_builder(egui::UiBuilder::new().id_salt(title).sense(egui::Sense::click()), |ui| {
-        egui::Frame::new().fill(t.card).stroke(frame_stroke).corner_radius(CornerRadius::same(6)).inner_margin(egui::Margin::same(8)).show(
-            ui,
-            |ui| {
+        egui::Frame::new()
+            .fill(t.card)
+            .stroke(frame_stroke)
+            .corner_radius(CornerRadius::same(crate::theme::radius::CONTROL))
+            .inner_margin(egui::Margin::same(8))
+            .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
-                    let font = theme::semibold(12.5);
+                    let font = theme::semibold(crate::theme::size::BODY);
                     let ranges = crate::dialogs::preferences::find_match_ranges(title, query);
                     let galley = if ranges.is_empty() {
                         crate::bidi::layout_ui(ui, title.to_owned(), font, t.text)
@@ -109,15 +112,19 @@ fn card(ui: &mut egui::Ui, t: &Tokens, title: &str, active: bool, themes: &[(The
                 ui.add_space(4.0);
                 let shown = themes.first().map_or(ThemeKind::Light, |(kind, _)| *kind);
                 preview(ui, shown, ui.available_width());
-            },
-        );
+            });
     });
 
     let resp = scope_res.response;
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, active, title));
 
     if resp.has_focus() {
-        ui.painter().rect_stroke(resp.rect, CornerRadius::same(6), Stroke::new(2.0, t.accent_text), egui::StrokeKind::Outside);
+        ui.painter().rect_stroke(
+            resp.rect,
+            CornerRadius::same(crate::theme::radius::CONTROL),
+            Stroke::new(2.0, t.accent_text),
+            egui::StrokeKind::Outside,
+        );
     }
 
     let resp = theme::hand(resp);
@@ -142,9 +149,9 @@ pub(crate) fn preferences_section_with_context(
     t: &Tokens,
     ctx: &mut crate::dialogs::preferences::PrefSearchContext,
 ) {
-    ctx.label(ui, tl_ctx!("theme", "Appearance"), theme::semibold(13.0), t.text);
+    ctx.label(ui, tl_ctx!("theme", "Appearance"), theme::semibold(crate::theme::size::BODY), t.text);
     ui.horizontal(|ui| {
-        let label = ctx.label(ui, tl!("Appearance mode"), theme::regular(13.0), t.text);
+        let label = ctx.label(ui, tl!("Appearance mode"), theme::regular(crate::theme::size::BODY), t.text);
         let combo = craft_ui::ComboBox::from_id_salt("appearance-mode").selected_text(tl!(mode_label(app.theme_preference))).show_ui(ui, |ui| {
             for preference in [ThemePreference::System, ThemePreference::Light, ThemePreference::Dark] {
                 if ui.selectable_label(app.theme_preference == preference, tl!(mode_label(preference))).clicked() {

@@ -735,6 +735,22 @@ impl OcrJob {
         out
     }
 
+    /// Whether any of the job's pages would be read: one that the "already contains text" rule
+    /// leaves alone is not. The same test [`OcrSteps`] makes before reading a page, so a job
+    /// without such pages needs no recognition models.
+    pub fn needs_reading(&self) -> bool {
+        if !self.settings.skip_text_pages || self.settings.force_ocr {
+            return !self.pages.is_empty();
+        }
+        let config =
+            RenderConfig { password: self.password.as_deref().map(Arc::from), hide_comments: self.settings.native_text_only, ..Default::default() };
+        let mut r = PageRenderer::new(self.bytes.clone(), config);
+        self.pages.iter().any(|&page| {
+            let text = r.render(RenderRequest { page, kind: RequestKind::Text, scale: 1.0, ..Default::default() });
+            !(page_has_text(text.text.as_ref()) && has_own_text(&mut r, page))
+        })
+    }
+
     /// Read the pages one at a time, preparing each page's image and recognising it separately:
     /// the web build prepares pages on the page and recognises them in Web Workers.
     pub fn steps(self) -> OcrSteps {

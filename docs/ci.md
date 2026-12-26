@@ -1,6 +1,6 @@
 # CI/CD: one workflow, `PSG PDF — Build & Release`
 
-Everything that checks, builds, tests and publishes Pagewise runs from one
+Everything that checks, builds, tests and publishes Panopage runs from one
 file, [`.github/workflows/build.yaml`](../.github/workflows/build.yaml), so the Actions tab lists
 one workflow. Its shell lives in `packaging/ci/`, where it can be run and shellchecked locally.
 Releases themselves are described in [releasing.md](releasing.md), and the product identities and
@@ -11,8 +11,9 @@ migration in [products.md](products.md). PSG Academic PDF is retired and no long
 | Stage | Jobs | What runs |
 |---|---|---|
 | Check | `Check · plan, …` | `packaging/ci/plan.sh` (what this run does), `cargo xtask products check`, `cargo xtask changelog verify` / `lint`, git dependencies only from storytold (`git-sources.sh`), Windows font-notice regressions |
-| | `Check` (shared gate) | `cargo xtask ci`: format, clippy `-D warnings`, every test (nextest), cargo-deny (advisories, licences, sources), assets, layers, products, parity, wasm. The retired PSG Academic PDF's TeX and Pandoc tests skip (no TeX Live is installed). Windows leg in full runs. |
-| Build + Verify | `Build · <platform>` ×3 | One job per platform builds every product (`build-products.sh`), checks signatures (`verify-signatures.sh`), then on the same runner installs, runs and uninstalls Pagewise and upgrades from the 0.18.x suite (`verify-installs.sh`: deb on Ubuntu, rpm in a Fedora container, MSI, DMG). |
+| | `Check` (shared gate) | `cargo xtask ci`: format, clippy `-D warnings`, every test (nextest), the vendored craft-print's own tests (`cargo xtask vendored-tests`, also on the Windows leg), cargo-deny (advisories, licences, sources), assets, layers, products, parity, wasm. The retired PSG Academic PDF's TeX and Pandoc tests skip (no TeX Live is installed). Windows leg in full runs. |
+| Build + Verify | `Build · <platform>` ×3 | One job per platform builds every product (`build-products.sh`), checks signatures (`verify-signatures.sh`), then on the same runner installs, runs and uninstalls Panopage and upgrades from the 0.18.x suite (`verify-installs.sh`: deb on Ubuntu, rpm in a Fedora container, MSI, DMG). |
+| | `Build · android-arm64` | The Android package (`packaging/android/build.sh`), signed when the key's secrets exist; without them it has a test key and the release goes out without it. |
 | Quality | `Quality · …` | SonarCloud, Nix, house rules, packaging lint + Windows installation policy, macOS tests, fuzzing |
 | Release | `Release · <tag>` | Checksums, notes, GitHub release (`release-files.sh`, `release-notes.sh`) |
 

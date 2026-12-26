@@ -19,7 +19,7 @@ pub(crate) struct Hotbar {
     pub full_side: bool,
     #[serde(default)]
     pub placed: bool,
-    /// Saved since the Pagewise "paper" frame, whose default bar runs across the top of the page
+    /// Saved since the Panopage "paper" frame, whose default bar runs across the top of the page
     /// area (`adopt_paper_frame`). Absent from older preferences.
     #[serde(default)]
     pub paper: bool,
@@ -151,8 +151,13 @@ impl Hotbar {
         Ok(())
     }
 
-    /// Dock the hotbar to `"left"`, `"right"`, `"top"`, or `"bottom"`, or undock with `"float"`.
+    /// Dock the hotbar to `"left"`, `"right"`, `"top"`, or `"bottom"`, undock with `"float"`, or
+    /// put it back where it starts with `"default"` ([`Self::reset_place`]).
     pub fn place(&mut self, side: &str) -> Result<(), String> {
+        if side == "default" {
+            self.reset_place();
+            return Ok(());
+        }
         if side == "float" {
             self.dock = None;
             self.placed = true;
@@ -163,13 +168,32 @@ impl Hotbar {
             "right" => ([1.0, 0.5], true),
             "top" => ([0.5, 0.0], false),
             "bottom" => ([0.5, 1.0], false),
-            _ => return Err("hotbar-side must be float, left, right, top or bottom".into()),
+            _ => return Err("hotbar-side must be default, float, left, right, top or bottom".into()),
         };
         self.dock = Some(side.to_owned());
         self.position = position;
         self.vertical = vertical;
         self.placed = true;
         Ok(())
+    }
+
+    /// Whether the bar stands somewhere other than its default place: moved, docked, turned or
+    /// stretched along a side.
+    pub fn moved(&self) -> bool {
+        let home = Self::default();
+        self.placed || self.dock.is_some() || self.full_side || self.vertical != home.vertical
+    }
+
+    /// Put the bar back where it starts, beside the pages' left edge, so a bar dragged over the
+    /// pages can always be taken off them (Default beside Stick to a side, a double click on the
+    /// grip, `hotbar-side=default`). Its tools and size stay.
+    pub fn reset_place(&mut self) {
+        let home = Self::default();
+        self.dock = home.dock;
+        self.position = home.position;
+        self.vertical = home.vertical;
+        self.full_side = home.full_side;
+        self.placed = home.placed;
     }
 }
 
@@ -224,7 +248,7 @@ fn tool_buttons(ui: &mut egui::Ui, app: &PdfCraftApp, tools: &[String], cell: f3
             *run = Some(spec.id);
         }
         button.context_menu(|ui| {
-            if ui.button(tl!("Remove from hotbar")).clicked() {
+            if crate::widgets::item_button(ui, tl!("Remove from hotbar")).clicked() {
                 *remove = Some(index);
                 ui.close();
             }
@@ -279,7 +303,7 @@ fn core_tool_buttons(ui: &mut egui::Ui, app: &mut PdfCraftApp, cell: f32, popup_
                     ui,
                     body.left_center() + vec2(34.0, 0.0),
                     tl!(tool.label()),
-                    theme::regular(13.0),
+                    theme::regular(crate::theme::size::BODY),
                     t.text,
                     (row.width() - 34.0 - reserve).max(0.0),
                 );
@@ -350,7 +374,7 @@ fn core_tool_buttons(ui: &mut egui::Ui, app: &mut PdfCraftApp, cell: f32, popup_
                 ui,
                 body.left_center() + vec2(34.0, 0.0),
                 tl!(tool.label()),
-                theme::regular(13.0),
+                theme::regular(crate::theme::size::BODY),
                 t.text,
                 (row.width() - 34.0 - reserve).max(0.0),
             );
@@ -379,7 +403,7 @@ fn core_tool_buttons(ui: &mut egui::Ui, app: &mut PdfCraftApp, cell: f32, popup_
     {
         let enabled = command(id).is_some_and(|spec| app.command_enabled(spec));
         let tip = format!("{label} ({})", crate::commands::command_shortcut_label(ui.ctx(), id));
-        let resp = ui.add_enabled_ui(enabled, |ui| icons::button(ui, icon, cell, false, &tip)).inner.on_disabled_hover_text(why);
+        let resp = ui.add_enabled_ui(enabled, |ui| icons::button_why(ui, icon, cell, false, &tip, why)).inner;
         if resp.clicked() {
             app.execute(id);
         }
@@ -521,8 +545,9 @@ fn active_tool_controls(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ve
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
                 ui.set_min_width(180.0);
-                ui.label(egui::RichText::new(tl!("Font size")).font(theme::semibold(12.0)));
-                let size = ui.add(
+                ui.label(egui::RichText::new(tl!("Font size")).font(theme::semibold(crate::theme::size::SMALL)));
+                let size = crate::widgets::slider(
+                    ui,
                     egui::Slider::new(&mut app.fill_text_size, crate::fill_sign::MIN_TEXT_SIZE..=crate::fill_sign::MAX_TEXT_SIZE)
                         .logarithmic(true)
                         .suffix(" pt"),
@@ -680,7 +705,7 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
         bounds.min + vec2(travel.x * bar.position[0], travel.y * bar.position[1])
     } else if bar.dock.is_none() && !bar.placed {
         match strip {
-            // Centred in its strip, the Pagewise "paper" frame's floating tool pill.
+            // Centred in its strip, the Panopage "paper" frame's floating tool pill.
             Some(s) if !bar.vertical => egui::pos2((s.center().x - size.x / 2.0).max(s.left()), s.top() + STRIP_PAD),
             _ => area.left_top() + vec2(default_x, crate::canvas::bars::QUICK_BAR_EDGE),
         }
@@ -754,7 +779,7 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
                     if bar.vertical { egui::Layout::top_down(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
                 ui.with_layout(layout, |ui| {
                     let grip_size = if bar.vertical { vec2(cell, 18.0) } else { vec2(18.0, cell) };
-                    let (grip_rect, grip) = ui.allocate_exact_size(grip_size, Sense::drag());
+                    let (grip_rect, grip) = ui.allocate_exact_size(grip_size, Sense::click_and_drag());
                     for x in [-3.0, 3.0] {
                         for y in [-6.0, 0.0, 6.0] {
                             let offset = if bar.vertical { vec2(y, x) } else { vec2(x, y) };
@@ -763,6 +788,10 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
                     }
                     let drag_label = tl!("Drag hotbar");
                     let grip = grip.on_hover_text(drag_label).on_hover_cursor(egui::CursorIcon::Grab);
+                    // A double click puts it back where it started, as picking Default does.
+                    if grip.double_clicked() {
+                        bar.reset_place();
+                    }
                     grip.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, drag_label));
                     if grip.dragged() && bar.dock.is_none() {
                         let delta = grip.drag_delta();
@@ -870,7 +899,7 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
             egui::Frame::NONE
                 .fill(t.card)
                 .stroke(Stroke::new(1.0, t.border))
-                .corner_radius(CornerRadius::same(10))
+                .corner_radius(CornerRadius::same(crate::theme::radius::DIALOG))
                 .shadow(egui::Shadow { offset: [0, 6], blur: 20, spread: 0, color: Color32::from_black_alpha(if t.dark() { 120 } else { 35 }) })
                 .inner_margin(egui::Margin::symmetric(14, 12)),
         )
@@ -879,7 +908,7 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
 
             // Title bar: "Hotbar Tools" on the left, "X" close button on the right
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(tl!("Hotbar tools")).size(14.0).strong().color(t.text));
+                ui.label(egui::RichText::new(tl!("Hotbar tools")).size(crate::theme::size::HEADING).strong().color(t.text));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if icons::button(ui, "x", 16.0, false, tl!("Close menu")).clicked() {
                         close_dialog = true;
@@ -890,19 +919,19 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
             ui.add_space(10.0);
 
             // Section 1: Layout & Sizing
-            ui.label(egui::RichText::new(tl!("Layout & Sizing")).size(13.0).strong().color(t.text));
+            ui.label(egui::RichText::new(tl!("Layout & Sizing")).size(crate::theme::size::BODY).strong().color(t.text));
             ui.add_space(6.0);
 
             // Toolbar size slider row
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(tl!("Toolbar size")).size(12.5).color(t.text));
+                ui.label(egui::RichText::new(tl!("Toolbar size")).size(crate::theme::size::BODY).color(t.text));
                 let slider_width = (ui.available_width() - 55.0).clamp(50.0, 140.0);
                 ui.spacing_mut().slider_width = slider_width;
                 let key_pressed = size_slider_key_pressed(ui);
-                let slider = ui.add(egui::Slider::new(&mut bar.button_size, 24.0..=64.0).show_value(false));
+                let slider = crate::widgets::slider(ui, egui::Slider::new(&mut bar.button_size, 24.0..=64.0).show_value(false));
                 sizing = size_slider_adjusting(&slider, key_pressed, &mut bar.keyboard_sizing);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(egui::RichText::new(format!("{:.0} px", bar.button_size)).size(12.0).color(t.text_muted));
+                    ui.label(egui::RichText::new(format!("{:.0} px", bar.button_size)).size(crate::theme::size::SMALL).color(t.text_muted));
                 });
             });
 
@@ -914,14 +943,24 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
                     let label = tl!("Vertical layout");
                     toggle_switch(ui, &mut bar.vertical, label, &t);
                     ui.add_space(8.0);
-                    ui.label(egui::RichText::new(label).size(12.5).color(t.text));
+                    ui.label(egui::RichText::new(label).size(crate::theme::size::BODY).color(t.text));
                 });
             });
 
             ui.add_space(10.0);
 
             // Stick to a side section with segmented control
-            ui.label(egui::RichText::new(tl!("Stick to a side:")).size(12.5).color(t.text));
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(tl!("Stick to a side:")).size(crate::theme::size::BODY).color(t.text));
+                // Default puts a moved, docked or turned bar back where it starts, beside the
+                // pages ([`Hotbar::reset_place`]); greyed while it is there.
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let moved = bar.moved();
+                    if ui.add_enabled_ui(moved, |ui| crate::widgets::ghost_button(ui, "rotate-ccw", tl!("Default"))).inner.clicked() {
+                        bar.reset_place();
+                    }
+                });
+            });
             ui.add_space(6.0);
             segmented_dock_picker(ui, &mut bar, &t);
 
@@ -938,14 +977,14 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, strip: Option<Rect>, page_
             ui.add_space(10.0);
 
             // Section 2: Add Tools to Hotbar
-            ui.label(egui::RichText::new(tl!("Add Tools to Hotbar")).size(13.0).strong().color(t.text));
+            ui.label(egui::RichText::new(tl!("Add Tools to Hotbar")).size(crate::theme::size::BODY).strong().color(t.text));
             ui.add_space(8.0);
 
             // Search bar pill
             let search_frame = egui::Frame::NONE
                 .fill(t.field)
                 .stroke(Stroke::new(1.0, t.border))
-                .corner_radius(CornerRadius::same(8))
+                .corner_radius(CornerRadius::same(crate::theme::radius::CARD))
                 .inner_margin(egui::Margin::symmetric(10, 6));
             search_frame.show(ui, |ui| {
                 ui.horizontal(|ui| {

@@ -16,7 +16,7 @@ mod draft;
 mod setups;
 
 pub(crate) use body::body;
-pub use draft::{CUSTOM_SCALE, Handling, IMAGE_DPI, PrintDraft, Which};
+pub use draft::{CUSTOM_SCALE, ColourChoice, Handling, IMAGE_DPI, PrintDraft, Which};
 pub use setups::PrinterSetup;
 pub(crate) use setups::{from_json as setups_from_json, to_json as setups_to_json};
 
@@ -25,9 +25,7 @@ const PREVIEW_W: f32 = 320.0;
 const PREVIEW_H: f32 = 380.0;
 const PREVIEW_INSET: f32 = 12.0;
 pub(crate) const PREVIEW_BOX: (f32, f32) = (PREVIEW_W - 2.0 * PREVIEW_INSET, PREVIEW_H - 2.0 * PREVIEW_INSET);
-/// Label printing reads the printed area of at most this many pages (each is a quick render on
-/// the UI thread); further pages print whole.
-pub(crate) const LABEL_CROP_PAGES: usize = 50;
+use pdfcraft_engine::LABEL_CROP_PAGES;
 /// Two-sided reads running at once. A driver Windows can't reach holds its read for about 48 s,
 /// so picking printer after printer could otherwise start a thread for each; past this, the
 /// printer picked is asked once a read finishes.
@@ -51,6 +49,10 @@ pub type DefaultPaperSource = std::sync::Arc<dyn Fn(&str) -> Option<(String, (f6
 /// unless a test stands in.
 pub type PrinterPapersSource = std::sync::Arc<dyn Fn(&str) -> Vec<spool::Paper> + Send + Sync>;
 
+/// Where a printer's unprintable margins per paper come from: the driver (a CUPS PPD's
+/// `*ImageableArea`) unless a test stands in.
+pub type PrinterMarginsSource = std::sync::Arc<dyn Fn(&str) -> Vec<spool::PaperMargins> + Send + Sync>;
+
 /// What takes a print job in place of the system spooler: a test's stand-in, which gets the
 /// print-ready PDF and the job and answers as the spooler would. Called off the GUI thread.
 pub type Spooler = std::sync::Arc<dyn Fn(&[u8], &spool::Job) -> Result<String, String> + Send + Sync>;
@@ -72,8 +74,18 @@ pub fn system_two_sided() -> TwoSidedSource {
     std::sync::Arc::new(spool::two_sided)
 }
 
+/// Reads whether one printer prints in colour, off the UI thread, for the printer picked (the
+/// desktop app sets [`PdfCraftApp::colour_source`]): the Print dialog's Color choice offers
+/// colour only where the answer isn't `Some(false)`.
+pub type ColourSource = std::sync::Arc<dyn Fn(&str) -> Option<bool> + Send + Sync>;
+
+/// The system spooler's answer, as the desktop app's [`ColourSource`].
+pub fn system_colour() -> ColourSource {
+    std::sync::Arc::new(spool::colour)
+}
+
 #[cfg(not(target_arch = "wasm32"))]
-type PaperInfo = (Vec<spool::Paper>, Option<spool::Paper>);
+type PaperInfo = (Vec<spool::Paper>, Option<spool::Paper>, Vec<spool::PaperMargins>);
 #[cfg(not(target_arch = "wasm32"))]
 type PendingPaperInfo = (String, std::sync::mpsc::Receiver<PaperInfo>);
 
@@ -86,11 +98,29 @@ pub(crate) struct PrintTasks {
     /// Two-sided support being read, by printer.
     #[cfg(not(target_arch = "wasm32"))]
     two_sided: Vec<(String, std::sync::mpsc::Receiver<Option<bool>>)>,
+    /// Colour support being read, by printer.
     #[cfg(not(target_arch = "wasm32"))]
-    jobs: Vec<PrintJob>,
-    /// The progress card is showing a print job (it is shared with other long jobs).
+    colours: Vec<(String, std::sync::mpsc::Receiver<Option<bool>>)>,
     #[cfg(not(target_arch = "wasm32"))]
-    showing_progress: bool,
+    jobs: print::jobs::PrintJobs,
+    /// Jobs whose Cancel came too late, so the card stops offering it (`cancel_print`).
+    #[cfg(not(target_arch = "wasm32"))]
+    too_late: Vec<print::jobs::JobId>,
+    /// The card a print job last put on the progress card (which other long jobs share): the
+    /// card is the print job's only while it still shows exactly this.
+    #[cfg(not(target_arch = "wasm32"))]
+    card: Option<crate::widgets::ProgressNotice>,
+    /// The job that card shows, so its Cancel reaches that job even if it ends meanwhile.
+    #[cfg(not(target_arch = "wasm32"))]
+    card_job: Option<print::jobs::JobId>,
+    /// Print ▸ Save as PDF jobs: the print-ready PDF is built on the job's thread, like a print
+    /// to a printer, and written where the user chose once it is done (`save_print_pdf`).
+    #[cfg(not(target_arch = "wasm32"))]
+    saves: Vec<PrintSave>,
+    /// The window was asked to close while a Save as PDF was still being built: it closes once
+    /// the last one is written or cancelled (`hold_quit_for_print_saves`).
+    #[cfg(not(target_arch = "wasm32"))]
+    quit_when_saved: bool,
     /// The driver options being read, per printer (`read_options_in_background`).
     #[cfg(not(target_arch = "wasm32"))]
     options: Vec<(String, std::sync::mpsc::Receiver<Vec<spool::PrinterOption>>)>,
@@ -110,6 +140,17 @@ pub(crate) struct PrintTasks {
     /// The last browser print's PDF and name, for that fallback.
     #[cfg(target_arch = "wasm32")]
     web_last: Option<(String, std::sync::Arc<Vec<u8>>)>,
+}
+
+/// A Save as PDF job: where its PDF goes, and the PDF once its job has built it.
+#[cfg(not(target_arch = "wasm32"))]
+struct PrintSave {
+    id: print::jobs::JobId,
+    path: std::path::PathBuf,
+    built: std::sync::Arc<std::sync::Mutex<Option<Vec<u8>>>>,
+    /// Cancel was accepted for this job: nothing is written, even if its build had already
+    /// finished when the Cancel arrived.
+    cancelled: bool,
 }
 
 /// The printers to offer when no [`PrinterSource`] is set: the spooler's, or in a browser its
@@ -135,22 +176,6 @@ fn still_looking(d: &PrintDraft) -> bool {
 /// A printer's name as the dialog shows it.
 fn printer_label(name: &str) -> String {
     if name == crate::web_print::BROWSER_PRINTER { crate::web_print::browser_printer_label().to_string() } else { name.to_string() }
-}
-
-/// A job being spooled: its printer, the sheets sent so far of how many, and its worker's news.
-#[cfg(not(target_arch = "wasm32"))]
-struct PrintJob {
-    printer: String,
-    sheets: Option<(usize, usize)>,
-    news: std::sync::mpsc::Receiver<JobNews>,
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-enum JobNews {
-    /// `(sent, sheets)`: the spooler has this many of the job's sheets.
-    Sent(usize, usize),
-    /// The spooler's answer.
-    Done(Result<String, String>),
 }
 
 /// The printer the dialog preselects: the one printed to last while it is listed (#2001), else
@@ -274,34 +299,7 @@ impl PdfCraftApp {
         if self.print_draft.crop_pages.as_ref() == Some(&pages) {
             return;
         }
-        let up = self.session.print_text_up(id, &pages);
-        let config = pdfcraft_render::RenderConfig { password: doc.password.as_deref().map(std::sync::Arc::from), ..Default::default() };
-        let mut r = pdfcraft_render::PageRenderer::new(doc.bytes.clone(), config);
-        self.print_draft.crops = doc
-            .info
-            .pages
-            .iter()
-            .enumerate()
-            .map(|(page, p)| {
-                let (w, h) = (f64::from(p.width), f64::from(p.height));
-                if pages.binary_search(&page).is_err() || w <= 0.0 || h <= 0.0 {
-                    return None;
-                }
-                let out = r.render(pdfcraft_render::RenderRequest {
-                    page,
-                    kind: pdfcraft_render::RequestKind::Pixels,
-                    tile: None,
-                    scale: (1000.0 / w.max(h) as f32).clamp(0.1, 4.0),
-                    tag: 0,
-                    preview: false,
-                });
-                let [u0, v0, u1, v1] = crate::zoom_snap::ink_bounds(out.width as usize, out.height as usize, &out.rgba)?;
-                // Image rows run down from the top; display space runs up. Half a millimetre of slack.
-                let pad = 1.5;
-                let rect = [f64::from(u0) * w - pad, (1.0 - f64::from(v1)) * h - pad, f64::from(u1) * w + pad, (1.0 - f64::from(v0)) * h + pad];
-                Some(print::Crop { rect, text_up: up.get(page).copied().unwrap_or(false) })
-            })
-            .collect();
+        self.print_draft.crops = self.session.print_label_crops(id, &pages);
         self.print_draft.crop_pages = Some(pages);
     }
 
@@ -366,9 +364,10 @@ impl PdfCraftApp {
     /// A read already under way for the same printer is left to finish.
     #[cfg(not(target_arch = "wasm32"))]
     fn read_papers_in_background(&mut self, printer: String) {
-        if let Some((papers, default_paper)) = self.print_tasks.papers_cache.get(&printer).cloned() {
+        if let Some((papers, default_paper, margins)) = self.print_tasks.papers_cache.get(&printer).cloned() {
             let d = &mut self.print_draft;
             if d.printer.as_deref() == Some(printer.as_str()) {
+                d.printer_margins = Some((printer.clone(), margins));
                 d.apply_printer_papers(papers);
                 if !d.paper_overridden {
                     d.apply_default_paper(default_paper);
@@ -381,13 +380,14 @@ impl PdfCraftApp {
         }
         let papers_source = self.printer_papers_source.clone();
         let default_source = self.default_paper_source.clone();
+        let margins_source = self.printer_margins_source.clone();
         let (tx, rx) = std::sync::mpsc::channel();
         let wake = WakeOnExit(self.ctx.clone());
         let name = printer.clone();
         let spawned = std::thread::Builder::new().name("printer papers".into()).spawn(move || {
             let _wake = wake;
             let tx = tx;
-            let info = match (&papers_source, &default_source) {
+            let (papers, def) = match (&papers_source, &default_source) {
                 (None, None) => spool::printer_paper_info(&name),
                 (papers_s, def_s) => {
                     let papers = match papers_s {
@@ -401,7 +401,15 @@ impl PdfCraftApp {
                     (papers, def)
                 }
             };
-            let _ = tx.send(info);
+            // The driver's margins for each paper, read with the papers so picking another
+            // paper asks the driver nothing. A test that stands in for the papers gets none
+            // unless it stands in for the margins too.
+            let margins = match (&margins_source, &papers_source, &default_source) {
+                (Some(s), _, _) => s(&name),
+                (None, None, None) => spool::printer_paper_margins(&name),
+                _ => Vec::new(),
+            };
+            let _ = tx.send((papers, def, margins));
         });
         match spawned {
             Ok(_) => self.print_tasks.papers.push((printer, rx)),
@@ -416,15 +424,16 @@ impl PdfCraftApp {
 
     /// The papers and default paper read for `printer` arrived, or the read died.
     #[cfg(not(target_arch = "wasm32"))]
-    fn receive_papers(&mut self, printer: String, papers: Vec<spool::Paper>, default_paper: Option<spool::Paper>) {
-        if !papers.is_empty() || default_paper.is_some() {
-            self.print_tasks.papers_cache.insert(printer.clone(), (papers.clone(), default_paper.clone()));
+    fn receive_papers(&mut self, printer: String, (papers, default_paper, margins): PaperInfo) {
+        if !papers.is_empty() || default_paper.is_some() || !margins.is_empty() {
+            self.print_tasks.papers_cache.insert(printer.clone(), (papers.clone(), default_paper.clone(), margins.clone()));
         }
         let d = &mut self.print_draft;
         if d.papers_loading.as_deref() == Some(printer.as_str()) {
             d.papers_loading = None;
         }
         if d.printer.as_deref() == Some(printer.as_str()) {
+            d.printer_margins = Some((printer.clone(), margins));
             if !papers.is_empty() {
                 d.apply_printer_papers(papers);
             }
@@ -445,18 +454,18 @@ impl PdfCraftApp {
             }
             let mut arrived_papers = Vec::new();
             self.print_tasks.papers.retain(|(printer, rx)| match rx.try_recv() {
-                Ok((papers, def)) => {
-                    arrived_papers.push((printer.clone(), papers, def));
+                Ok(info) => {
+                    arrived_papers.push((printer.clone(), info));
                     false
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => true,
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    arrived_papers.push((printer.clone(), Vec::new(), None));
+                    arrived_papers.push((printer.clone(), (Vec::new(), None, Vec::new())));
                     false
                 }
             });
-            for (printer, papers, def) in arrived_papers {
-                self.receive_papers(printer, papers, def);
+            for (printer, info) in arrived_papers {
+                self.receive_papers(printer, info);
             }
             if let Some(printer) = self.print_draft.read_options_for.take() {
                 self.read_options_in_background(printer);
@@ -512,46 +521,72 @@ impl PdfCraftApp {
                 }
             }
             self.poll_two_sided();
-            let mut finished = Vec::new();
-            self.print_tasks.jobs.retain_mut(|job| {
-                loop {
-                    match job.news.try_recv() {
-                        Ok(JobNews::Sent(sent, sheets)) => job.sheets = Some((sent, sheets)),
-                        Ok(JobNews::Done(r)) => {
-                            finished.push((job.printer.clone(), r));
-                            break false;
-                        }
-                        Err(std::sync::mpsc::TryRecvError::Empty) => break true,
-                        Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                            finished.push((job.printer.clone(), Err("the print job stopped unexpectedly".into())));
-                            break false;
-                        }
-                    }
-                }
-            });
+            self.poll_colour();
+            let finished = self.print_tasks.jobs.take_finished();
+            self.print_tasks.too_late.retain(|id| finished.iter().all(|f| f.id != *id));
             self.show_print_progress();
-            for (printer, result) in finished {
-                self.report_print_job(&printer, result);
+            let mut saved_one = false;
+            for job in finished {
+                if let Some(at) = self.print_tasks.saves.iter().position(|s| s.id == job.id) {
+                    let save = self.print_tasks.saves.remove(at);
+                    self.finish_print_save(save, job.state);
+                    saved_one = true;
+                    continue;
+                }
+                let printer = job.printer;
+                match job.state {
+                    // The cancellation the user asked for, not a failure.
+                    print::jobs::JobState::Cancelled => {
+                        self.notify(crate::i18n::fmt(tl!("Print to {printer} cancelled. Nothing was sent."), &[("printer", &printer)]));
+                    }
+                    print::jobs::JobState::Submitted(answer) => self.report_print_job(&printer, Ok(answer)),
+                    print::jobs::JobState::Failed(error) => self.report_print_job(&printer, Err(error)),
+                    // A finished job is one of the three above.
+                    print::jobs::JobState::Queued | print::jobs::JobState::Sending(_) => {}
+                }
+            }
+            // A close held for the last Save as PDF goes ahead once it is written or cancelled.
+            if saved_one && self.print_tasks.quit_when_saved && self.print_tasks.saves.is_empty() {
+                self.print_tasks.quit_when_saved = false;
+                if let Some(ctx) = self.ctx.clone() {
+                    self.request_quit(&ctx);
+                }
             }
         }
     }
 
-    /// The oldest job being spooled on the progress card, counting its sheets as they reach the
-    /// spooler, while no other long job holds the card.
+    /// Whether a close or Quit waits for a Save as PDF still being built: the window stays, with
+    /// the progress card and its Cancel, and closes once the last one is written or cancelled.
+    pub(crate) fn hold_quit_for_print_saves(&mut self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if !self.print_tasks.saves.is_empty() {
+            self.print_tasks.quit_when_saved = true;
+            return true;
+        }
+        false
+    }
+
+    /// The oldest print job still running on the progress card: getting ready, then counting
+    /// its sheets as they reach the spooler, while no other long job holds the card.
     #[cfg(not(target_arch = "wasm32"))]
     fn show_print_progress(&mut self) {
-        let Some(job) = self.print_tasks.jobs.first() else {
-            if std::mem::take(&mut self.print_tasks.showing_progress) {
+        let Some(job) = self.print_tasks.jobs.first_running() else {
+            if self.print_card_shown() {
                 self.progress_notice = None;
             }
+            self.print_tasks.card = None;
+            self.print_tasks.card_job = None;
             return;
         };
-        if self.progress_notice.is_some() && !self.print_tasks.showing_progress {
+        if self.progress_notice.is_some() && !self.print_card_shown() {
             return;
         }
+        use print::jobs::JobState;
         let printer = job.printer.as_str();
-        let (label, fraction) = match job.sheets {
-            Some((sent, sheets)) if sheets > 0 => {
+        let (label, fraction) = match job.state {
+            JobState::Cancelled => (crate::i18n::fmt(tl!("Cancelling the print to {printer}…"), &[("printer", printer)]), 0.0),
+            JobState::Queued => (crate::i18n::fmt(tl!("Getting the print to {printer} ready…"), &[("printer", printer)]), 0.0),
+            JobState::Sending(Some((sent, sheets))) if sheets > 0 => {
                 // The sheet on its way: one past those sent, until the last is.
                 let sheet = sent.saturating_add(1).min(sheets).to_string();
                 let label = crate::i18n::fmt(
@@ -562,12 +597,54 @@ impl PdfCraftApp {
             }
             _ => (crate::i18n::fmt(tl!("Sending to {printer}…"), &[("printer", printer)]), 0.0),
         };
-        self.progress_notice = Some(crate::widgets::ProgressNotice { label, fraction, cancellable: false });
-        self.print_tasks.showing_progress = true;
+        let cancellable = !matches!(job.state, JobState::Cancelled) && !self.print_tasks.too_late.contains(&job.id);
+        let card = crate::widgets::ProgressNotice { label, fraction, cancellable };
+        self.print_tasks.card = Some(card.clone());
+        self.print_tasks.card_job = Some(job.id);
+        self.progress_notice = Some(card);
         // The bar's sweep keeps moving between sheets.
         if let Some(ctx) = &self.ctx {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
+    }
+
+    /// Whether the progress card shows a print job: the card a print job put there and no other
+    /// long job has replaced since.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn print_card_shown(&self) -> bool {
+        self.progress_notice.is_some() && self.progress_notice == self.print_tasks.card
+    }
+
+    /// Cancel on the progress card while it shows a print job: the job is not sent if it hasn't
+    /// started reaching the spooler; one that has completes, and the user is told to cancel it
+    /// from the printer's queue.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn cancel_print(&mut self) {
+        if !self.print_card_shown() {
+            return;
+        }
+        // The job the card shows, not whichever runs first now: it may have ended since.
+        let Some(job) = self.print_tasks.card_job.and_then(|id| self.print_tasks.jobs.status(id)) else { return };
+        if job.finished || matches!(job.state, print::jobs::JobState::Cancelled) || self.print_tasks.too_late.contains(&job.id) {
+            return;
+        }
+        match self.print_tasks.jobs.cancel(job.id) {
+            print::jobs::CancelOutcome::Cancelled => {
+                // A save whose build ends just as the Cancel lands still writes nothing.
+                if let Some(save) = self.print_tasks.saves.iter_mut().find(|s| s.id == job.id) {
+                    save.cancelled = true;
+                }
+            }
+            print::jobs::CancelOutcome::Unknown => {}
+            print::jobs::CancelOutcome::TooLate => {
+                self.print_tasks.too_late.push(job.id);
+                self.notify(crate::i18n::fmt(
+                    tl!("The job is already on its way to {printer}. Cancel it from the printer's queue."),
+                    &[("printer", &job.printer)],
+                ));
+            }
+        }
+        self.show_print_progress();
     }
 
     /// Pick up two-sided answers that arrived, and ask for the picked printer's when the list
@@ -612,12 +689,52 @@ impl PdfCraftApp {
         self.print_tasks.two_sided.push((name, rx));
     }
 
+    /// Pick up colour answers that arrived, and ask for the picked printer's when nobody has yet
+    /// and fewer than [`TWO_SIDED_READS`] reads are running, as [`Self::poll_two_sided`] does.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn poll_colour(&mut self) {
+        let d = &mut self.print_draft;
+        self.print_tasks.colours.retain(|(printer, rx)| match rx.try_recv() {
+            Ok(colour) => {
+                d.colours.insert(printer.clone(), colour);
+                false
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => true,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                d.colours.insert(printer.clone(), None);
+                false
+            }
+        });
+        if self.dialog != Some(crate::Dialog::Print) {
+            return;
+        }
+        let Some(source) = self.colour_source.clone() else { return };
+        let Some(name) = d.printer.clone().filter(|p| d.printers.iter().any(|listed| listed.name == *p)) else { return };
+        if d.colours.contains_key(&name)
+            || self.print_tasks.colours.iter().any(|(n, _)| *n == name)
+            || self.print_tasks.colours.len() >= TWO_SIDED_READS
+        {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let ctx = self.ctx.clone();
+        let asked = name.clone();
+        std::thread::spawn(move || {
+            // The receiver may be gone (the app quit): nothing to report to then.
+            let _ = tx.send(source(&asked));
+            if let Some(ctx) = ctx {
+                ctx.request_repaint();
+            }
+        });
+        self.print_tasks.colours.push((name, rx));
+    }
+
     /// Report the outcome of a finished print job to the user.
     fn report_print_job(&mut self, printer: &str, result: Result<String, String>) {
         match result {
             Ok(msg) if msg.is_empty() => self.notify(crate::i18n::fmt(tl!("Sent to {printer}"), &[("printer", printer)])),
             Ok(msg) => self.notify(crate::i18n::fmt(tl!("Sent to {printer}: {msg}"), &[("printer", printer), ("msg", &msg)])),
-            Err(e) => self.notify_error(e),
+            Err(e) => self.notify_command_failed("print.dialog", e),
         }
     }
 
@@ -643,37 +760,49 @@ impl PdfCraftApp {
             }
         };
         let name = doc.name.clone();
-        let bytes = match self.session.print_pdf(id, &settings) {
-            Ok(b) => b,
+        let sizes: Vec<(f64, f64)> = doc.info.pages.iter().map(|p| (f64::from(p.width), f64::from(p.height))).collect();
+        // What the print reads is taken now; the print-ready PDF is built from it later, on the
+        // print job's own thread when it goes to a printer.
+        let source = match self.session.print_source(id, &settings) {
+            Ok(s) => s,
             Err(e) => {
-                self.notify_error(e);
+                self.notify_command_failed("print.dialog", e);
                 return false;
             }
         };
         let to_printer = self.print_draft.printer.is_some();
         let sent = match self.print_draft.printer.clone() {
             #[cfg(target_arch = "wasm32")]
-            Some(printer) if printer == crate::web_print::BROWSER_PRINTER => {
-                let sizes: Vec<(f64, f64)> = doc.info.pages.iter().map(|p| (f64::from(p.width), f64::from(p.height))).collect();
-                match print::layout(&sizes, &settings) {
-                    Ok(sheets) => self.print_in_browser(name, bytes, sheets.iter().map(|s| s.size).collect()),
-                    Err(e) => {
-                        self.notify_error(e);
-                        false
-                    }
+            Some(printer) if printer == crate::web_print::BROWSER_PRINTER => match (source.build(), print::layout(&sizes, &settings)) {
+                (Ok(bytes), Ok(sheets)) => self.print_in_browser(name, bytes, sheets.iter().map(|s| s.size).collect()),
+                (Err(e), _) => {
+                    self.notify_command_failed("print.dialog", e);
+                    false
                 }
-            }
+                (_, Err(e)) => {
+                    self.notify_command_failed("print.dialog", e);
+                    false
+                }
+            },
             Some(printer) => {
                 let mut job = self.print_draft.job(&name);
                 // CUPS is told which way the sheets run (#2713), unless a driver choice already
                 // says; Windows' print ticket already is.
-                let sizes: Vec<(f64, f64)> = doc.info.pages.iter().map(|p| (f64::from(p.width), f64::from(p.height))).collect();
                 if let Ok(sheets) = print::layout(&sizes, &settings) {
                     print::add_cups_orientation(&mut job.options, &sheets);
                 }
-                self.send_to_printer(printer, bytes, job)
+                self.send_to_printer(printer, source, job)
             }
-            None => self.save_print_pdf(&name, bytes),
+            #[cfg(target_arch = "wasm32")]
+            None => match source.build() {
+                Ok(bytes) => self.save_print_pdf(&name, bytes),
+                Err(e) => {
+                    self.notify_command_failed("print.dialog", e);
+                    false
+                }
+            },
+            #[cfg(not(target_arch = "wasm32"))]
+            None => self.save_print_pdf(&name, source),
         };
         // What this printer printed with is what it starts with next time (#2001).
         if sent && to_printer {
@@ -682,48 +811,49 @@ impl PdfCraftApp {
         sent
     }
 
-    /// Spool a job off the UI thread: on Windows every sheet is rendered at the printer's
-    /// resolution first, which can take minutes for a long document. The dialog closes at once,
-    /// the progress card counts the sheets as they reach the spooler, and the spooler's answer
-    /// arrives as a notice.
+    /// Build and spool a job off the UI thread: the print-ready PDF is built from `source` there
+    /// (pages printed as images are drawn one by one, which can take minutes for a long
+    /// document), and on Windows every sheet is then rendered at the printer's resolution. The
+    /// dialog closes at once, the progress card says the print is getting ready and then counts
+    /// the sheets as they reach the spooler, and the spooler's answer arrives as a notice. Cancel
+    /// stops it until it starts reaching the spooler.
     #[cfg(not(target_arch = "wasm32"))]
-    fn send_to_printer(&mut self, printer: String, bytes: Vec<u8>, mut job: spool::Job) -> bool {
-        let (tx, rx) = std::sync::mpsc::channel();
+    fn send_to_printer(&mut self, printer: String, source: pdfcraft_engine::PrintSource, mut job: spool::Job) -> bool {
         let ctx = self.ctx.clone();
         let spooler = self.spooler.clone();
-        std::thread::spawn(move || {
-            let repaint = || {
-                if let Some(ctx) = &ctx {
-                    ctx.request_repaint();
-                }
-            };
+        let title = job.title.clone();
+        let work: print::jobs::JobWork = Box::new(move |progress, cancel| {
+            // Cancelled while it is being built: the build stops at the next page, and nothing
+            // goes to the printer.
+            let bytes = source.build_unless(&|| cancel.is_cancelled()).map_err(|e| e.to_string())?;
+            if cancel.is_cancelled() {
+                return Err(BUILD_CANCELLED.into());
+            }
             // On Windows grayscale makes the pages grey (#5806) and large pictures become tiles
             // (#5131): work on the whole file, kept off the UI thread with the rest.
             // A GDI (v3) driver gets transparent sheets flattened (#6155, #5838, #5940); XPS (v4)
             // drivers print them as they are.
             let flatten = job.printer.as_deref().is_some_and(spool::gdi_driver);
             let bytes = pdfcraft_engine::spooler::spooler_copy(bytes, &mut job, flatten);
-            // The receiver may be gone (the app quit): nothing to report to then.
-            let result = match &spooler {
-                Some(submit) => submit(&bytes, &job),
-                None => spool::submit_with_progress(&bytes, &job, &mut |sent, sheets| {
-                    let _ = tx.send(JobNews::Sent(sent, sheets));
-                    repaint();
-                })
-                .map_err(|e| e.to_string()),
-            };
-            let _ = tx.send(JobNews::Done(result));
-            repaint();
+            match &spooler {
+                // It can't look at `cancel`, so the last moment to cancel is before it begins.
+                Some(submit) => cancel.start_sending().map_err(|e| e.to_string()).and_then(|()| submit(&bytes, &job)),
+                None => spool::submit_cancellable(&bytes, &job, progress, cancel).map_err(|e| e.to_string()),
+            }
         });
-        self.print_tasks.jobs.push(PrintJob { printer, sheets: None, news: rx });
+        self.print_tasks.jobs.start(&printer, &title, work, move || {
+            if let Some(ctx) = &ctx {
+                ctx.request_repaint();
+            }
+        });
         self.show_print_progress();
         true
     }
 
     /// A browser has no spooler: `submit` answers at once.
     #[cfg(target_arch = "wasm32")]
-    fn send_to_printer(&mut self, printer: String, bytes: Vec<u8>, job: spool::Job) -> bool {
-        let result = spool::submit(&bytes, &job).map_err(|e| e.to_string());
+    fn send_to_printer(&mut self, printer: String, source: pdfcraft_engine::PrintSource, job: spool::Job) -> bool {
+        let result = source.build().map_err(|e| e.to_string()).and_then(|bytes| spool::submit(&bytes, &job).map_err(|e| e.to_string()));
         let ok = result.is_ok();
         self.report_print_job(&printer, result);
         ok
@@ -745,7 +875,7 @@ impl PdfCraftApp {
                 true
             }
             Err(e) => {
-                self.notify_error(e);
+                self.notify_command_failed("print.dialog", e);
                 false
             }
         }
@@ -762,7 +892,7 @@ impl PdfCraftApp {
         if !job.finished() {
             if let Err(e) = job.step(&mut crate::web_print::blob_url) {
                 self.print_tasks.web_job = None;
-                self.notify_error(e);
+                self.notify_command_failed("print.dialog", e);
                 return;
             }
             let (done, total) = (job.done().to_string(), job.total().to_string());
@@ -787,41 +917,114 @@ impl PdfCraftApp {
     #[cfg(target_arch = "wasm32")]
     fn web_print_failed(&mut self, error: &str) {
         let Some((name, pdf)) = self.print_tasks.web_last.take() else {
-            self.notify_error(error);
+            self.notify_command_failed("print.dialog", error);
             return;
         };
         let stem = name.trim_end_matches(".pdf").trim_end_matches(".PDF");
         let file = format!("{stem} (print).pdf");
         match crate::editing::download(&file, &pdf) {
             Ok(()) => self.notify_fmt("Couldn't print from the browser ({e}); downloaded {name} to print instead", &[("e", error), ("name", &file)]),
-            Err(_) => self.notify_error(error),
+            Err(_) => self.notify_command_failed("print.dialog", error),
         }
     }
 
-    /// Print ▸ Save as PDF on the desktop: write to `save_override` (tests and automation), or
-    /// ask where and write on a later frame. Returns `true` once written, or once the save picker
-    /// is showing.
+    /// Print ▸ Save as PDF on the desktop: to `save_override` (tests and automation), or ask where
+    /// first. The print-ready PDF is then built on a job of its own, as a print to a printer is,
+    /// so a long document doesn't hold the window: the progress card says it is getting ready,
+    /// Cancel stops the build, and the file is written once it is done. Returns `true` once the
+    /// job has started, or once the save picker is showing.
     #[cfg(not(target_arch = "wasm32"))]
-    fn save_print_pdf(&mut self, name: &str, bytes: Vec<u8>) -> bool {
-        let write = move |app: &mut Self, path: std::path::PathBuf| match crate::editing::write_atomically(&path.to_string_lossy(), &bytes) {
-            Ok(()) => {
-                app.notify_fmt("Saved the print-ready PDF to {path}", &[("path", &path.display().to_string())]);
-                true
-            }
-            Err(e) => {
-                app.notify_fmt("Could not save: {e}", &[("e", &e.to_string())]);
-                false
-            }
-        };
+    fn save_print_pdf(&mut self, name: &str, source: pdfcraft_engine::PrintSource) -> bool {
+        // Black and white saves the pages grey, as the preview shows them.
+        let grey = self.print_draft.grayscale;
         match self.save_override.clone() {
-            Some(p) => write(self, p.into()),
+            Some(p) => self.start_print_save(p.into(), source, grey),
             None => {
                 let stem = name.trim_end_matches(".pdf").trim_end_matches(".PDF");
                 let dialog = rfd::AsyncFileDialog::new().add_filter_any_case("PDF", &["pdf"]).set_file_name(format!("{stem} (print).pdf"));
                 self.ask_one(crate::pickers::Ask::Save(dialog), None, move |app, path| {
-                    write(app, path);
+                    app.start_print_save(path, source, grey);
                 })
             }
+        }
+    }
+
+    /// Build `source` into `path` on a print job of its own (inline in tests that ask for it),
+    /// with every page made grey when `grey` (Black and white).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn start_print_save(&mut self, path: std::path::PathBuf, source: pdfcraft_engine::PrintSource, grey: bool) -> bool {
+        // A folder that isn't there can't take the file: said now, so the dialog stays open with
+        // its settings, rather than after a build that can't be kept.
+        if let Some(folder) = path.parent().filter(|f| !f.as_os_str().is_empty())
+            && let Err(e) = std::fs::metadata(folder)
+        {
+            self.notify_fmt("Could not save: {e}", &[("e", &e.to_string())]);
+            return false;
+        }
+        if self.run_inline {
+            return match source.build().map_err(|e| e.to_string()).and_then(|bytes| greyed_for_save(bytes, grey)) {
+                Ok(bytes) => self.write_print_pdf(&path, &bytes),
+                Err(e) => {
+                    self.notify_command_failed("print.dialog", e);
+                    false
+                }
+            };
+        }
+        let built = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let slot = std::sync::Arc::clone(&built);
+        let work: print::jobs::JobWork = Box::new(move |_, cancel| {
+            let bytes = source.build_unless(&|| cancel.is_cancelled()).map_err(|e| e.to_string())?;
+            if cancel.is_cancelled() {
+                return Err(BUILD_CANCELLED.into());
+            }
+            let bytes = greyed_for_save(bytes, grey)?;
+            *slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(bytes);
+            Ok(String::new())
+        });
+        let ctx = self.ctx.clone();
+        let title = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let id = self.print_tasks.jobs.start(tl!("Save as PDF"), &title, work, move || {
+            if let Some(ctx) = &ctx {
+                ctx.request_repaint();
+            }
+        });
+        self.print_tasks.saves.push(PrintSave { id, path, built, cancelled: false });
+        self.show_print_progress();
+        true
+    }
+
+    /// Write a built print-ready PDF and say where, or why not.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn write_print_pdf(&mut self, path: &std::path::Path, bytes: &[u8]) -> bool {
+        match crate::editing::write_atomically(&path.to_string_lossy(), bytes) {
+            Ok(()) => {
+                self.notify_fmt("Saved the print-ready PDF to {path}", &[("path", &path.display().to_string())]);
+                true
+            }
+            Err(e) => {
+                self.notify_fmt("Could not save: {e}", &[("e", &e.to_string())]);
+                false
+            }
+        }
+    }
+
+    /// A finished Save as PDF job: write its PDF, or say why there is none.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn finish_print_save(&mut self, save: PrintSave, state: print::jobs::JobState) {
+        use print::jobs::JobState;
+        let state = if save.cancelled { JobState::Cancelled } else { state };
+        match state {
+            JobState::Submitted(_) => match save.built.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() {
+                Some(bytes) => {
+                    self.write_print_pdf(&save.path, &bytes);
+                }
+                None => self.notify_command_failed("print.dialog", "the print job stopped unexpectedly"),
+            },
+            JobState::Cancelled => {
+                self.notify(crate::i18n::fmt(tl!("Print to {printer} cancelled. Nothing was sent."), &[("printer", tl!("Save as PDF"))]));
+            }
+            JobState::Failed(error) => self.notify_command_failed("print.dialog", error),
+            JobState::Queued | JobState::Sending(_) => {}
         }
     }
 
@@ -842,6 +1045,32 @@ impl PdfCraftApp {
             }
         }
     }
+}
+
+/// A print-ready PDF as Save as PDF writes it: every page grey for Black and white
+/// (`pdfcraft_engine::spooler::all_grey`: colours converted, and a page with colour Convert
+/// colours can't reach drawn as a grey picture), or as it is. When no grey copy can be made,
+/// nothing is saved, rather than a colour file under a black-and-white choice.
+#[cfg(not(target_arch = "wasm32"))]
+fn greyed_for_save(bytes: Vec<u8>, grey: bool) -> Result<Vec<u8>, String> {
+    if !grey {
+        return Ok(bytes);
+    }
+    pdfcraft_engine::spooler::all_grey(std::sync::Arc::new(bytes))
+        .map(|(grey, _)| grey)
+        .ok_or_else(|| "the pages couldn't be made grey for Black and white; nothing was saved".to_string())
+}
+
+/// A job cancelled while its print-ready PDF was being built. The job reads as cancelled, so
+/// this is never shown.
+#[cfg(not(target_arch = "wasm32"))]
+const BUILD_CANCELLED: &str = "the print job was cancelled before anything was sent to the printer";
+
+/// The Print dialog's width: room for the settings beside the preview, or the window's width
+/// less the card's padding and a margin on a window too narrow for that, where the preview goes
+/// under the settings (`body`).
+pub(crate) fn dialog_width(ctx: &egui::Context) -> f32 {
+    820.0_f32.min(crate::widgets::dialog_room(ctx).0).max(PREVIEW_W)
 }
 
 /// The longest side, in pixels, of one page's print-preview raster (also kept within the GPU's
@@ -1024,44 +1253,371 @@ mod tests {
         assert_eq!(d.job("a.pdf").duplex, Some(spool::Duplex::ShortEdge));
     }
 
-    /// A job being spooled holds the progress card, counting its sheets as the spooler reports
-    /// them; the card goes when the job ends and its answer arrives as a notice. A card another
-    /// long job is showing is left alone.
+    /// A print job's work for the tests below: it waits for each `go` before its next step, and
+    /// says on `ran` when it has taken the step. Steps: report `sheets`, then end with `answer`.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn stepped(
+        sheets: Vec<(usize, usize)>,
+        answer: Result<String, String>,
+    ) -> (print::jobs::JobWork, std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>) {
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let (ran, heard) = std::sync::mpsc::channel::<()>();
+        let work: print::jobs::JobWork = Box::new(move |progress, cancel| {
+            for (sent, of) in sheets {
+                let _ = wait.recv();
+                progress(sent, of);
+                let _ = ran.send(());
+            }
+            let _ = wait.recv();
+            // As the spooler does: a job cancelled before it is sent is never sent.
+            if cancel.is_cancelled() { Err("the print job was cancelled before anything was sent to the printer".into()) } else { answer }
+        });
+        (work, go, heard)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    const STEP: std::time::Duration = std::time::Duration::from_secs(10);
+
+    /// A job being spooled holds the progress card: getting ready first, then counting its
+    /// sheets as the spooler reports them; the card goes when the job ends and its answer
+    /// arrives as a notice. A card another long job is showing is left alone.
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn the_progress_card_counts_the_sheets_of_a_print_job() {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
-        let (tx, rx) = std::sync::mpsc::channel();
-        app.print_tasks.jobs.push(PrintJob { printer: "Office".into(), sheets: None, news: rx });
+        let (work, go, ran) = stepped(vec![(0, 3), (1, 3)], Ok(String::new()));
+        let id = app.print_tasks.jobs.start("Office", "a.pdf", work, || {});
         app.poll_print();
-        assert_eq!(app.progress_notice.as_ref().map(|p| p.label.as_str()), Some("Sending to Office…"));
+        assert_eq!(app.progress_notice.as_ref().map(|p| p.label.as_str()), Some("Getting the print to Office ready…"));
 
-        tx.send(JobNews::Sent(0, 3)).unwrap();
-        tx.send(JobNews::Sent(1, 3)).unwrap();
+        for _ in 0..2 {
+            go.send(()).unwrap();
+            ran.recv_timeout(STEP).unwrap();
+        }
         app.poll_print();
         let shown = app.progress_notice.clone().unwrap();
         assert_eq!(shown.label, "Sending sheet 2 of 3 to Office…");
-        assert!((shown.fraction - 1.0 / 3.0).abs() < 1e-4 && !shown.cancellable, "{shown:?}");
+        assert!((shown.fraction - 1.0 / 3.0).abs() < 1e-4 && shown.cancellable, "{shown:?}");
 
-        tx.send(JobNews::Sent(3, 3)).unwrap();
-        tx.send(JobNews::Done(Ok(String::new()))).unwrap();
+        go.send(()).unwrap();
+        app.print_tasks.jobs.wait(id, STEP);
         app.poll_print();
-        assert!(app.progress_notice.is_none() && app.print_tasks.jobs.is_empty());
+        assert!(app.progress_notice.is_none() && app.print_tasks.jobs.list().is_empty());
         assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("Sent to Office"));
 
-        // Another job's card stays; a worker that vanished is reported, not left spinning.
+        // Another job's card stays; a worker that dies is reported, not left spinning.
         let other = crate::widgets::ProgressNotice { label: "Optimizing…".into(), fraction: 0.5, cancellable: true };
         app.progress_notice = Some(other.clone());
-        let (tx, rx) = std::sync::mpsc::channel();
-        app.print_tasks.jobs.push(PrintJob { printer: "Office".into(), sheets: None, news: rx });
-        tx.send(JobNews::Sent(1, 2)).unwrap();
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let id = app.print_tasks.jobs.start(
+            "Office",
+            "a.pdf",
+            Box::new(move |progress, _| {
+                progress(1, 2);
+                let _ = wait.recv();
+                panic!("the worker dies")
+            }),
+            || {},
+        );
         app.poll_print();
         assert_eq!(app.progress_notice, Some(other));
-        drop(tx);
+        go.send(()).unwrap();
+        app.print_tasks.jobs.wait(id, STEP);
         app.poll_print();
-        assert!(app.print_tasks.jobs.is_empty() && app.progress_notice.is_some());
-        assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("the print job stopped unexpectedly"));
+        assert!(app.print_tasks.jobs.list().is_empty() && app.progress_notice.is_some());
+        assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("“Print” didn't work: the print job stopped unexpectedly"));
+    }
+
+    /// A printer's driver that never answers (a networked printer asleep, a hung driver) doesn't
+    /// hold the progress card for good: past the limit the job is stopped, nothing is sent, and
+    /// the notice says what happened and what to check.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_print_job_the_driver_never_answers_ends_with_a_notice_after_the_limit() {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        app.print_tasks.jobs = print::jobs::PrintJobs::with_driver_limit(std::time::Duration::from_millis(50));
+        let (asking, asked) = std::sync::mpsc::channel::<()>();
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let work: print::jobs::JobWork = Box::new(move |_, cancel| {
+            cancel.start_waiting();
+            let _ = asking.send(());
+            let _ = wait.recv();
+            if cancel.is_cancelled() { Err("the print job was cancelled before anything was sent to the printer".into()) } else { Ok(String::new()) }
+        });
+        let id = app.print_tasks.jobs.start("Office", "a.pdf", work, || {});
+        asked.recv_timeout(STEP).unwrap();
+        app.poll_print();
+        assert!(app.print_card_shown());
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        app.poll_print();
+        assert!(app.progress_notice.is_none() && app.print_tasks.jobs.list().is_empty(), "the card goes");
+        assert_eq!(
+            app.toast.as_ref().map(|t| t.0.as_str()),
+            Some(
+                "“Print” didn't work: the printer's driver did not answer within 1 minute, so the job was stopped and nothing was sent; check that the printer is on and awake, then print again"
+            )
+        );
+        // The driver answers at last: nothing more is reported.
+        app.toast = None;
+        go.send(()).unwrap();
+        let _ = app.print_tasks.jobs.wait(id, STEP);
+        app.poll_print();
+        assert!(app.toast.is_none());
+    }
+
+    /// Cancel on a print job's progress card stops a job that hasn't reached the spooler: the
+    /// job is cancelled, the card says so and offers Cancel no more, and the job's end reads as
+    /// the cancellation the user asked for, not as a failure. Once sheets are on their way the
+    /// card says to cancel from the printer's queue, once. Cancel only reaches the print job
+    /// while the card shows it.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn cancel_on_the_progress_card_stops_a_print_job_not_yet_sent() {
+        use print::jobs::JobState;
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        let (work, go, _ran) = stepped(Vec::new(), Ok("request id is Office-1".into()));
+        let id = app.print_tasks.jobs.start("Office", "a.pdf", work, || {});
+        app.poll_print();
+        assert!(app.progress_notice.as_ref().is_some_and(|p| p.cancellable), "a job not yet sent can be cancelled");
+
+        app.cancel_print();
+        let shown = app.progress_notice.clone().unwrap();
+        assert_eq!(shown.label, "Cancelling the print to Office…");
+        assert!(!shown.cancellable, "{shown:?}");
+        assert_eq!(app.print_tasks.jobs.status(id).map(|s| s.state), Some(JobState::Cancelled), "the job is never sent");
+        app.cancel_print();
+        assert!(app.toast.is_none(), "a second press changes nothing");
+
+        go.send(()).unwrap();
+        app.print_tasks.jobs.wait(id, STEP);
+        app.poll_print();
+        assert!(app.progress_notice.is_none() && app.print_tasks.jobs.list().is_empty());
+        assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("Print to Office cancelled. Nothing was sent."));
+
+        // Sheets already with the spooler: too late here, said once, and the job completes.
+        app.toast = None;
+        let (work, go, ran) = stepped(vec![(1, 2)], Ok(String::new()));
+        let id = app.print_tasks.jobs.start("Office", "a.pdf", work, || {});
+        go.send(()).unwrap();
+        ran.recv_timeout(STEP).unwrap();
+        app.poll_print();
+        app.cancel_print();
+        assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("The job is already on its way to Office. Cancel it from the printer's queue."));
+        assert!(app.progress_notice.as_ref().is_some_and(|p| !p.cancellable), "Cancel is offered no more");
+        go.send(()).unwrap();
+        app.print_tasks.jobs.wait(id, STEP);
+        app.poll_print();
+        assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("Sent to Office"));
+        assert!(app.print_tasks.too_late.is_empty(), "forgotten with its job");
+
+        // Two jobs: the first one's card is showing when it ends. Cancel on that card does not
+        // reach the second job, which has not been shown yet.
+        let (first, go_first, _ran) = stepped(Vec::new(), Ok(String::new()));
+        let (second, go_second, _ran2) = stepped(Vec::new(), Ok(String::new()));
+        let first = app.print_tasks.jobs.start("Office", "a.pdf", first, || {});
+        let second = app.print_tasks.jobs.start("Lobby", "b.pdf", second, || {});
+        app.poll_print();
+        assert_eq!(app.progress_notice.as_ref().map(|p| p.label.as_str()), Some("Getting the print to Office ready…"));
+        go_first.send(()).unwrap();
+        app.print_tasks.jobs.wait(first, STEP);
+        app.cancel_print();
+        assert_eq!(app.print_tasks.jobs.status(second).map(|s| s.state), Some(JobState::Queued), "the shown card's Cancel is not the next job's");
+        go_second.send(()).unwrap();
+        app.print_tasks.jobs.wait(second, STEP);
+        app.poll_print();
+        assert!(app.progress_notice.is_none() && app.print_tasks.jobs.list().is_empty());
+
+        // Another long job that replaces the print card owns it, and its Cancel: the print job
+        // carries on, and takes the card back only once the other job's card has gone.
+        let (work, go, _ran) = stepped(Vec::new(), Ok(String::new()));
+        let id = app.print_tasks.jobs.start("Office", "a.pdf", work, || {});
+        app.poll_print();
+        assert!(app.print_card_shown());
+        let optimizing = crate::widgets::ProgressNotice { label: "Optimizing…".into(), fraction: 0.2, cancellable: true };
+        app.progress_notice = Some(optimizing.clone());
+        assert!(!app.print_card_shown(), "the optimizer replaced the print card");
+        app.cancel_print();
+        app.poll_print();
+        assert_eq!(app.progress_notice, Some(optimizing), "the print job leaves the other card alone");
+        assert_eq!(app.print_tasks.jobs.status(id).map(|s| s.state), Some(JobState::Queued), "the other card's Cancel is not the print job's");
+        app.progress_notice = None;
+        app.poll_print();
+        assert!(app.print_card_shown(), "the print job shows again once the card is free");
+        go.send(()).unwrap();
+        app.print_tasks.jobs.wait(id, STEP);
+        app.poll_print();
+        assert!(app.progress_notice.is_none());
+    }
+
+    /// The print-ready PDF is built on the print job's own thread, not in the window: Print
+    /// returns at once, the card says the print is getting ready, and Cancel then stops the
+    /// build between pages, so nothing reaches the printer.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_print_is_built_away_from_the_window_and_cancel_stops_it_before_the_printer() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        let long = pdfcraft_engine::Session::new().create_blank(595.0, 842.0, 20).unwrap();
+        app.open_bytes("long.pdf", None, long.to_vec()).unwrap();
+        let sent = std::sync::Arc::new(AtomicUsize::new(0));
+        let counted = std::sync::Arc::clone(&sent);
+        app.spooler = Some(std::sync::Arc::new(move |_: &[u8], _: &spool::Job| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            Ok(String::new())
+        }));
+        app.print_draft.printer = Some("Office".into());
+        app.print_draft.as_image = true;
+        app.print_draft.dpi = 300.0;
+        assert!(app.print_now());
+        app.poll_print();
+        assert_eq!(app.progress_notice.as_ref().map(|p| p.label.as_str()), Some("Getting the print to Office ready…"));
+        app.cancel_print();
+        let id = app.print_tasks.jobs.list().first().map(|j| j.id).unwrap();
+        app.print_tasks.jobs.wait(id, STEP);
+        app.poll_print();
+        assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("Print to Office cancelled. Nothing was sent."));
+        assert_eq!(sent.load(Ordering::SeqCst), 0, "nothing reached the printer");
+    }
+
+    /// What stands in for the spooler (Android's print screen) begins only on a job nobody has
+    /// cancelled, and from then on Cancel says that it is too late instead of promising otherwise.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_job_on_its_way_to_a_custom_spooler_is_not_called_cancelled() {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        let page = pdfcraft_engine::Session::new().create_blank(595.0, 842.0, 1).unwrap();
+        app.open_bytes("a.pdf", None, page.to_vec()).unwrap();
+        let (began, begun) = std::sync::mpsc::channel::<()>();
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let wait = std::sync::Mutex::new(wait);
+        app.spooler = Some(std::sync::Arc::new(move |_: &[u8], _: &spool::Job| {
+            began.send(()).unwrap();
+            wait.lock().unwrap().recv_timeout(STEP).unwrap();
+            Ok("Android".into())
+        }));
+        app.print_draft.printer = Some("Android".into());
+        assert!(app.print_now());
+        begun.recv_timeout(STEP).unwrap();
+        app.poll_print();
+        app.cancel_print();
+        assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("The job is already on its way to Android. Cancel it from the printer's queue."));
+        let id = app.print_tasks.jobs.list().first().map(|j| j.id).unwrap();
+        go.send(()).unwrap();
+        let ended = app.print_tasks.jobs.wait(id, STEP).unwrap();
+        assert!(matches!(ended.state, print::jobs::JobState::Submitted(_)), "{ended:?}");
+    }
+
+    /// Save as PDF builds its print-ready PDF on a job of its own, as a print to a printer does:
+    /// the window goes on at once, the progress card says it is getting ready, and Cancel stops
+    /// the build, so nothing is written.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn save_as_pdf_is_built_away_from_the_window_and_cancel_writes_nothing() {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        let long = pdfcraft_engine::Session::new().create_blank(595.0, 842.0, 20).unwrap();
+        app.open_bytes("long.pdf", None, long.to_vec()).unwrap();
+        let out = std::env::temp_dir().join(format!("pdfcraft-print-save-cancel-{}.pdf", std::process::id()));
+        let _ = std::fs::remove_file(&out);
+        app.save_override = Some(out.to_string_lossy().into_owned());
+        app.print_draft.printer = None;
+        app.print_draft.as_image = true;
+        app.print_draft.dpi = 300.0;
+        assert!(app.print_now());
+        app.poll_print();
+        assert_eq!(app.progress_notice.as_ref().map(|p| p.label.as_str()), Some("Getting the print to Save as PDF ready…"));
+        assert!(app.progress_notice.as_ref().is_some_and(|p| p.cancellable));
+        app.cancel_print();
+        let id = app.print_tasks.jobs.list().first().map(|j| j.id).unwrap();
+        app.print_tasks.jobs.wait(id, STEP);
+        app.poll_print();
+        assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("Print to Save as PDF cancelled. Nothing was sent."));
+        assert!(app.progress_notice.is_none(), "the card goes");
+        assert!(!out.exists(), "a cancelled save writes nothing");
+    }
+
+    /// A Save as PDF job left to finish writes its PDF where the user chose and says so.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn save_as_pdf_writes_the_file_when_its_job_is_done() {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        let doc = pdfcraft_engine::Session::new().create_blank(595.0, 842.0, 2).unwrap();
+        app.open_bytes("short.pdf", None, doc.to_vec()).unwrap();
+        let out = std::env::temp_dir().join(format!("pdfcraft-print-save-done-{}.pdf", std::process::id()));
+        let _ = std::fs::remove_file(&out);
+        app.save_override = Some(out.to_string_lossy().into_owned());
+        app.print_draft.printer = None;
+        assert!(app.print_now());
+        let id = app.print_tasks.jobs.list().first().map(|j| j.id).expect("the save runs as a job");
+        app.print_tasks.jobs.wait(id, STEP);
+        app.poll_print();
+        let saved = std::fs::read(&out).expect("written once the job is done");
+        let _ = std::fs::remove_file(&out);
+        let opened = pdfcraft_cos::Document::open(std::sync::Arc::new(saved)).unwrap();
+        assert_eq!(pdfcraft_model::pages(&opened).len(), 2);
+        assert_eq!(app.toast.as_ref().map(|t| t.0.clone()), Some(format!("Saved the print-ready PDF to {}", out.display())));
+        assert!(app.progress_notice.is_none() && app.print_tasks.saves.is_empty());
+    }
+
+    /// A Cancel that is accepted while a save's build is just ending still writes nothing: the
+    /// job may finish with its PDF built, but the card had already said it was cancelling.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_cancel_accepted_as_the_save_finishes_writes_nothing() {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        let out = std::env::temp_dir().join(format!("pdfcraft-print-save-late-cancel-{}.pdf", std::process::id()));
+        let _ = std::fs::remove_file(&out);
+        let built = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let slot = std::sync::Arc::clone(&built);
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        // A build past its last look at the token: it stores its PDF whatever the token says.
+        let work: print::jobs::JobWork = Box::new(move |_, _| {
+            let _ = wait.recv();
+            *slot.lock().unwrap() = Some(b"%PDF-1.7".to_vec());
+            Ok(String::new())
+        });
+        let id = app.print_tasks.jobs.start("Save as PDF", "x.pdf", work, || {});
+        app.print_tasks.saves.push(PrintSave { id, path: out.clone(), built, cancelled: false });
+        app.poll_print();
+        app.cancel_print();
+        go.send(()).unwrap();
+        app.print_tasks.jobs.wait(id, STEP);
+        app.poll_print();
+        assert!(!out.exists(), "an accepted Cancel writes nothing");
+        assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("Print to Save as PDF cancelled. Nothing was sent."));
+    }
+
+    /// Closing the window while a Save as PDF is being built would lose the file: the close
+    /// waits, with the progress card and its Cancel, and goes ahead once the file is written.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn quitting_waits_for_a_save_as_pdf_being_built() {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        let ctx = egui::Context::default();
+        app.ctx = Some(ctx.clone());
+        let doc = pdfcraft_engine::Session::new().create_blank(595.0, 842.0, 2).unwrap();
+        app.open_bytes("short.pdf", None, doc.to_vec()).unwrap();
+        let out = std::env::temp_dir().join(format!("pdfcraft-print-save-quit-{}.pdf", std::process::id()));
+        let _ = std::fs::remove_file(&out);
+        app.save_override = Some(out.to_string_lossy().into_owned());
+        app.print_draft.printer = None;
+        assert!(app.print_now());
+        assert!(!app.request_quit(&ctx), "the quit waits for the save");
+        assert!(!app.allow_quit);
+        let id = app.print_tasks.jobs.list().first().map(|j| j.id).unwrap();
+        app.print_tasks.jobs.wait(id, STEP);
+        app.poll_print();
+        assert!(out.exists(), "the file is written");
+        let _ = std::fs::remove_file(&out);
+        assert!(app.allow_quit, "then the quit goes ahead");
     }
 
     /// Issue #1308: Current page is the page on screen, even when a later page is labelled with

@@ -1,5 +1,8 @@
 use super::{Args, Automation, Result, ToolError, Value, child, failed, json, with_warnings, write_atomic};
 
+/// The most points `output_preview` reads in one call (its schema says the same).
+pub(crate) const MAX_INK_POINTS: usize = 1000;
+
 impl Automation {
     pub(crate) fn doc_export_outlined_pdf(&self, a: &Args) -> Result<Value> {
         let path = self.resolve(a.str("path")?, true)?;
@@ -18,7 +21,7 @@ impl Automation {
         let path = self.resolve(a.str("path")?, true)?;
         let ext = path.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
         let format = pdfcraft_engine::compare::OfficeFormat::from_extension(&ext)
-            .ok_or_else(|| ToolError::InvalidArgs(format!("unsupported extension {ext:?} (docx, pptx, html, rtf or md)")))?;
+            .ok_or_else(|| ToolError::InvalidArgs(format!("unsupported extension {ext:?} (docx, pptx, xlsx, html, rtf or md)")))?;
         let html_mode = a.opt_str("html_mode")?.unwrap_or("rich");
         let format = match (format, html_mode) {
             (pdfcraft_engine::compare::OfficeFormat::Html, "rich") => pdfcraft_engine::compare::OfficeFormat::Html,
@@ -60,6 +63,47 @@ impl Automation {
             "compliant": issues.is_empty(),
             "issues": issues,
             "declared": { "pdfa": d.pdfa.map(|(p, c)| format!("PDF/A-{p}{}", c.to_lowercase())), "pdfua": d.pdfua, "output_intents": d.output_intents },
+        }))
+    }
+
+    /// Output preview: a page separated into cyan, magenta, yellow and black ink.
+    /// At most [`MAX_INK_POINTS`] points are read in one call.
+    pub(crate) fn output_preview(&self, a: &Args) -> Result<Value> {
+        let page = self.page(a)?;
+        let list = a.get("points").and_then(Value::as_array);
+        if list.is_some_and(|l| l.len() > MAX_INK_POINTS) {
+            return Err(ToolError::InvalidArgs(format!("points holds at most {MAX_INK_POINTS} points; ask for the rest in another call")));
+        }
+        let limit = a.opt_num("limit")?.unwrap_or(300.0);
+        if !(0.0..=400.0).contains(&limit) {
+            return Err(ToolError::InvalidArgs("limit must be from 0 to 400 percent".into()));
+        }
+        let doc = self.doc(a)?;
+        let preview = doc.output_preview(page, a.opt_num("dpi")?.unwrap_or(72.0)).map_err(failed)?;
+        let (w, h) = doc.info.pages.get(page).map_or((1.0, 1.0), |p| (f64::from(p.width).max(1.0), f64::from(p.height).max(1.0)));
+        let round = |v: f64| (v * 10.0).round() / 10.0;
+        let plates = |c: [f64; 4]| json!({ "cyan": round(c[0]), "magenta": round(c[1]), "yellow": round(c[2]), "black": round(c[3]), "total": round(c.iter().sum()) });
+        let mut points = Vec::new();
+        if let Some(list) = list {
+            for p in list {
+                let xy = p.as_array().and_then(|v| Some((v.first()?.as_f64()?, v.get(1)?.as_f64()?)));
+                let Some((x, y)) = xy else { return Err(ToolError::InvalidArgs("each point is [x, y] in points".into())) };
+                // Points from the top-left of the displayed page, as the picture's rows run.
+                let px = (x / w * f64::from(preview.width)).floor();
+                let py = (y / h * f64::from(preview.height)).floor();
+                let at = (px >= 0.0 && py >= 0.0).then(|| preview.coverage_at(px as u32, py as u32)).flatten();
+                points.push(at.map_or(Value::Null, plates));
+            }
+        }
+        Ok(json!({
+            "page": page + 1,
+            "condition": preview.condition,
+            "max_total": round(preview.max_total()),
+            "limit": limit,
+            "share_over_limit": (preview.share_over(limit) * 1000.0).round() / 1000.0,
+            "plate_averages": plates(preview.plate_averages()),
+            "points": points,
+            "note": "Simulated from the page as it is shown: spot inks appear through their process equivalents, and CMYK in the file is converted through screen colour like the rest.",
         }))
     }
 
@@ -120,6 +164,88 @@ impl Automation {
         Ok(with_warnings(self.pdfa_verify(a)?, warnings))
     }
 
+    pub(crate) fn pdfua_verify(&self, a: &Args) -> Result<Value> {
+        let doc = self.doc(a)?;
+        let issues: Vec<Value> =
+            doc.pdfua_verify().iter().map(|i| json!({ "clause": i.clause, "message": i.said(&|s| s.to_string()), "fixable": i.fixable })).collect();
+        Ok(json!({ "standard": "PDF/UA-1", "no_problems_found": issues.is_empty(), "issues": issues, "declared": doc.standards().pdfua }))
+    }
+
+    pub(crate) fn pdfua_convert(&mut self, a: &Args) -> Result<Value> {
+        let id = self.doc(a)?.id;
+        let warnings = self.apply_with_warnings(id, pdfcraft_engine::Edit::ConvertPdfUa)?;
+        Ok(with_warnings(self.pdfua_verify(a)?, warnings))
+    }
+
+    pub(crate) fn pdfx_verify(&self, a: &Args) -> Result<Value> {
+        let doc = self.doc(a)?;
+        let issues: Vec<Value> =
+            doc.pdfx_verify().iter().map(|i| json!({ "clause": i.clause, "message": i.said(&|s| s.to_string()), "fixable": i.fixable })).collect();
+        Ok(json!({ "standard": pdfcraft_engine::pdfx::VERSION, "no_problems_found": issues.is_empty(), "issues": issues }))
+    }
+
+    pub(crate) fn pdfx_convert(&mut self, a: &Args) -> Result<Value> {
+        let id = self.doc(a)?.id;
+        let warnings = self.apply_with_warnings(id, pdfcraft_engine::Edit::ConvertPdfX)?;
+        Ok(with_warnings(self.pdfx_verify(a)?, warnings))
+    }
+
+    pub(crate) fn search_index_status(&self, a: &Args) -> Result<Value> {
+        let doc = self.doc(a)?;
+        let status = doc.search_index_status();
+        let mut out = match &status {
+            None => json!({ "embedded": false }),
+            Some(s) => json!({
+                "embedded": true, "made": s.made, "pages": s.pages, "current": s.is_current(),
+                "changed_pages": s.changed.iter().map(|p| p + 1).collect::<Vec<_>>(),
+            }),
+        };
+        if let Some(query) = a.opt_str("query")? {
+            out["pages_with_query"] = json!(doc.search_index_pages(query).map(|p| p.into_iter().map(|p| p + 1).collect::<Vec<_>>()));
+        }
+        Ok(out)
+    }
+
+    pub(crate) fn search_index_embed(&mut self, a: &Args) -> Result<Value> {
+        let doc = self.doc(a)?;
+        doc.check_copying().map_err(|e| ToolError::Failed(e.to_string()))?;
+        let (id, source, fingerprints) = (doc.id, doc.export_source(), doc.page_fingerprints());
+        let index = pdfcraft_engine::search_index::build(source, fingerprints, self.session.pdf_date_now(), |_| true).map_err(ToolError::Failed)?;
+        self.session
+            .apply(id, pdfcraft_engine::Edit::EmbedSearchIndex { index: std::sync::Arc::new(index) })
+            .map_err(|e| ToolError::Failed(e.to_string()))?;
+        self.search_index_status(a)
+    }
+
+    pub(crate) fn search_index_remove(&mut self, a: &Args) -> Result<Value> {
+        let id = self.doc(a)?.id;
+        self.session.apply(id, pdfcraft_engine::Edit::RemoveSearchIndex).map_err(|e| ToolError::Failed(e.to_string()))?;
+        self.search_index_status(a)
+    }
+
+    pub(crate) fn preflight_run(&mut self, a: &Args) -> Result<Value> {
+        use pdfcraft_engine::preflight_run::{Profile, report};
+        let id = a.str("profile")?;
+        let profile = Profile::from_id(id).ok_or_else(|| ToolError::InvalidArgs(format!("unknown preflight profile {id:?}")))?;
+        let mut warnings = Vec::new();
+        if a.opt_bool("fix")?.unwrap_or(false) {
+            let Some(edit) = profile.fixup() else {
+                return Err(ToolError::InvalidArgs(format!("{} has no fixup; it only reports", profile.id())));
+            };
+            let doc = self.doc(a)?.id;
+            warnings = self.apply_with_warnings(doc, edit)?;
+        }
+        let doc = self.doc(a)?;
+        let english = |w: &str| w.to_string();
+        let findings = doc.preflight(profile, &english);
+        let list: Vec<Value> = findings
+            .iter()
+            .map(|f| json!({ "severity": f.severity.label().to_lowercase(), "text": f.text, "source": f.source, "page": f.page, "fixable": f.fixable }))
+            .collect();
+        let text = report(&doc.name, profile, &findings, &english);
+        Ok(with_warnings(json!({ "profile": profile.id(), "findings": list, "report": text }), warnings))
+    }
+
     pub(crate) fn action_list(&self) -> Result<Value> {
         use pdfcraft_engine::actions::{Step, builtin};
         let step_json = |s: &Step| json!({ "step": s.id(), "arg": s.arg() });
@@ -167,7 +293,11 @@ impl Automation {
             out.push(match result {
                 Ok(r) => {
                     let target = crate::batch::publish(&child(&folder, &name), &r.bytes)?;
-                    json!({ "path": p, "output": target.to_string_lossy(), "log": r.log })
+                    let mut file = json!({ "path": p, "output": target.to_string_lossy(), "log": r.log });
+                    if let Some(c) = r.accessibility {
+                        file["accessibility"] = json!({ "passed": c.passed, "failed": c.failed, "manual": c.manual });
+                    }
+                    file
                 }
                 Err(e) => json!({ "path": p, "error": e }),
             });

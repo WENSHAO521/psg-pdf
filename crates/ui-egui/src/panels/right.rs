@@ -85,7 +85,7 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     if panel == RightPanel::Pages && view.selected.len() > 1 {
                         let n = view.selected.len().to_string();
                         let picked = crate::i18n::fmt(tl!("{n} pages selected"), &[("n", &n)]);
-                        ui.label(egui::RichText::new(picked).font(theme::medium(12.0)).color(t.accent_text));
+                        ui.label(egui::RichText::new(picked).font(theme::medium(crate::theme::size::SMALL)).color(t.accent_text));
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if icons::button(ui, "x", crate::panels::PANEL_ACTION, false, tl!("Close")).clicked() {
@@ -114,11 +114,11 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             let more = icons::button(ui, "ellipsis", crate::panels::PANEL_ACTION, false, tl!("Bookmark options"));
                             egui::Popup::menu(&more).show(|ui| {
                                 ui.set_min_width(200.0);
-                                if bm_editable && ui.button(tl!("New bookmarks from structure")).clicked() {
+                                if bm_editable && crate::widgets::item_button(ui, tl!("New bookmarks from structure")).clicked() {
                                     bm_action = Some(BmAction::FromStructure);
                                     ui.close();
                                 }
-                                if bm_editable && ui.button(tl!("New bookmarks from text styles…")).clicked() {
+                                if bm_editable && crate::widgets::item_button(ui, tl!("New bookmarks from text styles…")).clicked() {
                                     bm_action = Some(BmAction::FromTextStyles);
                                     ui.close();
                                 }
@@ -132,7 +132,7 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                         (1, tl!("Expand top-level bookmarks")),
                                         (0, tl!("Collapse all bookmarks")),
                                     ] {
-                                        if ui.button(label).clicked() {
+                                        if crate::widgets::item_button(ui, label).clicked() {
                                             bm_expand = Some(levels);
                                             ui.close();
                                         }
@@ -144,7 +144,7 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             let more = icons::button(ui, "ellipsis", crate::panels::PANEL_ACTION, false, tl!("Layer options"));
                             egui::Popup::menu(&more).show(|ui| {
                                 ui.set_min_width(200.0);
-                                if ui.button(tl!("Reset to Initial Visibility")).clicked() {
+                                if crate::widgets::item_button(ui, tl!("Reset to Initial Visibility")).clicked() {
                                     reset_layers = true;
                                     ui.close();
                                 }
@@ -264,7 +264,7 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                         ui,
                                         rect.left_center() + vec2(8.0 + indent, 0.0),
                                         label,
-                                        theme::medium(12.0),
+                                        theme::medium(crate::theme::size::SMALL),
                                         t.text_faint,
                                         (rect.width() - 12.0 - indent).max(0.0),
                                     );
@@ -289,7 +289,7 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                 ui,
                                 body.left_center() + vec2(32.0 + indent, 0.0),
                                 &l.name,
-                                theme::regular(13.0),
+                                theme::regular(crate::theme::size::BODY),
                                 fg,
                                 (rect.width() - 40.0 - indent).max(0.0),
                             );
@@ -307,7 +307,21 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     RightPanel::Tags => {
                         let tags = tags_state.tags(doc);
                         let content = tags_state.content(doc);
-                        let (page, edit) = crate::tags_ui::panel(ui, &t, id, &tags, &content, tags_state, doc.allows_modification());
+                        let (page, edit) = {
+                            // The numbers of the page in view, as the page shows them.
+                            let numbers = if view.reading_order.shown { view.reading_order.numbers(doc, view.current) } else { Default::default() };
+                            crate::tags_ui::panel(
+                                ui,
+                                &t,
+                                id,
+                                &tags,
+                                &content,
+                                tags_state,
+                                &mut view.reading_order,
+                                &numbers,
+                                doc.allows_modification(),
+                            )
+                        };
                         if let Some(page) = page {
                             nav = Some(Nav::Page(page));
                         }
@@ -319,7 +333,7 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                         let attachable = doc.allows_modification() && doc.read_only_reason.is_none();
                         if attachable {
                             egui::Frame::NONE.inner_margin(egui::Margin::symmetric(4, 6)).show(ui, |ui| {
-                                if ui.add(egui::Button::new(tl!("Attach a file…"))).clicked() {
+                                if crate::widgets::pill_button(ui, tl!("Attach a file…"), false).clicked() {
                                     panel_command = Some("edit.attach");
                                 }
                             });
@@ -345,7 +359,9 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                             ui.set_width(ui.available_width() - 70.0);
                                             // Not selectable, so a click on the name or the details reaches the row.
                                             ui.add(
-                                                egui::Label::new(egui::RichText::new(&a.name).font(theme::medium(13.0))).truncate().selectable(false),
+                                                egui::Label::new(egui::RichText::new(&a.name).font(theme::medium(crate::theme::size::BODY)))
+                                                    .truncate()
+                                                    .selectable(false),
                                             );
                                             let mut meta = a.size.map(human_size).unwrap_or_default();
                                             if let pdfcraft_render::AttachmentSource::Annotation { page, .. } = a.source {
@@ -395,16 +411,16 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             // the union keeps the row's id, so it is one menu either way.
                             let menu = buttons.into_iter().fold(row.response.clone(), |row, button| row | button);
                             menu.context_menu(|ui| {
-                                if is_pdf && ui.button(tl!("Open in a new tab")).clicked() {
+                                if is_pdf && crate::widgets::item_button(ui, tl!("Open in a new tab")).clicked() {
                                     attachment_action = Some((ai, true));
                                     ui.close();
                                 }
-                                if ui.button(tl!("Save attachment…")).clicked() {
+                                if crate::widgets::item_button(ui, tl!("Save attachment…")).clicked() {
                                     attachment_action = Some((ai, false));
                                     ui.close();
                                 }
                                 if let Some(key) = deletable
-                                    && ui.button(tl!("Edit description")).clicked()
+                                    && crate::widgets::item_button(ui, tl!("Edit description")).clicked()
                                 {
                                     app.attachment_description_draft = Some((
                                         id,
@@ -418,7 +434,7 @@ pub fn right_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                     ui.close();
                                 }
                                 if let Some(key) = deletable
-                                    && ui.button(tl!("Delete attachment")).clicked()
+                                    && crate::widgets::item_button(ui, tl!("Delete attachment")).clicked()
                                 {
                                     panel_edit = Some(pdfcraft_engine::Edit::DeleteAttachment { key: key.clone() });
                                     ui.close();
@@ -551,7 +567,7 @@ fn fields(ui: &mut egui::Ui, panel: FieldsPanel<'_>) -> Option<(String, usize)> 
         // second click of a double-click still lands on the same row.
         ui.horizontal(|ui| {
             ui.label(crate::i18n::fmt(tl!("{n} selected"), &[("n", &names.len().to_string())]));
-            if ui.add_enabled(!names.is_empty(), egui::Button::new(tl!("Properties…"))).clicked() {
+            if crate::widgets::pill_button_enabled(ui, !names.is_empty(), tl!("Properties…"), false).clicked() {
                 properties = selection.selected.clone();
             }
         });
@@ -563,7 +579,7 @@ fn fields(ui: &mut egui::Ui, panel: FieldsPanel<'_>) -> Option<(String, usize)> 
             .map(|page| crate::i18n::fmt(tl!("Page {label}"), &[("label", &page.label)]))
             .unwrap_or_else(|| tl!("Unplaced").to_string());
         ui.add_space(4.0);
-        ui.label(egui::RichText::new(label).font(theme::semibold(12.5)).color(t.text_muted));
+        ui.label(egui::RichText::new(label).font(theme::semibold(crate::theme::size::BODY)).color(t.text_muted));
         for (f, key) in page_rows {
             let selected = key.as_ref().is_some_and(|key| selection.selected.as_ref() == Some(key) || selection.also.contains(key));
             let icon = match f.kind {
@@ -588,11 +604,18 @@ fn fields(ui: &mut egui::Ui, panel: FieldsPanel<'_>) -> Option<(String, usize)> 
                 icons::paint(ui, Rect::from_min_size(body.min + vec2(8.0, 7.0), vec2(16.0, 16.0)), icon, 15.0, Color32::from_rgb(0x8E, 0x4E, 0xE6));
                 let value =
                     f.value.as_ref().map(|v| if v.chars().count() > 18 { format!("{}…", v.chars().take(17).collect::<String>()) } else { v.clone() });
-                let value_font = theme::regular(11.5);
+                let value_font = theme::regular(crate::theme::size::SMALL);
                 let value_w = value.as_ref().map(|v| crate::widgets::text_width(ui, v, &value_font)).unwrap_or(0.0);
                 let arrows = if preparing && f.page.is_some() { 56.0 } else { 0.0 };
                 let max_w = (rect.width() - 32.0 - value_w - arrows - 16.0).max(0.0);
-                crate::widgets::paint_left(ui, body.left_center() + vec2(32.0, 0.0), &f.name, theme::regular(13.0), t.text, max_w);
+                crate::widgets::paint_left(
+                    ui,
+                    body.left_center() + vec2(32.0, 0.0),
+                    &f.name,
+                    theme::regular(crate::theme::size::BODY),
+                    t.text,
+                    max_w,
+                );
                 if let Some(v) = value {
                     let x = if arrows > 0.0 { 64.0 } else { 8.0 };
                     ui.painter().text(body.right_center() - vec2(x, 0.0), Align2::RIGHT_CENTER, v, value_font, t.text_faint);

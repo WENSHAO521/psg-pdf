@@ -31,6 +31,9 @@ pub struct Find {
     pub replacement: String,
     /// Focus the Replace field on the next frame.
     pub focus_replace: bool,
+    /// The pages the document's embedded index says hold the query, read before the others,
+    /// for the (document generation, query) they were found for.
+    pub index_first: Option<(u64, String, Vec<usize>)>,
 }
 
 /// What a text layer arriving after a search began may do with the automatic choice.
@@ -45,6 +48,22 @@ pub(super) enum Follow {
 }
 
 impl Find {
+    /// Look the query up in the document's embedded index, again only when the query or the
+    /// document changed.
+    pub(crate) fn refresh_index(&mut self, doc: &pdfcraft_engine::Document) {
+        let generation = doc.edit_generation();
+        if self.index_first.as_ref().is_some_and(|(g, q, _)| *g == generation && *q == self.case_query) {
+            return;
+        }
+        let pages = if self.case_query.trim().is_empty() { Vec::new() } else { doc.search_index_pages(&self.case_query).unwrap_or_default() };
+        self.index_first = Some((generation, self.case_query.clone(), pages));
+    }
+
+    /// The pages to read first: those the embedded index found the query on.
+    pub(crate) fn index_pages(&self) -> &[usize] {
+        self.index_first.as_ref().map_or(&[], |(_, _, pages)| pages.as_slice())
+    }
+
     /// The first match at or after `page`, or the first match when none follows (the search
     /// wraps round the document).
     pub(super) fn first_at_or_after(&self, page: usize) -> Option<usize> {
@@ -267,6 +286,9 @@ impl DocView {
     }
 }
 
+/// What the find bar takes beside its field, on a screen too narrow for the field's usual width.
+const FIND_BUTTONS: f32 = 260.0;
+
 /// Acrobat-style floating find bar at the top-right of the document area. In Edit text mode
 /// (`editing`) it offers a Replace row: Replace changes the highlighted match, Replace all every
 /// match, each inside its own paragraph.
@@ -288,7 +310,7 @@ pub(super) fn find_bar(view: &mut DocView, pages: usize, area: Rect, editing: bo
             egui::Frame::NONE
                 .fill(t.card)
                 .stroke(Stroke::new(1.0, t.border))
-                .corner_radius(CornerRadius::same(10))
+                .corner_radius(CornerRadius::same(crate::theme::radius::DIALOG))
                 .shadow(egui::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(if t.dark() { 90 } else { 30 }) })
                 .inner_margin(egui::Margin::symmetric(10, 6))
                 .show(ui, |ui| {
@@ -297,7 +319,7 @@ pub(super) fn find_bar(view: &mut DocView, pages: usize, area: Rect, editing: bo
                         let edit = egui::TextEdit::singleline(&mut find.query)
                             .id(find_input_id(view.pane.key))
                             .hint_text(tl!("Find text"))
-                            .desired_width(220.0)
+                            .desired_width((area.width() - FIND_BUTTONS).clamp(80.0, 220.0))
                             .frame(egui::Frame::NONE);
                         let r = ui.add(edit).accessible_name(tl!("Find text"));
                         widgets::focus_selecting_all(ui, &r, &find.query, &mut find.focus);
@@ -327,7 +349,7 @@ pub(super) fn find_bar(view: &mut DocView, pages: usize, area: Rect, editing: bo
                                 ],
                             )
                         };
-                        ui.label(egui::RichText::new(status).font(theme::regular(12.0)).color(t.text_muted));
+                        ui.label(egui::RichText::new(status).font(theme::regular(crate::theme::size::SMALL)).color(t.text_muted));
                         let tip = crate::commands::key_tip(ui.ctx(), tl!("Previous ({key})"), crate::commands::FIND_PREV);
                         if icons::button(ui, "chevron-up", 26.0, false, &tip).clicked() {
                             step = Some(false);
@@ -362,7 +384,7 @@ pub(super) fn find_bar(view: &mut DocView, pages: usize, area: Rect, editing: bo
                             let edit = egui::TextEdit::singleline(&mut find.replacement)
                                 .id(egui::Id::unique("replace-input"))
                                 .hint_text(tl!("Replace with"))
-                                .desired_width(220.0)
+                                .desired_width((area.width() - FIND_BUTTONS).clamp(80.0, 220.0))
                                 .frame(egui::Frame::NONE);
                             let r = ui.add(edit).accessible_name(tl!("Replace with"));
                             if find.focus_replace {

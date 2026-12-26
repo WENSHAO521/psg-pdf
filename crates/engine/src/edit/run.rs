@@ -157,8 +157,13 @@ pub(crate) fn check_permission(edit: &Edit, p: &pdfcraft_cos::Permissions) -> Re
         | Edit::AddOcrText { .. }
         | Edit::EnhanceScan { .. }
         | Edit::SetDocumentScript { .. }
+        | Edit::SetDocumentAction { .. }
         | Edit::SetFieldScript { .. }
         | Edit::RemoveStandardId { .. }
+        | Edit::ConvertPdfUa
+        | Edit::ConvertPdfX
+        | Edit::EmbedSearchIndex { .. }
+        | Edit::RemoveSearchIndex
         | Edit::EditTextLine { .. }
         | Edit::EditTextBlock { .. }
         | Edit::PrepareText { .. }
@@ -188,7 +193,7 @@ fn note_skipped(doc: &mut pdfcraft_cos::Document, report: &pdfcraft_xfdf::Report
     let more = report.skipped.len().saturating_sub(shown.len());
     let more = if more > 0 { format!("; and {more} more") } else { String::new() };
     doc.note_repair(format!(
-        "imported {} comment{} without the appearance the file gave {} (Pagewise draws it where it can; it may look different or not show): {}{more}",
+        "imported {} comment{} without the appearance the file gave {} (Panopage draws it where it can; it may look different or not show): {}{more}",
         report.skipped.len(),
         if report.skipped.len() == 1 { "" } else { "s" },
         if report.skipped.len() == 1 { "it" } else { "them" },
@@ -876,7 +881,12 @@ pub(crate) fn run_edit(doc: &mut pdfcraft_cos::Document, edit: &Edit, cx: &mut E
             pdfcraft_preflight::convert(doc, *level).map_err(|e| EditError::Invalid(e.to_string()))?;
         }
         Edit::RemoveStandardId { standard } => pdfcraft_organize::remove_standard_id(doc, *standard)?,
+        Edit::ConvertPdfUa => crate::pdfua::convert(doc).map_err(EditError::Invalid)?,
+        Edit::ConvertPdfX => crate::pdfx::convert(doc).map_err(EditError::Invalid)?,
+        Edit::EmbedSearchIndex { index } => crate::search_index::embed(doc, index).map_err(EditError::Invalid)?,
+        Edit::RemoveSearchIndex => crate::search_index::remove(doc).map_err(EditError::Invalid)?,
         Edit::SetDocumentScript { name, script } => pdfcraft_forms::set_document_script(doc, name, script.as_deref())?,
+        Edit::SetDocumentAction { event, script } => pdfcraft_forms::set_document_action(doc, *event, script.as_deref())?,
         Edit::AddOcrText { page, words } => {
             crate::ocr::layer::add_text(doc, *page, words)?;
         }

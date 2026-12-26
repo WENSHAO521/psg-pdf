@@ -45,8 +45,20 @@ pub mod open_parameters;
 pub mod optimizer;
 mod outline_export;
 mod page_filter;
+pub mod pdfua;
+pub mod pdfx;
 mod pictures;
+pub mod preflight_run;
 pub mod print_raster;
+mod reading_order;
+pub mod search_index;
+pub use reading_order::ReadingBlock;
+mod print_source;
+pub use print_source::{PRINT_STOPPED, PrintSource};
+/// The most printed pages [`Session::print_label_crops`] reads; the rest print whole.
+pub const LABEL_CROP_PAGES: usize = 50;
+pub mod output_preview;
+pub mod postscript;
 pub mod printcheck;
 mod protection;
 mod rich_copy;
@@ -104,10 +116,11 @@ pub use pdfcraft_edit::{
     Family as FontFamily, Hairlines, HairlinesFixed, HeaderFooter, Ink as TextInk, MarkKind, PrinterMarks, Watermark,
 };
 pub use pdfcraft_forms::{
-    BorderStyle, CalculatedField, CalculationIssue, CalculationOrder, CheckStyle, Field as FormField, FieldAction, FieldChange, FieldFont,
-    FieldKind as FormFieldKind, FieldProps, FieldValue, Look as FieldLook, LookPatch as FieldLookPatch, NewField, TabOrder, Trigger as FieldTrigger,
-    Widget as FormWidget, af as form_scripts, appearance as form_appearance, appearance::auto_text_size_by as field_auto_text_size_by,
-    appearance::comb_auto_text_size as field_comb_auto_text_size, calculations_changed as form_calculations_changed, flags as field_flags,
+    BorderStyle, CalculatedField, CalculationIssue, CalculationOrder, CheckStyle, DocumentEvent, Field as FormField, FieldAction, FieldChange,
+    FieldFont, FieldKind as FormFieldKind, FieldProps, FieldValue, Look as FieldLook, LookPatch as FieldLookPatch, NewField, TabOrder,
+    Trigger as FieldTrigger, Widget as FormWidget, af as form_scripts, appearance as form_appearance,
+    appearance::auto_text_size_by as field_auto_text_size_by, appearance::comb_auto_text_size as field_comb_auto_text_size,
+    calculations_changed as form_calculations_changed, flags as field_flags,
 };
 
 pub use pdfcraft_a11y as a11y;
@@ -166,8 +179,8 @@ pub use page_filter::{PageOrientation, PageParity, filter_pages};
 pub use pictures::{MarkFile, image_dimensions};
 use pictures::{embed_image, fit_picture, mark_source, model_poster};
 use protection::unrestricted;
-pub use protection::{Changes, Printing, Protection, SecuritySummary};
-pub use session::Session;
+pub use protection::{CertificateProtection, Changes, Printing, Protection, SecuritySummary};
+pub use session::{Session, TimestampJob, TimestampServer, TimestampTransport, timestamp_server_url};
 pub use sources::{CombineSource, Combined, combine_source_check, source_page_count};
 use sources::{open_source, open_source_with};
 #[cfg(test)]

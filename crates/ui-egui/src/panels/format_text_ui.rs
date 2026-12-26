@@ -183,7 +183,7 @@ pub(crate) fn panel(
                     #[cfg(not(target_arch = "wasm32"))]
                     ui.menu_button(tl!("Installed fonts…"), |ui| {
                         ui.set_min_width(260.0);
-                        let reload = ui.button(tl!("Reload")).clicked();
+                        let reload = crate::widgets::item_button(ui, tl!("Reload")).clicked();
                         match crate::files::installed_font_files(ui.ctx(), reload) {
                             Some(list) if list.is_empty() => {
                                 ui.label(tl!("No openly licensed document fonts found. Load a font file."));
@@ -224,7 +224,7 @@ pub(crate) fn panel(
                                                 if let Some(&font) = faces.first() {
                                                     let label =
                                                         if font.face != font.family && !font.face.is_empty() { font.face.as_str() } else { family };
-                                                    if ui.button(label).clicked() {
+                                                    if crate::widgets::item_button(ui, label).clicked() {
                                                         out.font = Some(FontChoice::Installed(font.path.clone()));
                                                         ui.close();
                                                     }
@@ -239,7 +239,7 @@ pub(crate) fn panel(
                                                             .map(str::trim)
                                                             .filter(|s| !s.is_empty())
                                                             .unwrap_or(&font.face);
-                                                        if ui.button(label).clicked() {
+                                                        if crate::widgets::item_button(ui, label).clicked() {
                                                             out.font = Some(FontChoice::Installed(font.path.clone()));
                                                             ui.close();
                                                         }
@@ -288,10 +288,8 @@ pub(crate) fn panel(
             TextAlign::Justify => "align-justify",
         };
         let supported = paragraphs.as_ref().is_none_or(|p| p.tidy || p.selected().is_none());
-        let align = ui
-            .add_enabled_ui(supported, |ui| icons::button(ui, current, 30.0, false, tl!("Alignment")))
-            .inner
-            .on_disabled_hover_text(format!("{} — {}", tl!("Alignment"), tl!("Planned")));
+        let planned = format!("{} — {}", tl!("Alignment"), tl!("Planned"));
+        let align = ui.add_enabled_ui(supported, |ui| icons::button_why(ui, current, 30.0, false, tl!("Alignment"), &planned)).inner;
         let align = flyout(ui, t, align);
         egui::Popup::menu(&align).show(|ui| {
             ui.horizontal(|ui| {
@@ -439,10 +437,8 @@ fn row<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
 
 /// A control PdfCraft doesn't have yet: its icon, disabled, saying so when hovered.
 fn planned(ui: &mut egui::Ui, icon: &str, label: &str) {
-    let _ = ui
-        .add_enabled_ui(false, |ui| icons::button(ui, icon, 30.0, false, label))
-        .inner
-        .on_disabled_hover_text(format!("{label} — {}", tl!("Planned")));
+    let why = format!("{label} — {}", tl!("Planned"));
+    let _ = ui.add_enabled_ui(false, |ui| icons::button_why(ui, icon, 30.0, false, label, &why));
 }
 
 /// The small corner mark Acrobat puts on a button that opens a menu.
@@ -496,7 +492,7 @@ fn boxed<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     egui::Frame::new()
         .fill(t.field)
         .stroke(Stroke::new(1.0, edge))
-        .corner_radius(CornerRadius::same(4))
+        .corner_radius(CornerRadius::same(crate::theme::radius::SMALL))
         .show(ui, |ui| {
             let w = &mut ui.visuals_mut().widgets;
             for state in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
@@ -537,9 +533,9 @@ fn colour_button(ui: &mut egui::Ui, t: &Tokens, color: [f64; 3]) -> egui::Respon
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Colour")));
     let [r, g, b] = color.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8);
     let fill = rect.shrink(4.0);
-    ui.painter().rect_filled(fill, CornerRadius::same(2), Color32::from_rgb(r, g, b));
+    ui.painter().rect_filled(fill, CornerRadius::same(crate::theme::radius::MARK), Color32::from_rgb(r, g, b));
     let stroke = if resp.hovered() { t.text } else { t.border };
-    ui.painter().rect_stroke(fill, CornerRadius::same(2), Stroke::new(1.0, stroke), egui::StrokeKind::Outside);
+    ui.painter().rect_stroke(fill, CornerRadius::same(crate::theme::radius::MARK), Stroke::new(1.0, stroke), egui::StrokeKind::Outside);
     crate::theme::hand(resp).on_hover_text(tl!("Colour"))
 }
 
@@ -756,7 +752,7 @@ mod typed_size_tests {
             |ui, state: &mut (f64, usize)| {
                 let before = state.0;
                 ui.horizontal(|ui| font_size_input(ui, &mut state.0, false));
-                let _ = ui.button("Other control");
+                let _ = crate::widgets::item_button(ui, "Other control");
                 if state.0 != before {
                     state.1 += 1;
                 }

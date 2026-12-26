@@ -669,6 +669,13 @@ fn xmp_packets_decode_or_fail_closed() {
     assert_eq!(metadata::decode_xmp(&utf16(false)[1..]), None, "odd length");
 }
 
+/// Save options with the new file identifier pinned. A redacted copy gets a fresh identifier, 32
+/// random hex digits, which hold any given four digits about once in 2,300 saves; a test that looks
+/// for left-over digits in the saved bytes would then fail now and again without a leak.
+fn pinned_id() -> SaveOptions {
+    SaveOptions { id_entropy: Some([0x5a; 16]), ..SaveOptions::default() }
+}
+
 #[test]
 fn added_text_parameters_do_not_keep_redacted_text() {
     // An Edit ▸ Add content item: its stream dictionary keeps the source text under /PCAdded.
@@ -683,7 +690,7 @@ fn added_text_parameters_do_not_keep_redacted_text() {
     mark(&mut doc, 0, &[[20.0, 95.0, 40.0, 110.0]], "");
     apply(&mut doc, None).unwrap();
     assert!(!content(&doc, 0).contains("1234"));
-    let bytes = write_full(&doc, &SaveOptions::default()).unwrap();
+    let bytes = write_full(&doc, &pinned_id()).unwrap();
     assert!(!bytes.windows(4).any(|w| w == b"1234"), "redacted text left in the saved file");
 }
 
@@ -7065,7 +7072,7 @@ fn a_redacted_form_xobject_drops_the_source_text_of_added_content() {
     let mut doc = one_page(b"/X Do", "/XObject << /X 7 0 R >>", vec![form]);
     mark(&mut doc, 0, &[[20.0, 95.0, 40.0, 110.0]], "");
     apply(&mut doc, None).unwrap();
-    let bytes = write_full(&doc, &SaveOptions { object_streams: false, ..SaveOptions::default() }).unwrap();
+    let bytes = write_full(&doc, &SaveOptions { object_streams: false, ..pinned_id() }).unwrap();
     assert!(!bytes.windows(4).any(|w| w == b"1234"), "redacted text left in the saved file");
 }
 

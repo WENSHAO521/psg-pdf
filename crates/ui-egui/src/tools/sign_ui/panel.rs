@@ -4,7 +4,7 @@ use super::{Align, Certificate, Color32, Layout, SignatureInfo, SignatureStatus,
 /// The message bar for signed documents: (icon, colour, template, argument).
 /// The template renders through [`crate::i18n::tr_fmt`] at the call site, so the bar follows
 /// the UI language; names inside `argument` stay as they are.
-pub(crate) fn banner(sigs: &[SignatureInfo]) -> Option<(&'static str, Color32, &'static str, String)> {
+pub(crate) fn banner(sigs: &[SignatureInfo], t: &crate::theme::Tokens) -> Option<(&'static str, Color32, &'static str, String)> {
     let signed: Vec<&SignatureInfo> = sigs.iter().filter(|s| s.signed).collect();
     if signed.is_empty() {
         return None;
@@ -26,11 +26,11 @@ pub(crate) fn banner(sigs: &[SignatureInfo]) -> Option<(&'static str, Color32, &
         return Some(("badge-check", Color32::from_rgb(0x14, 0x73, 0xE6), "Certified by {by}", by.unwrap_or_default()));
     }
     Some(if signed.iter().any(|s| s.status == SignatureStatus::Invalid) {
-        ("circle-x", Color32::from_rgb(0xD7, 0x37, 0x3F), "At least one signature is invalid.", String::new())
+        ("circle-x", t.danger, "At least one signature is invalid.", String::new())
     } else if signed.iter().all(|s| s.status == SignatureStatus::Valid) {
-        ("circle-check", Color32::from_rgb(0x2D, 0x9D, 0x78), "Signed and all signatures are valid.", String::new())
+        ("circle-check", t.success, "Signed and all signatures are valid.", String::new())
     } else {
-        ("triangle-alert", Color32::from_rgb(0xE6, 0x86, 0x19), "At least one signature has problems.", String::new())
+        ("triangle-alert", t.warning, "At least one signature has problems.", String::new())
     })
 }
 
@@ -106,7 +106,10 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, sigs: &[SignatureInfo], expan
                 let chevron = if open { "chevron-down" } else { "chevron-right" };
                 let toggle = icons::button(ui, chevron, 20.0, false, if open { "Collapse" } else { "Expand" }).clicked();
                 ui.add(icons::image(icon, 16.0, color));
-                let l = ui.add(egui::Label::new(egui::RichText::new(&head).font(theme::semibold(12.5)).color(t.text)).sense(egui::Sense::click()));
+                let l = ui.add(
+                    egui::Label::new(egui::RichText::new(&head).font(theme::semibold(crate::theme::size::BODY)).color(t.text))
+                        .sense(egui::Sense::click()),
+                );
                 toggle || l.clicked()
             })
             .inner;
@@ -134,18 +137,21 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, sigs: &[SignatureInfo], expan
                     SignatureStatus::Unknown => tl!("Signature validity is UNKNOWN:"),
                     SignatureStatus::Invalid => tl!("Signature is INVALID:"),
                 })
-                .font(theme::semibold(12.0)),
+                .font(theme::semibold(crate::theme::size::SMALL)),
             );
             for detail in &s.details {
                 // Each detail is a whole sentence of ours plus what the signature itself says; said
                 // here in the panel's language, with the signature's own words left as they are.
                 let line = detail.said(&crate::i18n::words);
-                ui.add(egui::Label::new(egui::RichText::new(format!("• {line}")).font(theme::regular(11.5)).color(t.text_muted)).wrap());
+                ui.add(
+                    egui::Label::new(egui::RichText::new(format!("• {line}")).font(theme::regular(crate::theme::size::SMALL)).color(t.text_muted))
+                        .wrap(),
+                );
             }
             ui.add_space(4.0);
-            ui.label(egui::RichText::new(tl!("Signature Details")).font(theme::semibold(12.0)));
+            ui.label(egui::RichText::new(tl!("Signature Details")).font(theme::semibold(crate::theme::size::SMALL)));
             let row = |ui: &mut egui::Ui, k: &str, v: &str| {
-                ui.add(egui::Label::new(egui::RichText::new(format!("{}: {v}", tl!(k))).font(theme::regular(11.5))).wrap());
+                ui.add(egui::Label::new(egui::RichText::new(format!("{}: {v}", tl!(k))).font(theme::regular(crate::theme::size::SMALL))).wrap());
             };
             if let Some(r) = &s.reason {
                 row(ui, "Reason", r);
@@ -172,7 +178,7 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, sigs: &[SignatureInfo], expan
                                 tl!("Field: {field} on page {p}"),
                                 &[("field", &s.field), ("p", &(p + 1).to_string())],
                             ))
-                            .font(theme::regular(11.5))
+                            .font(theme::regular(crate::theme::size::SMALL))
                             .color(t.accent_text)
                             .underline(),
                         )
@@ -191,22 +197,22 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, sigs: &[SignatureInfo], expan
                 // the Certificate Viewer's Trust tab, which names that certificate.
                 if let Some(c) = s.certificate.as_ref()
                     && s.status == SignatureStatus::Unknown
-                    && ui.button(tl!("Add to trusted certificates")).clicked()
+                    && crate::widgets::pill_button(ui, tl!("Add to trusted certificates"), false).clicked()
                 {
                     action = Some(PanelAction::Trust(Box::new(c.clone())));
                 }
-                if ui.button(tl!("View signed version")).clicked() {
+                if crate::widgets::pill_button(ui, tl!("View signed version"), false).clicked() {
                     action = Some(PanelAction::ViewSigned { len: s.signed_len, revision: s.revision });
                 }
                 if let Some(c) = &s.certificate
-                    && ui.button(tl!("Show certificate…")).clicked()
+                    && crate::widgets::pill_button(ui, tl!("Show certificate…"), false).clicked()
                 {
                     let mut chain = vec![c.clone()];
                     chain.extend(s.chain.iter().filter(|x| x.raw != c.raw).cloned());
                     action = Some(PanelAction::ViewCertificate(chain));
                 }
                 if let Some(c) = &s.certificate
-                    && ui.button(tl!("Export certificate…")).clicked()
+                    && crate::widgets::pill_button(ui, tl!("Export certificate…"), false).clicked()
                 {
                     action = Some(PanelAction::ExportCertificate(Box::new(c.clone())));
                 }
@@ -280,7 +286,7 @@ pub(crate) fn cert_viewer(ui: &mut egui::Ui, v: &mut CertViewer, trusted: &[Cert
         });
         ui.add_space(16.0);
         ui.vertical(|ui| {
-            ui.set_width(440.0);
+            crate::widgets::fit_width(ui, 440.0);
             let Some(c) = v.chain.get(v.selected).cloned() else { return };
             ui.horizontal(|ui| {
                 for (tab, label) in [(CertTab::Summary, tl!("Summary")), (CertTab::Details, tl!("Details")), (CertTab::Trust, tl!("Trust"))] {

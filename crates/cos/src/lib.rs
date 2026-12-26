@@ -20,6 +20,7 @@ mod object;
 pub mod page_labels;
 mod parser;
 mod security;
+pub use security::CertificateUnlock;
 mod writer;
 
 pub use budget::{DecodeBudget, ImageBudget, MAX_PAGE_DECODED, MAX_PAGE_FORMS, MAX_REDACTED_IMAGE_PIXELS};

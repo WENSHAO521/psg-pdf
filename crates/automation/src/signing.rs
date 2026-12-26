@@ -202,6 +202,26 @@ impl Automation {
 
     /// `sign_document`: sign the document with a digital ID into `out`, visibly (in a field or a
     /// rectangle) or not, running a dynamic form's signing scripts around it.
+    /// `sign_timestamp`: add a document timestamp from the timestamp server at `server`, save the
+    /// file to `out`, and show it (as signing does). The request goes through the host's transport.
+    pub(crate) fn sign_timestamp(&mut self, a: &Args) -> Result<Value> {
+        let doc_id = self.doc(a)?.id;
+        let Some(transport) = self.timestamp_transport.clone() else {
+            return Err(failed(
+                "this host has no network access for timestamp servers: the automation tools and pdfcraft-cli open no sockets. Use Panopage, or a host that provides a transport",
+            ));
+        };
+        let server = pdfcraft_engine::TimestampServer::new(a.str("server")?, transport.as_ref()).map_err(bad)?;
+        let out = self.resolve(a.str("out")?, true)?;
+        let stamped = self.session.timestamp_document(doc_id, &server, String::new()).map_err(failed)?;
+        write_atomic(&out, &stamped)?;
+        let path = out.to_string_lossy().into_owned();
+        self.session.mark_signed(doc_id, stamped.clone(), Some(path.clone())).map_err(failed)?;
+        let doc = self.doc(a)?;
+        let newest = doc.signatures.iter().filter(|s| s.doc_timestamp).max_by_key(|s| s.revision).cloned();
+        Ok(json!({ "path": path, "bytes": stamped.len(), "timestamp": newest.map(|s| self.sig_json(a, &s)).transpose()? }))
+    }
+
     pub(crate) fn sign_document(&mut self, a: &Args) -> Result<Value> {
         let id = self.open_id(a)?;
         let doc = self.doc(a)?;

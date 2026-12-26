@@ -270,7 +270,7 @@ pub(crate) fn show(
             if g.is_some() && g != group {
                 ui.add_space(6.0);
                 let title = g.clone().unwrap_or_default();
-                ui.label(egui::RichText::new(tl!(&title)).font(theme::semibold(12.5)).color(t.text_muted));
+                ui.label(egui::RichText::new(tl!(&title)).font(theme::semibold(crate::theme::size::BODY)).color(t.text_muted));
                 group = g;
             }
         } else if a.page != page {
@@ -330,7 +330,7 @@ fn page_header(ui: &mut egui::Ui, t: &Tokens, info: &DocInfo, page: usize, n: us
             let label = ui.add(
                 egui::Label::new(
                     egui::RichText::new(crate::i18n::fmt(tl!("Page {label}"), &[("label", info.pages.get(page).map_or("?", |p| p.label.as_str()))]))
-                        .font(theme::semibold(12.5))
+                        .font(theme::semibold(crate::theme::size::BODY))
                         .color(t.text_muted),
                 )
                 .sense(Sense::click()),
@@ -431,7 +431,7 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
     let mut more_rect = None;
     let frame = egui::Frame::NONE
         .fill(fill)
-        .corner_radius(CornerRadius::same(6))
+        .corner_radius(CornerRadius::same(crate::theme::radius::CONTROL))
         .inner_margin(egui::Margin { left: 10, right: 8, top: 10, bottom: 10 })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -441,9 +441,9 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
                 above = avatar(ui, t, Some(subtype_icon(&a.subtype)), None, color);
                 // The catalogue and author names stay logical: egui lays out RTL text itself.
                 let author = a.author.as_deref().map_or_else(|| tl!("Unknown author"), |name| name);
-                ui.label(egui::RichText::new(author).font(theme::semibold(12.5)).color(t.text));
+                ui.label(egui::RichText::new(author).font(theme::semibold(crate::theme::size::BODY)).color(t.text));
                 if let Some(m) = &a.modified {
-                    ui.add(egui::Label::new(egui::RichText::new(m).font(theme::regular(11.0)).color(t.text_faint)).truncate());
+                    ui.add(egui::Label::new(egui::RichText::new(m).font(theme::regular(crate::theme::size::CAPTION)).color(t.text_faint)).truncate());
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if selected && allowed {
@@ -469,20 +469,21 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
             let body = egui::Frame::NONE.inner_margin(egui::Margin { left: 34, right: 0, top: 4, bottom: 0 }).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 if editing {
-                    if let Some(e) = inline_editor(ui, t, view, key, 2) {
+                    if let Some(e) = inline_editor(ui, view, key, 2) {
                         edit = Some(e);
                     }
                 } else {
                     let body = a.contents.as_deref().unwrap_or("");
                     if body.is_empty() {
-                        let text = egui::RichText::new(tl!(kind_label(a))).italics().color(t.text_faint).font(theme::regular(13.0));
+                        let text =
+                            egui::RichText::new(tl!(kind_label(a))).italics().color(t.text_faint).font(theme::regular(crate::theme::size::BODY));
                         let mut label = egui::Label::new(text).wrap();
                         if !selected {
                             label = label.truncate();
                         }
                         ui.add(label);
                     } else {
-                        widgets::wrapped_text(ui, body, theme::regular(13.0), t.text, !selected);
+                        widgets::wrapped_text(ui, body, theme::regular(crate::theme::size::BODY), t.text, !selected);
                     }
                 }
                 // One badge per reviewer, with their name: a state is "for the specified user"
@@ -493,7 +494,7 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
                     ui.horizontal(|ui| {
                         ui.add(icons::image(icon, 13.0, c));
                         let text = if who.is_empty() { tl!(label).to_string() } else { format!("{who}: {}", tl!(label)) };
-                        ui.label(egui::RichText::new(text).font(theme::medium(11.5)).color(c));
+                        ui.label(egui::RichText::new(text).font(theme::medium(crate::theme::size::SMALL)).color(c));
                     });
                 }
             });
@@ -509,9 +510,12 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
                         ui.spacing_mut().item_spacing.y = 2.0;
                         ui.horizontal(|ui| {
                             let author = r.author.as_deref().map_or_else(|| tl!("Reply"), |name| name);
-                            ui.label(egui::RichText::new(author).font(theme::semibold(12.0)));
+                            ui.label(egui::RichText::new(author).font(theme::semibold(crate::theme::size::SMALL)));
                             if let Some(m) = &r.modified {
-                                ui.add(egui::Label::new(egui::RichText::new(m).font(theme::regular(11.0)).color(t.text_faint)).truncate());
+                                ui.add(
+                                    egui::Label::new(egui::RichText::new(m).font(theme::regular(crate::theme::size::CAPTION)).color(t.text_faint))
+                                        .truncate(),
+                                );
                             }
                             // Each reply has its own "…" (Edit, Copy text, Delete), as in Acrobat.
                             // A Replace Text caret is half of its comment, not a reply: it has none.
@@ -526,11 +530,11 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
                         });
                         let open = view.comments.editing.as_ref().is_some_and(|(p, i, _)| (*p, *i) == reply_key);
                         if open {
-                            if let Some(e) = inline_editor(ui, t, view, reply_key, 1) {
+                            if let Some(e) = inline_editor(ui, view, reply_key, 1) {
                                 edit = Some(e);
                             }
                         } else {
-                            widgets::wrapped_text(ui, r.contents.as_deref().unwrap_or(""), theme::regular(12.5), t.text, false);
+                            widgets::wrapped_text(ui, r.contents.as_deref().unwrap_or(""), theme::regular(crate::theme::size::BODY), t.text, false);
                         }
                     });
                 });
@@ -557,8 +561,7 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
                     );
                     let enter = crate::comments::submit_key(ui, &r, true);
                     let ok = !view.comments.reply.trim().is_empty();
-                    let post =
-                        ui.with_layout(Layout::right_to_left(Align::Min), |ui| ui.add_enabled(ok, egui::Button::new(tl!("Post")).corner_radius(12)));
+                    let post = ui.with_layout(Layout::right_to_left(Align::Min), |ui| crate::widgets::pill_button_enabled(ui, ok, tl!("Post"), true));
                     if (post.inner.clicked() || enter) && ok {
                         let text = std::mem::take(&mut view.comments.reply).trim().to_string();
                         edit = Some(Edit::ReplyToAnnotation { page: a.page, index: a.index, text, author: prefs.author.clone() });
@@ -573,7 +576,11 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
     let rect = frame.response.rect;
     if selected {
         let bar = egui::Rect::from_min_size(rect.min, vec2(4.0, rect.height()));
-        ui.painter().rect_filled(bar, CornerRadius { nw: 6, sw: 6, ne: 0, se: 0 }, CARD_ACCENT);
+        ui.painter().rect_filled(
+            bar,
+            CornerRadius { nw: crate::theme::radius::CONTROL, sw: crate::theme::radius::CONTROL, ne: 0, se: 0 },
+            CARD_ACCENT,
+        );
         if std::mem::take(&mut view.comments.reveal) {
             frame.response.scroll_to_me(Some(Align::Center));
         }
@@ -625,27 +632,27 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
         .show(|ui| {
             ui.set_min_width(160.0);
             crate::comments::attachment_items(ui, view, info, a);
-            if ui.button(tl_ctx!("comment menu", "Edit")).clicked() {
+            if crate::widgets::item_button(ui, tl_ctx!("comment menu", "Edit")).clicked() {
                 view.comments.open_editor(a.page, a.index, a.contents.clone().unwrap_or_default());
                 ui.close();
             }
             ui.menu_button(tl!("Set status"), |ui| {
                 for s in [ReviewState::None, ReviewState::Accepted, ReviewState::Cancelled, ReviewState::Completed, ReviewState::Rejected] {
-                    if ui.button(tl!(s.name())).clicked() {
+                    if crate::widgets::item_button(ui, tl!(s.name())).clicked() {
                         edit = Some(Edit::SetAnnotationStatus { page: a.page, index: a.index, state: s, author: prefs.author.clone() });
                         ui.close();
                     }
                 }
             });
-            if ui.button(tl!(if marked { "Remove checkmark" } else { "Mark with checkmark" })).clicked() {
+            if crate::widgets::item_button(ui, tl!(if marked { "Remove checkmark" } else { "Mark with checkmark" })).clicked() {
                 edit = Some(Edit::MarkAnnotation { page: a.page, index: a.index, marked: !marked, author: prefs.author.clone() });
                 ui.close();
             }
-            if ui.button(tl!("Copy text")).clicked() {
+            if crate::widgets::item_button(ui, tl!("Copy text")).clicked() {
                 ui.ctx().copy_text(a.contents.clone().unwrap_or_default());
                 ui.close();
             }
-            if ui.button(tl!("Properties…")).clicked() {
+            if crate::widgets::item_button(ui, tl!("Properties…")).clicked() {
                 view.comments.props_request = Some((a.page, a.index));
                 ui.close();
             }
@@ -653,7 +660,7 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
                 view.comments.default_request = Some((a.page, a.index));
                 ui.close();
             }
-            if ui.button(tl!("Copy comment")).clicked() {
+            if crate::widgets::item_button(ui, tl!("Copy comment")).clicked() {
                 // The card's comment alone (the page's menu copies the whole selection).
                 view.comments.select_only(key);
                 view.comments.copy_request = true;
@@ -672,7 +679,7 @@ fn card(ui: &mut egui::Ui, view: &mut DocView, context: CardContext<'_>) -> Opti
 
 /// The inline editor open on comment or reply `key` in the panel, with Save and Cancel; returns
 /// the edit Save makes.
-fn inline_editor(ui: &mut egui::Ui, t: &Tokens, view: &mut DocView, key: (usize, usize), rows: usize) -> Option<Edit> {
+fn inline_editor(ui: &mut egui::Ui, view: &mut DocView, key: (usize, usize), rows: usize) -> Option<Edit> {
     let mut edit = None;
     let (_, _, text) = view.comments.editing.as_mut()?;
     let r = ui.add(crate::widgets::block(text).desired_rows(rows).desired_width(f32::INFINITY).id_salt(("comment-edit", key)));
@@ -683,12 +690,12 @@ fn inline_editor(ui: &mut egui::Ui, t: &Tokens, view: &mut DocView, key: (usize,
     }
     let submit = crate::comments::submit_key(ui, &r, false);
     ui.horizontal(|ui| {
-        if (ui.add(egui::Button::new(egui::RichText::new(tl!("Save")).color(Color32::WHITE)).fill(t.accent).corner_radius(12)).clicked() || submit)
+        if (crate::widgets::pill_button(ui, tl!("Save"), true).clicked() || submit)
             && let Some((page, index, text)) = view.comments.editing.take()
         {
             edit = Some(Edit::SetAnnotationContents { page, index, text });
         }
-        if ui.button(tl!("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        if crate::widgets::pill_button(ui, tl!("Cancel"), false).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             view.comments.editing = None;
         }
     });
@@ -711,11 +718,11 @@ fn reply_menu(ui: &egui::Ui, view: &mut DocView, r: &Annotation, doc: &pdfcraft_
         .layout(Layout::top_down_justified(Align::Min))
         .show(|ui| {
             ui.set_min_width(140.0);
-            if ui.button(tl_ctx!("comment menu", "Edit")).clicked() {
+            if crate::widgets::item_button(ui, tl_ctx!("comment menu", "Edit")).clicked() {
                 view.comments.open_editor(r.page, r.index, r.contents.clone().unwrap_or_default());
                 ui.close();
             }
-            if ui.button(tl!("Copy text")).clicked() {
+            if crate::widgets::item_button(ui, tl!("Copy text")).clicked() {
                 ui.ctx().copy_text(r.contents.clone().unwrap_or_default());
                 ui.close();
             }
@@ -739,7 +746,7 @@ fn avatar(ui: &mut egui::Ui, t: &Tokens, icon: Option<&str>, text: Option<&str>,
         icons::paint(ui, r, i, 13.0, legible(color, t));
     }
     if let Some(s) = text {
-        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, s, theme::semibold(10.5), t.text);
+        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, s, theme::semibold(crate::theme::size::CAPTION), t.text);
     }
     r
 }
@@ -793,13 +800,13 @@ pub(crate) fn header_controls(ui: &mut egui::Ui, info: &DocInfo, view: &mut DocV
         // Only the page sort has folding groups.
         if cv.sort == SortBy::Page {
             ui.separator();
-            if ui.button(tl!("Collapse all pages")).clicked() {
+            if crate::widgets::item_button(ui, tl!("Collapse all pages")).clicked() {
                 cv.collapsed_pages = info.annotations.iter().map(|a| a.page).collect();
                 cv.collapsed_pages.sort_unstable();
                 cv.collapsed_pages.dedup();
                 ui.close();
             }
-            if ui.button(tl!("Expand all pages")).clicked() {
+            if crate::widgets::item_button(ui, tl!("Expand all pages")).clicked() {
                 cv.collapsed_pages.clear();
                 ui.close();
             }
@@ -811,14 +818,14 @@ pub(crate) fn header_controls(ui: &mut egui::Ui, info: &DocInfo, view: &mut DocV
             ("comment.export", tl!("Export all to data file…")),
             ("comment.import", tl!("Import comments…")),
         ] {
-            if ui.button(tl!(label)).clicked() {
+            if crate::widgets::item_button(ui, tl!(label)).clicked() {
                 command = Some(id);
                 ui.close();
             }
         }
         // Into the pages, for good once saved: apart from the list's other commands.
         ui.separator();
-        if ui.button(tl!("Flatten comments")).clicked() {
+        if crate::widgets::item_button(ui, tl!("Flatten comments")).clicked() {
             command = Some("comment.flatten");
             ui.close();
         }
@@ -864,7 +871,7 @@ pub(crate) fn header_controls(ui: &mut egui::Ui, info: &DocInfo, view: &mut DocV
                     let (r, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
                     ui.painter().rect_filled(
                         r,
-                        CornerRadius::same(2),
+                        CornerRadius::same(crate::theme::radius::MARK),
                         Color32::from_rgb((c[0] * 255.0) as u8, (c[1] * 255.0) as u8, (c[2] * 255.0) as u8),
                     );
                 }
@@ -875,7 +882,7 @@ pub(crate) fn header_controls(ui: &mut egui::Ui, info: &DocInfo, view: &mut DocV
         for s in ["Checked", "Unchecked"] {
             toggle(ui, &mut cv.hidden_checks, s, tl!(s));
         }
-        if active && ui.button(tl!("Show all")).clicked() {
+        if active && crate::widgets::item_button(ui, tl!("Show all")).clicked() {
             cv.hidden_types.clear();
             cv.hidden_authors.clear();
             cv.hidden_statuses.clear();

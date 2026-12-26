@@ -282,10 +282,10 @@ fn press_darkens_then_sinks() {
     let pressed = Color32::from_rgb(0xE4, 0xE4, 0xE9);
     let idle = Press { hover: 0.0, down: 0.0 };
     assert_eq!(idle.fill(rest, hover, pressed), rest);
-    assert_eq!(idle.offset(), Vec2::ZERO);
+    assert_eq!(idle.offset(), egui::Vec2::ZERO);
     let held = Press { hover: 1.0, down: 1.0 };
     assert_eq!(held.fill(rest, hover, pressed), pressed);
-    assert_eq!(held.offset(), Vec2::new(0.0, 1.0));
+    assert_eq!(held.offset(), egui::Vec2::new(0.0, 1.0));
 }
 
 #[test]
@@ -300,4 +300,209 @@ fn text_is_readable_on_every_surface() {
             }
         }
     }
+}
+
+/// What [`apply`] installs keeps the frame's hierarchy in both themes and both of egui's
+/// styles: dialogs rounder and floating higher than menus, menus rounder than controls,
+/// captions smaller than body text and headings larger.
+#[test]
+fn the_installed_style_keeps_its_hierarchy() {
+    for kind in [ThemeKind::Light, ThemeKind::Dark] {
+        let ctx = egui::Context::default();
+        apply(&ctx, kind);
+        for theme in [egui::Theme::Light, egui::Theme::Dark] {
+            let style = ctx.style_of(theme);
+            let v = &style.visuals;
+            let (window, menu, control) = (v.window_corner_radius.nw, v.menu_corner_radius.nw, v.widgets.inactive.corner_radius.nw);
+            assert!(window > menu && menu > control, "{kind:?}: corners dialog {window} > menu {menu} > control {control}");
+            assert!(
+                v.window_shadow.blur > v.popup_shadow.blur && v.window_shadow.offset[1] > v.popup_shadow.offset[1],
+                "{kind:?}: a dialog floats higher than a menu"
+            );
+            let size = |t: egui::TextStyle| style.text_styles[&t].size;
+            let (small, body, heading) = (size(egui::TextStyle::Small), size(egui::TextStyle::Body), size(egui::TextStyle::Heading));
+            assert!(small < body && body < heading, "{kind:?}: text sizes small {small} < body {body} < heading {heading}");
+            assert_eq!(size(egui::TextStyle::Button), body, "{kind:?}: button labels read as body text");
+        }
+    }
+}
+
+/// The dark paper needs a heavier shadow than the light one for a dialog to stand off it.
+#[test]
+fn shadows_are_heavier_on_the_dark_paper() {
+    let shadow = |kind| {
+        let ctx = egui::Context::default();
+        apply(&ctx, kind);
+        let v = ctx.style_of(egui::Theme::Light).visuals.clone();
+        (v.window_shadow.color.a(), v.popup_shadow.color.a())
+    };
+    let (light, dark) = (shadow(ThemeKind::Light), shadow(ThemeKind::Dark));
+    assert!(dark.0 > light.0 && dark.1 > light.1, "dark {dark:?} heavier than light {light:?}");
+}
+
+/// A button with one line of body text fits the design's control height, with room around its
+/// label: the button padding and text size agree with `psg_brand::size::CONTROL`.
+#[test]
+fn a_body_text_button_fits_the_control_height() {
+    for kind in [ThemeKind::Light, ThemeKind::Dark] {
+        let ctx = egui::Context::default();
+        apply(&ctx, kind);
+        // The first pass installs the fonts that [`apply`] chose; the second lays out with them.
+        // A pass's texture changes go nowhere here, so each output is cleared once read.
+        ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
+        let mut sizes = None;
+        ctx.run_ui(egui::RawInput::default(), |ui| {
+            let button = crate::widgets::item_button(ui, "Save").rect.height();
+            sizes = Some((button, ui.text_style_height(&egui::TextStyle::Button)));
+        })
+        .textures_delta
+        .clear();
+        let Some((button, label)) = sizes else { panic!("the frame drew the button") };
+        assert!(button > label, "{kind:?}: the button {button} has room around its label {label}");
+        assert!(button <= psg_brand::size::CONTROL, "{kind:?}: the button {button} fits the control height {}", psg_brand::size::CONTROL);
+    }
+}
+
+/// Each role's type is larger than the role below it, so a heading never reads smaller than the
+/// body it heads and a caption never larger than the label it sits under.
+#[test]
+fn type_roles_grow_from_badge_to_display() {
+    let scale = [size::BADGE, size::CAPTION, size::SMALL, size::BODY, size::HEADING, size::LARGE_HEADING, size::TITLE, size::DISPLAY];
+    assert!(scale.windows(2).all(|w| w[0] < w[1]), "{scale:?}");
+}
+
+/// Text drawn with egui's own styles (a stock label, a small note, a heading) lays out the same
+/// as text the app draws with the role it stands for, so a stock label beside a drawn one never
+/// looks a size off.
+#[test]
+fn stock_text_lays_out_like_the_role_it_stands_for() {
+    for kind in [ThemeKind::Light, ThemeKind::Dark] {
+        let ctx = egui::Context::default();
+        apply(&ctx, kind);
+        // The first pass installs the fonts that [`apply`] chose; the second lays out with them.
+        ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
+        let mut pairs = Vec::new();
+        ctx.run_ui(egui::RawInput::default(), |ui| {
+            let roles = [
+                (egui::TextStyle::Body, regular(size::BODY)),
+                (egui::TextStyle::Small, regular(size::CAPTION)),
+                (egui::TextStyle::Heading, semibold(size::LARGE_HEADING)),
+            ];
+            for (style, font) in roles {
+                let stock = style.resolve(ui.style());
+                let lay = |f: egui::FontId| ui.painter().layout_no_wrap("Ag 文".into(), f, egui::Color32::PLACEHOLDER).size();
+                pairs.push((style, lay(stock), lay(font)));
+            }
+        })
+        .textures_delta
+        .clear();
+        assert_eq!(pairs.len(), 3, "{kind:?}: the frame laid the text out");
+        for (style, stock, drawn) in pairs {
+            assert_eq!(stock, drawn, "{kind:?}: stock {style:?} text lays out like its role");
+        }
+    }
+}
+
+/// Every line of the crate's own sources outside test code (`tests.rs` files, `tests/` folders,
+/// `#[cfg(test)]` items) and outside theme.rs, with its file and line number.
+fn interface_source_lines() -> Vec<(String, usize, String)> {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = vec![root.clone()];
+    let mut lines = Vec::new();
+    while let Some(path) = files.pop() {
+        if path.is_dir() {
+            files.extend(std::fs::read_dir(&path).unwrap().map(|e| e.unwrap().path()));
+            continue;
+        }
+        let rel = path.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+        if !rel.ends_with(".rs") || rel.ends_with("tests.rs") || rel.contains("/tests/") || rel == "theme.rs" {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        let (mut test_attr, mut depth) = (false, 0i32);
+        for (n, line) in text.lines().enumerate() {
+            if depth > 0 {
+                depth += line.matches('{').count() as i32 - line.matches('}').count() as i32;
+                continue;
+            }
+            let trimmed = line.trim_start();
+            if trimmed.starts_with("#[cfg(test)]") {
+                test_attr = true;
+                continue;
+            }
+            if test_attr {
+                if trimmed.starts_with("#[") {
+                    continue;
+                }
+                test_attr = false;
+                if line.contains('{') {
+                    depth = line.matches('{').count() as i32 - line.matches('}').count() as i32;
+                }
+                continue;
+            }
+            lines.push((rel.clone(), n + 1, line.to_owned()));
+        }
+    }
+    lines
+}
+
+/// Whether `line` calls `call` with a number written out as its first argument.
+fn literal_argument(line: &str, call: &str) -> bool {
+    line.match_indices(call).any(|(i, m)| line[i + m.len()..].starts_with(|c: char| c.is_ascii_digit()))
+}
+
+/// Interface text takes its size from `theme::size` (UI-002): a font built with a number of its
+/// own, outside test code, fails here. Text drawn as a picture of the page keeps the page's size
+/// and says so on the line with `page's own size`.
+#[test]
+fn interface_text_takes_its_size_from_the_scale() {
+    let font = ["theme::regular(", "theme::medium(", "theme::semibold(", "FontId::proportional(", "FontId::monospace(", "FontId::new("];
+    let found: Vec<String> = interface_source_lines()
+        .into_iter()
+        .filter(|(_, _, line)| !line.contains("page's own size"))
+        .filter(|(_, _, line)| font.iter().any(|c| literal_argument(line, c)) || (line.contains("RichText") && literal_argument(line, ".size(")))
+        .map(|(rel, n, line)| format!("{rel}:{n}: {}", line.trim()))
+        .collect();
+    assert!(found.is_empty(), "text sized outside theme::size:\n{}", found.join("\n"));
+}
+
+/// Corners take their radius from `theme::radius` (UI-003): a shape rounded by a number of its
+/// own, outside test code, fails here.
+#[test]
+fn corners_take_their_radius_from_the_scale() {
+    let found: Vec<String> = interface_source_lines()
+        .into_iter()
+        .filter(|(_, _, line)| literal_argument(line, "CornerRadius::same(") || literal_argument(line, ".corner_radius("))
+        .map(|(rel, n, line)| format!("{rel}:{n}: {}", line.trim()))
+        .collect();
+    assert!(found.is_empty(), "corners rounded outside theme::radius:\n{}", found.join("\n"));
+}
+
+/// Every slider goes through `widgets::slider`, whose rail shows on cards and popups (UI-04): a
+/// slider added with egui's own resting fill drew only its knob on white. The call is on the
+/// slider's line or one of the two before it.
+#[test]
+fn sliders_draw_their_rail_through_the_shared_slider() {
+    let lines = interface_source_lines();
+    let found: Vec<String> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, (rel, _, line))| rel != "widgets.rs" && line.contains("Slider::new("))
+        .filter(|(i, (rel, n, _))| {
+            !(0..=2).any(|back| {
+                i.checked_sub(back).and_then(|j| lines.get(j)).is_some_and(|(r, m, l)| r == rel && m + back == *n && l.contains("widgets::slider("))
+            })
+        })
+        .map(|(_, (rel, n, line))| format!("{rel}:{n}: {}", line.trim()))
+        .collect();
+    assert!(found.is_empty(), "sliders added without widgets::slider:\n{}", found.join("\n"));
+}
+
+/// A pill stays fully round at any height: `radius::PILL` is at least half the tallest control,
+/// height, and the chrome radii stay below it in order.
+#[test]
+fn pill_corners_are_round_at_any_height() {
+    assert!(f32::from(radius::PILL) >= psg_brand::size::TOOLBAR / 2.0);
+    let scale = [radius::PAPER, radius::MARK, radius::SMALL, radius::CONTROL, radius::CARD, radius::DIALOG, radius::SHEET, radius::PILL];
+    assert!(scale.windows(2).all(|w| w[0] < w[1]), "{scale:?}");
 }

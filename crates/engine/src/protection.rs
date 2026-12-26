@@ -38,6 +38,50 @@ pub enum Changes {
     AnyExceptExtract,
 }
 
+/// Certificate protection to apply (Encrypt with certificate): only the holders of the
+/// recipients' private keys can open the document, with the permissions given here.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CertificateProtection {
+    /// The recipients' certificates (DER), each with an RSA public key.
+    pub recipients: Vec<std::sync::Arc<[u8]>>,
+    pub printing: Printing,
+    pub changes: Changes,
+    /// "Enable copying of text, images, and other content".
+    pub copy: bool,
+    /// "Enable text access for screen reader devices".
+    pub accessibility: bool,
+    /// `false`: "Encrypt all document contents except metadata".
+    pub encrypt_metadata: bool,
+}
+
+impl CertificateProtection {
+    /// The permission bits the recipients get, as the envelope carries them: Table 22's bits,
+    /// with the reserved ones set as ISO 32000-2 §7.6.5.3 asks.
+    pub fn permission_bits(&self) -> i32 {
+        let restricted = Protection {
+            open_password: None,
+            permissions_password: Some(String::new()),
+            printing: self.printing,
+            changes: self.changes,
+            copy: self.copy,
+            accessibility: self.accessibility,
+            algorithm: pdfcraft_cos::Algorithm::Aes256,
+            encrypt_metadata: self.encrypt_metadata,
+        };
+        // Bits 1, 7, 8 and 13 to 32 are reserved and set. Bit 2 is left clear: for public-key
+        // handlers it would let the recipients change the document's security.
+        const RESERVED: i32 = !0b1111_1111_1111 | 0b1100_0001;
+        restricted.permission_bits() | RESERVED
+    }
+
+    pub fn validate(&self) -> Result<(), EditError> {
+        if self.recipients.is_empty() {
+            return Err(EditError::Protection("choose at least one recipient certificate".into()));
+        }
+        Ok(())
+    }
+}
+
 /// Password protection to apply (Protect Using Password and its Advanced options).
 #[derive(Clone, PartialEq)]
 pub struct Protection {

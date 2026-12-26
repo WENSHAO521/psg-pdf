@@ -1,4 +1,4 @@
-# Pagewise upstream integration plan
+# Panopage upstream integration plan
 
 Status: in use since 2026-12-11. Results per upstream commit are recorded in
 [upstream-migration-log.md](upstream-migration-log.md); the product roadmap is

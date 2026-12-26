@@ -67,8 +67,8 @@ pub(crate) fn grey_option(capabilities_xml: &str) -> Grey {
 /// Build the job's PrintTicket XML with orientation, copies, collation and no scaling.
 /// `document_only` selects `DocumentDuplex`; otherwise an explicit duplex choice uses
 /// `JobDuplexAllDocumentsContiguously`. With no duplex choice, neither feature is emitted.
-/// Grayscale asks for `grey` ([`grey_option`]); colour asks for nothing, so the driver's own
-/// colour setting stands. Paper is added separately by the caller. The caller reads
+/// Grayscale asks for `grey` ([`grey_option`]); colour asks for `Color` when the job asks for it,
+/// and otherwise for nothing, so the driver's own colour setting stands. Paper is added separately by the caller. The caller reads
 /// capabilities before choosing the feature and returns an error when those capabilities
 /// cannot be read.
 pub(crate) fn ticket_xml_with(job: &Job, landscape: bool, document_only: bool, grey: Grey) -> String {
@@ -86,9 +86,12 @@ pub(crate) fn ticket_xml_with(job: &Job, landscape: bool, document_only: bool, g
         }
     };
     let collate = if job.collate { "Collated" } else { "Uncollated" };
-    // Only grayscale is asked for. Without it the ticket says nothing about colour, so a black and
-    // white chosen in the driver's own preferences (Properties…) still applies (storytold/pdfcraft#2422).
+    // Grayscale, or colour when the job asks for it (PSG patch). With neither the ticket says
+    // nothing about colour, so a black and white chosen in the driver's own preferences
+    // (Properties…) still applies (storytold/pdfcraft#2422). A driver that lists no `Color` drops
+    // it when it validates the ticket, and its own setting applies ([`verify_job_options`]).
     let color = match (job.grayscale, grey) {
+        (false, _) if job.color => "\n <psf:Feature name=\"psk:PageOutputColor\"><psf:Option name=\"psk:Color\"/></psf:Feature>",
         (false, _) => "",
         (true, Grey::Monochrome) => "\n <psf:Feature name=\"psk:PageOutputColor\"><psf:Option name=\"psk:Monochrome\"/></psf:Feature>",
         (true, Grey::Grayscale) => "\n <psf:Feature name=\"psk:PageOutputColor\"><psf:Option name=\"psk:Grayscale\"/></psf:Feature>",
@@ -266,6 +269,9 @@ pub(crate) struct Offered {
     pub grey: Option<bool>,
     /// The collation feature (`DocumentCollate`) has a Collated option.
     pub collate: Option<bool>,
+    /// The colour feature lists the schema's own `Color` option, the one a ticket can ask for by
+    /// name (PSG patch). A driver with only a vendor's colour option keeps its own setting.
+    pub color_keyword: Option<bool>,
 }
 
 /// What these PrintCapabilities offer ([`Offered`]); all unknown when the document is not
@@ -288,6 +294,7 @@ pub(crate) fn offered(capabilities_xml: &str) -> Offered {
         color: Some(options("PageOutputColor").any(|n| !named(n, "Monochrome") && !named(n, "Grayscale"))),
         grey: Some(options("PageOutputColor").any(|n| named(n, "Monochrome") || named(n, "Grayscale"))),
         collate: Some(options("DocumentCollate").any(|n| named(n, "Collated"))),
+        color_keyword: Some(options("PageOutputColor").any(|n| named(n, "Color"))),
     }
 }
 
@@ -336,7 +343,7 @@ pub(crate) fn one_job_sides(xml: &str) -> Option<bool> {
 
 /// Confirm explicit job options survived driver validation. Collation only changes output
 /// when both the document and copy count exceed one. Without a duplex request the queue's
-/// default applies; without a grayscale request the driver's own colour setting applies.
+/// default applies; without a grayscale or colour request the driver's own colour setting applies.
 ///
 /// A driver that offers an option ([`Offered`]) and returned a ticket without the requested
 /// value dropped it, and the job is refused. A driver without the feature is accepted where it
@@ -397,6 +404,13 @@ pub(crate) fn verify_job_options(xml: &str, job: &Job, pages: usize, offered: Of
         && !option("PageOutputColor").is_some_and(|n| named(n, "Monochrome") || named(n, "Grayscale"))
     {
         return Err(refused("grayscale"));
+    }
+    // Colour asked for by name (PSG patch): a driver that lists `Color` and dropped it would print
+    // its own setting, perhaps black and white, so the job is refused. A driver that lists no
+    // `Color` (a black-and-white printer, or one with only a vendor's own colour option) keeps
+    // its own setting; the caller asks [`crate::colour`] before offering colour.
+    if job.color && !job.grayscale && offered.color_keyword != Some(false) && !option("PageOutputColor").is_some_and(|n| named(n, "Color")) {
+        return Err(refused("colour"));
     }
     Ok(())
 }
@@ -992,7 +1006,10 @@ mod tests {
     #[test]
     fn a_driver_without_a_duplex_feature_prints_one_side_and_is_not_refused_for_it() {
         let offered = |duplex| offered(&capabilities_xml(duplex, COLOR, COLLATE));
-        assert_eq!(offered(true), Offered { duplex: Some(true), color: Some(true), grey: Some(true), collate: Some(true) });
+        assert_eq!(
+            offered(true),
+            Offered { duplex: Some(true), color: Some(true), grey: Some(true), collate: Some(true), color_keyword: Some(true) }
+        );
         assert_eq!(offered(false).duplex, Some(false));
         assert_eq!(super::offered("<psf:PrintCapabilities xmlns:psf=\"x\"/>"), Offered::default(), "another namespace is not capabilities");
         assert_eq!(super::offered("<not xml"), Offered::default());
@@ -1051,6 +1068,33 @@ mod tests {
         assert!(verify_job_options(&color, &gray, 3, caps(COLOR)).is_err());
         assert!(verify_job_options(&dropped, &gray, 3, caps(COLOR)).is_err());
         assert!(verify_job_options(&dropped, &gray, 3, Offered::default()).is_err(), "unknown stays strict");
+    }
+
+    /// A job that asks for colour (PSG patch) asks the driver for the schema's `Color`, and is
+    /// refused when a driver that lists it dropped it, since its own setting might be black and
+    /// white. A black-and-white driver, or one with only a vendor's colour option, can't be asked
+    /// for `Color` by name and prints with its own setting. Grayscale wins over colour.
+    #[test]
+    fn a_colour_job_asks_the_driver_for_colour_where_it_lists_it() {
+        let colour = Job { color: true, ..Job::default() };
+        let asked = ticket_xml(&colour, false);
+        assert!(asked.contains("<psf:Option name=\"psk:Color\"/>"), "{asked}");
+        let both = ticket_xml(&Job { color: true, grayscale: true, ..Job::default() }, false);
+        assert!(both.contains("psk:Monochrome") && !both.contains("psk:Color"), "grayscale wins");
+
+        let caps = |colors: &[&str]| offered(&capabilities_xml(true, colors, COLLATE));
+        assert_eq!(caps(COLOR).color_keyword, Some(true));
+        assert_eq!(caps(&["psk:Monochrome", "ns0000:Vivid"]).color_keyword, Some(false), "a vendor's colour is not the schema's");
+        let dropped = without(&asked, "PageOutputColor");
+        let grey = asked.replace("psk:Color", "psk:Monochrome");
+        assert!(verify_job_options(&asked, &colour, 3, caps(COLOR)).is_ok());
+        assert!(verify_job_options(&dropped, &colour, 3, caps(COLOR)).is_err(), "a colour driver that dropped it");
+        assert!(verify_job_options(&grey, &colour, 3, caps(COLOR)).is_err(), "a colour driver that changed it");
+        assert!(verify_job_options(&dropped, &colour, 3, Offered::default()).is_err(), "unknown stays strict");
+        assert!(verify_job_options(&dropped, &colour, 3, caps(&["psk:Monochrome"])).is_ok(), "a black-and-white driver");
+        assert!(verify_job_options(&dropped, &colour, 3, caps(&["psk:Monochrome", "ns0000:Vivid"])).is_ok(), "a vendor's own colour");
+        // Without colour asked for, the driver's own colour setting stands, whatever it lists.
+        assert!(verify_job_options(&ticket_xml(&Job::default(), false), &Job::default(), 3, caps(COLOR)).is_ok());
     }
 
     /// storytold/pdfcraft#5806: a driver whose only grey option is `Grayscale` is asked for that,

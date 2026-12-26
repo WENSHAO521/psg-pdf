@@ -66,7 +66,7 @@ fn fixture_with_rotation_and_user_unit(rotate: i64, user_unit: f64) -> Vec<u8> {
     out
 }
 
-fn session_with(n: usize) -> (Session, DocId) {
+pub(crate) fn session_with(n: usize) -> (Session, DocId) {
     let mut s = Session::new().with_clock(|| 1_700_000_000);
     let id = s.open("fixture.pdf", None, Arc::new(fixture(n)), None).expect("opens");
     (s, id)
@@ -1956,7 +1956,17 @@ fn copy_restricted_documents_refuse_extraction_unless_opened_by_the_owner() {
     assert!(d.allows_printing() && d.allows_modification() && d.allows_assembly(), "only copying is withheld");
     assert_eq!(d.check_copying(), Err(EditError::NotPermitted("copying text and images")));
     assert!(d.page_image_file(0, 0).unwrap_err().contains("don't allow copying"));
-    let extracting = ["edit.snapshot", "export.image", "export.text", "export.docx", "export.pptx", "export.html", "export.rtf", "export.all_images"];
+    let extracting = [
+        "edit.snapshot",
+        "export.image",
+        "export.text",
+        "export.docx",
+        "export.pptx",
+        "export.xlsx",
+        "export.html",
+        "export.rtf",
+        "export.all_images",
+    ];
     let enabled = |s: &Session, id, c| commands::is_enabled(commands::command(c).unwrap(), s, Some(id));
     for c in extracting {
         assert!(!enabled(&s, id, c), "{c} is disabled");
@@ -2878,6 +2888,48 @@ fn saving_a_password_protected_document_rebases_on_it() {
 
 fn protection(open: Option<&str>, perms: Option<&str>) -> Protection {
     Protection { open_password: open.map(Into::into), permissions_password: perms.map(Into::into), ..Protection::default() }
+}
+
+/// The RSA digital ID of the signing tests, a certificate-security recipient.
+fn rsa_identity() -> sign::pkcs12::DigitalId {
+    let p12 = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/rsa-aes.p12")).unwrap();
+    sign::pkcs12::open(&p12, "test").unwrap()
+}
+
+#[test]
+fn encrypt_with_a_certificate_then_open_with_the_recipients_digital_id() {
+    let (s, id) = session_with(2);
+    let rsa = rsa_identity();
+    let protection = CertificateProtection {
+        recipients: vec![std::sync::Arc::from(rsa.certificate.raw.clone())],
+        printing: Printing::High,
+        changes: Changes::None,
+        copy: false,
+        accessibility: true,
+        encrypt_metadata: true,
+    };
+    // A certificate without an RSA key can't receive.
+    let (ec, _) = test_identity();
+    let refused = CertificateProtection { recipients: vec![std::sync::Arc::from(ec.certificate.raw.clone())], ..protection.clone() };
+    assert!(s.certificate_protected_copy(id, &refused).is_err());
+    let saved = Arc::new(s.certificate_protected_copy(id, &protection).unwrap());
+    assert!(!s.get(id).unwrap().info.encrypted, "the document itself is left as it is");
+    let text = String::from_utf8_lossy(&saved);
+    assert!(text.contains("/Adobe.PubSec") && text.contains("/adbe.pkcs7.s5") && !text.contains("Page 1"), "encrypted for recipients");
+    assert!(pdfcraft_cos::Document::open(saved.clone()).is_err(), "needs a digital ID");
+    assert!(Session::new().open("c.pdf", None, saved.clone(), None).is_err());
+    let unlock = |rs: &[Vec<u8>]| rs.iter().find_map(|r| sign::envelope::open_envelope(r, &rsa).ok().flatten());
+    let doc = pdfcraft_cos::Document::open_with_certificate(saved.clone(), &unlock).unwrap();
+    let handler = doc.output_handler().unwrap();
+    let p = handler.permissions();
+    assert!(p.print() && p.print_high_quality() && !p.copy() && !p.modify() && p.extract_for_accessibility(), "{p:?}");
+    let pages = pdfcraft_model::pages(&doc);
+    let contents = pages[0].dict.get(b"Contents").map(|c| doc.resolve(c)).unwrap();
+    let pdfcraft_cos::Object::Stream(stream) = &*contents else { panic!("{contents:?}") };
+    assert!(String::from_utf8_lossy(&stream.decoded().unwrap()).contains("Page 1"));
+    // Another digital ID opens nothing.
+    let nobody = |_: &[Vec<u8>]| None;
+    assert!(pdfcraft_cos::Document::open_with_certificate(saved, &nobody).is_err());
 }
 
 #[test]
@@ -7997,6 +8049,454 @@ fn actions_run_their_steps_on_files() {
     assert_eq!(d.info.title.as_deref(), Some("Q3"));
     assert!(page_texts(&s2, id)[0].contains("DRAFT"));
     assert!(actions::run_on(&custom, "bad.pdf", Arc::new(b"nope".to_vec()), true, |_, _| {}).is_err());
+}
+
+/// Make Accessible on an untagged text file: the result is tagged and titled, its tab order
+/// follows the tags, and its accessibility check fails fewer rules than the original's.
+#[test]
+fn make_accessible_tags_titles_and_checks_a_file() {
+    use pdfcraft_a11y::{Rule, Status};
+    let s = Session::new();
+    let src = s.create_from_text("", "Quarterly numbers").unwrap();
+    let check = |bytes: Arc<Vec<u8>>| {
+        let mut s = Session::new();
+        let id = s.open("q.pdf", None, bytes, None).unwrap();
+        let d = s.get(id).unwrap();
+        (d.accessibility_check(&pdfcraft_a11y::Options::default()).unwrap(), d.initial_view().display_title, d.tags().len())
+    };
+    let (before, shown_before, tags_before) = check(src.clone());
+    assert_eq!(before.result(Rule::TaggedPdf).map(|r| r.status), Some(Status::Failed), "the source is untagged");
+    assert!(!shown_before && tags_before == 0);
+
+    let action = actions::builtin().into_iter().find(|a| a.name == "Make Accessible").unwrap();
+    let r = actions::run_on(&action, "q.pdf", src, true, |_, _| {}).unwrap();
+    let (after, shown, tags) = check(r.bytes.clone());
+    assert!(tags > tags_before, "the result has tags: {:?}", r.log);
+    assert!(shown, "the title bar shows the title");
+    for rule in [Rule::TaggedPdf, Rule::Title] {
+        assert_eq!(after.result(rule).map(|x| x.status), Some(Status::Passed), "{rule:?}: {:?}", r.log);
+    }
+    assert!(after.count(Status::Failed) < before.count(Status::Failed), "{:?}", r.log);
+    // What the action's own check found is the result's check.
+    let counts = r.accessibility.expect("the action checked the file");
+    assert_eq!((counts.failed, counts.manual), (after.count(Status::Failed), after.count(Status::Manual)));
+    // No language was given and the file had none: the log says so rather than inventing one.
+    assert!(r.log.iter().any(|l| l.starts_with("Set document language") && l.contains("none")), "{:?}", r.log);
+    // A language given to the step is set.
+    let lang = actions::Action {
+        name: "L".into(),
+        description: String::new(),
+        steps: vec![actions::Step::from_id("set_language", "de-DE").unwrap()],
+        builtin: false,
+    };
+    let r = actions::run_on(&lang, "q.pdf", r.bytes, true, |_, _| {}).unwrap();
+    let mut s = Session::new();
+    let id = s.open("q.pdf", None, r.bytes, None).unwrap();
+    assert_eq!(s.get(id).unwrap().initial_view().language.as_deref(), Some("de-DE"));
+    // Tagging a tagged file again is not a failure.
+    let again = actions::Action { name: "T".into(), description: String::new(), steps: vec![actions::Step::TagDocument], builtin: false };
+    let r = actions::run_on(&again, "q.pdf", s.save_bytes(id).unwrap(), true, |_, _| {}).unwrap();
+    assert!(r.log.iter().any(|l| l.contains("already tagged")), "{:?}", r.log);
+}
+
+/// Recognize text skips a file only when every page already has text. A scanned page whose
+/// picture is inline (`BI … ID … EI`) has none, so it is still read (here, without the models,
+/// the step says so), never passed over as having nothing to read.
+#[test]
+fn recognize_text_skips_only_files_whose_pages_all_have_text() {
+    let step = actions::Action { name: "R".into(), description: String::new(), steps: vec![actions::Step::RecognizeText], builtin: false };
+    let text = Session::new().create_from_text("t", "Quarterly numbers").unwrap();
+    let r = actions::run_on(&step, "t.pdf", text, true, |_, _| {}).unwrap();
+    assert!(r.log.iter().any(|l| l.contains("already has text")), "{:?}", r.log);
+
+    let body = "q 100 0 0 100 50 50 cm BI /W 2 /H 2 /CS /G /BPC 8 /F /AHx ID 00FFFF00> EI Q";
+    let objs = [
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R >>".into(),
+        format!("<< /Length {} >>\nstream\n{body}\nendstream", body.len()),
+    ];
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, o) in objs.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+    for o in offsets {
+        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
+    match actions::run_on(&step, "scan.pdf", Arc::new(out), true, |_, _| {}) {
+        Ok(r) => assert!(r.log.iter().any(|l| l.starts_with("Recognize text:") && l.ends_with("words")), "the scan was read: {:?}", r.log),
+        Err(e) => assert!(e.contains("models"), "the scan went to recognition: {e}"),
+    }
+}
+
+/// Archive Documents saves a file as PDF/A-2b when nothing is left to fix, and fails a file that
+/// still breaks the standard, saying what is left, so nothing is passed on as archived that isn't.
+#[test]
+fn archive_documents_passes_only_files_that_meet_pdfa() {
+    let action = actions::builtin().into_iter().find(|a| a.name == "Archive Documents").unwrap();
+    let blank = Session::new().create_blank(200.0, 300.0, 1).unwrap();
+    let r = actions::run_on(&action, "x.pdf", blank.clone(), true, |_, _| {}).unwrap();
+    let mut s = Session::new();
+    let id = s.open("x.pdf", None, r.bytes, None).unwrap();
+    let d = s.get(id).unwrap();
+    assert!(d.standards().pdfa.is_some(), "the result says it is PDF/A");
+    assert!(d.pdfa_verify(pdfcraft_preflight::Level::A2b).is_empty());
+
+    // Text in a font the file doesn't embed can't be fixed here: the file fails, naming it.
+    let text = Session::new().create_from_text("t", "Quarterly numbers").unwrap();
+    let why = actions::run_on(&action, "t.pdf", text, true, |_, _| {}).unwrap_err();
+    assert!(why.contains("remain") && why.contains("Helvetica"), "{why}");
+    // A level the standard doesn't have is refused by name.
+    let bad = actions::Action { name: "A".into(), description: String::new(), steps: vec![actions::Step::SaveAsPdfA("9z".into())], builtin: false };
+    assert!(actions::run_on(&bad, "x.pdf", blank, true, |_, _| {}).unwrap_err().contains("9z"));
+}
+
+/// Standards ▸ PDF/UA: a tagged document with a title and a language needs only what Save as
+/// PDF/UA fixes (MarkInfo, the window showing the title, the title in XMP), and is then
+/// identified as PDF/UA-1 with nothing left; a document whose font isn't embedded is refused,
+/// naming the font, and changes nothing.
+#[test]
+fn save_as_pdfua_fixes_what_it_can_and_identifies_only_a_clean_document() {
+    // A tagged page with nothing on it, in English.
+    let objs = [
+        "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 4 0 R /Lang (en-US) >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] /StructParents 0 >>",
+        "<< /Type /StructTreeRoot /K 5 0 R >>",
+        "<< /Type /StructElem /S /Document /P 4 0 R /K [] >>",
+    ];
+    let mut tagged = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, o) in objs.iter().enumerate() {
+        offsets.push(tagged.len());
+        tagged.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = tagged.len();
+    tagged.extend_from_slice(b"xref\n0 6\n0000000000 65535 f \n");
+    for o in offsets {
+        tagged.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    tagged.extend_from_slice(format!("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").as_bytes());
+    let mut s = Session::new();
+    let id = s.open("x.pdf", None, Arc::new(tagged), None).unwrap();
+    s.apply(id, Edit::SetInfo { key: "Title".into(), value: "Annual report".into() }).unwrap();
+    let before = s.get(id).unwrap().pdfua_verify();
+    assert!(before.iter().any(|i| i.pattern.contains("show the document's title") && i.fixable), "{before:?}");
+    assert!(before.iter().all(|i| i.fixable), "only fixable problems: {before:?}");
+    s.apply(id, Edit::ConvertPdfUa).unwrap();
+    let d = s.get(id).unwrap();
+    assert!(d.pdfua_verify().is_empty(), "{:?}", d.pdfua_verify());
+    assert_eq!(d.standards().pdfua, Some(1));
+    // Saved and reopened, the identification and the title in XMP are still there.
+    let mut again = Session::new();
+    let reopened = again.open("x.pdf", None, s.save_full_bytes(id).unwrap(), None).unwrap();
+    assert_eq!(again.get(reopened).unwrap().standards().pdfua, Some(1));
+    assert!(again.get(reopened).unwrap().pdfua_verify().is_empty());
+
+    // Text in a font the file doesn't embed: refused by name, nothing identified.
+    let tag = actions::Action { name: "Tag".into(), description: String::new(), steps: vec![actions::Step::TagDocument], builtin: false };
+    let text = Session::new().create_from_text("t", "Quarterly numbers").unwrap();
+    let text = actions::run_on(&tag, "t.pdf", text, true, |_, _| {}).unwrap().bytes;
+    let t = s.open("t.pdf", None, text, None).unwrap();
+    s.apply(t, Edit::SetInfo { key: "Title".into(), value: "Numbers".into() }).unwrap();
+    let issues = s.get(t).unwrap().pdfua_verify();
+    assert!(issues.iter().any(|i| i.value.as_deref().is_some_and(|v| v.contains("Helvetica")) && !i.fixable), "{issues:?}");
+    let why = s.apply(t, Edit::ConvertPdfUa).unwrap_err().to_string();
+    assert!(why.contains("PDF/UA-1"), "{why}");
+    assert_eq!(s.get(t).unwrap().standards().pdfua, None);
+    // An untagged document is told to add tags first.
+    let plain = s.create_blank(200.0, 300.0, 1).unwrap();
+    let p = s.open("p.pdf", None, plain, None).unwrap();
+    assert!(s.get(p).unwrap().pdfua_verify().iter().any(|i| i.pattern.contains("isn't tagged")));
+}
+
+/// A one-page PDF of `catalog` (object 1), the page tree and page (2, 3), a structure tree
+/// root (4) and `extra` objects from 5.
+fn pdfua_fixture(catalog: &str, extra: &[&str]) -> Arc<Vec<u8>> {
+    let mut objs = vec![
+        catalog,
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] /StructParents 0 >>",
+        "<< /Type /StructTreeRoot /K [] >>",
+    ];
+    objs.extend_from_slice(extra);
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, o) in objs.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+    for o in offsets {
+        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
+    Arc::new(out)
+}
+
+/// PDF/UA reads MarkInfo and DisplayDocTitle through references, as a reader would: an
+/// indirect `/Suspects true` is found and blocks Save as PDF/UA, and indirect `true`s pass. A
+/// `/StructTreeRoot` that isn't a dictionary is no structure tree. An XMP packet declaring the
+/// PDF/UA namespace under another prefix is refused rather than given a second, disagreeing
+/// identification.
+#[test]
+fn pdfua_reads_references_and_refuses_a_hollow_tree_or_a_second_identification() {
+    let mut s = Session::new();
+    let title = |s: &mut Session, id| s.apply(id, Edit::SetInfo { key: "Title".into(), value: "T".into() }).unwrap();
+    let suspect = s
+        .open("s.pdf", None, pdfua_fixture("<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 4 0 R /Lang (en) /MarkInfo << /Marked 5 0 R /Suspects 6 0 R >> /ViewerPreferences << /DisplayDocTitle 5 0 R >> >>", &["true", "true"]), None)
+        .unwrap();
+    title(&mut s, suspect);
+    let issues = s.get(suspect).unwrap().pdfua_verify();
+    assert!(issues.iter().any(|i| i.pattern.contains("suspect")), "{issues:?}");
+    assert!(!issues.iter().any(|i| i.pattern.contains("MarkInfo") || i.pattern.contains("show the document's title")), "{issues:?}");
+    assert!(s.apply(suspect, Edit::ConvertPdfUa).is_err());
+
+    let hollow = s.open("h.pdf", None, pdfua_fixture("<< /Type /Catalog /Pages 2 0 R /StructTreeRoot null /Lang (en) >>", &[]), None).unwrap();
+    title(&mut s, hollow);
+    assert!(s.get(hollow).unwrap().pdfua_verify().iter().any(|i| i.pattern.contains("isn't tagged")));
+    assert!(s.apply(hollow, Edit::ConvertPdfUa).is_err());
+    assert_eq!(s.get(hollow).unwrap().standards().pdfua, None);
+
+    let packet = "<?xpacket begin='' id='W5M0MpCehiHzreSzNTczkc9d'?><x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'><rdf:Description rdf:about='' xmlns:u='http://www.aiim.org/pdfua/ns/id/'><u:part>2</u:part></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end='w'?>";
+    let md = format!("<< /Type /Metadata /Subtype /XML /Length {} >>\nstream\n{packet}\nendstream", packet.len());
+    let other = s
+        .open(
+            "o.pdf",
+            None,
+            pdfua_fixture("<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 4 0 R /Lang (en) /Metadata 5 0 R >>", &[md.as_str()]),
+            None,
+        )
+        .unwrap();
+    title(&mut s, other);
+    assert!(s.apply(other, Edit::ConvertPdfUa).is_err(), "a second identification would disagree");
+    assert_eq!(s.get(other).unwrap().standards().pdfua, Some(2), "the file's own claim stays");
+}
+
+/// Document actions: a script set for a document event is listed and saved with the file, runs
+/// for that event only (and not with JavaScript off), and removing the last one leaves the
+/// catalog without an /AA.
+#[test]
+fn document_actions_are_set_run_and_removed() {
+    use crate::DocumentEvent;
+    let mut s = Session::new();
+    let id = s.open("f.pdf", None, Arc::new(scripted_form()), None).unwrap();
+    let price = |s: &Session| s.get(id).unwrap().form.iter().find(|f| f.name == "price").unwrap().value.clone();
+    let script = "getField('price').value = 5;";
+    s.apply(id, Edit::SetDocumentAction { event: DocumentEvent::WillSave, script: Some(script.into()) }).unwrap();
+    assert_eq!(s.get(id).unwrap().document_actions(), vec![(DocumentEvent::WillSave, script.to_string())]);
+    // Another event has no script: nothing runs.
+    assert!(!s.run_document_event(id, DocumentEvent::DidSave).unwrap());
+    let before = price(&s);
+    s.set_javascript(false);
+    assert!(!s.run_document_event(id, DocumentEvent::WillSave).unwrap(), "JavaScript off: not run");
+    assert_eq!(price(&s), before);
+    s.set_javascript(true);
+    assert!(s.run_document_event(id, DocumentEvent::WillSave).unwrap());
+    assert_eq!(price(&s), ["5"]);
+    // Saved and reopened, the action is still there.
+    let saved = s.save_bytes(id).unwrap();
+    let mut again = Session::new();
+    let reopened = again.open("f.pdf", None, saved, None).unwrap();
+    assert_eq!(again.get(reopened).unwrap().document_actions().len(), 1);
+    s.apply(id, Edit::SetDocumentAction { event: DocumentEvent::WillSave, script: None }).unwrap();
+    assert!(s.get(id).unwrap().document_actions().is_empty());
+    let saved = s.save_full_bytes(id).unwrap();
+    let cos = pdfcraft_cos::Document::open(saved).unwrap();
+    let catalog = cos.get(cos.root().unwrap());
+    assert!(catalog.as_dict().unwrap().get(b"AA").is_none(), "no empty /AA is left");
+}
+
+/// Standards ▸ PDF/X: a blank page with a title needs only what Save as PDF/X fixes (an output
+/// intent, a trim box, Trapped), and is then identified as PDF/X-4 with the FOGRA39 intent, a
+/// trim box the size of the page and Trapped False; a document whose font isn't embedded is
+/// refused, naming the font, and changes nothing.
+#[test]
+fn save_as_pdfx_fixes_what_it_can_and_identifies_only_a_clean_document() {
+    let mut s = Session::new();
+    let blank = s.create_blank(200.0, 300.0, 1).unwrap();
+    let id = s.open("x.pdf", None, blank, None).unwrap();
+    s.apply(id, Edit::SetInfo { key: "Title".into(), value: "Poster".into() }).unwrap();
+    let before = s.get(id).unwrap().pdfx_verify();
+    assert!(before.iter().any(|i| i.pattern.contains("output intent")), "{before:?}");
+    assert!(before.iter().any(|i| i.pattern.contains("trim box") && i.value.as_deref() == Some("1")), "{before:?}");
+    assert!(before.iter().all(|i| i.fixable), "{before:?}");
+    s.apply(id, Edit::ConvertPdfX).unwrap();
+    assert!(s.get(id).unwrap().pdfx_verify().is_empty(), "{:?}", s.get(id).unwrap().pdfx_verify());
+    assert_eq!(s.get(id).unwrap().can_undo(), Some("Save as PDF/X-4"));
+    let saved = s.save_full_bytes(id).unwrap();
+    let cos = pdfcraft_cos::Document::open(saved.clone()).unwrap();
+    assert_eq!(pdfcraft_organize::info(&cos, "GTS_PDFXVersion").as_deref(), Some("PDF/X-4"));
+    let page = pdfcraft_model::pages(&cos).remove(0);
+    let trim = cos.resolve(page.dict.get(b"TrimBox").unwrap()).as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect::<Vec<_>>();
+    assert_eq!(trim, [0.0, 0.0, 200.0, 300.0]);
+    let cat = cos.get(cos.root().unwrap()).as_dict().cloned().unwrap();
+    let intents = cos.resolve(cat.get(b"OutputIntents").unwrap()).as_array().cloned().unwrap();
+    let intent = cos.resolve(&intents[0]).as_dict().cloned().unwrap();
+    assert_eq!(intent.name(b"S"), Some(&b"GTS_PDFX"[..]));
+    assert_eq!(cos.resolve(intent.get(b"OutputConditionIdentifier").unwrap()).as_string().unwrap().to_text(), "FOGRA39");
+    let pdfcraft_cos::Object::Stream(md) = &*cos.get(cat.reference(b"Metadata").unwrap()) else { panic!("XMP") };
+    assert!(String::from_utf8(md.decoded_within(1 << 20).unwrap()).unwrap().contains("<pdfxid:GTS_PDFXVersion>PDF/X-4<"));
+    let mut again = Session::new();
+    let reopened = again.open("x.pdf", None, saved, None).unwrap();
+    assert!(again.get(reopened).unwrap().pdfx_verify().is_empty());
+
+    let text = s.create_from_text("t", "Proof").unwrap();
+    let t = s.open("t.pdf", None, text, None).unwrap();
+    s.apply(t, Edit::SetInfo { key: "Title".into(), value: "Proof".into() }).unwrap();
+    assert!(s.get(t).unwrap().pdfx_verify().iter().any(|i| i.value.as_deref().is_some_and(|v| v.contains("Helvetica")) && !i.fixable));
+    let why = s.apply(t, Edit::ConvertPdfX).unwrap_err().to_string();
+    assert!(why.contains("PDF/X-4"), "{why}");
+    assert_eq!(s.get(t).unwrap().can_undo(), Some("Change Title"), "nothing changed but the title");
+}
+
+/// A PDF of `objs` (numbered from 1, the catalog first) with `info` as its document information.
+fn pdf_with_info(objs: &[&str], info: &str) -> Arc<Vec<u8>> {
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    let all: Vec<&str> = objs.iter().copied().chain(std::iter::once(info)).collect();
+    for (i, o) in all.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", all.len() + 1).as_bytes());
+    for o in offsets {
+        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(
+        format!("trailer\n<< /Size {} /Root 1 0 R /Info {} 0 R >>\nstartxref\n{xref}\n%%EOF\n", all.len() + 1, all.len()).as_bytes(),
+    );
+    Arc::new(out)
+}
+
+/// PDF/X: JavaScript in an annotation's action is found and blocks Save as PDF/X (it removes
+/// only the catalog's own); a file saying Trapped True only in XMP keeps True; and an earlier
+/// PDF/X-1a identification's conformance level and copies go when PDF/X-4 is declared.
+#[test]
+fn pdfx_finds_javascript_keeps_xmp_trapping_and_clears_an_older_identification() {
+    let mut s = Session::new();
+    let js = pdf_with_info(
+        &[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] /Annots [4 0 R] >>",
+            "<< /Type /Annot /Subtype /Link /Rect [10 10 50 50] /A << /S /JavaScript /JS (app.alert(1)) >> >>",
+        ],
+        "<< /Title (Poster) >>",
+    );
+    let id = s.open("js.pdf", None, js, None).unwrap();
+    let issues = s.get(id).unwrap().pdfx_verify();
+    assert!(issues.iter().any(|i| !i.fixable && i.value.as_deref() == Some("JavaScript")), "{issues:?}");
+    assert!(s.apply(id, Edit::ConvertPdfX).is_err());
+
+    let packet = "<?xpacket begin='' id='W5M0MpCehiHzreSzNTczkc9d'?><x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'><rdf:Description rdf:about='' xmlns:pdf='http://ns.adobe.com/pdf/1.3/' xmlns:pdfxid='http://www.npes.org/pdfx/ns/id/' xmlns:pdfx='http://ns.adobe.com/pdfx/1.3/'><pdf:Trapped>True</pdf:Trapped><pdfxid:GTS_PDFXVersion>PDF/X-1:2001</pdfxid:GTS_PDFXVersion><pdfxid:GTS_PDFXConformance>PDF/X-1a:2001</pdfxid:GTS_PDFXConformance><pdfx:GTS_PDFXConformance>PDF/X-1a:2001</pdfx:GTS_PDFXConformance></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end='w'?>";
+    let md = format!("<< /Type /Metadata /Subtype /XML /Length {} >>\nstream\n{packet}\nendstream", packet.len());
+    let old = pdf_with_info(
+        &[
+            "<< /Type /Catalog /Pages 2 0 R /Metadata 4 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] >>",
+            md.as_str(),
+        ],
+        "<< /Title (Poster) /GTS_PDFXVersion (PDF/X-1:2001) /GTS_PDFXConformance (PDF/X-1a:2001) >>",
+    );
+    let id = s.open("old.pdf", None, old, None).unwrap();
+    s.apply(id, Edit::ConvertPdfX).unwrap();
+    let cos = pdfcraft_cos::Document::open(s.save_full_bytes(id).unwrap()).unwrap();
+    let info = cos.resolve(cos.trailer().get(b"Info").unwrap()).as_dict().cloned().unwrap();
+    assert_eq!(info.name(b"Trapped"), Some(&b"True"[..]), "True said only in XMP is kept");
+    assert!(info.get(b"GTS_PDFXConformance").is_none());
+    let cat = cos.get(cos.root().unwrap()).as_dict().cloned().unwrap();
+    let pdfcraft_cos::Object::Stream(md) = &*cos.get(cat.reference(b"Metadata").unwrap()) else { panic!("XMP") };
+    let xmp = String::from_utf8(md.decoded_within(1 << 20).unwrap()).unwrap();
+    assert!(xmp.contains("<pdfxid:GTS_PDFXVersion>PDF/X-4<") && !xmp.contains("GTS_PDFXConformance") && xmp.contains("<pdf:Trapped>True<"), "{xmp}");
+}
+
+/// Prepress ▸ Preflight runs each profile through the standard's own check: a blank page
+/// breaks PDF/X-4 only in ways its fixup fixes, the fixup is that standard's Save as, Print
+/// readiness has none, and the report counts what was found.
+#[test]
+fn preflight_profiles_run_the_standards_checks_and_their_fixups() {
+    use crate::preflight_run::{Profile, Severity, report};
+    let mut s = Session::new();
+    let blank = s.create_blank(200.0, 300.0, 1).unwrap();
+    let id = s.open("p.pdf", None, blank, None).unwrap();
+    s.apply(id, Edit::SetInfo { key: "Title".into(), value: "Poster".into() }).unwrap();
+    let english = |w: &str| w.to_string();
+    for p in Profile::ALL {
+        assert_eq!(Profile::from_id(p.id()), Some(p));
+    }
+    let x = s.get(id).unwrap().preflight(Profile::PdfX4, &english);
+    assert!(!x.is_empty() && x.iter().all(|f| f.fixable && f.severity == Severity::Error), "{x:?}");
+    assert!(x.iter().any(|f| f.page == Some(1)), "the trim box finding names its page: {x:?}");
+    let text = report("p.pdf", Profile::PdfX4, &x, &english);
+    assert!(text.contains("Profile: PDF/X-4") && text.contains(&format!("Errors: {}", x.len())), "{text}");
+    s.apply(id, Profile::PdfX4.fixup().unwrap()).unwrap();
+    assert!(s.get(id).unwrap().preflight(Profile::PdfX4, &english).is_empty());
+    assert!(Profile::PrintReadiness.fixup().is_none());
+    let ua = s.get(id).unwrap().preflight(Profile::PdfUa1, &english);
+    assert!(ua.iter().any(|f| f.text.contains("isn't tagged") && f.source.as_deref() == Some("ISO 14289-1 7.1")), "{ua:?}");
+    // Print readiness reports a font the file doesn't embed as an error.
+    let text = s.create_from_text("t", "Proof").unwrap();
+    let t = s.open("t.pdf", None, text, None).unwrap();
+    let pr = s.get(t).unwrap().preflight(Profile::PrintReadiness, &english);
+    assert!(pr.iter().any(|f| f.severity == Severity::Error && f.text.contains("Helvetica") && f.text.contains("isn't embedded")), "{pr:?}");
+    let a = s.get(id).unwrap().preflight(Profile::PdfA2b, &english);
+    assert!(a.iter().all(|f| f.source.as_deref().is_some_and(|s| s.starts_with("ISO 19005"))), "{a:?}");
+}
+
+/// A timestamp server answering in-process, as a host's transport would: a fresh key and a
+/// self-signed certificate. Counts the requests it was sent.
+pub(crate) fn local_timestamp_server() -> (Arc<crate::TimestampTransport>, Arc<std::sync::atomic::AtomicUsize>) {
+    use pdfcraft_sign::{Name, PrivateKey, Time, timestamp};
+    let key = PrivateKey::generate_p256().unwrap();
+    let from = Time { year: 2026, month: 1, day: 1, hour: 0, minute: 0, second: 0 };
+    let cert = pdfcraft_sign::Certificate::self_signed(&Name::build("Test TSA", "", "Tests", "", "US"), &key, from, 10, &[7]).unwrap();
+    let sent = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counter = sent.clone();
+    let send = move |_url: &str, request: &[u8]| -> Result<Vec<u8>, String> {
+        counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let q = timestamp::parse_request(request).map_err(|e| e.to_string())?;
+        let signer = timestamp::TimestampSigner { key: &key, certificate: &cert, chain: &[], digest: pdfcraft_sign::DigestAlg::Sha256 };
+        let time = Time { year: 2026, month: 12, day: 19, hour: 8, minute: 0, second: 0 };
+        timestamp::respond(signer, timestamp::TimestampIssuance { query: &q, policy: "1.2.3.4", generation_time: time, serial: 1 })
+            .map_err(|e| e.to_string())
+    };
+    (Arc::new(send), sent)
+}
+
+/// A document timestamp built off the session (the request can wait on another thread) is
+/// saved only while the document is unchanged: one edited meanwhile is refused rather than
+/// replaced by the timestamped older state. A server address must be http(s).
+#[test]
+fn a_document_timestamp_is_refused_after_an_edit_made_while_it_waited() {
+    let (send, sent) = local_timestamp_server();
+    let server = crate::TimestampServer::new("https://tsa.example.com/stamp", send.as_ref()).unwrap();
+    let (mut s, id) = session_with(1);
+    let job = s.timestamp_job(id, String::new()).unwrap();
+    let stamped = job.run(&server).unwrap();
+    assert_eq!(sent.load(std::sync::atomic::Ordering::SeqCst), 1);
+    s.check_timestamped(&job, &stamped).unwrap();
+    s.mark_signed(id, stamped, None).unwrap();
+    assert!(s.get(id).unwrap().signatures.iter().any(|x| x.doc_timestamp && x.signed), "the file has its document timestamp");
+
+    let job = s.timestamp_job(id, String::new()).unwrap();
+    s.apply(id, Edit::RotatePages { pages: vec![0], degrees: 90 }).unwrap();
+    let stamped = job.run(&server).unwrap();
+    let refused = s.check_timestamped(&job, &stamped).unwrap_err();
+    assert!(refused.to_string().contains("changed"), "{refused}");
+
+    for bad in ["", "tsa.example.com", "ftp://tsa.example.com", "https://", "https:// x"] {
+        assert!(crate::timestamp_server_url(bad).is_err(), "{bad:?} is refused");
+    }
+    assert_eq!(crate::timestamp_server_url(" http://tsa.example.com ").as_deref(), Ok("http://tsa.example.com"));
 }
 
 /// #5080: a "Run a JavaScript" step honours the caller's JavaScript preference. With it on, the
@@ -13426,7 +13926,14 @@ fn buttons_and_combs_left_to_the_viewer_are_displayed() {
     assert_eq!(count(&shown, (95, 84, 97, 106), &blue), 0, "no line inside a cell");
     // Print as Image: the page as a picture, at 72 dpi so it is the size of the page here.
     let raster = pdfcraft_print::Raster { dpi: 72.0, grayscale: false, colour: None };
-    let pictures = crate::print_raster::rasterize(s.get(id).unwrap(), &[0], &raster, pdfcraft_print::Content::Document).unwrap();
+    let pictures = crate::print_raster::rasterize(
+        &s.get(id).unwrap().export_source(),
+        &s.get(id).unwrap().info.layers,
+        &[0],
+        &raster,
+        pdfcraft_print::Content::Document,
+    )
+    .unwrap();
     let printed = render(Arc::new(pictures));
     assert!(count(&printed, (24, 154, 56, 186), &red) > 60, "the check box prints");
     assert!(count(&printed, (104, 154, 216, 186), &grey) > 1000, "and the push button");
@@ -13596,7 +14103,14 @@ fn need_appearances_buttons_are_displayed_from_their_captions() {
     let id = s.open("form.pdf", None, Arc::new(pdf(true)), None).unwrap();
     let shown = render(s.get(id).unwrap().display.clone());
     let raster = pdfcraft_print::Raster { dpi: 72.0, grayscale: false, colour: None };
-    let pictures = crate::print_raster::rasterize(s.get(id).unwrap(), &[0], &raster, pdfcraft_print::Content::Document).unwrap();
+    let pictures = crate::print_raster::rasterize(
+        &s.get(id).unwrap().export_source(),
+        &s.get(id).unwrap().info.layers,
+        &[0],
+        &raster,
+        pdfcraft_print::Content::Document,
+    )
+    .unwrap();
     let printed = render(Arc::new(pictures));
     for (page, how) in [(&shown, "shown"), (&printed, "printed")] {
         let (check, check_corner) = (ink(page, inside(20, 100)), ink(page, top_left(20, 100)));
@@ -14693,4 +15207,123 @@ fn calculate_now_simple_calculation_reads_formatted_values_and_groups_as_the_nat
     assert!(out.error.is_none(), "{out:?}");
     assert!(out.console.iter().any(|line| line == "3244.75"), "calculateNow agrees with the native path: {out:?}");
     assert_eq!(total(&s), ["3244.75"]);
+}
+
+/// Two pages of different sizes, each a filled square in a different colour.
+fn two_sizes_pdf() -> Vec<u8> {
+    let (a, b) = ("1 0 0 rg 10 10 80 80 re f", "0 0 1 rg 10 10 80 80 re f");
+    format!(
+        "%PDF-1.7\n\
+         1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n\
+         2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >> endobj\n\
+         3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 100 400] /Contents 5 0 R >> endobj\n\
+         4 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 6 0 R >> endobj\n\
+         5 0 obj << /Length {} >> stream\n{a}\nendstream endobj\n\
+         6 0 obj << /Length {} >> stream\n{b}\nendstream endobj\n\
+         trailer << /Root 1 0 R >>\n%%EOF",
+        a.len(),
+        b.len()
+    )
+    .into_bytes()
+}
+
+/// Print as image puts each page in the picture document as it is drawn, at the source's size,
+/// and stops with a plain reason, not by running out of memory, once the pictures pass the limit.
+#[test]
+fn print_as_image_keeps_each_pages_size_and_stops_at_its_memory_limit() {
+    let mut s = Session::new();
+    let id = s.open("two.pdf", None, Arc::new(two_sizes_pdf()), None).unwrap();
+    let raster = pdfcraft_print::Raster { dpi: 150.0, grayscale: false, colour: None };
+    let pictures = crate::print_raster::rasterize(
+        &s.get(id).unwrap().export_source(),
+        &s.get(id).unwrap().info.layers,
+        &[1, 0],
+        &raster,
+        pdfcraft_print::Content::Document,
+    )
+    .unwrap();
+    let out = s.open("pictures.pdf", None, Arc::new(pictures), None).unwrap();
+    let sizes: Vec<(f32, f32)> = s.get(out).unwrap().info.pages.iter().map(|p| (p.width, p.height)).collect();
+    assert_eq!(sizes.len(), 2);
+    // Within a pixel at 150 dpi (0.48 pt): a page is a whole number of pixels.
+    for (got, want) in sizes.iter().zip([(300.0, 200.0), (100.0, 400.0)]) {
+        assert!((got.0 - want.0).abs() < 0.5 && (got.1 - want.1).abs() < 0.5, "{got:?} for {want:?}");
+    }
+    // A limit the first picture already passes: nothing comes back but the reason.
+    let stopped = crate::print_raster::rasterize_within(
+        &s.get(id).unwrap().export_source(),
+        &s.get(id).unwrap().info.layers,
+        &[0, 1],
+        &raster,
+        pdfcraft_print::Content::Document,
+        64,
+        &|| false,
+    );
+    assert_eq!(stopped, Err(crate::print_raster::over_limit_message(64, 150.0)));
+    let message = crate::print_raster::over_limit_message(crate::print_raster::RASTER_MEMORY_LIMIT, 600.0);
+    assert!(message.contains("600 dpi") && message.contains("1024 MB") && message.contains("nothing was printed"), "{message}");
+}
+
+#[test]
+fn a_print_taken_from_the_session_builds_on_another_thread_after_its_document_closes() {
+    let raster = Some(print::Raster { dpi: 72.0, grayscale: false, colour: None });
+    for settings in
+        [print::Settings { pages: vec![0, 1], ..Default::default() }, print::Settings { pages: vec![1, 0, 1], raster, ..Default::default() }]
+    {
+        let mut s = Session::new();
+        let id = s.open("sizes.pdf", None, Arc::new(two_sizes_pdf()), None).unwrap();
+        let expected = s.print_pdf(id, &settings).unwrap();
+        let source = s.print_source(id, &settings).unwrap();
+        s.close(id);
+        let built = std::thread::spawn(move || source.build()).join().unwrap().unwrap();
+        assert_eq!(built, expected, "as image: {}", settings.raster.is_some());
+    }
+}
+
+/// A print cancelled while it is being built stops there: before it starts, and between the
+/// pages it prints as images, not after drawing them all.
+#[test]
+fn a_print_being_built_stops_when_asked() {
+    let stopped = Err(EditError::Print(crate::PRINT_STOPPED.into()));
+    let mut s = Session::new();
+    let id = s.open("sizes.pdf", None, Arc::new(two_sizes_pdf()), None).unwrap();
+    let vectors = print::Settings { pages: vec![0, 1], ..Default::default() };
+    assert_eq!(s.print_source(id, &vectors).unwrap().build_unless(&|| true), stopped);
+    let raster = Some(print::Raster { dpi: 72.0, grayscale: false, colour: None });
+    let pictures = print::Settings { pages: vec![0, 1], raster, ..Default::default() };
+    let asked = std::cell::Cell::new(0);
+    // Asked before the build, then before each page: the second page is never drawn.
+    let second_page = || {
+        asked.set(asked.get() + 1);
+        asked.get() > 2
+    };
+    assert_eq!(s.print_source(id, &pictures).unwrap().build_unless(&second_page), stopped);
+    assert_eq!(asked.get(), 3);
+    assert!(s.print_source(id, &pictures).unwrap().build_unless(&|| false).is_ok());
+}
+
+/// Output preview: a black square goes mostly to the black plate, a red one to magenta and yellow,
+/// and white paper takes no ink.
+#[test]
+fn output_preview_separates_a_page_into_ink() {
+    let body = "0 0 0 rg 10 10 50 50 re f 1 0 0 rg 100 10 50 50 re f";
+    let pdf = format!(
+        "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n\
+         3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents 4 0 R >> endobj\n\
+         4 0 obj << /Length {} >> stream\n{body}\nendstream endobj\ntrailer << /Root 1 0 R >>\n%%EOF",
+        body.len()
+    );
+    let mut s = Session::new();
+    let id = s.open("ink.pdf", None, Arc::new(pdf.into_bytes()), None).unwrap();
+    let p = s.get(id).unwrap().output_preview(0, 72.0).unwrap();
+    assert_eq!((p.width, p.height), (200, 100));
+    assert!(p.condition.contains("built in"), "{}", p.condition);
+    let black = p.coverage_at(35, 65).unwrap();
+    assert!(black[3] > 80.0, "{black:?}");
+    let red = p.coverage_at(125, 65).unwrap();
+    assert!(red[1] > 70.0 && red[2] > 70.0 && red[0] < 15.0, "{red:?}");
+    let paper = p.coverage_at(180, 10).unwrap();
+    assert!(paper.iter().all(|v| *v < 2.0), "{paper:?}");
+    assert!(p.max_total() > 200.0 && p.share_over(400.0) == 0.0);
+    assert!(s.get(id).unwrap().output_preview(3, 72.0).is_err());
 }

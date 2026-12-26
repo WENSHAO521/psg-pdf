@@ -107,12 +107,12 @@ fn heading(ui: &mut egui::Ui, t: &Tokens, key: SortKey, sort: Option<(SortKey, b
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &a11y));
     let being_dragged = egui::DragAndDrop::payload::<HeadingDrag>(ui.ctx()).is_some_and(|p| p.0 == key);
     if being_dragged || response.is_pointer_button_down_on() {
-        ui.painter().rect_filled(rect, CornerRadius::same(4), t.pressed);
+        ui.painter().rect_filled(rect, CornerRadius::same(crate::theme::radius::SMALL), t.pressed);
     } else if response.hovered() {
-        ui.painter().rect_filled(rect, CornerRadius::same(4), t.hover);
+        ui.painter().rect_filled(rect, CornerRadius::same(crate::theme::radius::SMALL), t.hover);
     }
     let colour = if arrow.is_some() { t.text } else { t.text_muted };
-    let galley = ui.painter().layout_no_wrap(text.to_owned(), theme::medium(12.5), colour);
+    let galley = ui.painter().layout_no_wrap(text.to_owned(), theme::medium(crate::theme::size::BODY), colour);
     let text_pos = egui::pos2(rect.left() + 4.0, rect.center().y - galley.size().y / 2.0);
     let text_w = galley.size().x;
     ui.painter().with_clip_rect(rect).galley(text_pos, galley, colour);
@@ -141,7 +141,7 @@ fn heading(ui: &mut egui::Ui, t: &Tokens, key: SortKey, sort: Option<(SortKey, b
         .on_hover_cursor(if being_dragged { egui::CursorIcon::Grabbing } else { egui::CursorIcon::PointingHand })
         .on_hover_text(tl!("Click to sort, drag to move the column. Drag its edge to resize it."));
     response.context_menu(|ui| {
-        if ui.button(tl!("Reset columns")).clicked() {
+        if crate::widgets::item_button(ui, tl!("Reset columns")).clicked() {
             event = Some(HeadingEvent::Reset);
             ui.close();
         }
@@ -171,9 +171,9 @@ fn table_body(ui: &mut egui::Ui, context: TableBody<'_>) {
     // The heading being dragged follows the pointer.
     if let (Some(dragged), Some(pos)) = (egui::DragAndDrop::payload::<HeadingDrag>(ui.ctx()), ui.ctx().pointer_latest_pos()) {
         let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("combine-heading-drag")));
-        let galley = painter.layout_no_wrap(dragged.0.label().to_owned(), theme::medium(12.5), t.text);
+        let galley = painter.layout_no_wrap(dragged.0.label().to_owned(), theme::medium(crate::theme::size::BODY), t.text);
         let r = Rect::from_min_size(pos + vec2(10.0, 8.0), galley.size() + vec2(16.0, 8.0));
-        painter.rect(r, CornerRadius::same(4), t.card, Stroke::new(1.0, t.accent), egui::StrokeKind::Inside);
+        painter.rect(r, CornerRadius::same(crate::theme::radius::SMALL), t.card, Stroke::new(1.0, t.accent), egui::StrokeKind::Inside);
         painter.galley(r.min + vec2(8.0, 4.0), galley, t.text);
     }
     let mut builder = TableBuilder::new(ui)
@@ -228,7 +228,7 @@ fn table_body(ui: &mut egui::Ui, context: TableBody<'_>) {
                             SortKey::Name => {
                                 ui.add(icons::image("file-text", 16.0, t.icon));
                                 // A file name is file/path chrome: explicitly LTR, extension last.
-                                crate::widgets::label_ltr_truncated(ui, f.name.clone(), theme::regular(13.0), t.text);
+                                crate::widgets::label_ltr_truncated(ui, f.name.clone(), theme::regular(crate::theme::size::BODY), t.text);
                             }
                             // The range field and how many pages it takes.
                             SortKey::Pages => {
@@ -239,7 +239,12 @@ fn table_body(ui: &mut egui::Ui, context: TableBody<'_>) {
                                 );
                                 // A visible field on plain and striped rows alike; red when the range is wrong.
                                 let border = if check.is_err() { Stroke::new(1.5, ERROR) } else { Stroke::new(1.0, t.border) };
-                                ui.painter().rect_stroke(edit.rect, CornerRadius::same(4), border, egui::StrokeKind::Inside);
+                                ui.painter().rect_stroke(
+                                    edit.rect,
+                                    CornerRadius::same(crate::theme::radius::SMALL),
+                                    border,
+                                    egui::StrokeKind::Inside,
+                                );
                                 if let Err(e) = &check {
                                     edit.clone().on_hover_text(e);
                                 } else {

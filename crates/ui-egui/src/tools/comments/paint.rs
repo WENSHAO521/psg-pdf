@@ -51,7 +51,7 @@ pub(crate) fn paint_page(ui: &egui::Ui, painter: &egui::Painter, cx: &PageCx<'_>
         for r in cx.screen_rects(a) {
             painter.rect_stroke(
                 r.expand(2.0),
-                CornerRadius::same(2),
+                CornerRadius::same(crate::theme::radius::MARK),
                 Stroke::new(1.0, crate::theme::PAGE_SELECTION.gamma_multiply(0.7)),
                 egui::StrokeKind::Outside,
             );
@@ -223,7 +223,7 @@ fn paint_gesture(painter: &egui::Painter, cx: &PageCx<'_>, view: &DocView) {
         let r = Rect::from_two_pos(cx.to_screen([bounds[0] + dx, bounds[1] + dy]), cx.to_screen([bounds[2] + dx, bounds[3] + dy]));
         painter.rect_stroke(
             r.expand(2.0),
-            CornerRadius::same(2),
+            CornerRadius::same(crate::theme::radius::MARK),
             Stroke::new(1.0, crate::theme::PAGE_SELECTION.gamma_multiply(0.6)),
             egui::StrokeKind::Middle,
         );
@@ -232,7 +232,13 @@ fn paint_gesture(painter: &egui::Painter, cx: &PageCx<'_>, view: &DocView) {
             paint_outline(painter, outline, &at);
         }
         let label = crate::i18n::fmt(tl!("Comments: {n}"), &[("n", &count.to_string())]);
-        painter.text(r.left_top() + vec2(0.0, -4.0), egui::Align2::LEFT_BOTTOM, label, crate::theme::regular(11.0), crate::theme::PAGE_SELECTION);
+        painter.text(
+            r.left_top() + vec2(0.0, -4.0),
+            egui::Align2::LEFT_BOTTOM,
+            label,
+            crate::theme::regular(crate::theme::size::CAPTION),
+            crate::theme::PAGE_SELECTION,
+        );
     }
 }
 

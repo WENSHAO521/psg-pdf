@@ -125,9 +125,21 @@ const FILE: &[&str] = &[
     "print.dialog",
 ];
 const CREATE: &[&str] = &["create.file", "create.multiple", "create.multiple_separate", "create.images", "create.clipboard"];
-const EXPORT: &[&str] =
-    &["export.outline_pdf", SEP, "export.docx", "export.pptx", "export.rtf", "export.html", "export.text", SEP, "export.image", "export.all_images"];
-const PROTECT: &[&str] = &["protect.password", "protect.remove", "protect.unlock", SEP, "protect.properties"];
+const EXPORT: &[&str] = &[
+    "export.outline_pdf",
+    SEP,
+    "export.docx",
+    "export.pptx",
+    "export.xlsx",
+    "export.rtf",
+    "export.html",
+    "export.text",
+    SEP,
+    "export.image",
+    "export.all_images",
+    "export.ps",
+];
+const PROTECT: &[&str] = &["protect.password", "protect.certificate", "protect.remove", "protect.unlock", SEP, "protect.properties"];
 const EDIT: &[&str] = &[
     "edit.undo",
     "edit.redo",
@@ -423,14 +435,15 @@ impl PdfCraftApp {
     }
 
     /// View ▸ Tools: the All tools groups, each a submenu of its ready tools that no other menu
-    /// lists, sections apart.
+    /// lists, sections apart. A tool in two groups (Preflight is in Print production and in
+    /// Standards) is listed in the first.
     fn tools_menu(&self, used: &[&str]) -> Vec<Node> {
+        let mut seen: Vec<&str> = Vec::new();
         TOOL_GROUPS
             .iter()
             .filter(|g| g.availability == Availability::Ready)
             .map(|group| {
                 let mut nodes = Vec::new();
-                let mut seen: Vec<&str> = Vec::new();
                 for section in group.sections {
                     nodes.push(Node::Separator);
                     for tool in section.items.iter().filter(|t| t.availability == Availability::Ready) {
@@ -599,7 +612,7 @@ impl PdfCraftApp {
     /// The main menu drawn in the window (Windows, Linux, the web, and macOS when the native one
     /// couldn't be installed): every menu (File, Edit, View, Sign, Window, Help) under one button
     /// at the start of the tab strip, drawn as the Lucide "menu" glyph in a `size` square, so the
-    /// workspaces below have their row to themselves (the Pagewise "paper" frame). Runs the
+    /// workspaces below have their row to themselves (the Panopage "paper" frame). Runs the
     /// commands chosen.
     ///
     /// It is craft-menu's own bar, shown as its one-title "Menu" form, so the menus keep their

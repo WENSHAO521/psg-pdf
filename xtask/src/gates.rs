@@ -106,6 +106,24 @@ pub fn test(_: &[String]) -> anyhow::Result<()> {
     run_args(&["test", "--workspace", "--doc"])
 }
 
+/// The vendored crates whose own tests CI runs. `vendor/` is outside the workspace, so
+/// `cargo test --workspace` never builds them (tech debt P16).
+const VENDORED_TESTED: &[&str] = &["craft-print"];
+
+/// `cargo xtask vendored-tests`: each crate in [`VENDORED_TESTED`] runs its library tests from its
+/// own manifest and lock file, in the workspace's target directory so its dependencies are built
+/// once.
+pub fn vendored_tests(_: &[String]) -> anyhow::Result<()> {
+    let target = target_dir();
+    for name in VENDORED_TESTED {
+        let manifest = root().join("vendor").join(name).join("Cargo.toml");
+        let mut c = cargo();
+        c.args(["test", "--locked", "--lib", "--manifest-path"]).arg(&manifest).arg("--target-dir").arg(&target);
+        run(c, &format!("cargo test --locked --lib --manifest-path vendor/{name}/Cargo.toml"))?;
+    }
+    Ok(())
+}
+
 pub fn ci(_: &[String]) -> anyhow::Result<()> {
     type Step = (&'static str, Box<dyn Fn() -> anyhow::Result<()>>);
     let steps: Vec<Step> = vec![
@@ -113,6 +131,7 @@ pub fn ci(_: &[String]) -> anyhow::Result<()> {
         ("clippy", Box::new(|| run_args(&["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]))),
         ("cli-no-default-features", Box::new(|| run_args(&["check", "-p", "pdfcraft-cli", "--no-default-features"]))),
         ("test", Box::new(|| test(&[]))),
+        ("vendored-tests", Box::new(|| vendored_tests(&[]))),
         ("i18n-report", Box::new(|| i18n_report(&["--workspace".to_string()]))),
         ("layers", Box::new(|| layers(&[]))),
         ("products", Box::new(|| crate::products::run(&[]))),

@@ -68,6 +68,14 @@ pub(crate) fn two_sided_named(name: &str) -> Option<bool> {
     PrinterDevice::all().ok()?.iter().find(|d| d.name() == name).and_then(two_sided)
 }
 
+/// Whether the queue `name` prints in colour: its driver's PrintCapabilities offer a colour
+/// option besides Monochrome and Grayscale ([`ticket::Offered::color`]). `None` when no queue has
+/// that name or its capabilities can't be read.
+pub(crate) fn colour_named(name: &str) -> Option<bool> {
+    let device = PrinterDevice::all().ok()?.into_iter().find(|d| d.name() == name)?;
+    driver_offers(&device).color
+}
+
 /// Whether the driver of the queue `name` renders XPS itself (`PRINTER_DRIVER_XPS`); `None`
 /// when no queue has that name or its driver can't be read.
 pub(crate) fn xps_driver_named(name: &str) -> Option<bool> {

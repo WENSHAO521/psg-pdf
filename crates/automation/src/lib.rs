@@ -12,6 +12,9 @@
 //!   `--automation-write-root`) holds a read folder and a write folder, each left out meaning no
 //!   access of its kind.
 
+// `doc_print`'s schema is one `json!` call with more properties than the macro expands at the
+// default depth of 128.
+#![recursion_limit = "256"]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 mod a11y;
@@ -109,7 +112,47 @@ pub struct Automation {
     /// How `ai_ask` reaches an AI provider. None by default: this crate and `pdfcraft-cli` open
     /// no sockets (`cargo xtask netcheck`), so only a host that hands one over can send.
     ai_transport: Option<Arc<psg_ai::net::Transport>>,
+    /// How `sign_timestamp` reaches a timestamp server. None by default, for the same reason.
+    timestamp_transport: Option<Arc<pdfcraft_engine::TimestampTransport>>,
+    /// Print jobs sent by `doc_print`, for `print_job_status` and `print_job_cancel`.
+    #[cfg(not(target_arch = "wasm32"))]
+    print_jobs: printing::BackgroundPrints,
+    /// What `doc_print` sends jobs to: the system spooler unless a host or test stands in.
+    #[cfg(not(target_arch = "wasm32"))]
+    print_spooler: Option<PrintSpooler>,
+    /// Where `print_job_status` reads submitted jobs back from: the system's print queue unless a
+    /// host or test stands in.
+    #[cfg(not(target_arch = "wasm32"))]
+    print_queue: Option<PrintQueue>,
+    /// Where `printers` and `print_job_status` read the printers' states from: the system's print
+    /// queue unless a host or test stands in.
+    #[cfg(not(target_arch = "wasm32"))]
+    printer_states: Option<PrinterStates>,
 }
+
+/// Stands in for the system's print queue's view of its printers (`with_printer_states`).
+#[cfg(not(target_arch = "wasm32"))]
+pub type PrinterStates = Arc<dyn Fn() -> std::result::Result<Vec<pdfcraft_engine::print::spool::PrinterStatus>, String> + Send + Sync>;
+
+/// Stands in for the system's print queue (`with_print_queue`): given the queue's name for a job,
+/// says where it stands there.
+#[cfg(not(target_arch = "wasm32"))]
+pub type PrintQueue = Arc<dyn Fn(&str) -> std::result::Result<pdfcraft_engine::print::spool::QueuedJob, String> + Send + Sync>;
+
+/// Stands in for the system spooler (`with_print_spooler`): takes the spooled PDF and job, is
+/// told sheets as they go, and must not send a job whose token was cancelled. Returns the
+/// spooler's answer.
+#[cfg(not(target_arch = "wasm32"))]
+pub type PrintSpooler = Arc<
+    dyn Fn(
+            &[u8],
+            &pdfcraft_engine::print::spool::Job,
+            &mut dyn FnMut(usize, usize),
+            &pdfcraft_engine::print::spool::Cancel,
+        ) -> std::result::Result<String, String>
+        + Send
+        + Sync,
+>;
 
 impl Default for Automation {
     fn default() -> Self {
@@ -131,13 +174,50 @@ impl Automation {
             next_ocr_review: 0,
             objects_clipboard: None,
             ai_transport: None,
+            timestamp_transport: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            print_jobs: printing::BackgroundPrints::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            print_spooler: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            print_queue: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            printer_states: None,
         }
+    }
+
+    /// Send `doc_print`'s jobs to `spooler` instead of the system's print spooler.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn with_print_spooler(mut self, spooler: PrintSpooler) -> Self {
+        self.print_spooler = Some(spooler);
+        self
+    }
+
+    /// Read `doc_print`'s submitted jobs back from `queue` instead of the system's print queue.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn with_print_queue(mut self, queue: PrintQueue) -> Self {
+        self.print_queue = Some(queue);
+        self
+    }
+
+    /// Read the printers' states from `states` instead of the system's print queue.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn with_printer_states(mut self, states: PrinterStates) -> Self {
+        self.printer_states = Some(states);
+        self
     }
 
     /// Let `ai_ask` send requests through `transport` (the host's HTTP client). Without one,
     /// `ai_ask` refuses: nothing in this crate opens a socket.
     pub fn with_ai_transport(mut self, transport: Arc<psg_ai::net::Transport>) -> Self {
         self.ai_transport = Some(transport);
+        self
+    }
+
+    /// Let `sign_timestamp` send requests to timestamp servers through `transport` (the host's
+    /// HTTP client). Without one, `sign_timestamp` refuses: nothing in this crate opens a socket.
+    pub fn with_timestamp_transport(mut self, transport: Arc<pdfcraft_engine::TimestampTransport>) -> Self {
+        self.timestamp_transport = Some(transport);
         self
     }
 

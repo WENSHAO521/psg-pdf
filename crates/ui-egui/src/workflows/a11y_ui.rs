@@ -72,26 +72,33 @@ pub(crate) fn fixable(rule: Rule) -> bool {
     matches!(rule, Rule::PrimaryLanguage | Rule::Title | Rule::TabOrder)
 }
 
+/// The margin inside each group's frame.
+const GROUP_MARGIN: f32 = 10.0;
+
 pub(crate) fn options_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (bool, bool) {
     let pages = app.active_ids().and_then(|(_, id)| app.session.get(id)).map_or(1, |d| d.info.pages.len().max(1));
     let o = &mut app.a11y_options;
     o.to = o.to.clamp(1, pages);
     o.from = o.from.clamp(1, o.to);
-    ui.label(egui::RichText::new(tl!("Accessibility Checker Options")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Accessibility Checker Options")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     let group = |ui: &mut egui::Ui, title: &str, body: &mut dyn FnMut(&mut egui::Ui)| {
-        ui.label(egui::RichText::new(tl!(title)).font(theme::semibold(13.0)));
-        egui::Frame::new().fill(t.hover).corner_radius(egui::CornerRadius::same(6)).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            body(ui);
-        });
+        ui.label(egui::RichText::new(tl!(title)).font(theme::semibold(crate::theme::size::BODY)));
+        egui::Frame::new()
+            .fill(t.hover)
+            .corner_radius(egui::CornerRadius::same(crate::theme::radius::CONTROL))
+            .inner_margin(egui::Margin::same(GROUP_MARGIN as i8))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                body(ui);
+            });
         ui.add_space(8.0);
     };
     group(ui, "Report Options", &mut |ui| {
         ui.add(widgets::checkbox(&mut o.create_report, tl!("Create accessibility report")));
     });
     group(ui, "Page Range", &mut |ui| {
-        ui.horizontal(|ui| {
+        widgets::row_or_wrap_inset(ui, GROUP_MARGIN, |ui| {
             widgets::radio_value(ui, &mut o.all_pages, true, tl!("All pages in document"));
             widgets::radio_value(ui, &mut o.all_pages, false, tl!("Pages from"));
             ui.add_enabled(!o.all_pages, egui::DragValue::new(&mut o.from).range(1..=pages));
@@ -101,7 +108,7 @@ pub(crate) fn options_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens)
     });
     let on = o.rules.len();
     group(ui, &crate::i18n::fmt(tl!("Checking Options ({on} of 32 in all categories)"), &[("on", &on.to_string())]), &mut |ui| {
-        ui.horizontal(|ui| {
+        widgets::row_or_wrap_inset(ui, GROUP_MARGIN, |ui| {
             ui.label(tl!("Category:"));
             craft_ui::ComboBox::from_id_salt("a11y-category").selected_text(tl!(o.category.label())).width(260.0).show_ui(ui, |ui| {
                 for c in Category::ALL {
@@ -122,10 +129,10 @@ pub(crate) fn options_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens)
         }
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            if ui.button(tl!("Select All")).clicked() {
+            if crate::widgets::pill_button(ui, tl!("Select All"), false).clicked() {
                 o.rules.extend(Rule::ALL.into_iter().filter(|r| r.category() == o.category));
             }
-            if ui.button(tl!("Clear All")).clicked() {
+            if crate::widgets::pill_button(ui, tl!("Clear All"), false).clicked() {
                 let c = o.category;
                 o.rules.retain(|r| r.category() != c);
             }
@@ -147,14 +154,11 @@ pub(crate) fn options_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens)
     (start, cancel)
 }
 
-/// The red of failed checks (as for invalid signatures).
-const FAILED: egui::Color32 = egui::Color32::from_rgb(0xD7, 0x37, 0x3F);
-
 fn status_icon(t: &Tokens, s: Status) -> (&'static str, egui::Color32) {
     match s {
-        Status::Passed => ("circle-check", egui::Color32::from_rgb(0x2D, 0x9D, 0x4F)),
-        Status::Failed => ("circle-x", FAILED),
-        Status::Manual => ("circle-help", egui::Color32::from_rgb(0xD9, 0x8E, 0x04)),
+        Status::Passed => ("circle-check", t.success),
+        Status::Failed => ("circle-x", t.danger),
+        Status::Manual => ("circle-help", t.warning),
         Status::Skipped => ("circle-dashed", t.text_faint),
     }
 }
@@ -247,8 +251,11 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, state: &mut A11yState, doc: D
                     if open { tl!("Collapse") } else { tl!("Expand") },
                 )
                 .clicked();
-                let color = if issues > 0 { FAILED } else { t.text };
-                let l = ui.add(egui::Label::new(egui::RichText::new(&head).font(theme::semibold(13.0)).color(color)).sense(egui::Sense::click()));
+                let color = if issues > 0 { t.danger } else { t.text };
+                let l = ui.add(
+                    egui::Label::new(egui::RichText::new(&head).font(theme::semibold(crate::theme::size::BODY)).color(color))
+                        .sense(egui::Sense::click()),
+                );
                 toggle || l.clicked()
             })
             .inner;
@@ -274,7 +281,7 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, state: &mut A11yState, doc: D
                                 tl!("{rule} - {status}"),
                                 &[("rule", tl!(r.rule.name())), ("status", tl!(r.status.label()))],
                             ))
-                            .font(theme::regular(12.5))
+                            .font(theme::regular(crate::theme::size::BODY))
                             .color(t.text),
                         )
                         .sense(egui::Sense::click()),
@@ -294,20 +301,20 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, state: &mut A11yState, doc: D
                     action = Some(PanelAction::Skip(r.rule));
                     ui.close();
                 }
-                if ui.button(tl!("Explain")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Explain")).clicked() {
                     state.explain = if state.explain == Some(r.rule) { None } else { Some(r.rule) };
                     ui.close();
                 }
                 ui.separator();
-                if ui.button(tl!("Check Again")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Check Again")).clicked() {
                     action = Some(PanelAction::CheckAgain);
                     ui.close();
                 }
-                if ui.button(tl!("Show Report")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Show Report")).clicked() {
                     action = Some(PanelAction::ShowReport);
                     ui.close();
                 }
-                if ui.button(tl!("Options…")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Options…")).clicked() {
                     action = Some(PanelAction::Options);
                     ui.close();
                 }
@@ -499,7 +506,7 @@ impl PdfCraftApp {
                                     self.dialog = Some(Dialog::Properties(PropsTab::Description));
                                 }
                             }
-                            Some(Err(e)) => self.notify_error(e),
+                            Some(Err(e)) => self.notify_command_failed("a11y.check", e),
                             None => {}
                         }
                     }
@@ -565,7 +572,7 @@ pub(crate) fn alt_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> 
     let ctx = ui.ctx().clone();
     let doc = app.alt_draft.doc.and_then(|id| app.session.get(id));
     let d = &mut app.alt_draft;
-    ui.label(egui::RichText::new(tl!("Set Alternate Text")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Set Alternate Text")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     let n = d.figures.len();
     if n == 0 {
@@ -589,20 +596,29 @@ pub(crate) fn alt_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> 
             .color(t.text_muted),
     );
     ui.add_space(6.0);
-    egui::Frame::new().fill(t.hover).corner_radius(egui::CornerRadius::same(6)).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
-        let (area, _) = ui.allocate_exact_size(egui::vec2(380.0, 220.0), egui::Sense::hover());
-        match &d.preview {
-            Some((_, tex)) => {
-                let s = tex.size_vec2();
-                let k = (area.width() / s.x).min(area.height() / s.y).min(2.0);
-                let fit = egui::Rect::from_center_size(area.center(), s * k);
-                ui.painter().image(tex.id(), fit, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+    egui::Frame::new().fill(t.hover).corner_radius(egui::CornerRadius::same(crate::theme::radius::CONTROL)).inner_margin(egui::Margin::same(8)).show(
+        ui,
+        |ui| {
+            let (area, _) = ui.allocate_exact_size(egui::vec2(380.0, 220.0), egui::Sense::hover());
+            match &d.preview {
+                Some((_, tex)) => {
+                    let s = tex.size_vec2();
+                    let k = (area.width() / s.x).min(area.height() / s.y).min(2.0);
+                    let fit = egui::Rect::from_center_size(area.center(), s * k);
+                    ui.painter().image(tex.id(), fit, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+                }
+                None => {
+                    ui.painter().text(
+                        area.center(),
+                        egui::Align2::CENTER_CENTER,
+                        tl!("No preview"),
+                        theme::regular(crate::theme::size::BODY),
+                        t.text_faint,
+                    );
+                }
             }
-            None => {
-                ui.painter().text(area.center(), egui::Align2::CENTER_CENTER, tl!("No preview"), theme::regular(13.0), t.text_faint);
-            }
-        }
-    });
+        },
+    );
     ui.add_space(8.0);
     ui.add_enabled_ui(!d.decorative[i], |ui| {
         let l = ui.label(tl!("Alternate text"));

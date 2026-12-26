@@ -40,7 +40,8 @@
 //!   reports the choice and `ui.state.theme` reports the resolved light/dark colours.
 //!   `comment-tool-pinned=true|false` remembers the annotation quick bar's pin across restarts;
 //!   `hotbar-tools` accepts comma-separated command IDs (empty clears the bar), and
-//!   `hotbar-side=float|left|right|top|bottom` floats or docks the customizable hotbar;
+//!   `hotbar-side=float|left|right|top|bottom` floats or docks the customizable hotbar, and
+//!   `hotbar-side=default` puts it back where it starts, as Default in its settings does;
 //!   `hotbar-full-side=true|false` extends a docked bar along the entire side.
 //!   `hotbar-size=24..64` controls its button size in logical pixels; `ui.state.hotbar`
 //!   reports its tools, relative position, orientation and strip preference. These options persist across restarts.
@@ -532,7 +533,7 @@ mod pointer_tests {
                             }
                         }
                     });
-                    let response = ui.button("Click probe");
+                    let response = crate::widgets::item_button(ui, "Click probe");
                     if response.clicked() {
                         state.primary += 1;
                         if state.discard && !state.discarded {

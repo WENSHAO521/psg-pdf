@@ -199,7 +199,10 @@ impl PdfCraftApp {
             let kind = match pending.ready.take() {
                 Some(kind) => kind,
                 None => match pending.receiver.try_recv() {
-                    Ok(result) if result.token == pending.token => result.kind,
+                    Ok(result) if result.token == pending.token => {
+                        pending.stamp = result.stamp.or(pending.stamp);
+                        result.kind
+                    }
                     Ok(_) | Err(std::sync::mpsc::TryRecvError::Empty) => {
                         waiting.push(pending);
                         continue;
@@ -891,15 +894,19 @@ impl PdfCraftApp {
             return OpenOutcome::Pending;
         }
         let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.to_string());
-        // Taken before reading: a build that rewrites the file meanwhile still counts as a change.
-        let stamp = file_watch::Stamp::at(path);
         // Before the first frame there is no interaction to keep responsive; this also preserves
         // deterministic inline startup and test flows. Once live, reading and preparation use
         // the bounded worker and commit on the UI thread.
         // Keep later files behind an open password prompt: it belongs to an earlier file, and an
         // inline open would clear it. Keep flagged launch files behind any dialog or picker too.
         let held = self.password_prompt.is_some() || (display_override.is_some() && (self.modal_open() || self.pickers.pending()));
-        if (self.ctx.is_none() || self.run_inline) && !held {
+        let inline = (self.ctx.is_none() || self.run_inline) && !held;
+        if inline {
+            crate::editing::bring_up_to_date(std::path::Path::new(path));
+        }
+        // Taken before reading: a build that rewrites the file meanwhile still counts as a change.
+        let stamp = file_watch::Stamp::at(path);
+        if inline {
             match std::fs::read(path) {
                 Ok(bytes) => {
                     let before = self.views.len();

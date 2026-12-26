@@ -182,6 +182,104 @@ fn document_scripts_and_preferences() {
     assert!(!fresh.session.javascript(), "the preference is remembered");
 }
 
+/// JavaScript ▸ Document actions: a script saved in the dialog for "Document will save" runs
+/// when the document is saved, so what it changes is in the saved file; one for "Document will
+/// close" runs when its tab is asked to close, so its change is asked about.
+#[test]
+fn document_actions_run_on_save_and_close() {
+    let mut h = harness();
+    assert!(h.state_mut().execute("js.actions"));
+    h.run_steps(2);
+    h.get_by_label("Document actions");
+    h.get_by_label("Document will save").click();
+    h.run_steps(2);
+    h.state_mut().doc_actions.script = "getField('greeting').value = 'Saved by a script';".into();
+    h.get_by_label("Save").click();
+    h.run_steps(2);
+    let id = h.state().active_ids().unwrap().1;
+    assert_eq!(h.state().session.get(id).unwrap().document_actions().len(), 1);
+    assert!(value(&h, "greeting").is_empty(), "nothing runs until the document is saved");
+    h.get_by_label("Close").click();
+    h.run_steps(2);
+
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let dir =
+        std::env::temp_dir().join(format!("pdfcraft-doc-actions-{}-{}", std::process::id(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = dir.join("saved.pdf");
+    h.state_mut().save_override = Some(out.to_string_lossy().into_owned());
+    assert!(h.state_mut().save_active(pdfcraft_ui_egui::SaveTarget::As));
+    assert_eq!(value(&h, "greeting"), ["Saved by a script"]);
+    let mut reread = pdfcraft_engine::Session::new();
+    let saved = reread.open("saved.pdf", None, std::sync::Arc::new(std::fs::read(&out).unwrap()), None).unwrap();
+    let greeting = reread.get(saved).unwrap().form.iter().find(|f| f.name == "greeting").unwrap().value.clone();
+    assert_eq!(greeting, ["Saved by a script"], "the change is in the saved file");
+
+    let close = pdfcraft_engine::Edit::SetDocumentAction {
+        event: pdfcraft_engine::DocumentEvent::WillClose,
+        script: Some("getField('greeting').value = 'Closing';".into()),
+    };
+    assert!(h.state_mut().apply_edit(close));
+    h.state_mut().save_active(pdfcraft_ui_egui::SaveTarget::As);
+    h.state_mut().request_close_tab(0);
+    h.run_steps(2);
+    assert_eq!(value(&h, "greeting"), ["Closing"]);
+    assert!(h.state().close_request.is_some(), "the script's change is asked about before closing");
+}
+
+/// A temporary folder of its own for one test's saves.
+fn doc_actions_dir(tag: &str) -> std::path::PathBuf {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("pdfcraft-doc-actions-{tag}-{}-{n}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn set_doc_action(h: &mut Harness<'static, PdfCraftApp>, event: pdfcraft_engine::DocumentEvent, script: &str) {
+    let edit = pdfcraft_engine::Edit::SetDocumentAction { event, script: Some(script.into()) };
+    assert!(h.state_mut().apply_edit(edit));
+}
+
+/// Save in the close question writes the file, and a did-save script then changes the
+/// document: that change is asked about again, not closed away unseen.
+#[test]
+fn a_did_save_change_is_asked_about_before_save_on_close_closes() {
+    let dir = doc_actions_dir("did-save");
+    let mut h = harness();
+    set_doc_action(&mut h, pdfcraft_engine::DocumentEvent::DidSave, "getField('greeting').value = 'After saving';");
+    h.state_mut().save_override = Some(dir.join("f.pdf").to_string_lossy().into_owned());
+    h.state_mut().request_close_tab(0);
+    assert!(h.state().close_request.is_some(), "the new action is an unsaved change");
+    let ctx = h.ctx.clone();
+    h.state_mut().resolve_close(&ctx, Some(true));
+    h.run_steps(2);
+    assert_eq!(value(&h, "greeting"), ["After saving"]);
+    assert_eq!(h.state().views.len(), 1, "the tab stays open");
+    assert!(h.state().close_request.is_some(), "and the script's change is asked about");
+    h.state_mut().resolve_close(&ctx, Some(false));
+    h.run_steps(2);
+    assert!(h.state().views.is_empty(), "Don't save closes it");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// File ▸ Close all runs each document's will-close script too, so a saved document whose
+/// script changes it is asked about rather than closed at once.
+#[test]
+fn close_all_runs_will_close_scripts() {
+    let dir = doc_actions_dir("close-all");
+    let mut h = harness();
+    set_doc_action(&mut h, pdfcraft_engine::DocumentEvent::WillClose, "getField('greeting').value = 'Closing all';");
+    h.state_mut().save_override = Some(dir.join("f.pdf").to_string_lossy().into_owned());
+    assert!(h.state_mut().save_active(pdfcraft_ui_egui::SaveTarget::As));
+    h.state_mut().close_all();
+    h.run_steps(2);
+    assert_eq!(value(&h, "greeting"), ["Closing all"]);
+    assert_eq!(h.state().views.len(), 1);
+    assert!(h.state().close_request.is_some());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn merge_data_files_into_a_spreadsheet() {
     let dir = std::env::temp_dir().join(format!("pdfcraft-merge-ui-{}", std::process::id()));
@@ -194,7 +292,7 @@ fn merge_data_files_into_a_spreadsheet() {
     assert_eq!(std::fs::read_to_string(&out).unwrap(), "greeting\n\n");
     assert!(app.toast.clone().unwrap().0.starts_with("Merged 1 file"));
     app.merge_data_files(vec![("x.fdf".into(), b"junk".to_vec())]);
-    assert!(app.toast.clone().unwrap().0.starts_with("x.fdf:"));
+    assert!(app.toast.clone().unwrap().0.starts_with("“Merge data files into spreadsheet” didn't work: x.fdf:"));
 }
 
 #[test]

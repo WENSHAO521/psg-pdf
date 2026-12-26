@@ -49,10 +49,10 @@ pub(crate) fn page_input(ui: &egui::Ui, resp: &egui::Response, xf: &PageXform, p
             .show(ui.ctx(), |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        if ui.button(tl!("Print area…")).clicked() {
+                        if crate::widgets::item_button(ui, tl!("Print area…")).clicked() {
                             view.area_choice = Some(AreaChoice::Print);
                         }
-                        if ui.button(tl!("Save as image…")).clicked() {
+                        if crate::widgets::item_button(ui, tl!("Save as image…")).clicked() {
                             view.area_choice = Some(AreaChoice::Save);
                         }
                     });
@@ -135,7 +135,7 @@ impl PdfCraftApp {
         }
         let rot = view.rotation;
         let view = &mut self.views[index];
-        match ink_bounds(out.width as usize, out.height as usize, &out.rgba) {
+        match pdfcraft_render::ink_bounds(out.width as usize, out.height as usize, &out.rgba) {
             Some([u0, v0, u1, v1]) => {
                 // View space → the rotated view on screen.
                 let rotate = |u: f32, v: f32| match rot {
@@ -209,7 +209,7 @@ impl PdfCraftApp {
         }
         #[cfg(target_arch = "wasm32")]
         if let Err(e) = crate::editing::download(&name, &png) {
-            self.notify_error(e);
+            self.notify_command_failed("edit.snapshot", e);
         }
     }
 
@@ -267,26 +267,6 @@ fn snapshot_scale(on_screen: f32, width: f32, height: f32) -> f32 {
     on_screen.max(SNAPSHOT_MIN_SCALE).min(SNAPSHOT_MAX_SIDE / width.max(height).max(1.0)).max(0.01)
 }
 
-/// The normalised bounds [u0, v0, u1, v1] of the pixels that aren't (near) white, if any.
-pub(crate) fn ink_bounds(w: usize, h: usize, rgba: &[u8]) -> Option<[f32; 4]> {
-    if w == 0 || h == 0 || rgba.len() < w * h * 4 {
-        return None;
-    }
-    let ink = |p: &[u8]| p[3] > 16 && (p[0] < 240 || p[1] < 240 || p[2] < 240);
-    let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0, 0);
-    for (y, row) in rgba.chunks_exact(w * 4).take(h).enumerate() {
-        for (x, p) in row.as_chunks::<4>().0.iter().enumerate() {
-            if ink(p) {
-                x0 = x0.min(x);
-                x1 = x1.max(x + 1);
-                y0 = y0.min(y);
-                y1 = y1.max(y + 1);
-            }
-        }
-    }
-    (x1 > x0 && y1 > y0).then(|| [x0 as f32 / w as f32, y0 as f32 / h as f32, x1 as f32 / w as f32, y1 as f32 / h as f32])
-}
-
 #[cfg(test)]
 mod tests {
     use super::{SNAPSHOT_MAX_SIDE, SNAPSHOT_MIN_SCALE, snapshot_scale};
@@ -318,16 +298,5 @@ mod tests {
         for scale in [snapshot_scale(f32::NAN, 5000.0, 5000.0), snapshot_scale(1.0, f32::NAN, 100.0), snapshot_scale(1.0, f32::INFINITY, 100.0)] {
             assert!(scale.is_finite() && scale > 0.0, "{scale}");
         }
-    }
-
-    #[test]
-    fn ink_bounds_finds_the_marked_area() {
-        let (w, h) = (10, 20);
-        let mut px = vec![255u8; w * h * 4];
-        for (x, y) in [(2, 5), (7, 15)] {
-            px[(y * w + x) * 4] = 0;
-        }
-        assert_eq!(super::ink_bounds(w, h, &px), Some([0.2, 0.25, 0.8, 0.8]));
-        assert_eq!(super::ink_bounds(w, h, &vec![255u8; w * h * 4]), None);
     }
 }

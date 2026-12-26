@@ -117,6 +117,19 @@ fn binds_prefix_elsewhere(xmp: &str, prefix: &str, ns: &str) -> bool {
     })
 }
 
+/// Whether `xmp` declares namespace `ns` under a prefix other than `prefix` (`xmlns:u="…"`).
+fn namespace_under_other_prefix(xmp: &str, ns: &str, prefix: &str) -> bool {
+    let quoted = [format!("\"{ns}\""), format!("'{ns}'")];
+    quoted.iter().any(|q| {
+        xmp.match_indices(q.as_str()).any(|(i, _)| {
+            // Back over `=` and spaces to the attribute name, then its prefix after `xmlns:`.
+            let before = xmp.get(..i).unwrap_or_default().trim_end().strip_suffix('=').unwrap_or_default().trim_end();
+            let name = before.rsplit(|c: char| c.is_whitespace() || c == '<').next().unwrap_or_default();
+            name.strip_prefix("xmlns:").is_some_and(|p| p != prefix)
+        })
+    })
+}
+
 /// Whether `name` can follow `pdfx:` in an element name: an XML name without a colon (XML 1.0
 /// §2.3 `NameStartChar` then `NameChar`s; Namespaces in XML `NCName`). Custom property names may
 /// hold characters XML names can't (`1st`, `Q&A`, `a:b`); those are not mirrored rather than
@@ -169,6 +182,123 @@ fn edit_packet(doc: &mut Document, edit: impl FnOnce(&str) -> Option<String>) ->
     }
     doc.set(r, Object::Stream(Stream::from_raw(dict, updated.into_bytes())));
     Ok(true)
+}
+
+/// The PDF/UA identification schema (ISO 14289-1 §5).
+const PDFUA: &str = "http://www.aiim.org/pdfua/ns/id/";
+
+/// Save as PDF/UA: declare `pdfuaid:part` in the catalog's XMP packet, with the document's title
+/// as `dc:title` when the packet has none (ISO 14289-1 §7.1 asks for the title there). The
+/// packet is edited where it stands; a file without XMP gets a packet holding only these. Refused
+/// when the packet can't be edited safely, or binds `pdfuaid` to another namespace.
+pub(crate) fn declare_pdfua(doc: &mut Document, part: u8, title: Option<&str>) -> Result<(), OrganizeError> {
+    let refused = || OrganizeError::Invalid("the document's XMP metadata can't be edited safely".into());
+    let has_packet = doc.root().and_then(|r| doc.get(r).as_dict().and_then(|c| c.reference(b"Metadata"))).is_some();
+    if has_packet {
+        let part = part.to_string();
+        let edited = edit_packet(doc, |xmp| {
+            // The identification is read by namespace: one under another prefix would stand
+            // beside the new one and disagree with it, so such a packet is refused.
+            if binds_prefix_elsewhere(xmp, "pdfuaid", PDFUA) || namespace_under_other_prefix(xmp, PDFUA, "pdfuaid") {
+                return None;
+            }
+            let xmp = set_property(xmp, "pdfuaid:part", PDFUA, Shape::Text, &part)?;
+            match title {
+                Some(t) if !t.is_empty() && get_property(&xmp, "dc:title", Shape::LangAlt).is_none() => {
+                    set_property(&xmp, "dc:title", DC, Shape::LangAlt, t)
+                }
+                _ => Some(xmp),
+            }
+        })?;
+        return if edited { Ok(()) } else { Err(refused()) };
+    }
+    let root = doc.root().ok_or_else(refused)?;
+    let title = title
+        .filter(|t| !t.is_empty())
+        .map(|t| format!("   <dc:title><rdf:Alt><rdf:li xml:lang=\"x-default\">{}</rdf:li></rdf:Alt></dc:title>\n", esc(t)));
+    let packet = format!(
+        "<?xpacket begin=\"\u{feff}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n\
+<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n\
+ <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n\
+  <rdf:Description rdf:about=\"\" xmlns:dc=\"{DC}\" xmlns:pdfuaid=\"{PDFUA}\">\n\
+   <pdfuaid:part>{part}</pdfuaid:part>\n\
+{}  </rdf:Description>\n\
+ </rdf:RDF>\n\
+</x:xmpmeta>\n\
+<?xpacket end=\"w\"?>",
+        title.unwrap_or_default()
+    );
+    let mut dict = pdfcraft_cos::Dict::new();
+    dict.set(b"Type".to_vec(), Object::name("Metadata"));
+    dict.set(b"Subtype".to_vec(), Object::name("XML"));
+    // Unfiltered, so other tools can find it.
+    let m = doc.add(Object::Stream(Stream::from_raw(dict, packet.into_bytes())));
+    doc.update_dict(root, |c| c.set(b"Metadata".to_vec(), Object::Ref(m)))?;
+    Ok(())
+}
+
+/// The catalog's XMP `pdf:Trapped` ("True", "False", "Unknown"), `None` without one.
+pub(crate) fn trapped(doc: &Document) -> Option<String> {
+    let root = doc.root()?;
+    let r = doc.get(root).as_dict()?.reference(b"Metadata")?;
+    let xmp = decoded_packet(&doc.get(r))?;
+    get_property(&xmp, "pdf:Trapped", Shape::Text)
+}
+
+/// The PDF/X identification schema (ISO 15930-7 §6.4).
+const PDFXID: &str = "http://www.npes.org/pdfx/ns/id/";
+
+/// Save as PDF/X: declare `pdfxid:GTS_PDFXVersion` (`version`) and `pdf:Trapped` (`trapped`) in
+/// the catalog's XMP packet, with the title as `dc:title` when the packet has none. The packet is
+/// edited where it stands; a file without XMP gets a packet holding only these. Refused when the
+/// packet can't be edited safely, or declares the PDF/X namespace under another prefix.
+pub(crate) fn declare_pdfx(doc: &mut Document, version: &str, trapped: &str, title: Option<&str>) -> Result<(), OrganizeError> {
+    let refused = || OrganizeError::Invalid("the document's XMP metadata can't be edited safely".into());
+    let has_packet = doc.root().and_then(|r| doc.get(r).as_dict().and_then(|c| c.reference(b"Metadata"))).is_some();
+    if has_packet {
+        let edited = edit_packet(doc, |xmp| {
+            if binds_prefix_elsewhere(xmp, "pdfxid", PDFXID)
+                || namespace_under_other_prefix(xmp, PDFXID, "pdfxid")
+                || binds_prefix_elsewhere(xmp, "pdf", PDF)
+            {
+                return None;
+            }
+            let xmp = set_property(xmp, "pdfxid:GTS_PDFXVersion", PDFXID, Shape::Text, version)?;
+            let xmp = set_property(&xmp, "pdf:Trapped", PDF, Shape::Text, trapped)?;
+            match title {
+                Some(t) if !t.is_empty() && get_property(&xmp, "dc:title", Shape::LangAlt).is_none() => {
+                    set_property(&xmp, "dc:title", DC, Shape::LangAlt, t)
+                }
+                _ => Some(xmp),
+            }
+        })?;
+        return if edited { Ok(()) } else { Err(refused()) };
+    }
+    let root = doc.root().ok_or_else(refused)?;
+    let title = title
+        .filter(|t| !t.is_empty())
+        .map(|t| format!("   <dc:title><rdf:Alt><rdf:li xml:lang=\"x-default\">{}</rdf:li></rdf:Alt></dc:title>\n", esc(t)));
+    let packet = format!(
+        "<?xpacket begin=\"\u{feff}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n\
+<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n\
+ <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n\
+  <rdf:Description rdf:about=\"\" xmlns:dc=\"{DC}\" xmlns:pdf=\"{PDF}\" xmlns:pdfxid=\"{PDFXID}\">\n\
+   <pdfxid:GTS_PDFXVersion>{}</pdfxid:GTS_PDFXVersion>\n\
+   <pdf:Trapped>{}</pdf:Trapped>\n\
+{}  </rdf:Description>\n\
+ </rdf:RDF>\n\
+</x:xmpmeta>\n\
+<?xpacket end=\"w\"?>",
+        esc(version),
+        esc(trapped),
+        title.unwrap_or_default()
+    );
+    let mut dict = pdfcraft_cos::Dict::new();
+    dict.set(b"Type".to_vec(), Object::name("Metadata"));
+    dict.set(b"Subtype".to_vec(), Object::name("XML"));
+    let m = doc.add(Object::Stream(Stream::from_raw(dict, packet.into_bytes())));
+    doc.update_dict(root, |c| c.set(b"Metadata".to_vec(), Object::Ref(m)))?;
+    Ok(())
 }
 
 /// The value the catalog's XMP packet gives the document information key `key`, for files that

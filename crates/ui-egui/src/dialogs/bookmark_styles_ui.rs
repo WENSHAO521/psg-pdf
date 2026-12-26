@@ -70,7 +70,7 @@ fn style_label(u: &TextStyleUse) -> String {
 /// The dialog's contents and its buttons. Returns whether it closes; Create makes the
 /// bookmarks and shows them in the Bookmarks panel.
 pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
-    ui.label(egui::RichText::new(tl!("New bookmarks from text styles")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("New bookmarks from text styles")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(6.0);
     let d = &mut app.text_style_draft;
     let id = d.doc;
@@ -85,6 +85,8 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
     );
     ui.add_space(8.0);
     let none = tl!("None");
+    // The pickers take the row beside the "Level" labels, up to 460 points.
+    let picker_w = (ui.available_width() - 60.0).min(460.0);
     egui::Grid::new("text_style_levels").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
         for level in 0..LEVELS {
             // A level takes a style only once the one above it has one.
@@ -95,7 +97,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
                 let shown = slot.and_then(|i| d.styles.get(i)).map_or_else(|| none.to_string(), style_label);
                 craft_ui::ComboBox::from_id_salt(("text_style_level", level))
                     .selected_text(shown)
-                    .width(460.0)
+                    .width(picker_w)
                     .show_ui(ui, |ui| {
                         ui.selectable_value(slot, None, none);
                         for (i, u) in d.styles.iter().enumerate() {
@@ -116,7 +118,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
     ui.add_space(16.0);
     let mut close = false;
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if ui.add_enabled_ui(!levels.is_empty(), |ui| widgets::pill_button(ui, tl!("Create"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, !levels.is_empty(), tl!("Create"), true).clicked() {
             close = true;
             // The document the styles came from, even if another tab is active by now.
             if let Some(i) = id.and_then(|id| app.views.iter().position(|v| v.id == id)) {

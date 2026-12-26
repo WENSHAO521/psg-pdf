@@ -7,6 +7,7 @@ use super::state::{
 use super::state::{OpenOutcome, OpenRequest, PendingRemoteLink};
 use super::*;
 
+mod back;
 mod clipboard;
 mod commands;
 mod control;
@@ -115,6 +116,13 @@ impl PdfCraftApp {
             language: i18n::AUTO.to_string(),
             ui_scale: None,
             system_text_scale: 1.0,
+            touch: false,
+            fingers: Default::default(),
+            fingers_on: None,
+            phone: false,
+            phone_row: Default::default(),
+            phone_page: None,
+            share: None,
             ui_scale_applied: None,
             flatten_fill_sign_on_save: false,
             ask_to_lock_signatures: true,
@@ -135,8 +143,10 @@ impl PdfCraftApp {
             options_source: None,
             default_paper_source: None,
             printer_papers_source: None,
+            printer_margins_source: None,
             spooler: None,
             two_sided_source: None,
+            colour_source: None,
             print_tasks: print_ui::PrintTasks::default(),
             palette_open: false,
             palette_query: String::new(),
@@ -184,6 +194,8 @@ impl PdfCraftApp {
             pinned_tools: Vec::new(),
             pin_tool_search: String::new(),
             toast: None,
+            toast_kind: NoticeKind::Info,
+            toast_details: None,
             toast_script: None,
             script_messages: std::collections::VecDeque::new(),
             script_messages_dropped: 0,
@@ -251,11 +263,17 @@ impl PdfCraftApp {
             action_run: None,
             action_files_override: None,
             pdfa: Default::default(),
+            pdfua: None,
+            pdfx: None,
+            preflight: (pdfcraft_engine::preflight_run::Profile::PdfA2b, None),
+            timestamp: Default::default(),
+            timestamp_server: String::new(),
             compare_old: None,
             compare_pages: String::new(),
             compare: None,
             js_console: Default::default(),
             doc_js: Default::default(),
+            doc_actions: Default::default(),
             a11y: a11y_ui::A11yState::default(),
             tags_state: Default::default(),
             a11y_skipped: Default::default(),
@@ -316,6 +334,9 @@ impl PdfCraftApp {
             page_keys: Default::default(),
             dialog_seen: None,
             dialog_epoch: 0,
+            focus_before_dialog: None,
+            dialog_was_open: false,
+            focus_restore_pending: false,
             ctx: None,
             #[cfg(not(target_arch = "wasm32"))]
             window_state: Default::default(),
@@ -363,6 +384,9 @@ impl PdfCraftApp {
             replace_draft: None,
             number_draft: NumberDraft { from: 1, to: 1, style: pdfcraft_engine::LabelStyle::Decimal, prefix: String::new(), start: 1 },
             word_count_draft: word_count_ui::Draft::default(),
+            search_index_draft: search_index_ui::Draft::default(),
+            output_preview_draft: output_preview_ui::Draft::default(),
+            certificate_draft: certificate_ui::Draft::default(),
             ai: Default::default(),
             printer_marks_draft: Default::default(),
             convert_colours_draft: Default::default(),
@@ -376,6 +400,31 @@ impl PdfCraftApp {
         ((self.left_open && matches!(self.left, LeftPanel::Tool("form") | LeftPanel::CalculationOrder))
             || matches!(self.quick_tool, QuickTool::Field(_)))
             && !self.form_preview
+    }
+
+    /// Give the keyboard focus back to the control that had it before a dialog opened, once the
+    /// dialog closes (UI-13): a keyboard user who opened Word count from a button and pressed Escape
+    /// is back on that button, not at the top of the window. Read at the start of each frame while
+    /// no dialog is open, so the control the dialog was opened from is the one kept; a dialog that
+    /// takes the focus for its first field doesn't overwrite it. A control that is gone by then is
+    /// simply not focused.
+    pub(crate) fn keep_focus_across_dialogs(&mut self, ctx: &egui::Context) {
+        let open = self.dialog.is_some();
+        if open {
+            self.focus_restore_pending = false;
+        } else if self.dialog_was_open {
+            // The dialog's modal layer still holds the focus for the frame it closes in, and a
+            // focus asked for outside it then is dropped: give it back on the next frame.
+            self.focus_restore_pending = self.focus_before_dialog.is_some();
+        } else if self.focus_restore_pending {
+            self.focus_restore_pending = false;
+            if let Some(id) = self.focus_before_dialog {
+                ctx.memory_mut(|m| m.request_focus(id));
+            }
+        } else {
+            self.focus_before_dialog = ctx.memory(|m| m.focused());
+        }
+        self.dialog_was_open = open;
     }
 
     /// A number that changes whenever the open dialog changes (opened, closed or replaced by
@@ -434,7 +483,7 @@ impl PdfCraftApp {
 
     /// Read mode and full screen hide the hotbar (the quick tools), and its tools window with it.
     pub(crate) fn hotbar_hidden(&self) -> bool {
-        self.mode == crate::Mode::Read || self.full_screen
+        self.mode == crate::Mode::Read || self.full_screen || self.phone
     }
 
     /// The pages are covered, and no page key reaches them, a menu click's included: by a dialog or
@@ -458,6 +507,7 @@ impl PdfCraftApp {
             || self.pending_link.is_some()
             || self.pending_remote_link.is_some()
             || self.updates.open
+            || self.phone_page.is_some()
     }
 
     /// Show `msg` in the toast now, in place of whatever it showed. Script messages still waiting
@@ -467,6 +517,8 @@ impl PdfCraftApp {
         self.script_messages_dropped = self.script_messages_dropped.saturating_add(std::mem::take(&mut self.toast_dropped));
         self.toast = Some((msg.into(), 0.0));
         self.toast_script = None;
+        self.toast_kind = NoticeKind::Info;
+        self.toast_details = None;
     }
 
     /// Notify with a static message in the UI language.
@@ -475,9 +527,48 @@ impl PdfCraftApp {
     }
 
     /// Notify with an error's own text. Engine and OS messages are not translated: matching their
-    /// English wording would break silently whenever it changes.
+    /// English wording would break silently whenever it changes. Shown as an error: marked, kept
+    /// longer and closable (UI-12).
+    /// An error that is not the failure of an action the user took (a document's own script, a
+    /// refused change): shown longer than news and marked as one. When an action failed, use
+    /// [`Self::notify_failed`] or [`Self::notify_command_failed`], which name it.
     pub fn notify_error(&mut self, error: impl std::fmt::Display) {
         self.notify(error.to_string());
+        self.toast_kind = NoticeKind::Error;
+    }
+
+    /// `action` (already in the interface language) didn't work, because of `reason`.
+    pub fn notify_failed(&mut self, action: &str, reason: impl std::fmt::Display) {
+        let reason = reason.to_string();
+        self.notify(i18n::fmt(tl!("“{action}” didn't work: {reason}"), &[("action", action), ("reason", &reason)]));
+        self.toast_kind = NoticeKind::Error;
+    }
+
+    /// Command `id` didn't work, because of `reason` ("“Print” didn't work: …"), whether it
+    /// failed while running or later (a print job, a recognition run, a save to a picked place).
+    pub fn notify_command_failed(&mut self, id: &str, reason: impl std::fmt::Display) {
+        match command_label(id) {
+            Some(action) => self.notify_failed(&action, reason),
+            None => self.notify_error(reason),
+        }
+    }
+
+    /// An internal error (a caught panic) stopped `action` in `module`: say so in plain words, never
+    /// with the program's own message, and offer that message, cleaned, among the details to copy
+    /// for a report. `action` is what the user asked for, in the interface language, when known.
+    /// `kept` says unsaved changes were written to the recovery folder.
+    pub fn notify_internal(&mut self, module: &str, action: Option<&str>, message: &str, kept: bool) {
+        log::error!("internal error in {module}: {message}");
+        let text = match (action, kept) {
+            (Some(action), _) => {
+                i18n::fmt(tl!("“{action}” didn't finish because of an internal problem. Your documents are unchanged."), &[("action", action)])
+            }
+            (None, true) => tl!("Something didn't finish because of an internal problem. Unsaved changes were kept for recovery.").to_string(),
+            (None, false) => tl!("Something didn't finish because of an internal problem.").to_string(),
+        };
+        self.notify(text);
+        self.toast_kind = NoticeKind::Internal;
+        self.toast_details = Some(crate::notice::internal_details(module, message));
     }
 
     /// Notify with a `{name}`-style template in the UI language (placeholders filled once).
@@ -543,6 +634,9 @@ impl eframe::App for PdfCraftApp {
         let size = ctx.input(|i| i.viewport().inner_rect).map_or(egui::Vec2::ZERO, |r| r.size());
         drag_pointer::locate_wheel(raw, known, size, || drag_pointer::in_window(ctx));
         self.prepare_raw_input(ctx, raw);
+        if self.touch {
+            self.read_touch(ctx, raw);
+        }
         if raw.hovered_files.is_empty() && raw.dropped_files.is_empty() {
             return;
         }
@@ -595,6 +689,7 @@ impl PdfCraftApp {
         #[cfg(not(target_arch = "wasm32"))]
         self.window_state.repair(ctx);
         self.dialog_epoch();
+        self.keep_focus_across_dialogs(ctx);
         // Notices raised outside `ui` (opened files, OS events, the control channel) translate too.
         let lang = i18n::Lang::from_pref(&self.language);
         i18n::set_current(lang);
@@ -743,6 +838,7 @@ impl PdfCraftApp {
         }
         self.poll_updates();
         self.poll_print();
+        self.poll_timestamp();
         // Shortcuts deferred last frame: the text field has taken that frame's typing since.
         let deferred = std::mem::take(&mut self.deferred_commands);
         self.native_menu_clicks(ctx);
@@ -841,7 +937,9 @@ impl PdfCraftApp {
         // The accessible window takes the same name, so a screen reader (AT-SPI on Linux, UIA on
         // Windows) can tell it apart (#4614). egui builds the root node afresh every pass.
         ctx.accesskit_node_builder(egui::accesskit_root_id(), |root| root.set_label(self.window_title.as_str()));
-        if self.full_screen && self.active.is_some() {
+        let full_screen = self.full_screen && self.active.is_some();
+        frame::keep_clear(ui, if full_screen { egui::Color32::BLACK } else { theme::Tokens::get(&ctx).chrome });
+        if full_screen {
             // Full screen: the page on black, nothing else, as Acrobat's Full Screen Mode (Esc
             // or ⌘L to leave).
             egui::CentralPanel::default().frame(egui::Frame::NONE.fill(egui::Color32::BLACK)).show(ui, |ui| {
@@ -871,11 +969,21 @@ impl PdfCraftApp {
         let dividers = side_panels::hide_dividers(ui);
         // The ground those hidden lines' room shows: the bars' paper, not the clear colour.
         ui.painter().rect_filled(ui.max_rect(), 0.0, theme::Tokens::get(&ctx).chrome);
-        chrome::tab_strip(self, ui);
+        let phone = self.touch && on_a_phone(&ctx);
+        if phone && !std::mem::replace(&mut self.phone, phone) {
+            // Folded, or put in half a screen: the tools that stood beside the page would cover it.
+            self.left_open = false;
+        }
+        self.phone = phone;
+        if self.phone {
+            chrome::phone::top_bar(self, ui);
+        } else {
+            chrome::tab_strip(self, ui);
+        }
         // A document can hide the toolbars, the menu and the panels around it in its tab (ISO
         // 32000-2 Table 147); the tab strip stays, and F8 brings the rest back (`viewer_prefs`).
         let hidden = self.hidden_interface();
-        if !hidden.mode_bar() {
+        if !hidden.mode_bar() && !self.phone {
             chrome::mode_bar(self, ui);
         }
         // Another mode or the Home tab puts the OCR Verify screen away, as Exit does; Correct
@@ -901,28 +1009,40 @@ impl PdfCraftApp {
             }
             return;
         }
-        // Whichever way another tab came to the front, it shows instead of the expanded view.
-        if self.all_tools_full && self.all_tools_tab != self.shown_tab() {
+        // Whichever way another tab came to the front, it shows instead of the expanded view. On a
+        // phone the list of tools has the whole screen already.
+        if self.all_tools_full && (self.phone || self.all_tools_tab != self.shown_tab()) {
             self.all_tools_full = false;
         }
         let t = theme::Tokens::get(&ctx);
         // The desk under everything below the bars: the side panels float on it as sheets with a
-        // margin around them (the Pagewise "paper" frame), so the gaps show the same ground as the
+        // margin around them (the Panopage "paper" frame), so the gaps show the same ground as the
         // page area.
         ui.painter().rect_filled(ui.available_rect_before_wrap(), 0.0, t.pasteboard);
-        if !hidden.window_ui {
+        let mut covered = false;
+        if self.phone {
+            chrome::phone::bottom_bars(self, ui);
+            covered = chrome::phone::panel(self, ui);
+        } else if !hidden.window_ui {
             // Under the panels, across the window, as the "paper" frame's mockups place it.
             chrome::status_bar(self, ui);
             side_panels::show(self, ui);
         }
         ui.style_mut().visuals.widgets.noninteractive.bg_stroke = dividers;
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.pasteboard)).show(ui, |ui| {
-            if self.mode == Mode::AllTools && self.all_tools_full && !hidden.window_ui {
+        let page_area = egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.pasteboard)).show(ui, |ui| {
+            if covered {
+                // A phone's panel has the whole page area.
+            } else if self.mode == Mode::AllTools && self.all_tools_full && !hidden.window_ui {
                 all_tools_ui::show(self, ui);
             } else {
                 panes::page_area(self, ui);
             }
         });
+        if self.phone && !covered {
+            chrome::phone::page_pill(self, ui, page_area.response.rect);
+        } else {
+            self.phone_page = None;
+        }
         // FitWindow and CenterWindow, once the document just opened is laid out.
         self.window_preferences_frame(&ctx);
         self.process_pending_edits();
@@ -937,4 +1057,9 @@ impl PdfCraftApp {
             self.control = Some(control);
         }
     }
+}
+
+/// Command `id`'s name as menus show it, in the interface language, without a trailing "…".
+pub(crate) fn command_label(id: &str) -> Option<String> {
+    pdfcraft_engine::commands::command(id).map(|spec| tl!(spec.label).trim_end_matches(['…', '.']).to_string())
 }

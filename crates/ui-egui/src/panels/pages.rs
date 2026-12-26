@@ -60,9 +60,8 @@ pub(super) fn thumbnail_size(ui: &mut egui::Ui, t: &Tokens, view: &mut crate::Do
             let mut percent = zoom * 100.0;
             let range = (*crate::canvas::THUMBNAIL_ZOOM_RANGE.start() * 100.0)..=(*crate::canvas::THUMBNAIL_ZOOM_RANGE.end() * 100.0);
             ui.scope(|ui| {
-                // The regular field fill blends into this panel; keep the slider's full rail visible.
-                ui.visuals_mut().widgets.inactive.bg_fill = t.border;
-                let slider = ui.add(egui::Slider::new(&mut percent, range).step_by(1.0).show_value(false).trailing_fill(true)).labelled_by(label.id);
+                let slider = crate::widgets::slider(ui, egui::Slider::new(&mut percent, range).step_by(1.0).show_value(false).trailing_fill(true))
+                    .labelled_by(label.id);
                 slider.widget_info(|| egui::WidgetInfo::slider(ui.is_enabled(), f64::from(percent), tl!("Thumbnail size")));
             });
             zoom = percent / 100.0;
@@ -159,7 +158,7 @@ pub(super) fn pages(
             let press = theme::Press::track(ui, &resp);
             press.wash(ui, rect, 8, selected || picked);
             if picked {
-                ui.painter().rect_stroke(rect, CornerRadius::same(8), Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
+                ui.painter().rect_stroke(rect, CornerRadius::same(crate::theme::radius::CARD), Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
             }
             let pr = rect.translate(press.offset()).shrink(8.0);
             ui.painter().rect_filled(pr, CornerRadius::ZERO, Color32::WHITE);
@@ -172,7 +171,7 @@ pub(super) fn pages(
                 Stroke::new(if selected { 2.0 } else { 1.0 }, if selected { t.accent } else { t.border }),
                 egui::StrokeKind::Outside,
             );
-            let label = ui.label(egui::RichText::new(&p.label).font(theme::medium(12.0)).color(if selected || picked {
+            let label = ui.label(egui::RichText::new(&p.label).font(theme::medium(crate::theme::size::SMALL)).color(if selected || picked {
                 t.accent_text
             } else {
                 t.text_muted
@@ -198,11 +197,11 @@ pub(super) fn pages(
                 if !view.target_pages().contains(&i) {
                     view.click_page(i, egui::Modifiers::NONE, true);
                 }
-                if ui.button(tl!("Extract pages")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Extract pages")).clicked() {
                     view.pending_action = Some(crate::canvas::ViewAction::Extract);
                     ui.close();
                 }
-                if ui.button(tl!("Split document…")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Split document…")).clicked() {
                     if view.selected.is_empty() {
                         view.select_pages(&[i]);
                     }
@@ -218,7 +217,7 @@ pub(super) fn pages(
                     view.pending_action = Some(crate::canvas::ViewAction::CopyPages { cut: true });
                     ui.close();
                 }
-                if ui.button(tl!("Copy")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Copy")).clicked() {
                     view.pending_action = Some(crate::canvas::ViewAction::CopyPages { cut: false });
                     ui.close();
                 }
@@ -255,7 +254,7 @@ fn file_drop(ui: &mut egui::Ui, t: &Tokens, view: &mut crate::DocView, rows: &[R
         return;
     }
     let painter = ui.painter().with_clip_rect(clip);
-    painter.rect_stroke(clip.shrink(2.0), CornerRadius::same(6), Stroke::new(2.0, t.accent), egui::StrokeKind::Inside);
+    painter.rect_stroke(clip.shrink(2.0), CornerRadius::same(crate::theme::radius::CONTROL), Stroke::new(2.0, t.accent), egui::StrokeKind::Inside);
     if let (Some(gap), Some(first), Some(last)) = (view.panel_gap, rows.first(), rows.last()) {
         let y = rows.get(gap).map_or(last.bottom() + 2.0, |r| r.top() - 3.0);
         painter.line_segment([pos2(first.left(), y), pos2(first.right(), y)], Stroke::new(3.0, t.accent));
@@ -316,7 +315,7 @@ fn page_drag(ui: &mut egui::Ui, t: &Tokens, view: &mut crate::DocView, rows: &[R
     if let Some(p) = pointer {
         let n = moving.len();
         let what = if n == 1 { tl!("1 page").to_string() } else { crate::i18n::fmt(tl!("{n} pages"), &[("n", &n.to_string())]) };
-        ui.painter().text(p + vec2(14.0, 14.0), Align2::LEFT_TOP, what, theme::medium(12.0), t.accent_text);
+        ui.painter().text(p + vec2(14.0, 14.0), Align2::LEFT_TOP, what, theme::medium(crate::theme::size::SMALL), t.accent_text);
         let clip = ui.clip_rect();
         let edge = 40.0;
         if p.y < clip.top() + edge {

@@ -129,7 +129,7 @@ pub(crate) fn create_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) 
         c
     };
     let d = &mut app.stamp_draft;
-    ui.label(egui::RichText::new(tl!("Create Custom Stamp")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Create Custom Stamp")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     ui.label(egui::RichText::new(crate::i18n::fmt(tl!("From {file}"), &[("file", &d.file)])).color(t.text_muted));
     ui.add_space(8.0);
@@ -163,7 +163,7 @@ pub(crate) fn create_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) 
     let ok = !d.category.trim().is_empty() && !d.name.trim().is_empty() && (!d.dynamic || !d.line.trim().is_empty());
     let (mut save, mut cancel) = (false, false);
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        if ui.add_enabled_ui(ok, |ui| widgets::pill_button(ui, tl!("OK"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, ok, tl!("OK"), true).clicked() {
             save = true;
         }
         if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
@@ -189,7 +189,7 @@ pub(crate) fn palette_section(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Toke
                 app.quick_tool = QuickTool::CustomStamp(i);
             }
             resp.context_menu(|ui| {
-                if ui.button(tl!("Delete stamp")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Delete stamp")).clicked() {
                     remove = Some(i);
                     ui.close();
                 }

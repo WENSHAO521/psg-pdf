@@ -252,6 +252,121 @@ fn pdfa_dialog_verifies_and_converts() {
     assert_eq!(h.state().session.get(id).unwrap().can_undo(), Some("Remove PDF/A identification"));
 }
 
+/// A tagged page with nothing on it, in English.
+fn tagged_blank() -> Vec<u8> {
+    let objs = [
+        "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 4 0 R /Lang (en-US) >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] /StructParents 0 >>",
+        "<< /Type /StructTreeRoot /K 5 0 R >>",
+        "<< /Type /StructElem /S /Document /P 4 0 R /K [] >>",
+    ];
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, o) in objs.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = out.len();
+    out.extend_from_slice(b"xref\n0 6\n0000000000 65535 f \n");
+    for o in offsets {
+        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(format!("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").as_bytes());
+    out
+}
+
+/// Standards ▸ PDF/UA lists what the document needs; Save as PDF/UA refuses while a problem it
+/// can't fix remains (no title here), then, with a title, fixes the rest and identifies the
+/// file as PDF/UA-1 in one undo step.
+#[test]
+fn pdfua_dialog_verifies_and_saves() {
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        app.open_bytes("tagged.pdf", None, tagged_blank()).unwrap();
+        app
+    });
+    h.run_steps(4);
+    assert!(h.state_mut().execute("standards.pdfua"));
+    h.run_steps(2);
+    h.get_by_label("Declared conformance: none");
+    h.get_by_label("The document has no title");
+    h.get_by_label("Save as PDF/UA").click();
+    h.run_steps(3);
+    let id = h.state().active_ids().unwrap().1;
+    assert_eq!(h.state().session.get(id).unwrap().can_undo(), None, "nothing was changed");
+    assert!(h.state_mut().apply_edit(pdfcraft_engine::Edit::SetInfo { key: "Title".into(), value: "Annual report".into() }));
+    h.get_by_label("Verify").click();
+    h.run_steps(3);
+    h.get_by_label("The window doesn't show the document's title");
+    h.get_by_label("Save as PDF/UA").click();
+    h.run_steps(3);
+    h.get_by_label("Declared conformance: PDF/UA-1");
+    assert_eq!(h.state().pdfua.as_deref(), Some(&[][..]));
+    assert_eq!(h.state().session.get(id).unwrap().can_undo(), Some("Save as PDF/UA-1"));
+}
+
+/// Standards ▸ PDF/X lists what a blank page needs; with a title, Save as PDF/X fixes the rest
+/// and identifies the file as PDF/X-4 in one undo step, with the FOGRA39 output intent shown.
+#[test]
+fn pdfx_dialog_verifies_and_saves() {
+    let doc = Session::new().create_blank(200.0, 300.0, 1).unwrap().to_vec();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        app.open_bytes("poster.pdf", None, doc.clone()).unwrap();
+        app
+    });
+    h.run_steps(4);
+    assert!(h.state_mut().execute("standards.pdfx"));
+    h.run_steps(2);
+    h.get_by_label("The document has no title");
+    h.get_by_label("Page 1 has no trim box");
+    h.get_by_label("Save as PDF/X").click();
+    h.run_steps(3);
+    let id = h.state().active_ids().unwrap().1;
+    assert_eq!(h.state().session.get(id).unwrap().can_undo(), None, "nothing was changed");
+    assert!(h.state_mut().apply_edit(pdfcraft_engine::Edit::SetInfo { key: "Title".into(), value: "Poster".into() }));
+    h.get_by_label("Save as PDF/X").click();
+    h.run_steps(3);
+    assert_eq!(h.state().pdfx.as_deref(), Some(&[][..]));
+    assert_eq!(h.state().session.get(id).unwrap().can_undo(), Some("Save as PDF/X-4"));
+    h.get_by_label("Output intent: FOGRA39");
+}
+
+/// Prepress ▸ Preflight: PDF/X-4 on a blank page with a title finds what Save as PDF/X fixes,
+/// Fix applies it in one undo step and a new run finds nothing; Print readiness offers no Fix.
+#[test]
+fn preflight_dialog_analyzes_and_fixes() {
+    let doc = Session::new().create_blank(200.0, 300.0, 1).unwrap().to_vec();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        app.open_bytes("poster.pdf", None, doc.clone()).unwrap();
+        app
+    });
+    h.run_steps(4);
+    assert!(h.state_mut().apply_edit(pdfcraft_engine::Edit::SetInfo { key: "Title".into(), value: "Poster".into() }));
+    assert!(h.state_mut().execute("preflight.run"));
+    h.run_steps(2);
+    h.state_mut().preflight.0 = pdfcraft_engine::preflight_run::Profile::PdfX4;
+    h.get_by_label("Analyze").click();
+    h.run_steps(3);
+    h.get_by_label("Page 1 has no trim box (page 1)");
+    assert!(h.state().preflight_report().unwrap().contains("PDF/X-4"));
+    h.get_by_label("Fix").click();
+    h.run_steps(3);
+    assert_eq!(h.state().preflight.1.as_deref(), Some(&[][..]));
+    let id = h.state().active_ids().unwrap().1;
+    assert_eq!(h.state().session.get(id).unwrap().can_undo(), Some("Save as PDF/X-4"));
+    h.state_mut().preflight.0 = pdfcraft_engine::preflight_run::Profile::PrintReadiness;
+    h.state_mut().preflight.1 = None;
+    h.get_by_label("Analyze").click();
+    h.run_steps(3);
+    assert!(h.query_by_label("Fix").is_none(), "print readiness only reports");
+}
+
 /// A one-page PDF whose XMP declares the given `pdfaid`/`pdfuaid` attributes.
 fn declaring(ids: &str) -> Vec<u8> {
     let xmp = format!(
@@ -308,11 +423,12 @@ fn export_to_word_html_and_rtf() {
     let mut app = PdfCraftApp::new();
     app.set_option("language", "en").unwrap();
     app.open_bytes("e.pdf", None, doc).unwrap();
-    for ext in ["docx", "pptx", "html", "rtf"] {
+    for ext in ["docx", "pptx", "xlsx", "html", "rtf"] {
         let out = dir.join(format!("e.{ext}"));
         app.save_override = Some(out.to_string_lossy().into_owned());
         assert!(app.execute(&format!("export.{ext}")));
         assert!(std::fs::metadata(&out).unwrap().len() > 40, "{ext}");
     }
     assert!(std::fs::read_to_string(dir.join("e.html")).unwrap().contains("Exported words"));
+    assert!(std::fs::read(dir.join("e.xlsx")).unwrap().starts_with(b"PK"), "a spreadsheet is a zip package");
 }

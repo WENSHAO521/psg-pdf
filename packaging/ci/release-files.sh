@@ -8,7 +8,7 @@
 #
 # The folder holds the build artifacts, one sub-folder per <product>-<platform>. Each was uploaded
 # only after that platform's install tests passed. Both release channels need every platform
-# of every product. The files end up directly in <folder>.
+# of every product, and Android's package once its signing key is set up. The files end up directly in <folder>.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 TAG="${1:?usage: release-files.sh <tag> <folder>}"
@@ -22,7 +22,14 @@ declare -A formats=(
   [linux-x86_64]=".deb .rpm .AppImage .tar.gz"
   [windows-x64]=".msi -portable.zip"
   [macos-universal]=".dmg"
+  [android-arm64]=".apk"
 )
+# Android's package only goes out signed with the release key, which is a repository secret.
+if [[ "${ANDROID_REQUIRED:-0}" == 1 || -d "$DIR/psg-pdf-android-arm64" ]]; then
+  platforms+=(android-arm64)
+else
+  echo "::warning::this release has no Android package: there is no ANDROID_KEYSTORE secret to sign it with"
+fi
 for product in "${products[@]}"; do
   for platform in "${platforms[@]}"; do
     folder="$DIR/$product-$platform"

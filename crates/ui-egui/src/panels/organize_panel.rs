@@ -56,8 +56,11 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
         }
         let title = tl!("Organize pages");
         let title_width = (ui.available_width() - 26.0 - ui.spacing().item_spacing.x).max(1.0);
-        ui.add_sized([title_width, 26.0], egui::Label::new(egui::RichText::new(title).font(theme::semibold(15.5)).color(t.text)).truncate())
-            .on_hover_text(title);
+        ui.add_sized(
+            [title_width, 26.0],
+            egui::Label::new(egui::RichText::new(title).font(theme::semibold(crate::theme::size::HEADING)).color(t.text)).truncate(),
+        )
+        .on_hover_text(title);
         if icons::button(ui, "x", crate::panels::PANEL_ACTION, false, tl!("Close panel")).clicked() {
             close = true;
         }
@@ -81,11 +84,11 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
                 ("Landscape pages", P::Both, O::Landscape),
                 ("Portrait pages", P::Both, O::Portrait),
             ] {
-                if ui.button(tl!(label)).clicked() {
+                if crate::widgets::item_button(ui, tl!(label)).clicked() {
                     chosen = Some(filter_pages(info, &all, parity, orient));
                 }
             }
-            if ui.button(tl!("None")).clicked() {
+            if crate::widgets::item_button(ui, tl!("None")).clicked() {
                 chosen = Some(Vec::new());
             }
             chosen
@@ -119,15 +122,15 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
             // Insert ▸: a blank page, pages from a file, or copies of the selected pages.
             let insert = row(ui, t, "file-plus-2", tl!("Insert"), Availability::Ready, true);
             egui::Popup::menu(&insert).align(egui::RectAlign::RIGHT_START).gap(6.0).show(|ui| {
-                if ui.button(tl!("Insert a blank page after the selection")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Insert a blank page after the selection")).clicked() {
                     let crop = info.pages.get(last).map_or([0.0, 0.0, 612.0, 792.0], |p| p.crop);
                     let (w, h) = ((crop[2] - crop[0]).abs().max(1.0) as f64, (crop[3] - crop[1]).abs().max(1.0) as f64);
                     act = Some(Act::Edit(Box::new(Edit::InsertBlankPage { at: last.saturating_add(1), width: w, height: h })));
                 }
-                if ui.button(tl!("Insert pages from a file…")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Insert pages from a file…")).clicked() {
                     act = Some(Act::View(ViewAction::InsertFromFile));
                 }
-                if ui.button(tl!("Duplicate pages")).clicked() {
+                if crate::widgets::item_button(ui, tl!("Duplicate pages")).clicked() {
                     act = Some(Act::Command("page.duplicate"));
                 }
             });
@@ -238,7 +241,7 @@ fn transition_label(style: &str) -> &str {
 }
 
 pub(crate) fn transition_body(ui: &mut egui::Ui, draft: &mut TransitionDraft) -> (bool, bool) {
-    ui.label(egui::RichText::new(tl!("Page transitions")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Page transitions")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.label(format!("{} ({})", tl!("Pages selected"), draft.pages.len()));
     if draft.before.is_none() {
         ui.label(tl!("The selected pages have different presentation settings. Applying sets the same values on all of them."));
@@ -314,7 +317,7 @@ pub(crate) fn transition_body(ui: &mut egui::Ui, draft: &mut TransitionDraft) ->
     let (mut apply, mut cancel) = (false, false);
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         let changed = !draft.pages.is_empty() && draft.before.as_ref() != Some(&draft.spec);
-        apply = ui.add_enabled_ui(changed, |ui| widgets::pill_button(ui, tl!("Apply"), true)).inner.clicked();
+        apply = widgets::pill_button_enabled(ui, changed, tl!("Apply"), true).clicked();
         cancel = widgets::pill_button(ui, tl!("Cancel"), false).clicked();
     });
     (apply, cancel)
@@ -325,7 +328,7 @@ pub(crate) fn transition_body(ui: &mut egui::Ui, draft: &mut TransitionDraft) ->
 /// Returns (OK, Cancel).
 pub(crate) fn page_props_body(ui: &mut egui::Ui, d: &mut crate::PagePropsDraft) -> (bool, bool) {
     use pdfcraft_engine::TabOrder;
-    ui.label(egui::RichText::new(tl!("Page Properties")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Page Properties")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     widgets::section_title(ui, tl!("Tab Order"));
     for (order, label) in [
         (TabOrder::Row, tl!("Use Row Order")),
@@ -338,7 +341,7 @@ pub(crate) fn page_props_body(ui: &mut egui::Ui, d: &mut crate::PagePropsDraft) 
     let (mut ok, mut cancel) = (false, false);
     ui.add_space(12.0);
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        ok = ui.add_enabled_ui(d.tab_order.is_some(), |ui| widgets::pill_button(ui, tl!("OK"), true)).inner.clicked();
+        ok = widgets::pill_button_enabled(ui, d.tab_order.is_some(), tl!("OK"), true).clicked();
         cancel = widgets::pill_button(ui, tl!("Cancel"), false).clicked();
     });
     (ok, cancel)
@@ -366,7 +369,7 @@ fn row(ui: &mut egui::Ui, t: &Tokens, icon: &str, label: &str, availability: Ava
     let fg = if ready { t.text } else { t.text_faint };
     let icon_rect = Rect::from_min_size(body.min + vec2(6.0, 8.0), vec2(18.0, 18.0));
     icons::paint(ui, icon_rect, icon, 17.0, fg);
-    let font = theme::regular(13.5);
+    let font = theme::regular(crate::theme::size::BODY);
     let width = crate::widgets::text_width(ui, label, &font);
     ui.painter().text(body.left_center() + vec2(34.0, 0.0), Align2::LEFT_CENTER, label, font, fg);
     if menu {

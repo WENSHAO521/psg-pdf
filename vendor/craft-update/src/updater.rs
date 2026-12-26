@@ -77,6 +77,14 @@ pub enum Action {
     Close,
 }
 
+/// PSG patch: opens the system's own installer with a downloaded package, where the system lets no
+/// app replace itself (Android). It answers once the installer is asked for, not once it is done.
+pub type SystemInstaller = Arc<dyn Fn(&std::path::Path) -> Result<(), String> + Send + Sync>;
+
+/// PSG patch: how long an unfinished download and a package not installed yet are kept.
+const KEEP_PART: Duration = Duration::from_secs(7 * 24 * 3600);
+const KEEP_PACKAGE: Duration = Duration::from_secs(24 * 3600);
+
 type Checked = Result<Option<Release>, String>;
 
 /// Why an installation failed: the installer's own words, shown as they are, or the updater's,
@@ -167,6 +175,8 @@ pub struct Updater {
     /// PSG patch: the beta channel. Checks offer the newest release, betas included, instead
     /// of only stable ones ([`Self::set_prereleases`]).
     prereleases: bool,
+    /// PSG patch: installs updates ([`Self::set_system_installer`]).
+    installer: Option<SystemInstaller>,
 }
 
 impl Updater {
@@ -194,6 +204,7 @@ impl Updater {
             managed: None,
             translate: english,
             prereleases: false,
+            installer: None,
         }
     }
 
@@ -208,6 +219,36 @@ impl Updater {
     /// a copy on a beta waits for the first stable release newer than itself.
     pub fn set_prereleases(&mut self, on: bool) {
         self.prereleases = on;
+    }
+
+    /// PSG patch: updates are packages that `installer` hands to the system. The app then stays
+    /// open: [`Action::Close`] asks for [`Self::open_installer`] instead of a close.
+    pub fn set_system_installer(&mut self, installer: SystemInstaller) {
+        self.installer = Some(installer);
+    }
+
+    /// PSG patch: opens the system's installer with a downloaded update, if that is how this app
+    /// updates; otherwise false, and the app should close. The update stays ready: the user may
+    /// turn the installer away and ask again. An installer that can't open says why in the prompt.
+    pub fn open_installer(&mut self) -> bool {
+        let Some(installer) = &self.installer else { return false };
+        let Some(package) = self.restart.as_ref().and_then(|(restart, _)| restart.package()) else { return false };
+        if let Err(e) = crate::signature::verify_download(self.app, package).and_then(|()| installer(package)) {
+            log::warn!("{} self-update failed: {e}", self.app.name);
+            // From the start again: the package may be the reason.
+            self.installed = false;
+            let release = self.restart.take().map(|(_, release)| release);
+            if self.prompt.is_none()
+                && let Some(release) = release
+            {
+                self.prompt = Some(self.prompt_for(release));
+            }
+            if let Some(prompt) = &mut self.prompt {
+                prompt.is_ready = false;
+                prompt.set_message(e);
+            }
+        }
+        true
     }
 
     /// PSG patch: whether checks look at betas too.
@@ -229,7 +270,12 @@ impl Updater {
 
     /// The startup prompt for `release`, in the interface language.
     fn prompt_for(&self, release: Release) -> StartupPrompt {
-        StartupPrompt::new(self.app, release, self.version.clone()).with_translator(self.translate)
+        let mut prompt = StartupPrompt::new(self.app, release, self.version.clone()).with_translator(self.translate);
+        if self.installer.is_some() {
+            prompt.is_self_updating = true;
+            prompt.by_system_installer = true;
+        }
+        prompt
     }
 
     /// Opens the prompt offering `release`. A failed update offered again says why the last
@@ -270,6 +316,10 @@ impl Updater {
     /// running now, [`Status::InstallFailed`] with the reason when it failed.
     fn read_outcome(&mut self) {
         let Some(paths) = self.outcome_paths() else { return };
+        if self.installer.is_some() {
+            // PSG patch: nothing told this app whether its package was installed, so an old one goes.
+            crate::http::clean_downloads(&paths.downloads(), KEEP_PART, KEEP_PACKAGE);
+        }
         match self_update::take_outcome(&paths, &self.version) {
             Some(Outcome::Installed(version)) => self.status = Status::Updated(version.to_string()),
             Some(Outcome::Failed(reason)) => {
@@ -365,6 +415,12 @@ impl Updater {
     }
 
     fn begin(&mut self, ctx: &egui::Context, requested: bool) {
+        // PSG patch: the answer to a package that waits for the system's installer is the installer.
+        if requested && self.restart.as_ref().is_some_and(|(restart, _)| restart.package().is_some()) {
+            self.status = Status::Idle;
+            self.close_wanted = true;
+            return;
+        }
         if self.install.is_some() || self.installed {
             if requested {
                 self.status = self.pending_status();
@@ -518,10 +574,13 @@ impl Updater {
                         if let Some(prompt) = &mut self.prompt {
                             prompt.is_installing = false;
                             prompt.is_ready = true;
-                            prompt.set_note(note);
+                            // PSG patch: the system's installer says the rest itself.
+                            if !prompt.by_system_installer {
+                                prompt.set_note(note);
+                            }
                         }
                         if matches!(self.status, Status::Installing) {
-                            self.status = Status::Ready;
+                            self.status = if self.installer.is_some() { Status::Idle } else { Status::Ready };
                         }
                     }
                     Err(failure) => {
@@ -645,13 +704,18 @@ impl Updater {
         let Some(prompt) = &mut self.prompt else { return };
         if self.installed {
             // Restart to update: the app is asked to close again.
-            prompt.set_note(installed_note);
+            if prompt.by_system_installer {
+                prompt.clear_message();
+            } else {
+                prompt.set_note(installed_note);
+            }
             if self.restart.is_some() {
                 self.close_wanted = true;
             }
             return;
         }
-        let Some(installed) = self_update::current(self.app) else {
+        let current = if self.installer.is_some() { Some(self_update::Install::SystemPackage) } else { self_update::current(self.app) };
+        let Some(installed) = current else {
             prompt.set_note(Note::new("Cannot auto-update this installation type. Please download manually.", &[]));
             prompt.is_installing = false;
             return;
@@ -1105,6 +1169,59 @@ mod tests {
         assert_eq!(frame(&mut u, &ctx, false), Action::None, "unsaved work holds the close back");
         assert_eq!(frame(&mut u, &ctx, true), Action::Close);
         assert_eq!(frame(&mut u, &ctx, true), Action::None);
+    }
+
+    /// PSG patch: Android's installer opens over the app, which stays. Turned away, it opens again
+    /// from the prompt and from Help ▸ Check for Updates, and never at the exit.
+    #[test]
+    fn a_package_goes_to_the_systems_installer_as_often_as_asked() {
+        let ctx = egui::Context::default();
+        let opened = Arc::new(Mutex::new(Vec::new()));
+        let mut u = updater(Ok(None));
+        assert!(!u.open_installer(), "an app that replaces itself closes");
+        let seen = Arc::clone(&opened);
+        u.set_system_installer(Arc::new(move |package: &std::path::Path| {
+            seen.lock().unwrap().push(package.to_path_buf());
+            Ok(())
+        }));
+        u.offer(newer());
+        let (tx, rx) = channel();
+        u.install = Some((rx, newer()));
+        assert!(tx.send(Ok(Restart::by_system("new.apk".into()))).is_ok());
+        u.tick(&ctx);
+        assert_eq!(frame(&mut u, &ctx, false), Action::None, "unsaved work holds it back");
+        assert_eq!(frame(&mut u, &ctx, true), Action::Close);
+        assert!(u.open_installer());
+        assert_eq!(frame(&mut u, &ctx, true), Action::None, "once for each ask");
+        assert!(u.prompt_open());
+        u.start_install(&ctx);
+        assert_eq!(frame(&mut u, &ctx, true), Action::Close);
+        assert!(u.open_installer());
+        u.prompt = None;
+        u.check_now(&ctx);
+        assert_eq!(u.status(), &Status::Idle);
+        assert_eq!(frame(&mut u, &ctx, true), Action::Close);
+        assert!(u.open_installer());
+        u.start_pending_update();
+        drop(u);
+        assert_eq!(*opened.lock().unwrap(), vec![PathBuf::from("new.apk"); 3]);
+    }
+
+    /// PSG patch: no installer (a managed device): the prompt says so and offers the update again.
+    #[test]
+    fn an_installer_that_cannot_open_says_why() {
+        let ctx = egui::Context::default();
+        let mut u = updater(Ok(None));
+        u.set_system_installer(Arc::new(|_: &std::path::Path| Err("no installer".into())));
+        let (tx, rx) = channel();
+        u.install = Some((rx, newer()));
+        assert!(tx.send(Ok(Restart::by_system("new.apk".into()))).is_ok());
+        u.tick(&ctx);
+        assert_eq!(u.show(&ctx), Action::Close);
+        assert!(u.open_installer());
+        let prompt = u.prompt.as_ref().unwrap();
+        assert_eq!(prompt.message().as_deref(), Some("no installer"));
+        assert!(!u.installed && !prompt.is_ready && prompt.is_self_updating);
     }
 
     #[test]

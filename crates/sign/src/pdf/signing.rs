@@ -204,7 +204,7 @@ fn sign_inner(
         }
     }
     let mut app = Dict::new();
-    app.set(b"Name".to_vec(), Object::name("Pagewise"));
+    app.set(b"Name".to_vec(), Object::name("Panopage"));
     let mut build = Dict::new();
     build.set(b"App".to_vec(), Object::Dict(app));
     v.set(b"Prop_Build".to_vec(), Object::Dict(build));
@@ -250,81 +250,7 @@ fn sign_inner(
             // reoriented, so one without `/MK /R` is drawn as before.
             (wr.unwrap_or(fr), rect.unwrap_or([0.0; 4]), mk_rotation(&doc, &wd))
         }
-        None => {
-            let page = *pages.get(opts.page).ok_or_else(|| SignError::Pdf(format!("page {} does not exist", opts.page + 1)))?;
-            let taken: HashSet<String> = sig_fields(&doc).into_iter().map(|f| f.name).collect();
-            let fname = opts
-                .new_field_name
-                .clone()
-                .unwrap_or_else(|| (1..).map(|i| format!("Signature{i}")).find(|n| !taken.contains(n)).unwrap_or_default());
-            let rect = opts.rect.unwrap_or([0.0; 4]);
-            let mut w = Dict::new();
-            w.set(b"Type".to_vec(), Object::name("Annot"));
-            w.set(b"Subtype".to_vec(), Object::name("Widget"));
-            w.set(b"FT".to_vec(), Object::name("Sig"));
-            w.set(b"T".to_vec(), PdfString::text(&fname));
-            // The walk lists no field without a usable name, and counts a signed one as unread.
-            if text(&doc, &w, b"T").is_none() {
-                return Err(SignError::Pdf("a signature field needs a name that isn't blank".into()));
-            }
-            w.set(b"V".to_vec(), Object::Ref(sig));
-            w.set(b"Rect".to_vec(), Object::Array(rect.iter().map(|x| Object::Real(*x)).collect()));
-            w.set(b"P".to_vec(), Object::Ref(page));
-            // Print + Locked.
-            w.set(b"F".to_vec(), Object::Int(4 | 128));
-            // On a page shown turned, the signature reads upright as the page is displayed: the
-            // widget is turned back by the page's rotation (ISO 32000-2 §12.5.6.19, `/MK /R`).
-            let turn = pdfcraft_model::pages(&doc).get(opts.page).map_or(0, |p| p.rotation(&doc));
-            if turn != 0 {
-                let mut mk = Dict::new();
-                mk.set(b"R".to_vec(), Object::Int(turn));
-                w.set(b"MK".to_vec(), Object::Dict(mk));
-            }
-            let wr = doc.add(Object::Dict(w));
-            // Page /Annots (indirect arrays are updated in place).
-            let pd = doc.get(page).as_dict().cloned().unwrap_or_default();
-            match pd.get(b"Annots") {
-                Some(Object::Ref(ar)) => {
-                    let mut a = doc.get(*ar).as_array().cloned().unwrap_or_default();
-                    a.push(Object::Ref(wr));
-                    doc.set(*ar, Object::Array(a));
-                }
-                other => {
-                    let mut a = other.and_then(|o| o.as_array().cloned()).unwrap_or_default();
-                    a.push(Object::Ref(wr));
-                    doc.update_dict(page, |d| d.set(b"Annots".to_vec(), Object::Array(a)))?;
-                }
-            }
-            // AcroForm /Fields and /SigFlags (signatures exist, append only).
-            let catalog = doc.get(root).as_dict().cloned().unwrap_or_default();
-            let (af_ref, mut af) = match catalog.get(b"AcroForm") {
-                Some(Object::Ref(r)) => (Some(*r), doc.get(*r).as_dict().cloned().unwrap_or_default()),
-                Some(Object::Dict(d)) => (None, d.clone()),
-                _ => (None, Dict::new()),
-            };
-            let mut fields = match af.get(b"Fields") {
-                Some(Object::Ref(r)) => doc.get(*r).as_array().cloned().unwrap_or_default(),
-                Some(Object::Array(a)) => a.clone(),
-                _ => Vec::new(),
-            };
-            fields.push(Object::Ref(wr));
-            af.set(b"Fields".to_vec(), Object::Array(fields));
-            af.set(b"SigFlags".to_vec(), Object::Int(3));
-            match af_ref {
-                Some(r) => doc.set(r, Object::Dict(af)),
-                // Inline (or new) AcroForms stay in the catalog.
-                None => doc.update_dict(root, |c| c.set(b"AcroForm".to_vec(), Object::Dict(af)))?,
-            }
-            // The walk has to read the whole form, the new field included: past its caps the
-            // signature would be listed as unread fields, and its name could repeat an unread one.
-            if !walk_sig_fields(&doc).1 {
-                return Err(SignError::Pdf(
-                    "this form has too many fields, or a field name too long, for Pagewise to read them all, so it can't add a signature field"
-                        .into(),
-                ));
-            }
-            (wr, rect, turn)
-        }
+        None => new_signature_field(&mut doc, root, sig, &pages, opts.page, opts.rect.unwrap_or([0.0; 4]), opts.new_field_name.clone())?,
     };
     if opts.field.is_some() {
         doc.update_dict(root, |c| {
@@ -402,6 +328,17 @@ fn sign_inner(
 /// whose `/Contents` is an RFC 3161 token covering the whole current file (`/ETSI.RFC3161`).
 /// The transport is the caller's; a rejected or malformed token produces no file.
 pub fn timestamp_document(doc: &Document, tsa: &dyn crate::timestamp::TimestampAuthority, date: &str) -> Result<Vec<u8>, SignError> {
+    timestamp_document_in(doc, tsa, date, None)
+}
+
+/// [`timestamp_document`], in a new invisible signature field named `field` (else the first
+/// free `SignatureN`).
+pub fn timestamp_document_in(
+    doc: &Document,
+    tsa: &dyn crate::timestamp::TimestampAuthority,
+    date: &str,
+    field: Option<&str>,
+) -> Result<Vec<u8>, SignError> {
     // A pending security change would make the incremental save a full rewrite that applies
     // or removes protection as it signs (and breaks existing signatures): save it first.
     if doc.encryption_changed() {
@@ -414,9 +351,9 @@ pub fn timestamp_document(doc: &Document, tsa: &dyn crate::timestamp::TimestampA
     }
     let mut doc = doc.clone();
     // What the user removed again before this (a cleared redaction mark) stays out of the file,
-    // as in a save. Nothing refers to the timestamp either, so the leftovers go first and the
-    // save keeps everything.
+    // as in a save.
     doc.free_unlinked_additions();
+    let root = doc.root().ok_or_else(|| SignError::Pdf("the document has no catalog".into()))?;
     let mut v = Dict::new();
     v.set(b"Type".to_vec(), Object::name("DocTimeStamp"));
     v.set(b"Filter".to_vec(), Object::name("Adobe.PPKLite"));
@@ -425,11 +362,16 @@ pub fn timestamp_document(doc: &Document, tsa: &dyn crate::timestamp::TimestampA
     v.set(b"Contents".to_vec(), Object::String(PdfString { bytes: vec![0; TOKEN_RESERVE], hex: true }));
     v.set(b"M".to_vec(), PdfString::literal(date.as_bytes().to_vec()));
     let mut app = Dict::new();
-    app.set(b"Name".to_vec(), Object::name("Pagewise"));
+    app.set(b"Name".to_vec(), Object::name("Panopage"));
     let mut build = Dict::new();
     build.set(b"App".to_vec(), Object::Dict(app));
     v.set(b"Prop_Build".to_vec(), Object::Dict(build));
-    doc.add(Object::Dict(v));
+    let sig = doc.add(Object::Dict(v));
+    // Like any signature, the timestamp is the value of a signature field (ISO 32000-2
+    // §12.7.5.5, §12.8.5): an invisible one on the first page. Readers find signatures through
+    // the form, and a save that keeps only what is reachable keeps it.
+    let pages = pdfcraft_annot::page_refs(&doc).map_err(|e| SignError::Pdf(e.to_string()))?;
+    new_signature_field(&mut doc, root, sig, &pages, 0, [0.0; 4], field.map(str::to_owned))?;
     let save = SaveOptions { mod_date: Some(date.to_string()), object_streams: false, ..SaveOptions::default() };
     let mut out = pdfcraft_cos::write_incremental(&doc, &save)?;
     let (br_at, gap) = locate(&out, TOKEN_RESERVE)?;
@@ -451,6 +393,89 @@ pub fn timestamp_document(doc: &Document, tsa: &dyn crate::timestamp::TimestampA
     }
     out[start + 1..start + 1 + hex.len()].copy_from_slice(&hex);
     Ok(out)
+}
+
+/// Add a new signature field named `name` (else the first free `SignatureN`) whose value is
+/// `sig`, with its widget at `rect` on page `page_index` (an all-zero `rect` is invisible), listed
+/// in the page's `/Annots` and the AcroForm's `/Fields`. The widget, its rectangle and how far
+/// its appearance is turned to read upright.
+fn new_signature_field(
+    doc: &mut Document,
+    root: pdfcraft_cos::ObjRef,
+    sig: pdfcraft_cos::ObjRef,
+    pages: &[pdfcraft_cos::ObjRef],
+    page_index: usize,
+    rect: [f64; 4],
+    name: Option<String>,
+) -> Result<(pdfcraft_cos::ObjRef, [f64; 4], i64), SignError> {
+    let page = *pages.get(page_index).ok_or_else(|| SignError::Pdf(format!("page {} does not exist", page_index + 1)))?;
+    let taken: HashSet<String> = sig_fields(doc).into_iter().map(|f| f.name).collect();
+    let fname = name.unwrap_or_else(|| (1..).map(|i| format!("Signature{i}")).find(|n| !taken.contains(n)).unwrap_or_default());
+    let mut w = Dict::new();
+    w.set(b"Type".to_vec(), Object::name("Annot"));
+    w.set(b"Subtype".to_vec(), Object::name("Widget"));
+    w.set(b"FT".to_vec(), Object::name("Sig"));
+    w.set(b"T".to_vec(), PdfString::text(&fname));
+    // The walk lists no field without a usable name, and counts a signed one as unread.
+    if text(doc, &w, b"T").is_none() {
+        return Err(SignError::Pdf("a signature field needs a name that isn't blank".into()));
+    }
+    w.set(b"V".to_vec(), Object::Ref(sig));
+    w.set(b"Rect".to_vec(), Object::Array(rect.iter().map(|x| Object::Real(*x)).collect()));
+    w.set(b"P".to_vec(), Object::Ref(page));
+    // Print + Locked.
+    w.set(b"F".to_vec(), Object::Int(4 | 128));
+    // On a page shown turned, the signature reads upright as the page is displayed: the
+    // widget is turned back by the page's rotation (ISO 32000-2 §12.5.6.19, `/MK /R`).
+    let turn = pdfcraft_model::pages(doc).get(page_index).map_or(0, |p| p.rotation(doc));
+    if turn != 0 {
+        let mut mk = Dict::new();
+        mk.set(b"R".to_vec(), Object::Int(turn));
+        w.set(b"MK".to_vec(), Object::Dict(mk));
+    }
+    let wr = doc.add(Object::Dict(w));
+    // Page /Annots (indirect arrays are updated in place).
+    let pd = doc.get(page).as_dict().cloned().unwrap_or_default();
+    match pd.get(b"Annots") {
+        Some(Object::Ref(ar)) => {
+            let mut a = doc.get(*ar).as_array().cloned().unwrap_or_default();
+            a.push(Object::Ref(wr));
+            doc.set(*ar, Object::Array(a));
+        }
+        other => {
+            let mut a = other.and_then(|o| o.as_array().cloned()).unwrap_or_default();
+            a.push(Object::Ref(wr));
+            doc.update_dict(page, |d| d.set(b"Annots".to_vec(), Object::Array(a)))?;
+        }
+    }
+    // AcroForm /Fields and /SigFlags (signatures exist, append only).
+    let catalog = doc.get(root).as_dict().cloned().unwrap_or_default();
+    let (af_ref, mut af) = match catalog.get(b"AcroForm") {
+        Some(Object::Ref(r)) => (Some(*r), doc.get(*r).as_dict().cloned().unwrap_or_default()),
+        Some(Object::Dict(d)) => (None, d.clone()),
+        _ => (None, Dict::new()),
+    };
+    let mut fields = match af.get(b"Fields") {
+        Some(Object::Ref(r)) => doc.get(*r).as_array().cloned().unwrap_or_default(),
+        Some(Object::Array(a)) => a.clone(),
+        _ => Vec::new(),
+    };
+    fields.push(Object::Ref(wr));
+    af.set(b"Fields".to_vec(), Object::Array(fields));
+    af.set(b"SigFlags".to_vec(), Object::Int(3));
+    match af_ref {
+        Some(r) => doc.set(r, Object::Dict(af)),
+        // Inline (or new) AcroForms stay in the catalog.
+        None => doc.update_dict(root, |c| c.set(b"AcroForm".to_vec(), Object::Dict(af)))?,
+    }
+    // The walk has to read the whole form, the new field included: past its caps the
+    // signature would be listed as unread fields, and its name could repeat an unread one.
+    if !walk_sig_fields(doc).1 {
+        return Err(SignError::Pdf(
+            "this form has too many fields, or a field name too long, for Panopage to read them all, so it can't add a signature field".into(),
+        ));
+    }
+    Ok((wr, rect, turn))
 }
 
 /// Find the placeholders in the written file: the offset of the ByteRange numbers, and the

@@ -119,7 +119,8 @@ impl PdfCraftApp {
                 // A command stopped part way through closing or replacing a tab must not leave
                 // the next frame pointing past the last one (#3914).
                 self.keep_active_valid();
-                self.notify_fmt("That didn't work: an internal error stopped it ({m}). Your documents are unchanged.", &[("m", m.as_str())]);
+                let action = crate::app::command_label(id);
+                self.notify_internal(id, action.as_deref(), &m, false);
                 true
             }
         };
@@ -214,8 +215,14 @@ impl PdfCraftApp {
             "file.word_count" => self.dialog = Some(Dialog::WordCount),
             "protect.properties" => self.dialog = Some(Dialog::Properties(PropsTab::Security)),
             // A restricted document's security changes once its permissions password is entered.
-            "protect.password" | "protect.remove" if self.active_ids().and_then(|(_, id)| self.session.get(id)).is_some_and(|d| d.can_unlock()) => {
-                let then = if id == "protect.password" { "protect.password" } else { "protect.remove" };
+            "protect.password" | "protect.remove" | "protect.certificate"
+                if self.active_ids().and_then(|(_, id)| self.session.get(id)).is_some_and(|d| d.can_unlock()) =>
+            {
+                let then = match id {
+                    "protect.password" => "protect.password",
+                    "protect.certificate" => "protect.certificate",
+                    _ => "protect.remove",
+                };
                 self.request_unlock(Some(then));
             }
             "protect.unlock" => self.request_unlock(None),
@@ -247,15 +254,39 @@ impl PdfCraftApp {
             "print.dialog" => self.open_print(),
             "optimize.advanced" => self.dialog = Some(Dialog::Optimize),
             "doc.compare" => self.dialog = Some(Dialog::CompareFiles),
+            "sign.timestamp" => self.dialog = Some(Dialog::Timestamp),
+            "prepress.output_preview" => self.dialog = Some(Dialog::OutputPreview),
+            "protect.certificate" => {
+                self.certificate_draft = Default::default();
+                self.dialog = Some(Dialog::CertificateEncrypt);
+            }
+            "search.index" => {
+                self.search_index_draft.clear_note();
+                self.dialog = Some(Dialog::SearchIndex);
+            }
+            "preflight.run" => {
+                self.preflight.1 = None;
+                self.dialog = Some(Dialog::Preflight);
+            }
+            "standards.pdfx" => {
+                self.pdfx_verify();
+                self.dialog = Some(Dialog::PdfX);
+            }
+            "standards.pdfua" => {
+                self.pdfua_verify();
+                self.dialog = Some(Dialog::PdfUa);
+            }
             "standards.pdfa" => {
                 self.pdfa.issues = None;
                 self.dialog = Some(Dialog::PdfA);
             }
-            "actions.wizard" | "actions.distribution" | "actions.optimize_scans" => {
+            "actions.wizard" | "actions.distribution" | "actions.optimize_scans" | "actions.make_accessible" | "actions.archive" => {
                 self.wizard.editing = None;
                 match id {
                     "actions.distribution" => self.wizard.selected = Some("Prepare for Distribution".into()),
                     "actions.optimize_scans" => self.wizard.selected = Some("Optimize Scanned Documents".into()),
+                    "actions.make_accessible" => self.wizard.selected = Some("Make Accessible".into()),
+                    "actions.archive" => self.wizard.selected = Some("Archive Documents".into()),
                     _ => {}
                 }
                 self.dialog = Some(Dialog::ActionWizard);
@@ -296,6 +327,7 @@ impl PdfCraftApp {
             }
             "view.side_panel" => self.toggle_side_panel(),
             "view.tools_pane" => self.left_open = !self.left_open,
+            "view.focus_page_input" if self.phone => self.phone_page = Some(String::new()),
             "view.focus_page_input" => {
                 if let (Some(ctx), Some(view)) = (self.ctx.clone(), active.and_then(|i| self.views.get_mut(i))) {
                     // The page box in the toolbar (chrome.rs); select its label so typing replaces it.
@@ -538,6 +570,7 @@ impl PdfCraftApp {
                     K::Background
                 };
                 self.marks_draft.replace = id.ends_with(".update");
+                self.marks_draft.bates = false;
                 self.marks_draft.opened(kind);
                 self.marks_draft.preview = None;
                 self.dialog = Some(Dialog::Marks(kind));
@@ -546,6 +579,7 @@ impl PdfCraftApp {
                 // Bates numbering ▸ Add: the header & footer dialog with a Bates number in the
                 // bottom-right box (6 digits from 1), ready to edit.
                 self.marks_draft.replace = false;
+                self.marks_draft.bates = true;
                 if self.marks_draft.hf.text.iter().all(|t| !t.contains("<<Bates")) {
                     self.marks_draft.hf.text[5] = "<<Bates Number#6#1##>>".into();
                 }
@@ -586,6 +620,7 @@ impl PdfCraftApp {
                 }
             }
             "export.all_images" => self.dialog = Some(Dialog::Export(crate::export_ui::ExportKind::AllImages)),
+            "export.ps" => self.dialog = Some(Dialog::Export(crate::export_ui::ExportKind::PostScript)),
             "edit.text" => {
                 self.quick_tool = crate::QuickTool::AddText;
                 self.left = crate::LeftPanel::Tool("edit");
@@ -636,6 +671,7 @@ impl PdfCraftApp {
             }
             "export.docx" => self.export_office_dialog(pdfcraft_engine::compare::OfficeFormat::Docx),
             "export.pptx" => self.export_office_dialog(pdfcraft_engine::compare::OfficeFormat::Pptx),
+            "export.xlsx" => self.export_office_dialog(pdfcraft_engine::compare::OfficeFormat::Xlsx),
             "export.html" => self.export_office_dialog(pdfcraft_engine::compare::OfficeFormat::Html),
             "export.rtf" => self.export_office_dialog(pdfcraft_engine::compare::OfficeFormat::Rtf),
             "ocr.enhance_camera" => {
@@ -775,6 +811,10 @@ impl PdfCraftApp {
                 self.doc_js = Default::default();
                 self.dialog = Some(Dialog::DocumentJs);
             }
+            "js.actions" => {
+                self.doc_actions = Default::default();
+                self.dialog = Some(Dialog::DocumentActions);
+            }
             "a11y.report" => self.show_accessibility_report(),
             "a11y.autotag" => {
                 if self.apply_edit(pdfcraft_engine::Edit::AutoTagText) {
@@ -784,6 +824,12 @@ impl PdfCraftApp {
             "a11y.alt_text" => self.start_alt_text(),
             "a11y.autotag_fields" => self.autotag_form_fields(),
             "a11y.tags" => self.choose_right_panel(Some(RightPanel::Tags)),
+            "a11y.reading_order" => {
+                self.choose_right_panel(Some(RightPanel::Tags));
+                if let Some(view) = active.and_then(|i| self.views.get_mut(i)) {
+                    view.reading_order.shown = true;
+                }
+            }
             "a11y.reading_options" => self.dialog = Some(Dialog::Properties(crate::PropsTab::Advanced)),
             "redact.mark" => {
                 self.quick_tool = crate::QuickTool::Redact;

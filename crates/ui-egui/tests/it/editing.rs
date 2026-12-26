@@ -2337,7 +2337,8 @@ fn page_grid_zooms_with_its_buttons_keys_and_pinch() {
         h.run_steps(1);
     }
     assert_eq!(grid_zoom(&h), 3.0);
-    h.get_by_label("Larger pages").click();
+    // Greyed at the limit, it still names itself in a tooltip: press the button, not the tip.
+    h.get_by_role_and_label(Role::Button, "Larger pages").click();
     h.run_steps(2);
     assert_eq!(grid_zoom(&h), 3.0);
     for _ in 0..20 {
@@ -3206,7 +3207,17 @@ fn copying_out_of_a_document_honours_its_security() {
     let mut h = open("pw");
     assert!(!copy(&mut h), "⌘C copies nothing");
     assert_eq!(h.state().toast.as_ref().map(|t| t.0.as_str()), refused);
-    for command in ["edit.snapshot", "export.image", "export.text", "export.docx", "export.pptx", "export.html", "export.rtf", "export.all_images"] {
+    for command in [
+        "edit.snapshot",
+        "export.image",
+        "export.text",
+        "export.docx",
+        "export.pptx",
+        "export.xlsx",
+        "export.html",
+        "export.rtf",
+        "export.all_images",
+    ] {
         h.state_mut().toast = None;
         assert!(!h.state_mut().execute(command), "{command} is refused");
         assert_eq!(h.state().toast.as_ref().map(|t| t.0.as_str()), refused, "{command} says why");
@@ -3515,7 +3526,7 @@ fn source_font_fixture_with_text(body: &str) -> Vec<u8> {
         "<< /Type /Font /Subtype /Type1 /BaseFont /Times-BoldItalic >>".into(),
         "<< /Type /Page /Parent 2 0 R /Contents 7 0 R /Resources << /Font << /F1 3 0 R /F2 5 0 R >> >> >>".into(),
         "<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Oblique >>".into(),
-        "<< /Producer (Pagewise) >>".into(),
+        "<< /Producer (Panopage) >>".into(),
         format!("<< /Length {} >>\nstream\n{body}\nendstream", body.len()),
     ];
     let mut out = b"%PDF-1.7\n".to_vec();
@@ -11924,4 +11935,16 @@ fn a_modified_click_away_from_a_cropped_picture_applies_its_crop() {
         let visible = h.state().session.get(doc_id).unwrap().page_images(0)[0].visible_rect.unwrap();
         assert!(keep.iter().zip(visible).all(|(a, b)| (a - b).abs() < 0.5), "{mods:?}: the crop is applied: {visible:?}");
     }
+}
+
+/// Encrypt with certificate on a document whose security the opener may not change asks for the
+/// permissions password first, as Protect using password does, instead of a dialog that can't save.
+#[test]
+fn encrypt_with_certificate_asks_for_the_permissions_password_first() {
+    let mut app = PdfCraftApp::new();
+    app.set_option("language", "en").unwrap();
+    app.open_bytes("locked.pdf", None, protected("", "owner", 0b0100)).unwrap();
+    assert!(app.execute("protect.certificate"));
+    assert!(app.unlock_prompt.as_ref().is_some_and(|p| p.then == Some("protect.certificate")), "the password is asked for");
+    assert_eq!(app.dialog, None);
 }

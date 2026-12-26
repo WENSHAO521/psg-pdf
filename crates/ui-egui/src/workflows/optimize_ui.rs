@@ -113,15 +113,15 @@ fn summary(r: &OptimizeReport) -> String {
 }
 
 fn image_row(ui: &mut egui::Ui, id: &str, title: &str, s: &mut ImageSettings) {
-    ui.label(egui::RichText::new(tl!(title)).font(theme::semibold(13.0)));
-    ui.horizontal(|ui| {
+    ui.label(egui::RichText::new(tl!(title)).font(theme::semibold(crate::theme::size::BODY)));
+    widgets::row_or_wrap(ui, |ui| {
         ui.add(widgets::checkbox(&mut s.downsample, tl!("Bicubic downsampling to")));
         ui.add_enabled(s.downsample, egui::DragValue::new(&mut s.target_ppi).range(9.0..=2400.0).suffix(" ppi"));
         ui.label(tl!("for images above"));
         ui.add_enabled(s.downsample, egui::DragValue::new(&mut s.above_ppi).range(9.0..=2400.0).suffix(" ppi"));
     });
     s.above_ppi = s.above_ppi.max(s.target_ppi);
-    ui.horizontal(|ui| {
+    widgets::row_or_wrap(ui, |ui| {
         ui.label(tl!("Compression"));
         let label = match s.compression {
             Compression::Jpeg(_) => "JPEG",
@@ -152,15 +152,15 @@ fn image_row(ui: &mut egui::Ui, id: &str, title: &str, s: &mut ImageSettings) {
 
 /// Monochrome Images: how black-and-white images and image masks are resampled and stored.
 fn mono_row(ui: &mut egui::Ui, m: &mut MonoSettings) {
-    ui.label(egui::RichText::new(tl!("Monochrome Images")).font(theme::semibold(13.0)));
-    ui.horizontal(|ui| {
+    ui.label(egui::RichText::new(tl!("Monochrome Images")).font(theme::semibold(crate::theme::size::BODY)));
+    widgets::row_or_wrap(ui, |ui| {
         ui.add(widgets::checkbox(&mut m.downsample, tl!("Downsample to")));
         ui.add_enabled(m.downsample, egui::DragValue::new(&mut m.target_ppi).range(9.0..=2400.0).suffix(" ppi"));
         ui.label(tl!("for images above"));
         ui.add_enabled(m.downsample, egui::DragValue::new(&mut m.above_ppi).range(9.0..=2400.0).suffix(" ppi"));
     });
     m.above_ppi = m.above_ppi.max(m.target_ppi);
-    ui.horizontal(|ui| {
+    widgets::row_or_wrap(ui, |ui| {
         ui.label(tl!("Compression"));
         let label = match m.compression {
             MonoCompression::CcittG4 => tl!("CCITT Group 4"),
@@ -189,9 +189,9 @@ fn discard_box(ui: &mut egui::Ui, list: &mut Vec<Hidden>, h: Hidden, label: &str
 
 /// Draw the dialog; returns (ok, cancel).
 pub(crate) fn body(ui: &mut egui::Ui, d: &mut OptimizeDraft, t: &Tokens) -> (bool, bool) {
-    ui.label(egui::RichText::new(tl!("PDF Optimizer")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("PDF Optimizer")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(6.0);
-    ui.horizontal(|ui| {
+    widgets::row_or_wrap(ui, |ui| {
         ui.label(tl!("Settings"));
         let name = |p: Preset| match p {
             Preset::Standard => tl!("Standard"),
@@ -304,7 +304,7 @@ pub(crate) fn body(ui: &mut egui::Ui, d: &mut OptimizeDraft, t: &Tokens) -> (boo
 /// Audit Space Usage: how the file's bytes are spent now, by kind of content (not what
 /// optimizing would save).
 pub(crate) fn audit_body(ui: &mut egui::Ui, rows: &[pdfcraft_engine::optimize::SpaceUse], t: &Tokens) -> bool {
-    ui.label(RichText::new(tl!("Space Audit")).font(crate::theme::semibold(18.0)));
+    ui.label(RichText::new(tl!("Space Audit")).font(crate::theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(4.0);
     audit_table(ui, rows, t);
     ui.add_space(12.0);

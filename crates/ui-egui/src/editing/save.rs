@@ -128,6 +128,7 @@ impl PdfCraftApp {
             if !self.flatten_fill_sign_for_save(id) {
                 return false;
             }
+            self.document_event(id, pdfcraft_engine::DocumentEvent::WillSave);
             let bytes = match self.session.save_bytes(id) {
                 Ok(b) => b,
                 Err(e) => {
@@ -147,6 +148,7 @@ impl PdfCraftApp {
                     // As the native save does: what was saved isn't asked about again (#2149).
                     if self.session.mark_saved(id, bytes, None).is_ok() {
                         self.placed_signatures.remove(&id);
+                        self.document_event(id, pdfcraft_engine::DocumentEvent::DidSave);
                     }
                     if let Some(doc) = self.session.get(id)
                         && let Some(view) = self.views.get_mut(index)
@@ -183,6 +185,9 @@ impl PdfCraftApp {
     #[cfg(not(target_arch = "wasm32"))]
     fn save_doc_to_then(&mut self, id: pdfcraft_engine::DocId, dest: &str, target: SaveTarget, after: Box<dyn FnOnce(&mut Self) + Send>) -> bool {
         let own = self.session.get(id).and_then(|d| d.path.as_deref()).is_some_and(|p| crate::same_file(p, dest));
+        if own {
+            bring_up_to_date(std::path::Path::new(dest));
+        }
         if own && self.watch.disk_differs(id, dest, self.session.get(id).map(|d| d.saved_bytes())) {
             self.pending_overwrite = Some(PendingOverwrite { id, dest: dest.to_string(), target, after });
             self.dialog = Some(crate::Dialog::OverwriteChanged);
@@ -221,7 +226,7 @@ impl PdfCraftApp {
     /// succeeds, so a save that fails or is cancelled asks again too.
     pub(crate) fn answer_lock_signatures(&mut self, lock: bool, remember: bool) {
         let Some(p) = self.pending_lock.take() else { return };
-        if lock && !self.flatten_fill_sign_on_save && !self.flatten_fill_sign_in(p.id) {
+        if lock && !self.flatten_fill_sign_on_save && !self.flatten_fill_sign_in(p.id, tl!("Lock and save")) {
             return;
         }
         self.lock_answered = Some(p.id);
@@ -246,17 +251,18 @@ impl PdfCraftApp {
         if self.session.get(id).is_none_or(|d| d.is_signed()) {
             return;
         }
-        if self.flatten_fill_sign_in(id) {
+        if self.flatten_fill_sign_in(id, tl!("Lock now")) {
             self.notify_tr("Signature locked into the page.");
         }
     }
 
     /// Lock document `id`'s Fill & Sign marks into its pages (an undoable edit). Returns false,
     /// having told the user why, when that fails.
-    fn flatten_fill_sign_in(&mut self, id: pdfcraft_engine::DocId) -> bool {
+    /// `action` names what the user asked for, in the interface language, for the error.
+    fn flatten_fill_sign_in(&mut self, id: pdfcraft_engine::DocId, action: &str) -> bool {
         let before = self.session.get(id).map(|d| d.edit_generation());
         if let Err(e) = self.session.apply(id, pdfcraft_engine::Edit::FlattenFillSign) {
-            self.notify_error(e);
+            self.notify_failed(action, e);
             return false;
         }
         if before != self.session.get(id).map(|d| d.edit_generation())
@@ -279,6 +285,9 @@ impl PdfCraftApp {
         if !self.commit_typing_in(id) || !self.flatten_fill_sign_for_save(id) {
             return false;
         }
+        // Document actions: the document's own script runs before it is saved, and what it
+        // changes is saved too.
+        self.document_event(id, pdfcraft_engine::DocumentEvent::WillSave);
         let recovered = self.recovered_paths.contains(&id);
         let Some((name, full)) = self.session.get(id).map(|d| {
             // Save As to another file and a recovered document are clean copies, without earlier
@@ -327,6 +336,7 @@ impl PdfCraftApp {
                 self.notify_fmt("Saved {name}", &[("name", &short_name(dest))]);
                 #[cfg(target_os = "macos")]
                 crate::macos_association::repair(std::path::Path::new(dest));
+                self.document_event(id, pdfcraft_engine::DocumentEvent::DidSave);
                 true
             }
             Err(e) => {
@@ -421,7 +431,25 @@ pub(super) fn write_atomically_syncing(
     suffixes: impl IntoIterator<Item = u64>,
     sync_all: impl FnOnce(&std::fs::File) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
-    pdfcraft_platform::staging::write_atomically_with(std::path::Path::new(path), bytes, StagingName::TagThenSuffix, suffixes, sync_all)
+    pdfcraft_platform::staging::write_atomically_with(std::path::Path::new(path), bytes, StagingName::TagThenSuffix, suffixes, sync_all)?;
+    // Android: `path` may be the app's copy of a document the user picked; only the document counts.
+    #[cfg(target_os = "android")]
+    psg_android::publish(std::path::Path::new(path))?;
+    Ok(())
+}
+
+/// Android: `path` may be the app's copy of a document that another app or a cloud has changed
+/// since. The copy then gets those changes, and counts as changed on disk like any other file.
+/// Elsewhere the file is the document itself.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn bring_up_to_date(path: &std::path::Path) {
+    #[cfg(target_os = "android")]
+    if let Err(e) = psg_android::refresh(path) {
+        // Out of reach now: the copy is what there is, and saving says why it can't.
+        log::warn!("a document couldn't be looked at again: {e}");
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = path;
 }
 
 #[cfg(not(target_arch = "wasm32"))]

@@ -35,6 +35,25 @@ fn job_duplex(value: &str, layout: &Layout, two_sided: impl FnOnce() -> Option<b
     })
 }
 
+/// Whether `doc_print` asks `printer` for colour by name (`color`): never with `grayscale`, which
+/// asks the opposite, and never of a printer that prints black and white only, which would print
+/// in black and white whatever it was asked. `colour` says whether the printer prints in colour
+/// ([`spool::colour`]); it is asked only when colour is.
+fn colour_arg(a: &Args, printer: &str, colour: impl FnOnce() -> Option<bool>) -> Result<bool> {
+    if !a.opt_bool("color")?.unwrap_or(false) {
+        return Ok(false);
+    }
+    if a.opt_bool("grayscale")?.unwrap_or(false) {
+        return Err(bad("color and grayscale ask for opposite things: give one of them"));
+    }
+    if colour() == Some(false) {
+        return Err(bad(format!(
+            "{printer} prints in black and white only, so it can't print in colour; leave color out to print in black and white"
+        )));
+    }
+    Ok(true)
+}
+
 /// `printer` (a name, or "default" for the default printer) in `printers`; `None` when the list
 /// has no such printer.
 fn printer_in(printers: Vec<spool::Printer>, printer: &str) -> Option<spool::Printer> {
@@ -59,6 +78,33 @@ fn parse_custom_dimensions(s: &str) -> Option<(f64, f64)> {
     if w.is_finite() && h.is_finite() && w >= 72.0 && h >= 72.0 && w <= 14400.0 && h <= 14400.0 { Some((w, h)) } else { None }
 }
 
+/// A length argument: a number of points, or a string with its unit such as `"3mm"`, `"0.25in"`,
+/// `"1cm"` or `"12pt"` (see [`print::parse_length`]).
+fn length(value: &Value) -> Option<f64> {
+    match value {
+        Value::String(s) => print::parse_length(s),
+        v => v.as_f64(),
+    }
+}
+
+/// `doc_print`'s `margins`: the printer's unprintable edges, `left`, `bottom`, `right` and `top` of
+/// the paper held portrait, each a [`length`] from 0 to `print::MAX_MARGIN` points.
+fn margins_arg(a: &Args) -> Result<Option<print::Margins>> {
+    let refused = || {
+        bad(format!(
+            "margins must be an object of left, bottom, right and top, each in points from 0 to {} or a length such as \"5mm\"",
+            print::MAX_MARGIN
+        ))
+    };
+    let Some(value) = a.get("margins") else { return Ok(None) };
+    let Value::Object(m) = value else { return Err(refused()) };
+    if m.keys().any(|k| !matches!(k.as_str(), "left" | "bottom" | "right" | "top")) {
+        return Err(refused());
+    }
+    let side = |k: &str| m.get(k).and_then(length).ok_or_else(refused);
+    print::Margins::new(side("left")?, side("bottom")?, side("right")?, side("top")?).map(Some).ok_or_else(refused)
+}
+
 /// `doc_print`'s `paper`, by its name, short form, driver-detected paper name, or custom dimensions.
 /// Returns `((width, height), media_name)`.
 fn resolve_paper(name: Option<&str>, printer: Option<&str>) -> Result<((f64, f64), Option<String>)> {
@@ -77,7 +123,8 @@ fn resolve_paper(name: Option<&str>, printer: Option<&str>) -> Result<((f64, f64
         if let Some(printer_name) = printer {
             let driver_papers = spool::printer_papers(printer_name);
             if let Some((name, size)) = driver_papers.iter().find(|(n, _)| n.eq_ignore_ascii_case(p)) {
-                return Ok((*size, Some(print::paper_media(Some(name), *size))));
+                let media = spool::printer_paper_keyword(printer_name, name).unwrap_or_else(|| print::paper_media(Some(name), *size));
+                return Ok((*size, Some(media)));
             }
         }
         // 3. Match custom dimensions ("<w>x<h>").
@@ -98,7 +145,8 @@ fn resolve_paper(name: Option<&str>, printer: Option<&str>) -> Result<((f64, f64
     if let Some(printer_name) = printer
         && let Some((name, size)) = spool::printer_default_paper(printer_name)
     {
-        return Ok((size, Some(print::paper_media(Some(&name), size))));
+        let media = spool::printer_paper_keyword(printer_name, &name).unwrap_or_else(|| print::paper_media(Some(&name), size));
+        return Ok((size, Some(media)));
     }
 
     let (name, size) = PAPERS[0];
@@ -141,6 +189,8 @@ fn spool_job(
         grayscale: print::driver_needs_grayscale(a.opt_bool("grayscale")?.unwrap_or(false), raster),
         // Set when the copy sent is made grey (`spooler_copy`, #5806).
         grey_pages: false,
+        // doc_print sets it once the printer is asked ([`colour_arg`]).
+        color: false,
         title,
         options: {
             let mut options: Vec<(String, String)> = options.into_iter().chain(media.map(|m| ("media".to_string(), m.to_string()))).collect();
@@ -190,20 +240,19 @@ impl Automation {
         }))
     }
 
-    /// `printers`: the system's printers, the default marked, and each one's two-sided support
-    /// where the spooler reports it.
+    /// `printers`: the system's printers, the default marked, each one's two-sided support where
+    /// the spooler reports it, and its state in the print queue where the queue reports one.
     pub(crate) fn printers(&self) -> Result<Value> {
-        let list: Vec<Value> = spool::printers()
-            .into_iter()
-            .map(|p| {
-                let mut v = json!({ "name": p.name, "default": p.default });
-                if let Some(two_sided) = p.two_sided {
-                    v["two_sided"] = json!(two_sided);
-                }
-                v
-            })
-            .collect();
-        Ok(json!({ "count": list.len(), "printers": list }))
+        Ok(printers_json(spool::printers(), self.printer_states()))
+    }
+
+    /// The printers' states as the system's print queue tells them, or a stand-in's.
+    fn printer_states(&self) -> std::result::Result<Vec<spool::PrinterStatus>, String> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(states) = &self.printer_states {
+            return states();
+        }
+        spool::printer_statuses().map_err(|e| e.to_string())
     }
 
     pub(crate) fn printer_options(&self, a: &Args) -> Result<Value> {
@@ -215,7 +264,12 @@ impl Automation {
                 json!({ "key": o.key, "label": o.label, "group": o.group, "default": o.default, "choices": choices })
             })
             .collect();
-        Ok(json!({ "printer": printer, "count": list.len(), "options": list }))
+        let mut out = json!({ "printer": printer, "count": list.len(), "options": list });
+        // Whether it prints in colour, where the driver or the queue says (doc_print's color).
+        if let Some(colour) = spool::colour(printer) {
+            out["color"] = json!(colour);
+        }
+        Ok(out)
     }
 
     /// `printer_papers`: the paper sizes (names and dimensions in points) and default paper
@@ -291,9 +345,14 @@ impl Automation {
                     "back" => BookletSubset::BackOnly,
                     s => return Err(bad(format!("unknown booklet_subset {s:?}"))),
                 },
-                binding: if a.opt_str("binding")? == Some("right") { Binding::Right } else { Binding::Left },
+                binding: match a.opt_str("binding")?.unwrap_or("left") {
+                    "left" => Binding::Left,
+                    "right" => Binding::Right,
+                    b => return Err(bad(format!("unknown binding {b:?}"))),
+                },
                 creep: a.opt_num("creep")?.unwrap_or(0.0),
             },
+            "label" => Layout::Label { flip: a.opt_bool("flip")?.unwrap_or(false) },
             "poster" => Layout::Poster {
                 scale: a.opt_num("scale")?.unwrap_or(200.0),
                 overlap: a.opt_num("overlap")?.unwrap_or(18.0),
@@ -312,6 +371,12 @@ impl Automation {
         })?;
         if (a.opt_int("cols")?.is_some() || a.opt_int("rows")?.is_some()) && !matches!(layout, Layout::Multiple { .. }) {
             return Err(bad("cols and rows need layout multiple"));
+        }
+        if a.opt_str("binding")?.is_some() && !matches!(layout, Layout::Booklet { .. }) {
+            return Err(bad("binding needs layout booklet"));
+        }
+        if a.opt_bool("flip")?.is_some() && !matches!(layout, Layout::Label { .. }) {
+            return Err(bad("flip needs layout label"));
         }
         if a.opt_str("order")? == Some("cut-stack") && !matches!(layout, Layout::Multiple { .. }) {
             return Err(bad("cut-stack order needs layout multiple"));
@@ -335,7 +400,21 @@ impl Automation {
                 p.to_string()
             }
         });
-        let (paper, media) = resolve_paper(a.opt_str("paper")?, resolved_printer.as_deref())?;
+        // A label goes on label stock unless the caller names a paper, as the Print dialog does.
+        let paper_name = match (a.opt_str("paper")?, &layout) {
+            (None, Layout::Label { .. }) => Some(PAPERS[print::LABEL_PAPER].0),
+            (name, _) => name,
+        };
+        // Colour is checked before the pages are rendered, so a black-and-white printer is said
+        // at once. It is a printer's choice: a saved PDF has no printer to ask.
+        let color = match resolved_printer.as_deref() {
+            Some(p) => colour_arg(a, p, || spool::colour(p))?,
+            None if a.opt_bool("color")?.unwrap_or(false) => {
+                return Err(bad("color asks a printer for colour: give printer, or leave color out when saving to path"));
+            }
+            None => false,
+        };
+        let (paper, media) = resolve_paper(paper_name, resolved_printer.as_deref())?;
         // Print as image (Acrobat's Advanced Print Setup): pictures at `dpi`, grey when
         // `grayscale` is also asked for.
         // App-managed colour converts those pictures into the printer's profile, so it prints
@@ -365,11 +444,35 @@ impl Automation {
                 Some([r[0].min(r[2]), h - r[1].max(r[3]), r[0].max(r[2]), h - r[1].min(r[3])])
             }
         };
-        let settings = print::Settings { pages, paper, orientation, layout, content, raster, crops: Vec::new(), area };
+        // The caller's margins, else the printer driver's for this paper, so Fit keeps inside
+        // what the printer can mark and Actual size reports what it will cut off.
+        let margins = match margins_arg(a)? {
+            Some(m) => Some(m),
+            None => resolved_printer.as_deref().and_then(|p| spool::printer_margins(p, media.as_deref(), paper)),
+        };
+        // A label is cut to each page's printed area, read as the Print dialog reads it.
+        let crops = if matches!(layout, Layout::Label { .. }) { self.session.print_label_crops(id, &pages) } else { Vec::new() };
+        // An image shift: right and down, as other tools give positions, each in points or a
+        // length with its unit; the print crate takes it y up.
+        let offset = match a.get("offset") {
+            None | Some(Value::Null) => (0.0, 0.0),
+            Some(v) => match v.as_array().map(|xs| xs.iter().map(length).collect::<Option<Vec<f64>>>()) {
+                Some(Some(xy)) if xy.len() == 2 => (xy[0], -xy[1]),
+                _ => return Err(bad("offset must be [right, down], each in points or a length such as \"3mm\"")),
+            },
+        };
+        let settings = print::Settings { pages, paper, orientation, layout, content, raster, crops, area, margins, offset };
         let laid_out = print::layout(&sizes, &settings).map_err(|e| bad(e.to_string()))?;
         let sheets = laid_out.len();
         let bytes = self.session.print_pdf(id, &settings).map_err(failed)?;
         let mut out = json!({ "sheets": sheets, "pages": settings.pages.len(), "bytes": bytes.len() });
+        // Sheets (1-based) whose pages run past the paper, or into the printer's margins when
+        // they were given: what an Actual size or custom scale print will cut off.
+        let cut: Vec<usize> =
+            laid_out.iter().enumerate().filter(|(_, sheet)| print::beyond_printable_area(sheet, &settings)).map(|(i, _)| i + 1).collect();
+        if !cut.is_empty() {
+            out["beyond_printable_area"] = json!(cut);
+        }
         if let Some(c) = settings.raster.as_ref().and_then(|r| r.colour.as_ref()) {
             out["color_management"] =
                 json!({ "profile": c.profile.name(), "rendering_intent": c.intent.id(), "black_point_compensation": c.black_point });
@@ -377,17 +480,31 @@ impl Automation {
         match (a.opt_str("path")?, printer) {
             (Some(p), None) => {
                 let path = self.resolve(p, true)?;
+                // Grayscale saves the pages grey, as the Print dialog's Save as PDF does in Black
+                // and white; pictures printed as images are grey already.
+                // Sheets with colour Convert colours can't reach (shadings, patterns, some
+                // pictures) are drawn as grey pictures, listed 1-based in `grey_pictures`.
+                let bytes = if a.opt_bool("grayscale")?.unwrap_or(false) {
+                    let Some((grey, pictured)) = pdfcraft_engine::spooler::all_grey(std::sync::Arc::new(bytes)) else {
+                        return Err(failed("the pages couldn't be made grey for grayscale; nothing was saved"));
+                    };
+                    if !pictured.is_empty() {
+                        out["grey_pictures"] = json!(pictured.iter().map(|i| i + 1).collect::<Vec<_>>());
+                    }
+                    grey
+                } else {
+                    bytes
+                };
+                out["bytes"] = json!(bytes.len());
                 write_atomic(&path, &bytes)?;
                 out["path"] = json!(path.to_string_lossy());
             }
             (None, Some(printer)) => {
                 let actual_printer = resolved_printer.as_deref().unwrap_or(printer);
                 let mut job = spool_job(a, actual_printer, self.doc(a)?.name.clone(), duplex, media.as_deref(), settings.raster.as_ref(), &laid_out)?;
-                // A GDI (v3) driver gets transparent sheets flattened (#6155, #5838, #5940); XPS
-                // (v4) drivers print them as they are.
-                let flatten = job.printer.as_deref().is_some_and(spool::gdi_driver);
-                let bytes = pdfcraft_engine::spooler::spooler_copy(bytes, &mut job, flatten);
-                out["job"] = json!(spool::submit(&bytes, &job).map_err(|e| failed(e.to_string()))?);
+                job.color = color;
+                let background = a.opt_bool("background")?.unwrap_or(false);
+                self.send_print_job(actual_printer, bytes, job, background, &mut out)?;
             }
             _ => return Err(bad("pass either path (save the print-ready PDF) or printer (a name from printers, or \"default\")")),
         }
@@ -395,15 +512,254 @@ impl Automation {
     }
 }
 
+impl Automation {
+    /// Send a print-ready PDF to `printer` as a print job. In the background the job's number
+    /// and state go in `out` at once; otherwise the call waits for the spooler's answer, which
+    /// goes in `out["job"]` as before, with the job's number and state beside it.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn send_print_job(&mut self, printer: &str, bytes: Vec<u8>, mut job: spool::Job, background: bool, out: &mut Value) -> Result<()> {
+        use pdfcraft_engine::print::jobs::JobState;
+        let spooler = self.print_spooler.clone();
+        let title = job.title.clone();
+        let id = self.print_jobs.start(
+            printer,
+            &title,
+            Box::new(move |progress, cancel| {
+                // A GDI (v3) driver gets transparent sheets flattened (#6155, #5838, #5940); XPS
+                // (v4) drivers print them as they are.
+                let flatten = job.printer.as_deref().is_some_and(spool::gdi_driver);
+                let bytes = pdfcraft_engine::spooler::spooler_copy(bytes, &mut job, flatten);
+                match &spooler {
+                    Some(submit) => submit(&bytes, &job, progress, cancel),
+                    None => spool::submit_cancellable(&bytes, &job, progress, cancel).map_err(|e| e.to_string()),
+                }
+            }),
+            || {},
+        );
+        if background {
+            let status = self.print_jobs.status(id).ok_or_else(|| failed("the print job was lost"))?;
+            out["print_job"] = job_json(&status);
+            return Ok(());
+        }
+        // Longer than the spooler is given (`lp` stops at 5 minutes): a Windows driver that holds
+        // the job longer leaves it running, and the answer says where it stands.
+        let status = self.print_jobs.wait(id, SYNC_PRINT_WAIT).ok_or_else(|| failed("the print job was lost"))?;
+        match &status.state {
+            JobState::Submitted(answer) => out["job"] = json!(answer),
+            JobState::Failed(error) => return Err(failed(error.clone())),
+            JobState::Cancelled => return Err(failed("the print job was cancelled before anything was sent to the printer")),
+            JobState::Queued | JobState::Sending(_) => {}
+        }
+        out["print_job"] = job_json(&status);
+        Ok(())
+    }
+
+    /// A browser has no spooler: the job is refused as before.
+    #[cfg(target_arch = "wasm32")]
+    fn send_print_job(&mut self, _printer: &str, bytes: Vec<u8>, job: spool::Job, _background: bool, out: &mut Value) -> Result<()> {
+        out["job"] = json!(spool::submit(&bytes, &job).map_err(|e| failed(e.to_string()))?);
+        Ok(())
+    }
+
+    /// `print_job_status`: one job by number, or every job this session knows.
+    pub(crate) fn print_job_status(&mut self, a: &Args) -> Result<Value> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let read_back = |status: &pdfcraft_engine::print::jobs::JobStatus| {
+                let mut out = job_json(status);
+                if let Some(queue) = self.queue_json(status) {
+                    out["queue"] = queue;
+                }
+                out
+            };
+            match a.opt_int("job")? {
+                Some(id) => {
+                    let status = u64::try_from(id).ok().and_then(|id| self.print_jobs.status(id)).ok_or_else(|| bad(format!("no print job {id}")))?;
+                    Ok(read_back(&status))
+                }
+                None => {
+                    let jobs: Vec<Value> = self.print_jobs.list().iter().map(read_back).collect();
+                    Ok(json!({ "count": jobs.len(), "jobs": jobs }))
+                }
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = a;
+            Err(bad("print jobs need the desktop app"))
+        }
+    }
+
+    /// `print_job_cancel`: stop a job that has not started reaching the print queue.
+    pub(crate) fn print_job_cancel(&mut self, a: &Args) -> Result<Value> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            use pdfcraft_engine::print::jobs::CancelOutcome;
+            let asked = a.int("job")?;
+            let id = u64::try_from(asked).map_err(|_| bad(format!("no print job {asked}")))?;
+            let outcome = match self.print_jobs.cancel(id) {
+                CancelOutcome::Cancelled => "cancelled",
+                CancelOutcome::TooLate => "too_late",
+                CancelOutcome::Unknown => return Err(bad(format!("no print job {id}"))),
+            };
+            let mut out = self.print_jobs.status(id).map(|s| job_json(&s)).unwrap_or_else(|| json!({ "id": id }));
+            out["outcome"] = json!(outcome);
+            if outcome == "too_late" {
+                out["advice"] = json!("the job had already reached the print queue or finished; cancel it from the printer's queue");
+            }
+            Ok(out)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = a;
+            Err(bad("print jobs need the desktop app"))
+        }
+    }
+}
+
+/// The session's print jobs. A session that ends (a CLI script's last step, an MCP client that
+/// goes) waits for its background jobs first, up to [`SYNC_PRINT_WAIT`], so a job is not cut
+/// off half-way to the spooler when the process exits.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Default)]
+pub(crate) struct BackgroundPrints(pdfcraft_engine::print::jobs::PrintJobs);
+
+#[cfg(not(target_arch = "wasm32"))]
+impl std::ops::Deref for BackgroundPrints {
+    type Target = pdfcraft_engine::print::jobs::PrintJobs;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl std::ops::DerefMut for BackgroundPrints {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Drop for BackgroundPrints {
+    fn drop(&mut self) {
+        self.0.wait_all(SYNC_PRINT_WAIT);
+    }
+}
+
+/// How long a `doc_print` that doesn't run in the background waits for the spooler's answer.
+#[cfg(not(target_arch = "wasm32"))]
+const SYNC_PRINT_WAIT: std::time::Duration = std::time::Duration::from_secs(600);
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Automation {
+    /// A submitted job as the system's print queue tells it now, when the queue named the job
+    /// (CUPS): its state there, message and reasons, or why it couldn't be read.
+    fn queue_json(&self, status: &pdfcraft_engine::print::jobs::JobStatus) -> Option<Value> {
+        use pdfcraft_engine::print::jobs::JobState;
+        let JobState::Submitted(answer) = &status.state else { return None };
+        let printer = Some(status.printer.as_str()).filter(|p| !p.is_empty());
+        let id = spool::request_id(answer, printer).or_else(|| spool::request_id(answer, None))?;
+        let read = match &self.print_queue {
+            Some(queue) => queue(&id),
+            None => spool::queued_job(&id).map_err(|e| e.to_string()),
+        };
+        Some(match read {
+            Ok(job) => {
+                let note = match job.state {
+                    spool::QueueState::Waiting | spool::QueueState::Held | spool::QueueState::Printing => {
+                        "still in the system's print queue; the printer's own queue can cancel it"
+                    }
+                    spool::QueueState::Finished => {
+                        "the print queue has finished with the job; its reasons can say it was cancelled or stopped, and whether paper came out only the printer shows"
+                    }
+                    spool::QueueState::NotListed => "the print queue no longer lists the job (its history may have been cleared)",
+                };
+                let mut out = json!({ "id": job.id, "state": job.state.name(), "message": job.message, "reasons": job.reasons, "note": note });
+                // A job still waiting may be waiting on its printer: the queue says whether it is stopped.
+                if matches!(job.state, spool::QueueState::Waiting | spool::QueueState::Held) {
+                    let queue = job.id.rsplit_once('-').map_or(job.id.as_str(), |(queue, _)| queue);
+                    let printer = match self.printer_states() {
+                        Ok(states) => states.iter().find(|s| s.name == queue).map(printer_status_json),
+                        Err(error) => Some(json!({ "error": error })),
+                    };
+                    if let Some(printer) = printer {
+                        out["printer"] = printer;
+                    }
+                }
+                out
+            }
+            Err(error) => json!({ "id": id, "error": error }),
+        })
+    }
+}
+
+/// The `printers` answer: each printer with its state in the print queue where the queue named
+/// it, and why the states couldn't be read when they couldn't.
+fn printers_json(printers: Vec<spool::Printer>, states: std::result::Result<Vec<spool::PrinterStatus>, String>) -> Value {
+    let found = states.as_ref().map(Vec::as_slice).unwrap_or_default();
+    let list: Vec<Value> = printers
+        .into_iter()
+        .map(|p| {
+            let mut v = json!({ "name": p.name, "default": p.default });
+            if let Some(two_sided) = p.two_sided {
+                v["two_sided"] = json!(two_sided);
+            }
+            if let Some(status) = found.iter().find(|s| s.name == p.name) {
+                v["status"] = printer_status_json(status);
+            }
+            v
+        })
+        .collect();
+    let mut out = json!({ "count": list.len(), "printers": list });
+    if let Err(error) = states {
+        out["status_error"] = json!(error);
+    }
+    out
+}
+
+/// A printer's state as the tools report it: the print queue's view, never the printer's own.
+fn printer_status_json(status: &spool::PrinterStatus) -> Value {
+    let mut v = json!({ "state": status.state.name(), "message": status.message, "reasons": status.reasons });
+    if status.state == spool::PrinterState::Stopped {
+        v["note"] = json!("stopped in the print queue: jobs wait there until someone resumes the printer");
+    }
+    v
+}
+
+/// A print job as the tools report it. `submitted` is the print queue's acceptance, never a
+/// printed page.
+#[cfg(not(target_arch = "wasm32"))]
+fn job_json(status: &pdfcraft_engine::print::jobs::JobStatus) -> Value {
+    use pdfcraft_engine::print::jobs::JobState;
+    let mut out = json!({
+        "id": status.id,
+        "printer": status.printer,
+        "title": status.title,
+        "state": status.state.name(),
+        "finished": status.finished,
+    });
+    match &status.state {
+        JobState::Sending(Some((sent, sheets))) => {
+            out["sent"] = json!(sent);
+            out["sheets"] = json!(sheets);
+        }
+        JobState::Submitted(answer) => {
+            out["spooler"] = json!(answer);
+            out["note"] = json!("the system's print queue accepted the job; whether it printed is for the printer's queue to say");
+        }
+        JobState::Failed(error) => out["error"] = json!(error),
+        JobState::Queued | JobState::Sending(None) | JobState::Cancelled => {}
+    }
+    out
+}
+
 /// "WxH" with a unit (in, mm, cm or pt) as a portrait paper size in points; each side 1 to 200
 /// inches (PDF's own page limit).
 fn paper_size(spec: &str) -> Option<(f64, f64)> {
     let s = spec.trim().to_ascii_lowercase();
-    let (body, per_point) = [("in", 1.0 / 72.0), ("mm", 25.4 / 72.0), ("cm", 2.54 / 72.0), ("pt", 1.0)]
-        .into_iter()
-        .find_map(|(unit, per_point)| s.strip_suffix(unit).map(|b| (b, per_point)))?;
+    let (body, unit) = print::Unit::ALL.into_iter().find_map(|unit| s.strip_suffix(unit.symbol()).map(|b| (b, unit)))?;
     let (w, h) = body.split_once('x')?;
-    let side = |t: &str| t.trim().parse::<f64>().ok().map(|v| v / per_point).filter(|v| (72.0..=14_400.0).contains(v));
+    let side = |t: &str| t.trim().parse::<f64>().ok().map(|v| unit.to_points(v)).filter(|v| (72.0..=14_400.0).contains(v));
     let (w, h) = (side(w)?, side(h)?);
     Some((w.min(h), w.max(h)))
 }
@@ -481,6 +837,38 @@ mod tests {
         assert_eq!(job(json!({ "options": { "orientation-requested": "5" } }), &landscape), [chosen, media], "the caller's own choice, once");
     }
 
+    #[test]
+    fn printers_carry_their_state_in_the_print_queue() {
+        use spool::{Printer, PrinterState, PrinterStatus};
+        let printer = |name: &str, default| Printer { name: name.into(), description: String::new(), default, two_sided: None };
+        let status = |name: &str, state, message: &str, reasons: &[&str]| PrinterStatus {
+            name: name.into(),
+            state,
+            message: message.into(),
+            reasons: reasons.iter().map(|r| r.to_string()).collect(),
+        };
+        let listed = || vec![printer("Office", true), printer("Lab", false), printer("New", false)];
+        let out = printers_json(
+            listed(),
+            Ok(vec![
+                status("Lab", PrinterState::Stopped, "Paper jam in tray 2", &["paused"]),
+                status("Office", PrinterState::Idle, "", &["media-empty-warning"]),
+            ]),
+        );
+        let p = &out["printers"];
+        assert_eq!((p[0]["status"]["state"].as_str(), p[0]["status"]["reasons"][0].as_str()), (Some("idle"), Some("media-empty-warning")), "{out}");
+        assert!(p[0]["status"].get("note").is_none(), "{out}");
+        assert_eq!((p[1]["status"]["state"].as_str(), p[1]["status"]["message"].as_str()), (Some("stopped"), Some("Paper jam in tray 2")));
+        assert!(p[1]["status"]["note"].as_str().is_some_and(|n| n.contains("wait")), "{out}");
+        assert!(p[2].get("status").is_none(), "a printer the queue didn't describe has no state: {out}");
+        assert!(out.get("status_error").is_none());
+        // States that can't be read leave the list as it was and say why.
+        let out = printers_json(listed(), Err("the printers' states could not be read: lpstat reported an error".into()));
+        assert_eq!(out["count"].as_u64(), Some(3));
+        assert!(out["printers"].as_array().unwrap().iter().all(|p| p.get("status").is_none()));
+        assert!(out["status_error"].as_str().is_some_and(|e| e.contains("could not be read")), "{out}");
+    }
+
     /// #3752: `doc_print` to a printer sent no paper, so the queue's default paper stood in for
     /// the one the sheets were laid out on (A4 under Letter sheets on the report's queue).
     #[test]
@@ -502,6 +890,10 @@ mod tests {
         // Short forms find the same paper.
         assert_eq!(job(json!({}), Some("letter")).options, [media("Letter")]);
         assert_eq!(job(json!({}), Some("ARCH D")).options, [media("na_arch-d_24x36in")]);
+        // ISO and JIS B5 are different sheets, each found by its short name.
+        assert_eq!(job(json!({}), Some("JIS B5")).options, [media("jis_b5_182x257mm")]);
+        assert_eq!(job(json!({}), Some("iso b5")).options, [media("iso_b5_176x250mm")]);
+        assert_eq!(job(json!({}), Some("DL Envelope")).options, [media("iso_dl_110x220mm")]);
         // Non-preset dimensions and driver papers carry their media selection.
         assert_eq!(job(json!({}), Some("300x500")).options, [media("Custom.300x500")]);
         assert_eq!(job(json!({}), Some("300 x 500 pt")).options, [media("Custom.300x500")]);
@@ -541,6 +933,41 @@ mod tests {
         assert!(!job(json!({ "grayscale": true }), Some(grey)), "grey pictures: nothing for the driver to do");
         assert!(job(json!({ "grayscale": true }), Some(colour)), "colour pictures still need the driver");
         assert!(!job(json!({}), None));
+    }
+
+    /// doc_print's color asks the printer for colour by name, never together with grayscale and
+    /// never of a printer that prints black and white only; the printer is asked only when
+    /// colour is.
+    #[test]
+    fn colour_is_asked_for_by_name_and_refused_for_a_black_and_white_printer() {
+        let unread = || -> Option<bool> { panic!("the printer's colour support is read for nothing") };
+        let colour = |args: Value, prints: Option<bool>| colour_arg(&Args(&args), "Office", || prints);
+        assert_eq!(colour_arg(&Args(&json!({})), "Office", unread).ok(), Some(false));
+        assert_eq!(colour_arg(&Args(&json!({ "color": false })), "Office", unread).ok(), Some(false));
+        assert_eq!(colour(json!({ "color": true }), Some(true)).ok(), Some(true));
+        assert_eq!(colour(json!({ "color": true }), None).ok(), Some(true), "a printer that can't tell is asked anyway");
+        let mono = colour(json!({ "color": true }), Some(false)).unwrap_err().to_string();
+        assert!(mono.contains("Office") && mono.contains("black and white only"), "{mono}");
+        assert!(colour_arg(&Args(&json!({ "color": true, "grayscale": true })), "Office", unread).is_err(), "opposite asks");
+    }
+
+    /// Round 03-b: a length argument is a number of points or a string with its unit.
+    #[test]
+    fn a_length_is_points_or_a_string_with_its_unit() {
+        assert_eq!(length(&json!(12)), Some(12.0));
+        assert_eq!(length(&json!(-3.5)), Some(-3.5));
+        assert_eq!(length(&json!("12")), Some(12.0));
+        assert_eq!(length(&json!("0.5in")), Some(36.0));
+        assert!((length(&json!("10mm")).unwrap() - 28.346_456_692_913_385).abs() < 1e-9);
+        for bad in [json!("3px"), json!(""), json!(null), json!(true), json!([1]), json!({ "mm": 3 })] {
+            assert_eq!(length(&bad), None, "{bad}");
+        }
+        let margins = |v: Value| margins_arg(&Args(&json!({ "margins": v })));
+        let m = margins(json!({ "left": "0.25in", "bottom": 9, "right": "2.54cm", "top": "6pt" })).unwrap().unwrap();
+        assert_eq!((m.left, m.bottom, m.top), (18.0, 9.0, 6.0));
+        assert!((m.right - 72.0).abs() < 1e-9);
+        assert!(margins(json!({ "left": "3in", "bottom": 0, "right": 0, "top": 0 })).is_err(), "past the 144 pt limit");
+        assert!(margins(json!({ "left": "1 lightyear", "bottom": 0, "right": 0, "top": 0 })).is_err());
     }
 
     #[test]

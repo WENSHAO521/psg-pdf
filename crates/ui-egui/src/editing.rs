@@ -17,9 +17,9 @@ pub use save::PendingOverwrite;
 pub(crate) use save::download;
 #[doc(hidden)]
 pub use save::download_mime_type;
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) use save::in_document_folder;
 pub use save::{SaveTarget, write_atomically};
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use save::{bring_up_to_date, in_document_folder};
 #[cfg(test)]
 pub(crate) use save::{is_mail_temp_copy, save_dialog_folder};
 #[cfg(test)]
@@ -429,7 +429,7 @@ impl PdfCraftApp {
                     self.notify_fmt("Redid {label}", &[("label", &label)]);
                 }
             }
-            Err(e) => self.notify_error(e),
+            Err(e) => self.notify_failed(if undo { tl!("Undo") } else { tl!("Redo") }, e),
         }
     }
 
@@ -1028,7 +1028,7 @@ impl PdfCraftApp {
         }
         let before = self.session.get(id).map(|d| d.edit_generation());
         if let Err(e) = self.session.apply(id, Edit::FlattenFillSign) {
-            self.notify_error(e);
+            self.notify_command_failed("file.save", e);
             return false;
         }
         let after = self.session.get(id).map(|d| d.edit_generation());
@@ -1058,7 +1058,7 @@ impl PdfCraftApp {
             || v.forms.focus.as_ref().is_some_and(|f| crate::forms_ui::draft_edit(f, &doc.form).is_some())
             || v.fill_text.as_ref().is_some_and(|t| !t.text.trim().is_empty())
             || new_text_typed(v)
-            || v.line_editor.as_ref().map_or_else(|| false, |ed| ed.has_unsaved_text())
+            || v.line_editor.as_ref().is_some_and(|ed| ed.has_unsaved_text())
     }
 }
 
@@ -1304,7 +1304,7 @@ impl PdfCraftApp {
                 Some(tree.truncated)
             }
             Some(Err(e)) => {
-                self.notify_error(e);
+                self.notify_command_failed("edit.copy", e);
                 None
             }
             None => None,
@@ -1635,7 +1635,7 @@ mod revert_draft_tests {
             matches!(&app.views[0].pending_edit, Some(Edit::SetFieldValue { name, value: FieldValue::Text(text) }) if name == "name" && text == "Queued draft")
         );
         assert_eq!(app.active_ids(), Some((0, source)));
-        assert_eq!(app.toast.as_ref().unwrap().0, pdfcraft_engine::EditError::NoDocument.to_string());
+        assert_eq!(app.toast.as_ref().unwrap().0, format!("“Revert” didn't work: {}", pdfcraft_engine::EditError::NoDocument));
     }
 }
 

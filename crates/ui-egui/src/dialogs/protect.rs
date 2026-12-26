@@ -2,7 +2,7 @@
 //! Password Security settings behind "Advanced Options" (compatibility, what to encrypt,
 //! printing, changes, copying, screen readers). Execution plan M8.1.
 
-use egui::{Align, Color32, Layout};
+use egui::{Align, Layout};
 use pdfcraft_engine::{Changes, Edit, Printing, Protection};
 
 use crate::theme::{self, Tokens};
@@ -68,7 +68,7 @@ impl ProtectDraft {
 }
 
 /// A rough password strength, as Acrobat's meter shows (Weak / Medium / Strong).
-pub fn strength(pw: &str) -> (&'static str, Color32) {
+pub fn strength(pw: &str) -> (&'static str, psg_brand::Tone) {
     let classes = [
         pw.chars().any(char::is_lowercase),
         pw.chars().any(char::is_uppercase),
@@ -80,11 +80,11 @@ pub fn strength(pw: &str) -> (&'static str, Color32) {
     .count();
     let n = pw.chars().count();
     if n >= 12 && classes >= 3 {
-        ("Strong", Color32::from_rgb(0x2D, 0x9D, 0x5B))
+        ("Strong", psg_brand::Tone::Success)
     } else if n >= 8 && classes >= 2 {
-        ("Medium", Color32::from_rgb(0xE8, 0x8A, 0x1A))
+        ("Medium", psg_brand::Tone::Warning)
     } else {
-        ("Weak", Color32::from_rgb(0xD3, 0x2F, 0x2F))
+        ("Weak", psg_brand::Tone::Danger)
     }
 }
 
@@ -98,7 +98,7 @@ fn radio(ui: &mut egui::Ui, on: bool, label: &str) -> egui::Response {
 pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (bool, bool) {
     use pdfcraft_engine::Algorithm as A;
     let d = &mut app.protect_draft;
-    ui.label(egui::RichText::new(tl!("Protect Using Password")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Protect Using Password")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(4.0);
     ui.separator();
     ui.add_space(6.0);
@@ -119,7 +119,11 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
     if r.changed() || !d.password.is_empty() {
         let (s, c) = strength(&d.password);
         if !d.password.is_empty() {
-            ui.label(egui::RichText::new(crate::i18n::fmt(tl!("Strength: {s}"), &[("s", tl!(s))])).font(theme::medium(11.5)).color(c));
+            ui.label(
+                egui::RichText::new(crate::i18n::fmt(tl!("Strength: {s}"), &[("s", tl!(s))]))
+                    .font(theme::medium(crate::theme::size::SMALL))
+                    .color(t.tone_text(c)),
+            );
         }
     }
     ui.add_space(6.0);
@@ -129,7 +133,8 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
     if ui
         .add(
             egui::Button::new(
-                egui::RichText::new(crate::i18n::fmt(tl!("Advanced Options {chevron}"), &[("chevron", chevron)])).font(theme::semibold(13.0)),
+                egui::RichText::new(crate::i18n::fmt(tl!("Advanced Options {chevron}"), &[("chevron", chevron)]))
+                    .font(theme::semibold(crate::theme::size::BODY)),
             )
             .frame(false),
         )
@@ -204,7 +209,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
     ui.add_space(8.0);
     if let Some(problem) = d.problem().filter(|_| !d.password.is_empty() || !d.confirm.is_empty()) {
         // problem() stays English (tested); only the display translates.
-        ui.label(egui::RichText::new(tl!(problem)).color(t.text_muted).font(theme::regular(12.0)));
+        ui.label(egui::RichText::new(tl!(problem)).color(t.text_muted).font(theme::regular(crate::theme::size::SMALL)));
     }
     ui.label(
         egui::RichText::new(if d.viewing {
@@ -213,13 +218,13 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
             tl!("The document opens without a password; this password is needed to change the restrictions. It's applied when you save.")
         })
         .color(t.text_faint)
-        .font(theme::regular(11.5)),
+        .font(theme::regular(crate::theme::size::SMALL)),
     );
     ui.add_space(12.0);
     let (mut apply, mut cancel) = (false, false);
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         let ok = d.problem().is_none();
-        if ui.add_enabled_ui(ok, |ui| widgets::pill_button(ui, tl!("Apply"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, ok, tl!("Apply"), true).clicked() {
             apply = true;
         }
         if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {

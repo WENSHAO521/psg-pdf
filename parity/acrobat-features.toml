@@ -274,8 +274,8 @@ milestone = "M8"
 status = "planned"
 commands = []
 tools = []
-evidence = []
-notes = ""
+evidence = ["crates/engine/src/tests.rs::encrypt_with_a_certificate_then_open_with_the_recipients_digital_id"]
+notes = "The reader can decrypt one: pdfcraft-cos's Document::open_with_certificate takes the recipient envelope a digital ID opens (pdfcraft-sign's open_envelope; AES-256, AES-128 and Triple DES content, RSA key transport) and derives the file key and the recipient's permissions. Not yet: opening such a file in the app or through automation, which needs the renderer to read certificate security and a way to choose the digital ID."
 
 [[feature]]
 id = "core.incremental-save"
@@ -795,7 +795,7 @@ status = "partial"
 commands = []
 tools = []
 evidence = ["crates/render/src/raster/tests.rs::huge_cid_width_ranges_terminate", "crates/render/src/raster/tests.rs::non_embedded_japanese_cid_fonts_draw_with_a_craft_fonts_face", "crates/render/src/raster/tests.rs::mincho_substitute_covers_half_width_katakana", "crates/render/src/raster/tests.rs::non_embedded_chinese_and_korean_cid_fonts_draw_with_an_installed_face", "crates/engine/src/tests.rs::installed_cjk_fonts_draw_in_the_viewer_but_not_in_an_export", "crates/render/src/text/tests.rs::identity_to_unicode_names_give_text", "crates/fonts/src/pdf/tests.rs::identity_to_unicode_names_read_codes_as_unicode", "crates/render/src/raster/tests.rs::a_soft_hyphen_a_substitute_lacks_draws_its_hyphen", "crates/render/src/raster/tests/non_embedded_arial.rs::an_arial_the_pdf_does_not_embed_draws_the_glyphs_its_codes_name", "crates/render/src/raster/tests/non_embedded_arial.rs::a_times_new_roman_the_pdf_does_not_embed_draws_the_glyphs_its_codes_name", "crates/render/src/raster/tests/non_embedded_arial.rs::codes_of_other_fonts_are_not_read_in_the_macintosh_order", "crates/render/src/raster/tests.rs::a_bfchar_cmap_reads_codes_of_its_codespace_length"]
-notes = "CID-to-Unicode tables are M2.4; a non-embedded Adobe-Japan1 font is drawn in a craft-fonts Japanese face (Mincho or Gothic by name, else by the descendant font descriptor's Serif flag; bold Gothic for a Bold name or a `/FontWeight` of 600 or more; BIZ UDMincho for Mincho, which covers half-width katakana) when built with craft-fonts; the desktop viewer can fall back to an installed CJK face for GB1, CNS1, Korea1 and Japan1, including GBK-EUC-H TrueType CID fonts without ToUnicode. Windows preserves installed SimSun, SimHei, KaiTi and FangSong families, including subset-prefixed Founder aliases. Combine thumbnails and accessibility figure previews use the same on-screen fallback. System faces are display-only, disabled by PDFCRAFT_SYSTEM_FONTS=0, and not used by export, printing, OCR or automation; machines without a candidate and web builds remain unsupported. A `/ToUnicode` given as the name `/Identity-H` or `/Identity-V` (WSCAD) reads codes as Unicode for selection, search and editing, without control characters. A non-embedded Identity font whose `/ToUnicode` gives a soft hyphen (U+00AD, as Windows exporters write Arial's hyphen) draws the standard substitute's hyphen (#5888). A non-embedded Arial or Times New Roman (`CIDFontType2`; ArialMT, Arial-BoldMT, Arial,Bold, TimesNewRomanPSMT, TimesNewRoman,Bold and their other faces) whose codes no Unicode route draws is read as glyph indexes of the author's font, whose first 258 glyphs follow the standard Macintosh order: the substitute draws each glyph by that name, .notdef when it has none (#5889, #5726, #6449). Its text still can't be selected, searched or copied without a `/ToUnicode`, Courier New and other faces whose numbering isn't confirmed aren't read this way, and Arial and Times New Roman glyphs past the first 258 (Cyrillic, Greek) and every other font's characters the substitute lacks still fall back to the CID taken as one of the substitute's glyph indexes, an unrelated glyph (#3529, #5726). An embedded CMap that writes its CID mappings as `bfchar` reads each code at the length its codespace ranges give it (ISO 32000-2 §9.7.6.2), so a two-byte code is one glyph, not two (hayro-cmap patch 4)"
+notes = "CID-to-Unicode tables are M2.4; a non-embedded Adobe-Japan1 font is drawn in a craft-fonts Japanese face (Mincho or Gothic by name, else by the descendant font descriptor's Serif flag; bold Gothic for a Bold name or a `/FontWeight` of 600 or more; BIZ UDMincho for Mincho, which covers half-width katakana) when built with craft-fonts; the desktop viewer can fall back to an installed CJK face for GB1, CNS1, Korea1 and Japan1, including GBK-EUC-H TrueType CID fonts without ToUnicode. Where no installed face fits, as on Android, the Chinese and Korean ones draw with the interface's own faces. Windows preserves installed SimSun, SimHei, KaiTi and FangSong families, including subset-prefixed Founder aliases. Combine thumbnails and accessibility figure previews use the same on-screen fallback. System faces are display-only, disabled by PDFCRAFT_SYSTEM_FONTS=0, and not used by export, printing, OCR or automation; machines without a candidate and web builds remain unsupported. A `/ToUnicode` given as the name `/Identity-H` or `/Identity-V` (WSCAD) reads codes as Unicode for selection, search and editing, without control characters. A non-embedded Identity font whose `/ToUnicode` gives a soft hyphen (U+00AD, as Windows exporters write Arial's hyphen) draws the standard substitute's hyphen (#5888). A non-embedded Arial or Times New Roman (`CIDFontType2`; ArialMT, Arial-BoldMT, Arial,Bold, TimesNewRomanPSMT, TimesNewRoman,Bold and their other faces) whose codes no Unicode route draws is read as glyph indexes of the author's font, whose first 258 glyphs follow the standard Macintosh order: the substitute draws each glyph by that name, .notdef when it has none (#5889, #5726, #6449). Its text still can't be selected, searched or copied without a `/ToUnicode`, Courier New and other faces whose numbering isn't confirmed aren't read this way, and Arial and Times New Roman glyphs past the first 258 (Cyrillic, Greek) and every other font's characters the substitute lacks still fall back to the CID taken as one of the substitute's glyph indexes, an unrelated glyph (#3529, #5726). An embedded CMap that writes its CID mappings as `bfchar` reads each code at the length its codespace ranges give it (ISO 32000-2 §9.7.6.2), so a two-byte code is one glyph, not two (hayro-cmap patch 4)"
 
 [[feature]]
 id = "view.render-image-codecs"
@@ -1022,7 +1022,7 @@ milestone = "M3"
 status = "shipped"
 commands = ["view.fit_visible"]
 tools = []
-evidence = ["crates/ui-egui/tests/it/viewer.rs::fit_visible_zooms_to_the_content_width", "crates/ui-egui/src/canvas/zoom_snap.rs::ink_bounds_finds_the_marked_area"]
+evidence = ["crates/ui-egui/tests/it/viewer.rs::fit_visible_zooms_to_the_content_width", "crates/render/src/ink.rs::ink_bounds_finds_the_marked_area"]
 notes = "View ▸ Zoom ▸ Fit visible (⌘3): the current page's inked area (found by a quick low-resolution render) spans the window width; respects view rotation; drivable via the control channel's command"
 
 [[feature]]
@@ -1107,7 +1107,7 @@ status = "shipped"
 commands = ["view.read_mode"]
 tools = []
 evidence = ["crates/ui-egui/tests/it/control.rs::inspect_and_click_by_label_and_id", "crates/ui-egui/tests/it/commands.rs::every_registered_command_is_implemented", "crates/ui-egui/tests/it/ui.rs::the_mode_bar_names_the_pagewise_workspaces", "crates/ui-egui/tests/it/view.rs::switching_modes_keeps_the_current_page_at_fixed_zoom"]
-notes = "View ▸ Read mode (and the Read mode workspace) hides the panes and tool chrome. Pagewise's mode bar has a Read pill beside All tools, Edit, Organize, Convert, E-Sign, Protect and Publish. Switching between Read and the docking workspace preserves the document’s current scroll position at fixed zoom; each tab keeps its own position"
+notes = "View ▸ Read mode (and the Read mode workspace) hides the panes and tool chrome. Panopage's mode bar has a Read pill beside All tools, Edit, Organize, Convert, E-Sign, Protect and Publish. Switching between Read and the docking workspace preserves the document’s current scroll position at fixed zoom; each tab keeps its own position"
 
 [[feature]]
 id = "view.full-screen"
@@ -1523,11 +1523,11 @@ title = "Embedded search index"
 area = "B"
 tier = "P2"
 milestone = "M12"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["search.index"]
+tools = ["search_index_status", "search_index_embed", "search_index_remove"]
+evidence = ["crates/engine/src/search_index.rs::an_embedded_index_finds_pages_survives_saving_and_notices_changes", "crates/engine/src/search_index.rs::another_applications_piece_data_stays", "crates/automation/tests/it/automation.rs::search_index_is_embedded_saved_updated_and_removed_through_tools", "crates/ui-egui/src/dialogs/search_index_ui.rs::the_index_is_embedded_and_removed_from_its_dialog"]
+notes = "Search index ▸ Manage embedded index reads every page's text on a worker (Stop cancels) and keeps it inside the PDF as one undoable edit: Panopage's own format, catalog /PieceInfo /PanopageIndex with /LastModified and a Flate /Private stream of each page's fingerprint and case-folded text. The dialog says whether the index covers every page or how many changed since it was made; Update index makes it again, Remove index takes it out, and other applications' page-piece data stays. Find reads the pages the index finds a query on before the rest, so their matches come first on a long document; changed pages are read as usual and matches are always taken from the page itself. PDF Optimizer's Discard embedded search index removes it. Missing compared with Acrobat: Acrobat Catalog's .pdx index format (not readable or written), an index across several files (view.search-index), and searching from the index alone without reading the pages."
 
 [[feature]]
 id = "view.text-select"
@@ -4535,11 +4535,11 @@ title = "Geospatial location and measuring"
 area = "E"
 tier = "P2"
 milestone = "M12"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["measure.geo"]
+tools = ["measure_geo"]
+evidence = ["crates/measure/src/geo.rs::a_geospatial_viewport_gives_each_point_its_place", "crates/measure/src/geo.rs::distances_follow_the_ellipsoid_and_areas_the_sphere", "crates/automation/tests/it/automation.rs::geospatial_location_reads_places_distance_and_area_through_tools", "crates/ui-egui/tests/it/geo_measure.rs::geospatial_location_shows_places_and_measures_between_them"]
+notes = "Measure ▸ Geospatial location reads a page's geospatial viewports (/VP with /Measure /Subtype /GEO, ISO 32000-2 §12.10): an affine map fitted by least squares from /LPTS to /GPTS gives the latitude and longitude of every point inside the viewport and its /Bounds; the panel names the coordinate system (/GCS EPSG code or the WKT's name), shows the place under the pointer, and clicked places give the distance along them on the WGS 84 ellipsoid (Vincenty) and, from three, the area on a sphere of the earth's surface; Copy coordinates copies the last place. measure_geo reads the same. Missing compared with Acrobat: geospatial images (an image XObject's /Measure), map projections other than the affine fit (a projected system's points are fitted the same way), finding a location by typed coordinates, saving geospatial measurements as annotations, and importing or exporting map data."
 
 [[feature]]
 id = "comment.shared-review"
@@ -5348,11 +5348,11 @@ title = "Document actions (will close, will save, did save, will print, did prin
 area = "F"
 tier = "P1"
 milestone = "M6"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["js.actions"]
+tools = ["js_document_actions", "js_set_document_action", "js_document_event"]
+evidence = ["crates/engine/src/tests.rs::document_actions_are_set_run_and_removed", "crates/automation/tests/it/automation.rs::document_actions_through_tools", "crates/ui-egui/tests/it/javascript.rs::document_actions_run_on_save_and_close", "crates/ui-egui/tests/it/javascript.rs::a_did_save_change_is_asked_about_before_save_on_close_closes", "crates/ui-egui/tests/it/javascript.rs::close_all_runs_will_close_scripts", "crates/forms/src/tests.rs::editing_a_document_action_keeps_its_chain_and_other_actions"]
+notes = "JavaScript ▸ Document actions lists the five catalog /AA triggers (WC, WS, DS, WP, DP), with a code editor to add, edit and delete each script (one undo step). Will save runs before the bytes are written, so what it changes is saved; did save runs after a save succeeds; will close runs when a tab is asked to close, so its changes are asked about. Scripts run only when JavaScript is on, in the same sandboxed engine as field scripts, and their output shows in the console. Close all and Quit run will close for every open document too, and a did-save change made during Save in the close question is asked about again. Editing a script keeps the actions chained after it (/Next), and an action of another type under a trigger is kept, run after the new script. Missing: will print and did print are kept but not run yet (the print dialog doesn't call them), and only a trigger's first Run a JavaScript action is shown and edited; other action types and the chained actions are kept but not shown."
 
 [[feature]]
 id = "form.js-host"
@@ -5700,11 +5700,15 @@ title = "Encrypt with certificates for recipients"
 area = "G"
 tier = "P1"
 milestone = "M8"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["protect.certificate"]
+tools = ["doc_encrypt_certificate"]
+evidence = ["crates/sign/src/envelope.rs::padding_has_no_zero_and_the_message_comes_last",
+    "crates/sign/src/envelope.rs::an_envelope_opens_with_its_recipients_digital_id_only",
+    "crates/engine/src/tests.rs::encrypt_with_a_certificate_then_open_with_the_recipients_digital_id",
+    "crates/automation/tests/it/automation.rs::encrypting_a_copy_with_a_certificate",
+    "crates/ui-egui/tests/it/protect.rs::encrypting_a_copy_for_a_certificate_from_its_dialog"]
+notes = "Protect ▸ Encrypt with certificate… (and doc_encrypt_certificate) saves a copy encrypted for the recipients' certificates (.cer, .crt, .pem, .der, .p7b): ISO 32000-2 public-key security, /Adobe.PubSec with /adbe.pkcs7.s5 and AES-256 crypt filters. The seed and the recipients' permissions (printing, changes, copying, screen readers) travel in one CMS EnvelopedData, its content key sent to each recipient's RSA key with RSAES-PKCS1-v1_5 and the content encrypted with AES-256-CBC; OpenSSL decrypts the envelope with the recipient's key. The open document is left as it is, because the renderer can't read certificate security. Missing against Acrobat: different permissions for different recipients, recipients from a directory or the trusted-certificate list, saving a security policy, certificates with elliptic-curve keys (key agreement), and opening the result here (core.open-public-key)."
 
 [[feature]]
 id = "protect.recipient-permissions"
@@ -6352,11 +6356,11 @@ title = "Add a document timestamp (RFC 3161)"
 area = "H"
 tier = "P1"
 milestone = "M9"
-status = "partial"
-commands = []
-tools = []
-evidence = ["crates/sign/tests/it/pdf.rs::a_document_timestamp_covers_the_file_and_validates"]
-notes = "timestamp_document appends a standalone /ETSI.RFC3161 signature dictionary over the whole file; validation discovers and verifies these (imprint, token signature, TSA cert validity) and reports the trusted time. Missing: automation tool and timestamp-server configuration (transport is caller-injected)."
+status = "shipped"
+commands = ["sign.timestamp"]
+tools = ["sign_timestamp"]
+evidence = ["crates/sign/tests/it/pdf.rs::a_document_timestamp_covers_the_file_and_validates", "crates/sign/tests/it/pdf.rs::a_document_timestamp_is_held_by_a_listed_field_and_survives_a_full_save", "crates/engine/src/tests.rs::a_document_timestamp_is_refused_after_an_edit_made_while_it_waited", "crates/automation/tests/it/automation.rs::document_timestamp_through_tools", "crates/ui-egui/tests/it/signing.rs::adding_a_document_timestamp_saves_and_shows_it"]
+notes = "Certificates ▸ Timestamp asks the timestamp server the user names (only the file's SHA-256 is sent) and saves the file with an /ETSI.RFC3161 DocTimeStamp held by an invisible signature field; validation verifies it (imprint, token signature, TSA cert validity) and reports the trusted time. The request waits off the window's thread; a document edited meanwhile is refused. The automation tool needs a host transport (pdfcraft-cli has none). Checked only against Panopage's own validator."
 
 [[feature]]
 id = "sign.timestamp-servers"
@@ -6364,11 +6368,11 @@ title = "Configure timestamp servers"
 area = "H"
 tier = "P1"
 milestone = "M9"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["sign.timestamp"]
+tools = ["sign_timestamp"]
+evidence = ["crates/ui-egui/tests/it/signing.rs::adding_a_document_timestamp_saves_and_shows_it"]
+notes = "One server address, typed in the Timestamp dialog and remembered (http or https, no redirects). No list of servers, no built-in default, no server authentication; signature timestamps (PAdES B-T) are not offered in the signing dialog yet."
 
 [[feature]]
 id = "sign.pades-bt"
@@ -7248,11 +7252,17 @@ title = "Export to Excel (.xlsx) with table detection"
 area = "J"
 tier = "P1"
 milestone = "M10"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["export.xlsx"]
+tools = ["doc_export_office"]
+evidence = ["crates/export/src/xlsx.rs::numbers_read_as_numbers_and_ids_stay_text",
+    "crates/export/src/xlsx.rs::a_table_becomes_a_grid_and_paragraphs_take_rows",
+    "crates/export/src/xlsx.rs::the_workbook_has_a_sheet_per_page_and_one_when_empty",
+    "crates/export/src/xlsx.rs::a_spanning_header_cell_is_merged",
+    "crates/export/src/xlsx.rs::escape_like_text_and_overlong_cells_are_kept_honest",
+    "crates/automation/tests/it/automation.rs::exporting_a_table_to_a_spreadsheet",
+    "crates/ui-egui/tests/it/compare.rs::export_to_word_html_and_rtf"]
+notes = "File ▸ Export ▸ Export to spreadsheet… (and doc_export_office with an .xlsx path) writes one worksheet per page, named Page 1, Page 2 and so on. The tables the export's layout model infers (the same ones Word export uses) become grids of cells, with a header cell that spans sub-columns merged across them; the other paragraphs take one row each in column A, in reading order. Cell text that reads as a number (1,234.50, -7, 12%) is stored as a number, percentages formatted as percentages; text with leading zeros, currency signs or more than 15 significant digits stays text. Bold text stays bold, and columns are sized to their text. Text past what a worksheet holds (32,767 characters a cell, its rows and columns) is cut, and the page is listed in truncated_pages and named in the export notice. Missing against Acrobat: pictures, cell colours and borders, one sheet for the whole document, dates read as dates, locale-specific number formats (1.234,50), and tables on turned pages, whose text reads sideways."
 
 [[feature]]
 id = "create.export-pptx"
@@ -7398,11 +7408,13 @@ title = "Export to PostScript"
 area = "J"
 tier = "P2"
 milestone = "M10"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["export.ps"]
+tools = ["doc_export_postscript"]
+evidence = ["crates/engine/src/postscript.rs::ascii85_reads_back_and_keeps_lines_short",
+    "crates/automation/tests/it/automation.rs::exporting_to_postscript_and_eps",
+    "crates/ui-egui/tests/it/export.rs::export_dialog_writes_postscript_and_eps"]
+notes = "File ▸ Export ▸ Export to PostScript… (and doc_export_postscript) writes the chosen pages as a PostScript Language Level 3 program (.ps, each page sized with setpagedevice) or the first of them as EPSF 3.0 (.eps), at 72 to 600 dpi: each page is drawn as the viewer shows it and placed as one RGB image, Flate-compressed and ASCII85-encoded, with DSC comments (%%Pages, %%BoundingBox, %%Page). Ghostscript renders both. Missing against Acrobat: vector output (text, paths and fonts as PostScript), CMYK and spot colours, PostScript options such as font inclusion, printer's marks and binary data, an EPS preview, and the language-level 2 choice; the text of the pages can't be searched in the result."
 
 [[feature]]
 id = "create.export-eps"
@@ -7462,7 +7474,7 @@ status = "partial"
 commands = []
 tools = ["ai_translate", "translate_pages"]
 evidence = ["crates/automation/tests/it/automation.rs::ai_translate_translates_every_page_and_writes_a_bilingual_markdown_file", "crates/automation/tests/it/automation.rs::translate_pages_translates_paragraphs_with_stable_ids_and_needs_consent_for_remote_providers", "crates/translate/src/tests.rs::protected_spans_are_masked_and_restored_exactly", "crates/translate/src/tests.rs::consent_is_needed_before_anything_leaves_the_computer"]
-notes = "Through an AI provider the person sets up (bring your own; never Adobe's cloud). ai_translate and the Pagewise AI panel translate page by page into text or Markdown; translate_pages (psg-translate) translates paragraph by paragraph with stable segment ids, protected DOIs/URLs/citations/formulas, a consent check before sending to a provider off this computer, and quality flags. Partial: paragraphs come from a reading-order heuristic, not layout analysis; no translated or bilingual PDF output, term base, translation memory, offline model or dedicated translation APIs yet; provider language support is unverified; output is machine translation, never marked reviewed."
+notes = "Through an AI provider the person sets up (bring your own; never Adobe's cloud). ai_translate and the Panopage AI panel translate page by page into text or Markdown; translate_pages (psg-translate) translates paragraph by paragraph with stable segment ids, protected DOIs/URLs/citations/formulas, a consent check before sending to a provider off this computer, and quality flags. Partial: paragraphs come from a reading-order heuristic, not layout analysis; no translated or bilingual PDF output, term base, translation memory, offline model or dedicated translation APIs yet; provider language support is unverified; output is machine translation, never marked reviewed."
 
 [[feature]]
 id = "create.cloud-office-conversion"
@@ -7882,11 +7894,11 @@ title = "Preflight analysis"
 area = "K"
 tier = "P1"
 milestone = "M11"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["preflight.run"]
+tools = ["preflight_run"]
+evidence = ["crates/engine/src/tests.rs::preflight_profiles_run_the_standards_checks_and_their_fixups", "crates/automation/tests/it/automation.rs::preflight_through_tools", "crates/ui-egui/tests/it/compare.rs::preflight_dialog_analyzes_and_fixes"]
+notes = "Prepress ▸ Preflight (also under Standards) runs one of five built-in profiles on the open document and lists each finding with its severity, page and the clause it comes from: PDF/A-2b and PDF/A-3b (the PDF/A check), PDF/UA-1, PDF/X-4 and Print readiness. Not a validator, and not Acrobat's preflight engine: each profile runs the checks its module documents, and there are no custom profiles, single checks or object-level results yet."
 
 [[feature]]
 id = "optimize.preflight-fix"
@@ -7894,11 +7906,11 @@ title = "Preflight analyze and fix"
 area = "K"
 tier = "P1"
 milestone = "M11"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["preflight.run"]
+tools = ["preflight_run"]
+evidence = ["crates/engine/src/tests.rs::preflight_profiles_run_the_standards_checks_and_their_fixups", "crates/automation/tests/it/automation.rs::preflight_through_tools", "crates/ui-egui/tests/it/compare.rs::preflight_dialog_analyzes_and_fixes"]
+notes = "Fix applies the selected profile's fixup, which is that standard's Save as (PDF/A, PDF/UA, PDF/X), as one undo step, and analyzes again; Print readiness only reports. Missing: single fixups, choosing which fixes to apply, and fixups for anything the Save as commands don't fix."
 
 [[feature]]
 id = "optimize.preflight-profiles"
@@ -7906,11 +7918,11 @@ title = "Built-in preflight profiles"
 area = "K"
 tier = "P1"
 milestone = "M11"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["preflight.run"]
+tools = ["preflight_run"]
+evidence = ["crates/engine/src/tests.rs::preflight_profiles_run_the_standards_checks_and_their_fixups", "crates/automation/tests/it/automation.rs::preflight_through_tools", "crates/ui-egui/tests/it/compare.rs::preflight_dialog_analyzes_and_fixes"]
+notes = "Five built-in profiles: PDF/A-2b, PDF/A-3b, PDF/UA-1, PDF/X-4, Print readiness. Missing: PDF/X-1a and X-3, PDF/A-1 and -4, PDF/E and PDF/VT, the press and digital printing profiles Acrobat ships, and profile groups."
 
 [[feature]]
 id = "optimize.preflight-single-checks"
@@ -7990,11 +8002,11 @@ title = "Preflight reports (PDF, XML, text)"
 area = "K"
 tier = "P1"
 milestone = "M11"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["preflight.run"]
+tools = ["preflight_run"]
+evidence = ["crates/engine/src/tests.rs::preflight_profiles_run_the_standards_checks_and_their_fixups", "crates/automation/tests/it/automation.rs::preflight_through_tools", "crates/ui-egui/tests/it/compare.rs::preflight_dialog_analyzes_and_fixes"]
+notes = "Copy report puts a plain-text report (file, profile, counts, each finding with page and clause) on the clipboard, and preflight_run returns the same text. Missing: PDF and XML reports, saving a report to a file, and annotated page images."
 
 [[feature]]
 id = "optimize.preflight-droplets"
@@ -8062,11 +8074,11 @@ title = "Verify PDF/X compliance"
 area = "K"
 tier = "P1"
 milestone = "M11"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["standards.pdfx"]
+tools = ["pdfx_verify"]
+evidence = ["crates/engine/src/tests.rs::save_as_pdfx_fixes_what_it_can_and_identifies_only_a_clean_document", "crates/automation/tests/it/automation.rs::pdfx_through_tools", "crates/ui-egui/tests/it/compare.rs::pdfx_dialog_verifies_and_saves", "crates/engine/src/tests.rs::pdfx_finds_javascript_keeps_xmp_trapping_and_clears_an_older_identification"]
+notes = "Standards ▸ PDF/X checks PDF/X-4 (ISO 15930-7) as far as the file decides it: no encryption, a GTS_PDFX output intent with an embedded profile, a trim or art box (not both) on every page inside its media box, Trapped True or False, a title, a file identifier, no JavaScript (catalog, actions anywhere including /Next chains, as the PDF/A action check finds them) and no additional actions on the document, pages, fields or annotations, every font embedded (the PDF/A font check). JavaScript and additional actions below the catalog block Save as PDF/X rather than being removed. Not a validator: colour spaces against the output intent, transparency and overprint, optional content configurations, annotations inside the trim box, image and font details and the rest of ISO 15930-7 are not checked, and PDF/X-1a and PDF/X-3 are not checked at all."
 
 [[feature]]
 id = "optimize.pdfx-convert"
@@ -8074,11 +8086,11 @@ title = "Save as PDF/X (1a, 3, 4)"
 area = "K"
 tier = "P1"
 milestone = "M11"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["standards.pdfx"]
+tools = ["pdfx_convert"]
+evidence = ["crates/engine/src/tests.rs::save_as_pdfx_fixes_what_it_can_and_identifies_only_a_clean_document", "crates/automation/tests/it/automation.rs::pdfx_through_tools", "crates/ui-egui/tests/it/compare.rs::pdfx_dialog_verifies_and_saves", "crates/engine/src/tests.rs::pdfx_finds_javascript_keeps_xmp_trapping_and_clears_an_older_identification"]
+notes = "Save as PDF/X writes PDF/X-4 only: it adds a FOGRA39 output intent (the craft-cms Coated FOGRA39 profile, registry http://www.color.org) when there is no PDF/X one, a trim box the size of the visible page where a page has neither trim nor art box, Trapped False unless the file says True, a file identifier, removes catalog additional actions and JavaScript, and writes GTS_PDFXVersion in the document information and pdfxid:GTS_PDFXVersion in XMP (Trapped True said only in XMP is kept; an earlier version's conformance level and pdfx: copies are removed), in one undo step, only when nothing it can't fix remains (otherwise nothing changes). Missing: PDF/X-1a and PDF/X-3, choosing another printing condition or profile (Choose output intents), converting colour to the output intent, and flattening transparency."
 
 [[feature]]
 id = "optimize.output-intents"
@@ -8122,11 +8134,11 @@ title = "Verify PDF/UA-1 and PDF/UA-2"
 area = "K"
 tier = "P1"
 milestone = "M11"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["standards.pdfua"]
+tools = ["pdfua_verify", "pdfua_convert"]
+evidence = ["crates/engine/src/tests.rs::save_as_pdfua_fixes_what_it_can_and_identifies_only_a_clean_document", "crates/automation/tests/it/automation.rs::pdfua_through_tools", "crates/ui-egui/tests/it/compare.rs::pdfua_dialog_verifies_and_saves", "crates/engine/src/tests.rs::pdfua_reads_references_and_refuses_a_hollow_tree_or_a_second_identification"]
+notes = "Standards ▸ PDF/UA checks PDF/UA-1 (ISO 14289-1) as far as the file decides it: a structure tree, MarkInfo marked and not suspect, a title in the XMP metadata and DisplayDocTitle, every font embedded (the PDF/A font check), and the accessibility checker's machine-decidable rules (language, tagged content, annotations and fields, tab order, alternate text, tables, lists and the rest; bookmarks are left out, as ISO 14289-1 doesn't require them). A machine-decidable checker rule that comes back for a person (a page past the checker's decoding budget) is listed as unfinished and blocks Save as PDF/UA. Save as PDF/UA sets MarkInfo and DisplayDocTitle, mirrors the title into XMP and writes pdfuaid:part 1, in one undo step, only when nothing it can't fix remains; otherwise nothing changes. Not a validator: the reading order, the tags' meaning, colour and the other Matterhorn manual checks need a person, and most of the Matterhorn Protocol's machine checks (role mapping, heading nesting rules, note IDs, embedded file descriptions, font Unicode mapping beyond the checker's character-encoding rule) are not run. PDF/UA-2 (ISO 14289-2) is neither checked nor declared."
 
 [[feature]]
 id = "optimize.standards-panel"
@@ -8188,9 +8200,9 @@ tier = "P0"
 milestone = "M10"
 status = "shipped"
 commands = ["print.dialog"]
-tools = ["doc_print", "printers"]
-evidence = ["crates/ui-egui/tests/it/print.rs::paper_choice_survives_cancel_and_settings_restore", "crates/ui-egui/tests/it/print.rs::restored_paper_keeps_preview_and_saved_sheet_dimensions", "crates/ui-egui/tests/it/print.rs::each_printer_keeps_what_it_last_printed_with_across_a_restart", "crates/ui-egui/tests/it/print.rs::print_dialog_lays_out_sheets_and_saves_a_pdf", "crates/engine/src/tests.rs::printing_lays_out_sheets_that_render", "crates/ui-egui/src/workflows/web_print.rs::a_job_draws_every_sheet_at_its_planned_resolution_then_builds_the_page", "crates/ui-egui/src/workflows/web_print.rs::the_print_page_turns_sideways_sheets_names_other_sizes_and_ends_without_a_blank_page", "crates/print/src/tests.rs::every_paper_reaches_the_spooler_by_a_name_of_its_size", "crates/automation/src/printing.rs::printing_to_a_printer_feeds_the_laid_out_paper", "crates/ui-egui/tests/it/print.rs::print_preferences_survive_a_restart_but_the_jobs_own_choices_reset"]
-notes = "⌘P; settings and live sheet preview; on the web the same dialog prints through the browser's print dialog; last paper selection, including cancelled Print dialogs, persists by canonical name. Two-sided (including the printer's own default), grayscale, collate, page sizing and Comments & forms are remembered across restarts (#2001); copies, pages, layout and orientation start from the defaults each time the dialog opens (ISO 32000-2 Table 147 initialises them per document). CUPS jobs from the dialog and doc_print ask for the chosen paper (media) in every size: PPD keywords for the common ones, PWG 5101.1 names for A6, A0–A2, ARCH and ANSI C–E, checked against a synthetic PPD with cupsfilter, not on a physical large-format printer (#3752). On macOS jobs still take the PPD's default paper tray until craft-print sends Auto Select (#3752). Not yet: the document's own NumCopies, PrintPageRange, Duplex and PrintScaling viewer preferences as the dialog's initial values. Each printer printed to also keeps its own paper, page sizing (Fit, Actual size, Shrink, Custom %) and two-sided choice across restarts, brought back when it is chosen, and the printer printed to last is preselected while it is listed, else the system default (at most 32 printers)."
+tools = ["doc_print", "printers", "print_job_status", "print_job_cancel"]
+evidence = ["crates/ui-egui/tests/it/print.rs::paper_choice_survives_cancel_and_settings_restore", "crates/ui-egui/tests/it/print.rs::restored_paper_keeps_preview_and_saved_sheet_dimensions", "crates/ui-egui/tests/it/print.rs::each_printer_keeps_what_it_last_printed_with_across_a_restart", "crates/ui-egui/tests/it/print.rs::print_dialog_lays_out_sheets_and_saves_a_pdf", "crates/engine/src/tests.rs::printing_lays_out_sheets_that_render", "crates/ui-egui/src/workflows/web_print.rs::a_job_draws_every_sheet_at_its_planned_resolution_then_builds_the_page", "crates/ui-egui/src/workflows/web_print.rs::the_print_page_turns_sideways_sheets_names_other_sizes_and_ends_without_a_blank_page", "crates/print/src/tests.rs::every_paper_reaches_the_spooler_by_a_name_of_its_size", "crates/automation/src/printing.rs::printing_to_a_printer_feeds_the_laid_out_paper", "crates/ui-egui/tests/it/print.rs::print_preferences_survive_a_restart_but_the_jobs_own_choices_reset", "crates/ui-egui/src/workflows/print_ui.rs::cancel_on_the_progress_card_stops_a_print_job_not_yet_sent", "crates/print/src/tests.rs::a_print_job_cancelled_before_it_is_sent_never_reaches_the_spooler", "crates/print/src/tests.rs::a_queued_print_job_cancels_and_never_reaches_the_spooler", "crates/print/src/tests.rs::a_print_job_reaching_the_spooler_is_too_late_to_cancel_and_ends_submitted_not_printed", "crates/automation/tests/it/automation.rs::a_background_print_job_cancels_before_it_reaches_the_spooler", "crates/automation/tests/it/automation.rs::a_print_job_being_sent_completes_and_reports_submitted_not_printed", "crates/print/src/tests.rs::a_print_job_the_driver_never_answers_is_stopped_after_the_limit_and_never_sent", "crates/print/src/tests.rs::a_late_driver_answer_sends_nothing_even_when_no_one_looks", "crates/ui-egui/src/workflows/print_ui.rs::a_print_job_the_driver_never_answers_ends_with_a_notice_after_the_limit", "crates/automation/tests/it/automation.rs::a_submitted_print_job_is_read_back_from_the_system_queue", "crates/ui-egui/src/workflows/print_ui.rs::a_print_is_built_away_from_the_window_and_cancel_stops_it_before_the_printer", "crates/engine/src/tests.rs::a_print_taken_from_the_session_builds_on_another_thread_after_its_document_closes", "crates/engine/src/tests.rs::a_print_being_built_stops_when_asked", "crates/automation/src/printing.rs::printers_carry_their_state_in_the_print_queue", "crates/automation/tests/it/automation.rs::a_waiting_print_job_says_when_its_printer_is_stopped"]
+notes = "⌘P; settings and live sheet preview; on the web the same dialog prints through the browser's print dialog; last paper selection, including cancelled Print dialogs, persists by canonical name. Two-sided (including the printer's own default), grayscale, collate, page sizing and Comments & forms are remembered across restarts (#2001); copies, pages, layout and orientation start from the defaults each time the dialog opens (ISO 32000-2 Table 147 initialises them per document). CUPS jobs from the dialog and doc_print ask for the chosen paper (media) in every size: PPD keywords for the common ones, PWG 5101.1 names for A6, A0–A2, ARCH and ANSI C–E, checked against a synthetic PPD with cupsfilter, not on a physical large-format printer (#3752). On macOS jobs still take the PPD's default paper tray until craft-print sends Auto Select (#3752). Not yet: the document's own NumCopies, PrintPageRange, Duplex and PrintScaling viewer preferences as the dialog's initial values. Each printer printed to also keeps its own paper, page sizing (Fit, Actual size, Shrink, Custom %) and two-sided choice across restarts, brought back when it is chosen, and the printer printed to last is preselected while it is listed, else the system default (at most 32 printers). The progress card's Cancel stops a printer job that has not started reaching the spooler and says nothing was sent; a job already on its way completes, and the user is told to cancel it from the printer's queue. On macOS and Linux a job `lp` has not taken within 5 minutes is stopped and reported, not left waiting. A job whose printer's driver has not answered within 5 minutes (Windows: a networked printer asleep, a hung driver) is stopped and reported, and is never sent when the driver answers later; tested with a stand-in driver, not yet on a real Windows printer. Each job has one state, shared by the progress card and the tools: queued (getting ready; Cancel stops it), sending, submitted (the system print queue accepted it, which is not a printed page), failed or cancelled. doc_print can run in the background (background true) and print_job_status and print_job_cancel follow and stop its jobs. print_job_status reads a submitted job back from the CUPS queue (macOS and Linux) by the name the queue gave it: waiting, held, printing, finished there (with CUPS's reasons, which can say cancelled or stopped) or no longer listed; checked against a CUPS 2.4 scheduler with a stand-in printer, not a physical printer. printers gives each CUPS printer's state in the queue (idle, printing or stopped, with the queue's message and reasons such as offline-report), and print_job_status adds it to a job still waiting, so a stopped printer explains the wait; read from lpstat -l -p, the queue's view and not the printer's own. Not yet: reading the Windows queue or printer states, showing either in the Print dialog, or a physical printer's result."
 
 [[feature]]
 id = "print.printer-selection"
@@ -8309,7 +8321,7 @@ milestone = "M10"
 status = "shipped"
 commands = ["print.dialog"]
 tools = ["doc_print"]
-evidence = ["crates/print/src/tests.rs::booklets_pair_pages_for_folding", "crates/ui-egui/tests/it/print.rs::a_booklet_decides_two_sided_itself", "crates/automation/src/printing.rs::a_booklet_decides_two_sided_itself", "crates/print/src/tests.rs::a_booklet_prints_both_sides_on_the_short_edge", "crates/print/src/tests.rs::booklet_creep_moves_inner_sheets_toward_the_fold", "crates/print/src/tests.rs::a_booklet_leaves_two_sided_to_a_driver_that_keeps_its_own", "crates/ui-egui/src/workflows/print_ui.rs::a_booklet_leaves_two_sided_to_a_driver_that_keeps_its_own"]
+evidence = ["crates/print/src/tests.rs::booklets_pair_pages_for_folding", "crates/ui-egui/tests/it/print.rs::a_booklet_decides_two_sided_itself", "crates/automation/src/printing.rs::a_booklet_decides_two_sided_itself", "crates/print/src/tests.rs::a_booklet_prints_both_sides_on_the_short_edge", "crates/print/src/tests.rs::booklet_creep_moves_inner_sheets_toward_the_fold", "crates/print/src/tests.rs::a_booklet_leaves_two_sided_to_a_driver_that_keeps_its_own", "crates/ui-egui/src/workflows/print_ui.rs::a_booklet_leaves_two_sided_to_a_driver_that_keeps_its_own", "crates/automation/tests/it/automation.rs::doc_print_prints_labels_and_refuses_an_unknown_binding"]
 notes = "both/front/back, left/right binding; a booklet decides two-sided itself, as Acrobat does (its Print dialog hides Two-sided while Booklet is chosen; Using Acrobat X Pro: Acrobat automatically enables duplex printing for booklet printing): both sides flip on the short edge (as Acrobat, \"if available\": a printer whose driver doesn't take two-sided settings, such as one with only manual two-sided in its Properties or Microsoft Print to PDF, is asked for nothing, so its own setting applies rather than the job being refused, #5772), front or back only prints one-sided, and the Two-sided choice is kept for the other layouts (#2707). Not yet: a guided manual two-sided pass (front, turn the stack, back) on such a printer; creep compensation (points per sheet, default 0) moves each sheet's pages toward the fold by their sheet's place from the outside, clipped at the fold (#6777); the amount is entered, not worked out from the paper's thickness"
 
 [[feature]]
@@ -8374,15 +8386,15 @@ notes = "live sheet preview with sheet navigation; layers are drawn as they prin
 
 [[feature]]
 id = "print.grayscale"
-title = "Print in grayscale"
+title = "Print in colour or black and white"
 area = "L"
 tier = "P1"
 milestone = "M10"
 status = "shipped"
 commands = ["print.dialog"]
 tools = ["doc_print"]
-evidence = ["crates/engine/src/tests.rs::printing_as_image_sends_pictures_instead_of_pages", "crates/ui-egui/tests/it/print.rs::print_as_image_is_an_advanced_choice_that_saves_pictures", "crates/automation/tests/it/automation.rs::doc_print_as_image", "crates/automation/src/printing.rs::grey_pictures_dont_ask_the_driver_for_grayscale", "crates/ui-egui/src/workflows/print_ui.rs::grey_pictures_dont_ask_the_driver_for_grayscale"]
-notes = "asks the printer for monochrome (lp -o, and the Windows page settings as the job's); with Print as image the pictures themselves are rendered grey (Rec. 601 luma), so the print-ready PDF is grayscale too and the printer isn't asked for it: a driver that keeps no grayscale setting (Microsoft Print to PDF) prints them (#5806). Still missing against Acrobat: a grey conversion of the vector pages without rendering them, so vector pages to such a driver are refused rather than printed in colour."
+evidence = ["crates/engine/src/tests.rs::printing_as_image_sends_pictures_instead_of_pages", "crates/ui-egui/tests/it/print.rs::print_as_image_is_an_advanced_choice_that_saves_pictures", "crates/automation/tests/it/automation.rs::doc_print_as_image", "crates/automation/src/printing.rs::grey_pictures_dont_ask_the_driver_for_grayscale", "crates/ui-egui/src/workflows/print_ui.rs::grey_pictures_dont_ask_the_driver_for_grayscale", "crates/ui-egui/tests/it/print.rs::colour_or_black_and_white_reaches_the_printer_and_a_mono_printer_is_never_offered_colour", "crates/automation/tests/it/automation.rs::doc_print_asks_for_colour_and_saves_black_and_white_grey", "crates/automation/src/printing.rs::colour_is_asked_for_by_name_and_refused_for_a_black_and_white_printer", "crates/engine/src/spooler.rs::a_black_and_white_copy_has_no_colour_left"]
+notes = "the Print dialog's Color row: Printer default (the printer's own colour setting, as before), Color, or Black and white; doc_print color or grayscale. Color is asked of the printer by name (CUPS print-color-mode=color, Windows PageOutputColor Color; a Windows driver that lists Color and drops it refuses the job). Whether the printer picked prints in colour is read in the background (Windows: its PrintCapabilities; CUPS: the queue's printer-type colour bit from lpoptions): a black-and-white printer is not offered Color, the dialog says it prints black and white only and previews grey, and doc_print color refuses it (printer_options reports color). Black and white with Save as PDF, or doc_print grayscale with path, saves every sheet grey: Convert colours first (text and vectors stay), then a sheet that still shows colour (a shading, a pattern, an inline or unconvertible picture) is drawn as a grey picture of itself at 300 dpi, no longer searchable (doc_print lists them as grey_pictures). Tested with stand-in printers and the lp and PrintTicket arguments, not yet on a real colour or black-and-white printer. Black and white asks the printer for monochrome (lp -o, and the Windows page settings as the job's); with Print as image the pictures themselves are rendered grey (Rec. 601 luma), so the print-ready PDF is grayscale too and the printer isn't asked for it: a driver that keeps no grayscale setting (Microsoft Print to PDF) prints them (#5806). Still missing against Acrobat: a grey conversion of the vector pages without rendering them, so vector pages to such a driver are refused rather than printed in colour."
 
 [[feature]]
 id = "print.print-as-image"
@@ -8393,8 +8405,8 @@ milestone = "M10"
 status = "shipped"
 commands = ["print.dialog"]
 tools = ["doc_print"]
-evidence = ["crates/engine/src/tests.rs::printing_as_image_sends_pictures_instead_of_pages", "crates/ui-egui/tests/it/print.rs::print_as_image_is_an_advanced_choice_that_saves_pictures", "crates/automation/tests/it/automation.rs::doc_print_as_image"]
-notes = "The Print dialog's Advanced section (folded unless on): Print as image at 150, 300 or 600 dpi; doc_print as_image and dpi (72–600). The pages used are rendered once each the way the viewer shows them (comments left out when the print leaves them out), composed over white, made into an image-only document and imposed on the paper like the pages themselves. The print is no longer searchable text. Still missing against Acrobat: per-printer defaults for it."
+evidence = ["crates/engine/src/tests.rs::printing_as_image_sends_pictures_instead_of_pages", "crates/ui-egui/tests/it/print.rs::print_as_image_is_an_advanced_choice_that_saves_pictures", "crates/automation/tests/it/automation.rs::doc_print_as_image", "crates/engine/src/tests.rs::print_as_image_keeps_each_pages_size_and_stops_at_its_memory_limit", "crates/create/src/tests.rs::image_pages_added_one_at_a_time_make_the_same_document_as_all_at_once"]
+notes = "The Print dialog's Advanced section (folded unless on): Print as image at 150, 300 or 600 dpi; doc_print as_image and dpi (72–600). The pages used are rendered once each the way the viewer shows them (comments left out when the print leaves them out), composed over white, made into an image-only document and imposed on the paper like the pages themselves. Each page goes into that document, compressed, as soon as it is drawn, so only one page is held as pixels; once the pictures pass 1 GB the print stops with a message to print fewer pages or lower the resolution. The print is no longer searchable text. Still missing against Acrobat: per-printer defaults for it."
 
 [[feature]]
 id = "print.page-setup"
@@ -8409,6 +8421,20 @@ evidence = [
     "crates/ui-egui/tests/it/print.rs::printer_papers_and_properties_selection",
     "crates/automation/tests/it/automation.rs::printer_papers_through_tools",
     "crates/print/src/tests.rs::printer_papers_and_default_paper_api",
+    "crates/print/src/tests.rs::layouts_keep_inside_the_printers_own_margins",
+    "crates/print/src/tests.rs::a_turned_sheet_keeps_the_larger_margin_of_each_pair",
+    "crates/print/src/tests.rs::margins_from_drivers_are_checked",
+    "crates/print/src/tests.rs::sheets_beyond_the_printable_area_are_reported",
+    "crates/print/src/tests.rs::uneven_margins_are_checked_by_the_room_each_layout_leaves",
+    "crates/print/src/tests.rs::poster_cut_marks_stay_inside_the_printers_margins",
+    "crates/automation/tests/it/automation.rs::print_margins_through_tools",
+    "crates/print/src/tests.rs::ppd_imageable_areas_give_the_printers_margins",
+    "crates/print/src/tests.rs::printer_margins_are_read_from_the_queue_ppd",
+    "crates/print/src/tests.rs::ppd_margins_follow_the_submitted_paper_held_portrait",
+    "crates/print/src/tests.rs::ppd_papers_come_from_the_ppd",
+    "crates/print/src/tests.rs::a_job_on_a_ppd_paper_names_the_ppd_keyword",
+    "crates/print/src/tests.rs::a_job_on_a_standard_size_names_the_ppd_keyword_of_that_size",
+    "crates/print/src/tests.rs::printer_papers_are_read_from_the_queue_ppd",
     "crates/print/src/tests.rs::overlapping_paper_discovery_two_sided_and_queue_queries",
     "crates/ui-egui/tests/it/print.rs::a_custom_paper_prints_at_its_size_and_its_printer_keeps_it",
     "crates/ui-egui/src/workflows/print_paper.rs::the_paper_list_is_the_standard_sizes_then_the_custom_ones",
@@ -8416,8 +8442,15 @@ evidence = [
     "crates/ui-egui/src/workflows/print_ui/setups.rs::setups_round_trip_through_the_settings_file",
     "crates/ui-egui/tests/it/print_custom_paper_names.rs::a_custom_paper_cannot_take_a_standard_name",
     "crates/automation/tests/it/automation.rs::doc_print_takes_a_paper_size_of_its_own",
+    "crates/print/src/tests.rs::iso_and_jis_b_envelope_and_photo_sizes_are_offered_and_kept_apart",
+    "crates/print/src/tests.rs::every_papers_margins_are_read_once_and_picked_by_name_then_size",
+    "crates/ui-egui/tests/it/print.rs::the_print_dialog_keeps_inside_the_printers_margins_and_warns_of_cut_off_content",
+    "crates/print/src/tests.rs::an_offset_moves_everything_on_each_sheet",
+    "crates/automation/tests/it/automation.rs::doc_print_shifts_the_image_on_the_sheet",
+    "crates/print/src/units.rs::a_length_reads_its_number_and_unit",
+    "crates/automation/src/printing.rs::a_length_is_points_or_a_string_with_its_unit",
 ]
-notes = "In the Print dialog: Custom… beside Paper adds a named size in the preferences' unit (1 to 200 inches a side), kept with the settings and removable. A printer printed to on a custom paper starts on it next time (#2001). The Page Setup button opens the driver's page setup to choose paper size and orientation. printer_papers enumerates driver-reported papers and default paper headlessly. doc_print takes sizes such as 8.5x14in or 210x297mm or driver papers. Missing: margins."
+notes = "In the Print dialog: Custom… beside Paper adds a named size in the preferences' unit (1 to 200 inches a side), kept with the settings and removable. A printer printed to on a custom paper starts on it next time (#2001). The Page Setup button opens the driver's page setup to choose paper size and orientation. printer_papers enumerates driver-reported papers and default paper headlessly; on macOS and Linux they are read from the CUPS queue's PPD, and a job on one of them, or on a standard size the PPD lists, names the PPD's own media keyword. doc_print takes sizes such as 8.5x14in or 210x297mm or driver papers. doc_print lays pages out inside the printer's margins: its margins argument, or on macOS and Linux the PPD's *ImageableArea for the paper; sheets that would run past what the printer can mark are listed as beyond_printable_area. The Print dialog reads the picked printer's margins for each paper with its papers (macOS and Linux), lays out and previews inside them, and names the sheets whose content would be cut off. Missing: driver margins on Windows ahead of layout (the driver shrinks to its own printable area at print time). Not yet checked on a physical printer. doc_print takes an image shift, offset [right, down] up to 2 inches each way, the same on every sheet, front and back, for forms or letterhead already on the paper or a printer that prints off centre; what it moves past the printable area is reported. Not yet in the Print dialog, and no bleed (printing past the trim to the bleed box). doc_print's offset and margins take each length as a number of points or with its unit (\"3mm\", \"0.25in\", \"1cm\", \"12pt\"), converted by the print crate's Unit, which the preferences' unit uses too."
 
 [[feature]]
 id = "print.print-ready-pdf"
@@ -8485,11 +8518,14 @@ title = "Output preview"
 area = "L"
 tier = "P1"
 milestone = "M11"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["prepress.output_preview"]
+tools = ["output_preview"]
+evidence = ["crates/engine/src/output_preview.rs::coverage_totals_and_plates_are_read_from_the_separation",
+    "crates/engine/src/tests.rs::output_preview_separates_a_page_into_ink",
+    "crates/automation/tests/it/automation.rs::output_preview_reports_ink_coverage",
+    "crates/ui-egui/tests/it/export.rs::output_preview_shows_the_pages_ink"]
+notes = "Print production ▸ Output preview… separates the current page into cyan, magenta, yellow and black for a printing condition (the document's CMYK output intent profile, else a built-in coated offset press) with the colour engine; each plate can be shown or hidden, the ink under the pointer and the page averages are read out, and areas above a total-ink limit (260 to 340%) are marked. output_preview reports the same for a page and points. It is a simulation from the page as shown: missing against Acrobat are spot-colour plates (spot inks appear through their process equivalents), keeping CMYK that is already in the file, the object inspector, rich-black and overprint previews, and the colour warnings for a chosen ink."
 
 [[feature]]
 id = "print.separations"
@@ -9186,10 +9222,10 @@ area = "M"
 tier = "P1"
 milestone = "M12"
 status = "partial"
-commands = []
-tools = ["accessibility_move_tag"]
-evidence = ["crates/a11y/src/tests.rs::sibling_tags_move_in_reading_order_without_changing_content", "crates/automation/tests/it/automation.rs::accessibility_check_report_and_fixes_through_tools"]
-notes = "The headless tool can move a reachable indirect tag before or after a direct sibling in their parent's /K array as one undoable edit. It preserves page content and rejects ambiguous children. The visual Reading Order tool, inline tags, arbitrary retagging, and moving across parents remain planned."
+commands = ["a11y.reading_order"]
+tools = ["accessibility_move_tag", "accessibility_reading_order"]
+evidence = ["crates/a11y/src/tests.rs::sibling_tags_move_in_reading_order_without_changing_content", "crates/automation/tests/it/automation.rs::accessibility_check_report_and_fixes_through_tools", "crates/engine/src/reading_order.rs::reading_order_numbers_the_tags_in_structure_order_with_their_boxes", "crates/automation/tests/it/automation.rs::accessibility_reading_order_numbers_a_pages_tags_and_follows_moves", "crates/ui-egui/tests/it/accessibility.rs::fix_reading_order_numbers_the_tags_and_a_number_selects_its_tag"]
+notes = "Accessibility ▸ Fix reading order opens the Tags panel with Show reading order on: every tag that draws on a page gets a box around its glyphs, paths and pictures (from its marked content) and a number in the order a screen reader reaches it; a number's click selects its tag in the panel, where Move tag earlier and Move tag later change the order as one undoable edit each and the numbers follow. accessibility_reading_order lists the same numbers, tags and boxes. A tag whose content draws nothing visible is numbered but has no box. Missing compared with Acrobat's Reading Order tool: drawing a box on the page to tag a region as text, a figure, a table or a heading (retagging), the Order panel's drag-and-drop, moving a tag to another parent, and inline (direct) tags, which have no stable reference to number."
 
 [[feature]]
 id = "a11y.tags-panel"
@@ -9365,11 +9401,11 @@ title = "Make Accessible guided action"
 area = "M"
 tier = "P1"
 milestone = "M13"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = "Headless review sidecar tools save and reopen human decisions against the exact working PDF SHA-256. The guided GUI action and step-by-step remediation are still missing."
+status = "shipped"
+commands = ["actions.make_accessible"]
+tools = ["action_run"]
+evidence = ["crates/engine/src/tests.rs::make_accessible_tags_titles_and_checks_a_file", "crates/automation/tests/it/automation.rs::make_accessible_and_archive_through_tools"]
+notes = "Built-in action: recognize text, tag text and form fields, show the title, tab order from structure, then the accessibility check, whose counts the run reports. Language only when a set_language step is given one. Alternate text and reading-order review stay with a person; step-by-step prompts are not built."
 
 [[feature]]
 id = "a11y.setup-assistant"
@@ -9597,11 +9633,11 @@ title = "Built-in action: archive documents"
 area = "N"
 tier = "P1"
 milestone = "M13"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "shipped"
+commands = ["actions.archive"]
+tools = ["action_run"]
+evidence = ["crates/engine/src/tests.rs::archive_documents_passes_only_files_that_meet_pdfa", "crates/automation/tests/it/automation.rs::make_accessible_and_archive_through_tools"]
+notes = "Save as PDF/A-2b (a save_as_pdfa step takes 2b or 3b); a file that still breaks the standard fails with what is left to fix."
 
 [[feature]]
 id = "misc.action-publish-web"

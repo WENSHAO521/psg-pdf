@@ -109,7 +109,24 @@ impl Store for Keychain {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(target_os = "android")]
+mod os {
+    use psg_ai::Error;
+
+    pub(super) fn save(id: &str, key: &str) -> Result<(), Error> {
+        psg_android::secrets::save(id, key).map_err(Error::Keychain)
+    }
+
+    pub(super) fn load(id: &str) -> Result<Option<String>, Error> {
+        psg_android::secrets::load(id).map_err(Error::Keychain)
+    }
+
+    pub(super) fn delete(id: &str) -> Result<(), Error> {
+        psg_android::secrets::delete(id).map_err(Error::Keychain)
+    }
+}
+
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 mod os {
     use psg_ai::Error;
     use psg_ai::secret::SERVICE;

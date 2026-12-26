@@ -138,10 +138,16 @@ impl PdfCraftApp {
                     "enhance-scan" => Some(Dialog::EnhanceScan),
                     "js-console" => Some(Dialog::JsConsole),
                     "document-js" => Some(Dialog::DocumentJs),
+                    "document-actions" => Some(Dialog::DocumentActions),
                     "preferences" => Some(Dialog::Preferences),
                     "compare-files" => Some(Dialog::CompareFiles),
                     "action-wizard" => Some(Dialog::ActionWizard),
                     "pdfa" => Some(Dialog::PdfA),
+                    "pdfua" => Some(Dialog::PdfUa),
+                    "pdfx" => Some(Dialog::PdfX),
+                    "preflight" => Some(Dialog::Preflight),
+                    "search-index" => Some(Dialog::SearchIndex),
+                    "timestamp" => Some(Dialog::Timestamp),
                     "signature" => Some(Dialog::Signature),
                     "optimize" => Some(Dialog::Optimize),
                     "sign" | "certify" => {
@@ -171,6 +177,7 @@ impl PdfCraftApp {
                     _ => Some(Dialog::About),
                 };
                 if let Some(Dialog::Marks(kind)) = self.dialog {
+                    self.marks_draft.bates = false;
                     self.marks_draft.opened(kind);
                 }
                 dialogs::discard_inactive_password_drafts(self);

@@ -3,6 +3,8 @@
 use craft_ui::panes::{Rail, RailItem, RailRequest};
 use egui::{Align, Color32, CornerRadius, Layout, Rect, Sense, Stroke, vec2};
 
+pub(crate) mod phone;
+
 use crate::canvas::{DocView, Fit, PageLayout};
 use crate::panes::{Place, TabDrop};
 use crate::tab_context::Action;
@@ -113,7 +115,7 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     app.active = None;
                     app.combine_tab.focused = false;
                 }
-                // The command search sits at the strip's end (the Pagewise "paper" frame): a field
+                // The command search sits at the strip's end (the Panopage "paper" frame): a field
                 // in a wide window, a button in a narrow one.
                 // It belongs to the toolbar, which a document may hide (`viewer_prefs`).
                 let search = !app.hidden_interface().toolbar;
@@ -121,7 +123,8 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 // Reserve the icon buttons, the search and their gaps outside the scrolling tabs.
                 let controls_width = (if search { 4.0 } else { 3.0 }) * button + 58.0 + search_w + window_controls::width(&controls.right);
                 // Open stays in sight after the tabs: its icon, text and padding, and the gaps around it.
-                let open_width = ui.fonts_mut(|f| f.layout_no_wrap(tl!("Open").into(), theme::medium(13.0), t.text).size().x) + 38.0 + 12.0;
+                let open_width =
+                    ui.fonts_mut(|f| f.layout_no_wrap(tl!("Open").into(), theme::medium(crate::theme::size::BODY), t.text).size().x) + 38.0 + 12.0;
                 let mut tabs_width = (ui.available_width() - controls_width - open_width).max(0.0);
                 // Tabs shrink to share the strip (names end in "…") and scroll only once they reach
                 // their narrowest; then arrows either side say so and step through them.
@@ -140,7 +143,20 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 if overflow {
                     tabs_width = (tabs_width - 2.0 * (TAB_ARROW + gap)).max(0.0);
                 }
-                let cap = tab_cap(&natural, tabs_width, gap, TAB_MIN_WIDTH);
+                let mut cap = tab_cap(&natural, tabs_width, gap, TAB_MIN_WIDTH);
+                // Scrolling, every tab is the same narrowest width, a short name too: the strip
+                // shows whole tabs only, and the arrows and the active tab move it a whole tab at a
+                // time, so a name is never cut at either edge (UI-017). A strip narrower than one
+                // tab narrows the tabs to it, their names ending in "…".
+                if overflow {
+                    if tabs_width >= TAB_MIN_WIDTH {
+                        let pitch = TAB_MIN_WIDTH + gap;
+                        tabs_width = ((tabs_width + gap) / pitch).floor() * pitch - gap;
+                    } else {
+                        cap = Some(tabs_width.max(TAB_ARROW));
+                    }
+                }
+                let pitch = cap.unwrap_or(TAB_MIN_WIDTH) + gap;
                 // Where the tabs were scrolled to last frame, and how far they can go.
                 let scroll_id = ui.scope_id().with("tab_scroll");
                 let (offset, max_offset) = ui.data(|d| d.get_temp::<(f32, f32)>(scroll_id)).unwrap_or((0.0, 0.0));
@@ -188,7 +204,7 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             let mut order = app.tabs_in(Place::Main);
                             if mirrored {
                                 order.reverse();
-                                combine_tab(app, ui, &t, cap, tab_h, changed);
+                                combine_tab(app, ui, &t, cap, overflow, tab_h, changed);
                             }
                             for i in order {
                                 let Some(doc) = app.session.get(app.views[i].id) else { continue };
@@ -208,6 +224,7 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                         active: app.pane_front(Place::Main) == Some(i),
                                         index: i,
                                         cap,
+                                        exact: overflow,
                                         height: tab_h,
                                         draggable: true,
                                     },
@@ -218,7 +235,7 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                     dragged = Some((i, response.drag_stopped()));
                                 }
                                 if changed && app.active == Some(i) && !app.combine_showing() {
-                                    response.scroll_to_me(Some(Align::Center));
+                                    response.scroll_to_me(None);
                                 }
                                 response.context_menu(|ui| tab_menu(app, ui, i, &mut action));
                                 if response.clicked() {
@@ -240,12 +257,38 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                 app.tab_action(action);
                             }
                             if !mirrored {
-                                combine_tab(app, ui, &t, cap, tab_h, changed);
+                                combine_tab(app, ui, &t, cap, overflow, tab_h, changed);
                             }
                         });
                     });
                     let max = (out.content_size.x - out.inner_rect.width()).max(0.0);
                     ui.data_mut(|d| d.insert_temp(scroll_id, (out.state.clamped_offset().x, max)));
+                    // Bringing the active tab into view scrolls a few points past it for egui's
+                    // margin, which cut that much off the tab at the strip's edge. Once that
+                    // scroll has settled, the strip comes to rest on a whole tab. Only then: a
+                    // wheel or trackpad moves it freely, and the arrows step from whole tabs.
+                    let reveal_id = scroll_id.with("reveal");
+                    let (mut wait, mut pending, last) = ui.data(|d| d.get_temp::<(u8, bool, f32)>(reveal_id)).unwrap_or((0, false, f32::NAN));
+                    if changed {
+                        (wait, pending) = (2, true);
+                    }
+                    let offset = out.state.clamped_offset().x;
+                    if !overflow || drag_x.is_some() || pitch <= 0.0 {
+                        pending = false;
+                    } else if wait > 0 {
+                        wait -= 1;
+                        ui.ctx().request_repaint();
+                    } else if pending && (offset - last).abs() < 0.01 {
+                        pending = false;
+                        let whole = ((offset / pitch).round() * pitch).clamp(0.0, max);
+                        if (whole - offset).abs() > 0.25 {
+                            ui.data_mut(|d| d.insert_temp(scroll_id.with("to"), whole));
+                            ui.ctx().request_repaint();
+                        }
+                    } else if pending {
+                        ui.ctx().request_repaint();
+                    }
+                    ui.data_mut(|d| d.insert_temp(reveal_id, (wait, pending, offset)));
                     // The strip just started to scroll: the next frame takes it to its reading start.
                     if mirrored_start(mirrored, max, started).0.is_some() {
                         ui.ctx().request_repaint();
@@ -280,12 +323,13 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 } else {
                     right_clicked = scroll_right(ui);
                 }
+                // A step goes to the next whole tab, also from where a wheel left the strip.
                 let mut scroll_to = None;
                 if left_clicked {
-                    scroll_to = Some((offset - (TAB_MIN_WIDTH + gap)).max(0.0));
+                    scroll_to = Some((((offset / pitch) - 0.01).ceil() - 1.0).max(0.0) * pitch);
                 }
                 if right_clicked {
-                    scroll_to = Some((offset + TAB_MIN_WIDTH + gap).min(max_offset));
+                    scroll_to = Some((((offset / pitch) + 0.01).floor() + 1.0) * pitch).map(|x| x.min(max_offset));
                 }
                 if let Some(x) = scroll_to {
                     ui.data_mut(|d| d.insert_temp(scroll_id.with("to"), x));
@@ -347,7 +391,7 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
 
 /// The Combine files tab, when it is open: after the document tabs in reading order (drawn first
 /// when they read from the right). Its index can't clash with theirs.
-fn combine_tab(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, cap: Option<f32>, height: f32, changed: bool) {
+fn combine_tab(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, cap: Option<f32>, exact: bool, height: f32, changed: bool) {
     if !app.combine_tab.open {
         return;
     }
@@ -364,13 +408,14 @@ fn combine_tab(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, cap: Option
             active: app.combine_showing(),
             index: usize::MAX,
             cap,
+            exact,
             height,
             draggable: false,
         },
         &mut close,
     );
     if changed && app.combine_showing() {
-        response.scroll_to_me(Some(Align::Center));
+        response.scroll_to_me(None);
     }
     if response.clicked() {
         app.open_combine_tab();
@@ -383,7 +428,7 @@ fn combine_tab(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, cap: Option
 
 /// The right-click menu on the title bar's theme button.
 fn appearance_menu(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
-    if ui.button(tl!("Appearance settings…")).clicked() {
+    if crate::widgets::item_button(ui, tl!("Appearance settings…")).clicked() {
         app.dialog = Some(Dialog::Preferences);
         ui.close();
     }
@@ -393,7 +438,7 @@ fn appearance_menu(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
 fn tab_menu(app: &PdfCraftApp, ui: &mut egui::Ui, index: usize, action: &mut Option<Action>) {
     let Some(view) = app.views.get(index) else { return };
     let (tab, id) = (view.view_key(), view.id);
-    if ui.button(tl!("Close Tab")).clicked() {
+    if crate::widgets::item_button(ui, tl!("Close Tab")).clicked() {
         *action = Some(Action::Close(tab));
         ui.close();
     }
@@ -403,16 +448,16 @@ fn tab_menu(app: &PdfCraftApp, ui: &mut egui::Ui, index: usize, action: &mut Opt
     }
     ui.separator();
     // Split view (view.split-window).
-    if ui.button(tl!("Split right")).clicked() {
+    if crate::widgets::item_button(ui, tl!("Split right")).clicked() {
         *action = Some(Action::Split { tab, down: false });
         ui.close();
     }
-    if ui.button(tl!("Split down")).clicked() {
+    if crate::widgets::item_button(ui, tl!("Split down")).clicked() {
         *action = Some(Action::Split { tab, down: true });
         ui.close();
     }
     ui.separator();
-    let reveal = cfg!(not(target_arch = "wasm32")) && app.session.get(id).is_some_and(|d| d.path.is_some());
+    let reveal = cfg!(not(any(target_arch = "wasm32", target_os = "android"))) && app.session.get(id).is_some_and(|d| d.path.is_some());
     let label = if cfg!(target_os = "macos") { tl!("Reveal in Finder") } else { tl!("Reveal in File Explorer") };
     if ui.add_enabled(reveal, egui::Button::new(label)).clicked() {
         *action = Some(Action::Reveal(id));
@@ -508,6 +553,7 @@ pub(crate) fn pane_tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui, strip: Re
             active: front == Some(i),
             index: i,
             cap,
+            exact: false,
             height: inner.height(),
             draggable: true,
         };
@@ -612,7 +658,7 @@ fn tab_name(name: &str) -> String {
 /// The width a tab takes when nothing has to shrink.
 fn tab_natural_width(ui: &egui::Ui, t: &Tokens, name: &str) -> f32 {
     let label = tab_name(name);
-    ui.fonts_mut(|f| f.layout_no_wrap(label, theme::regular(13.0), t.text).size().x) + TAB_CHROME
+    ui.fonts_mut(|f| f.layout_no_wrap(label, theme::regular(crate::theme::size::BODY), t.text).size().x) + TAB_CHROME
 }
 
 /// The widest any tab may be so that tabs of `natural` widths, `gap` apart, fit in `budget`:
@@ -651,13 +697,15 @@ struct TabSpec<'a> {
     active: bool,
     index: usize,
     cap: Option<f32>,
+    /// Exactly `cap` wide, a short name too: a scrolling strip steps a whole tab at a time.
+    exact: bool,
     height: f32,
     draggable: bool,
 }
 
 fn tab(ui: &mut egui::Ui, spec: TabSpec<'_>, close: &mut Option<usize>) -> egui::Response {
-    let TabSpec { id, theme: t, icon, name, file, dirty, active, index, cap, height, draggable } = spec;
-    let font = theme::regular(13.0);
+    let TabSpec { id, theme: t, icon, name, file, dirty, active, index, cap, exact, height, draggable } = spec;
+    let font = theme::regular(crate::theme::size::BODY);
     let mut label = tab_name(name);
     // A shrunk tab shows as much of its name as fits (the tooltip has all of it).
     if let Some(cap) = cap {
@@ -669,31 +717,38 @@ fn tab(ui: &mut egui::Ui, spec: TabSpec<'_>, close: &mut Option<usize>) -> egui:
     let label_color = if active { t.text } else { t.text_muted };
     let label_galley = crate::bidi::layout_ltr(ui, label.clone(), font.clone(), label_color);
     let text_w = label_galley.size().x;
-    let width = cap.map_or(text_w + TAB_CHROME, |cap| (text_w + TAB_CHROME).min(cap));
+    let width = cap.map_or(text_w + TAB_CHROME, |cap| if exact { cap } else { (text_w + TAB_CHROME).min(cap) });
     // Full strip height so the active tab sits on the mode bar instead of floating in the title bar.
     let height = ui.available_height().max(height);
     let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
     let a11y = if dirty { format!("{name} (edited)") } else { name.to_string() };
     let sense = if draggable { Sense::click_and_drag() } else { Sense::click() };
-    let resp = craft_ui::tabs::Tab::new(id, &a11y, active).sense(sense).focus_stroke(Stroke::new(1.0, t.accent)).show_at(ui, rect, |ui, resp| {
-        let press = theme::Press::track(ui, resp);
-        let bg = if active {
-            press.fill(t.chrome, t.chrome.lerp_to_gamma(t.hover, 0.65), t.hover)
-        } else {
-            press.fill(Color32::TRANSPARENT, t.hover, t.pressed)
-        };
-        if bg.a() > 0 {
-            ui.painter().rect_filled(rect, CornerRadius { nw: 7, ne: 7, sw: 0, se: 0 }, bg);
-        }
-        icons::paint(
-            ui,
-            Rect::from_min_size(rect.min + vec2(6.0, (height - 16.0) / 2.0), vec2(16.0, 16.0)),
-            icon,
-            15.0,
-            if active { t.accent } else { t.text_muted },
-        );
-        ui.painter().galley(rect.min + vec2(28.0, (rect.height() - label_galley.size().y) / 2.0), label_galley.clone(), label_color);
-    });
+    let resp = craft_ui::tabs::Tab::new(id, &a11y, active)
+        .sense(sense)
+        .focus_stroke(psg_desktop_ui::style::focus_ring(&psg_desktop_ui::Palette::of(ui)))
+        .show_at(ui, rect, |ui, resp| {
+            let press = theme::Press::track(ui, resp);
+            let bg = if active {
+                press.fill(t.chrome, t.chrome.lerp_to_gamma(t.hover, 0.65), t.hover)
+            } else {
+                press.fill(Color32::TRANSPARENT, t.hover, t.pressed)
+            };
+            if bg.a() > 0 {
+                ui.painter().rect_filled(
+                    rect,
+                    CornerRadius { nw: crate::theme::radius::CONTROL, ne: crate::theme::radius::CONTROL, sw: 0, se: 0 },
+                    bg,
+                );
+            }
+            icons::paint(
+                ui,
+                Rect::from_min_size(rect.min + vec2(6.0, (height - 16.0) / 2.0), vec2(16.0, 16.0)),
+                icon,
+                15.0,
+                if active { t.accent } else { t.text_muted },
+            );
+            ui.painter().galley(rect.min + vec2(28.0, (rect.height() - label_galley.size().y) / 2.0), label_galley.clone(), label_color);
+        });
     let x_rect = Rect::from_center_size(rect.right_center() - vec2(16.0, 0.0), vec2(20.0, 20.0));
     let x = ui.interact(x_rect, id.with("close"), Sense::click());
     let x_press = theme::Press::track(ui, &x);
@@ -729,7 +784,7 @@ const SEARCH_IN_STRIP_MIN: f32 = 1000.0;
 /// Width of the tab strip's command search field.
 const STRIP_SEARCH_WIDTH: f32 = 240.0;
 
-/// One pill of the mode bar: a workspace ([`Mode`]) or a tool panel of All tools that the Pagewise
+/// One pill of the mode bar: a workspace ([`Mode`]) or a tool panel of All tools that the Panopage
 /// frame names as a workspace of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Workspace {
@@ -787,7 +842,7 @@ pub fn mode_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         .frame(egui::Frame::NONE.fill(t.chrome).inner_margin(egui::Margin::symmetric(10, 0)).stroke(Stroke::new(1.0, Color32::TRANSPARENT)))
         .show(ui, |ui| {
             let row = ui.max_rect();
-            // The Pagewise workspaces, in the order of the "paper" frame: reading, then the tool
+            // The Panopage workspaces, in the order of the "paper" frame: reading, then the tool
             // catalogue, then the jobs people come for. Organize, Protect and Publish are tool
             // panels of All tools (`Workspace::Tool`), named here so they are one click away.
             let current = Workspace::current(app);
@@ -836,23 +891,23 @@ pub fn mode_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             ui.scope_builder(egui::UiBuilder::new().max_rect(right_rect).layout(Layout::right_to_left(Align::Center)), |ui| {
                 ui.spacing_mut().item_spacing.x = DOC_ACTION_GAP;
                 let has_doc = app.active.is_some();
+                // With no document the three say so on hover, as the commands do when run.
+                let no_doc = tl!("Open a document first");
                 ui.add_enabled_ui(has_doc, |ui| {
                     let tip = crate::commands::command_tip(ui.ctx(), tl!("Print ({key})"), "print.dialog");
                     // A document that forbids printing says so here, before the dialog (#2669).
                     let may_print = !has_doc || pdfcraft_engine::commands::command("print.dialog").is_some_and(|c| app.command_enabled(c));
-                    let mut print = ui.add_enabled_ui(may_print, |ui| icons::button(ui, "printer", DOC_ACTION, false, &tip)).inner;
-                    if !may_print {
-                        print = print.on_disabled_hover_text(crate::print_refused());
-                    }
+                    let why = if has_doc { crate::print_refused() } else { no_doc };
+                    let print = ui.add_enabled_ui(may_print, |ui| icons::button_why(ui, "printer", DOC_ACTION, false, &tip, why)).inner;
                     if print.clicked() {
                         app.run_command("print.dialog");
                     }
                     let tip = crate::commands::command_tip(ui.ctx(), tl!("Save ({key})"), "file.save");
-                    if icons::button(ui, "save", DOC_ACTION, false, &tip).clicked() {
+                    if icons::button_why(ui, "save", DOC_ACTION, false, &tip, no_doc).clicked() {
                         app.run_command("file.save");
                     }
                     let tip = crate::commands::command_tip(ui.ctx(), tl!("Document properties ({key})"), "file.properties");
-                    if icons::button(ui, "info", DOC_ACTION, false, &tip).clicked() {
+                    if icons::button_why(ui, "info", DOC_ACTION, false, &tip, no_doc).clicked() {
                         app.dialog = Some(Dialog::Properties(PropsTab::Description));
                     }
                 });
@@ -900,7 +955,7 @@ fn rail_field(ui: &mut egui::Ui, t: &Tokens, edit: egui::TextEdit<'_>) -> egui::
     egui::Frame::NONE
         .fill(t.field)
         .stroke(Stroke::new(1.0, t.border))
-        .corner_radius(CornerRadius::same(5))
+        .corner_radius(CornerRadius::same(crate::theme::radius::CONTROL))
         .show(ui, |ui| {
             ui.spacing_mut().interact_size.x = 0.0;
             ui.add_sized(RAIL_FIELD_SIZE, edit)
@@ -1002,7 +1057,7 @@ fn status_text(ui: &mut egui::Ui, text: &str, label: &str, all: &[&str], color: 
     resp
 }
 
-/// The status bar along the window's foot (the Pagewise "paper" frame): one control strip on a
+/// The status bar along the window's foot (the Panopage "paper" frame): one control strip on a
 /// rounded card, centred on the desk, its groups set apart by short rules: the view history, the
 /// page field with the page count and the steps either side, whether the document is saved, and
 /// the zoom, fit, rotation and page display controls. Every control is one height, the page and
@@ -1136,7 +1191,7 @@ fn zoom_field(ui: &mut egui::Ui, t: &Tokens, view: &mut DocView) {
     let edit = egui::TextEdit::singleline(&mut typed)
         .id(id)
         .align(egui::Align2::CENTER_CENTER)
-        .font(theme::medium(12.0))
+        .font(theme::medium(crate::theme::size::SMALL))
         .text_color(t.text)
         .frame(egui::Frame::NONE)
         .margin(RAIL_FIELD_MARGIN);
@@ -1179,7 +1234,7 @@ fn page_field(ui: &mut egui::Ui, t: &Tokens, view: &mut DocView, labels: &[Strin
     let edit = egui::TextEdit::singleline(&mut view.page_input)
         .id(page_input_id)
         .align(egui::Align2::CENTER_CENTER)
-        .font(theme::medium(12.0))
+        .font(theme::medium(crate::theme::size::SMALL))
         .frame(egui::Frame::NONE)
         .margin(RAIL_FIELD_MARGIN);
     let r = rail_field(ui, t, edit)
@@ -1238,27 +1293,27 @@ fn page_display_menu(ui: &mut egui::Ui, view: &DocView) -> Option<&'static str> 
 fn rail_view_menu(ui: &mut egui::Ui, view: &mut DocView) -> Option<&'static str> {
     let mut picked = None;
     for (id, label) in [("view.fit_width_scrolling", "Fit to width scrolling"), ("view.fit_one_page", "Fit one full page")] {
-        if ui.button(tl!(label)).clicked() {
+        if crate::widgets::item_button(ui, tl!(label)).clicked() {
             picked = Some(id);
         }
     }
     ui.separator();
-    if ui.button(tl!("Actual size")).clicked() {
+    if crate::widgets::item_button(ui, tl!("Actual size")).clicked() {
         view.set_zoom(1.0);
         ui.close();
     }
-    if ui.button(tl!("Zoom to page level")).clicked() {
+    if crate::widgets::item_button(ui, tl!("Zoom to page level")).clicked() {
         view.set_fit(Fit::Page);
         ui.close();
     }
-    if ui.button(tl!("Fit visible")).clicked() {
+    if crate::widgets::item_button(ui, tl!("Fit visible")).clicked() {
         picked = Some("view.fit_visible");
     }
     ui.separator();
     picked = page_display_menu(ui, view).or(picked);
     ui.separator();
     for (id, label) in [("view.read_mode", "Read mode"), ("view.full_screen", "Full screen mode")] {
-        if ui.button(tl!(label)).clicked() {
+        if crate::widgets::item_button(ui, tl!(label)).clicked() {
             picked = Some(id);
         }
     }

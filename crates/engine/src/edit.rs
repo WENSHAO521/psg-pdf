@@ -432,6 +432,12 @@ pub enum Edit {
     },
     /// Document JavaScripts: add, replace (`script`) or remove (`None`) the document-level
     /// script `name`.
+    /// Document actions: set (or remove, with `None`) the JavaScript run on a document event
+    /// (the catalog's `/AA`: before closing, before and after saving or printing).
+    SetDocumentAction {
+        event: pdfcraft_forms::DocumentEvent,
+        script: Option<String>,
+    },
     SetDocumentScript {
         name: String,
         script: Option<String>,
@@ -448,6 +454,20 @@ pub enum Edit {
     ConvertPdfA {
         level: pdfcraft_preflight::Level,
     },
+    /// Standards ▸ Save as PDF/UA: mark a tagged document as tagged, have the window show its
+    /// title, and identify it as PDF/UA-1 when nothing else remains (refused otherwise).
+    ConvertPdfUa,
+    /// Standards ▸ Save as PDF/X: add a FOGRA39 output intent where there is none, trim boxes,
+    /// Trapped and a file identifier, remove JavaScript and additional actions, and identify
+    /// the document as PDF/X-4 when nothing else remains (refused otherwise).
+    ConvertPdfX,
+    /// Search index ▸ Embed index: keep each page's text inside the PDF, replacing an index
+    /// Panopage embedded before.
+    EmbedSearchIndex {
+        index: crate::search_index::SharedIndex,
+    },
+    /// Search index ▸ Remove index.
+    RemoveSearchIndex,
     /// Remove what identifies the document as meeting `standard` (PDF/A or PDF/X).
     RemoveStandardId {
         standard: Standard,

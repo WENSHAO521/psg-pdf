@@ -4131,6 +4131,103 @@ fn accessibility_check_report_and_fixes_through_tools() {
 }
 
 #[test]
+fn geospatial_location_reads_places_distance_and_area_through_tools() {
+    let dir = workdir("geo-measure");
+    let mut a = auto(&dir);
+    std::fs::write(
+        dir.join("map.pdf"),
+        b"%PDF-1.7
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /VP [ << /Type /Viewport /BBox [0 0 400 200] /Name (Map) /Measure << /Type /Measure /Subtype /GEO /GCS << /Type /GEOGCS /EPSG 4326 >> /GPTS [0 0 1 0 1 1 0 1] /LPTS [0 0 0 1 1 1 1 0] >> >> ] >> endobj
+trailer << /Root 1 0 R >>
+%%EOF"
+            .as_slice(),
+    )
+    .unwrap();
+    let doc = ok(&mut a, "doc_open", json!({ "path": "map.pdf" }))["doc"].as_u64().unwrap();
+    // The map is the page's lower half; points are in top-left coordinates.
+    let geo = ok(&mut a, "measure_geo", json!({ "doc": doc, "page": 1, "points": [[0, 400], [0, 200], [400, 200], [200, 100]] }));
+    assert_eq!(geo["viewports"][0]["coordinate_system"], "EPSG:4326");
+    assert_eq!(geo["places"][0]["latitude"].as_f64(), Some(0.0));
+    assert_eq!(geo["places"][1]["latitude"].as_f64(), Some(1.0));
+    assert_eq!(geo["places"][2]["longitude"].as_f64(), Some(1.0));
+    assert_eq!(geo["places"][3], Value::Null, "above the map is no place");
+    assert!(geo.get("distance_m").is_none(), "a point off the map gives no distance");
+    let path = ok(&mut a, "measure_geo", json!({ "doc": doc, "page": 1, "points": [[0, 400], [0, 200], [400, 200]] }));
+    let d = path["distance_m"].as_f64().unwrap();
+    assert!((d - (110_574.4 + 111_302.6)).abs() < 300.0, "{d}");
+    assert!(path["area_m2"].as_f64().unwrap() > 6.0e9);
+    // Reading changes nothing.
+    assert!(ok(&mut a, "doc_info", json!({ "doc": doc }))["modified"].as_bool() != Some(true));
+}
+
+#[test]
+fn search_index_is_embedded_saved_updated_and_removed_through_tools() {
+    let dir = workdir("search-index");
+    let mut a = auto(&dir);
+    let bytes = pdfcraft_engine::Session::new().create_from_text("Index", "Alpha beta\u{c}Gamma delta\u{c}beta again").unwrap();
+    std::fs::write(dir.join("index.pdf"), bytes.as_slice()).unwrap();
+    let doc = ok(&mut a, "doc_open", json!({ "path": "index.pdf" }))["doc"].as_u64().unwrap();
+    assert_eq!(ok(&mut a, "search_index_status", json!({ "doc": doc })), json!({ "embedded": false }));
+    let status = ok(&mut a, "search_index_embed", json!({ "doc": doc }));
+    assert_eq!((status["embedded"].as_bool(), status["pages"].as_u64(), status["current"].as_bool()), (Some(true), Some(3), Some(true)));
+    let found = ok(&mut a, "search_index_status", json!({ "doc": doc, "query": "BETA" }));
+    assert_eq!(found["pages_with_query"], json!([1, 3]));
+    assert_eq!(ok(&mut a, "edit_undo", json!({ "doc": doc }))["undone"], "Embed search index");
+    assert_eq!(ok(&mut a, "search_index_status", json!({ "doc": doc, "query": "beta" }))["pages_with_query"], Value::Null);
+    ok(&mut a, "search_index_embed", json!({ "doc": doc }));
+    ok(&mut a, "doc_save", json!({ "doc": doc, "path": "indexed.pdf" }));
+    let again = ok(&mut a, "doc_open", json!({ "path": "indexed.pdf" }))["doc"].as_u64().unwrap();
+    assert_eq!(ok(&mut a, "search_index_status", json!({ "doc": again, "query": "gamma" }))["pages_with_query"], json!([2]));
+    let removed = ok(&mut a, "search_index_remove", json!({ "doc": again }));
+    assert_eq!(removed, json!({ "embedded": false }));
+    assert!(matches!(a.call("search_index_remove", &json!({ "doc": again })), Err(ToolError::Failed(_))));
+}
+
+#[test]
+fn accessibility_reading_order_numbers_a_pages_tags_and_follows_moves() {
+    let dir = workdir("a11y-reading-order");
+    let mut a = auto(&dir);
+    std::fs::write(
+        dir.join("order.pdf"),
+        b"%PDF-1.7
+1 0 obj << /Type /Catalog /Pages 2 0 R /MarkInfo << /Marked true >> /StructTreeRoot 5 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /StructParents 0 >> endobj
+4 0 obj << /Length 74 >> stream
+/Figure << /MCID 0 >> BDC 10 150 40 20 re f EMC /Figure << /MCID 1 >> BDC 100 100 50 30 re f EMC
+endstream endobj
+5 0 obj << /Type /StructTreeRoot /K 6 0 R /ParentTree 9 0 R >> endobj
+6 0 obj << /S /Document /P 5 0 R /K [7 0 R 8 0 R] >> endobj
+7 0 obj << /S /Figure /P 6 0 R /Pg 3 0 R /K 0 /T (Top) >> endobj
+8 0 obj << /S /Figure /P 6 0 R /Pg 3 0 R /K 1 >> endobj
+9 0 obj << /Nums [0 [7 0 R 8 0 R]] >> endobj
+trailer << /Root 1 0 R >>
+%%EOF"
+            .as_slice(),
+    )
+    .unwrap();
+    let doc = ok(&mut a, "doc_open", json!({ "path": "order.pdf" }))["doc"].as_u64().unwrap();
+    let order = ok(&mut a, "accessibility_reading_order", json!({ "doc": doc, "page": 1 }));
+    assert_eq!(order["page"], 1);
+    let tags = order["tags"].as_array().unwrap();
+    assert_eq!(tags.len(), 2, "the Document tag draws nothing of its own");
+    assert_eq!((tags[0]["number"].as_u64(), tags[0]["object"].as_u64(), tags[0]["title"].as_str()), (Some(1), Some(7), Some("Top")));
+    assert_eq!(tags[1]["type"], "Figure");
+    let rect: Vec<f64> = tags[0]["rect"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    assert!(rect.iter().zip([10.0, 150.0, 50.0, 170.0]).all(|(a, b)| (a - b).abs() < 0.5), "{rect:?}");
+    ok(
+        &mut a,
+        "accessibility_move_tag",
+        json!({ "doc": doc, "object": 8, "generation": 0, "anchor": 7, "anchor_generation": 0, "placement": "before" }),
+    );
+    let moved = ok(&mut a, "accessibility_reading_order", json!({ "doc": doc, "page": 1 }));
+    assert_eq!((moved["tags"][0]["object"].as_u64(), moved["tags"][1]["object"].as_u64()), (Some(8), Some(7)));
+    assert!(matches!(a.call("accessibility_reading_order", &json!({ "doc": doc, "page": 2 })), Err(ToolError::InvalidArgs(_))));
+}
+
+#[test]
 fn accessibility_figure_tags_and_alternative_text_through_tools() {
     let dir = workdir("a11y-figures");
     let mut a = auto(&dir);
@@ -6398,13 +6495,225 @@ fn structure_tags_are_listed_a_page_at_a_time() {
     }
 }
 
+/// A stand-in spooler that waits for a go-ahead before each step, and records what it sent.
+/// Like the real spooler it sends nothing for a job whose token was cancelled.
+fn gated_spooler(sheets: usize) -> (pdfcraft_automation::PrintSpooler, std::sync::mpsc::Sender<()>, std::sync::Arc<std::sync::Mutex<Vec<usize>>>) {
+    let (go, wait) = std::sync::mpsc::channel::<()>();
+    let wait = std::sync::Mutex::new(wait);
+    let sent = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let record = std::sync::Arc::clone(&sent);
+    let spooler: pdfcraft_automation::PrintSpooler = std::sync::Arc::new(move |pdf, _job, progress, cancel| {
+        let wait = wait.lock().unwrap();
+        let _ = wait.recv();
+        if cancel.is_cancelled() {
+            return Err("the print job was cancelled before anything was sent to the printer".into());
+        }
+        record.lock().unwrap().push(pdf.len());
+        for sheet in 1..=sheets {
+            progress(sheet, sheets);
+            let _ = wait.recv();
+        }
+        Ok("request id is Office-7 (1 file(s))".into())
+    });
+    (spooler, go, sent)
+}
+
+/// Waits until `job` is finished, by its status.
+fn finished_job(a: &mut Automation, job: u64) -> Value {
+    for _ in 0..1000 {
+        let status = ok(a, "print_job_status", json!({ "job": job }));
+        if status["finished"] == json!(true) {
+            return status;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("print job {job} never finished");
+}
+
+/// Round 03-d: a background print job is queued, can be looked up and cancelled before it
+/// reaches the spooler, and then never reaches it.
+#[test]
+fn a_background_print_job_cancels_before_it_reaches_the_spooler() {
+    let dir = workdir("print-job-cancel");
+    let (spooler, go, sent) = gated_spooler(0);
+    let mut a = auto(&dir).with_print_spooler(spooler);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office", "background": true }));
+    let job = r["print_job"]["id"].as_u64().expect("the job's id");
+    assert_eq!((r["print_job"]["state"].as_str(), r["print_job"]["printer"].as_str()), (Some("queued"), Some("Office")), "{r}");
+    assert!(r.get("job").is_none(), "no spooler answer yet: {r}");
+    let listed = ok(&mut a, "print_job_status", json!({}));
+    assert_eq!(listed["count"].as_u64(), Some(1));
+
+    let c = ok(&mut a, "print_job_cancel", json!({ "job": job }));
+    assert_eq!((c["outcome"].as_str(), c["state"].as_str()), (Some("cancelled"), Some("cancelled")), "{c}");
+    go.send(()).unwrap();
+    let done = finished_job(&mut a, job);
+    assert_eq!(done["state"].as_str(), Some("cancelled"), "{done}");
+    assert!(sent.lock().unwrap().is_empty(), "nothing reached the spooler");
+
+    assert!(matches!(a.call("print_job_cancel", &json!({ "job": 99 })), Err(ToolError::InvalidArgs(m)) if m.contains("no print job")));
+    assert!(matches!(a.call("print_job_status", &json!({ "job": 99 })), Err(ToolError::InvalidArgs(_))));
+    assert!(matches!(a.call("print_job_cancel", &json!({})), Err(ToolError::InvalidArgs(_))));
+}
+
+/// Round 03-d: a session that ends (a CLI script's last step) waits for its background print
+/// jobs, so the process does not exit with a job half-way to the spooler.
+#[test]
+fn an_ending_session_waits_for_its_background_print_jobs() {
+    let dir = workdir("print-job-drain");
+    let (spooler, go, sent) = gated_spooler(0);
+    let mut a = auto(&dir).with_print_spooler(spooler);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office", "background": true }));
+    let later = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let _ = go.send(());
+    });
+    drop(a);
+    assert_eq!(sent.lock().unwrap().len(), 1, "the job reached the spooler before the session ended");
+    later.join().unwrap();
+}
+
+/// Round 03-d: a job whose sheets are reaching the spooler is too late to cancel, reports its
+/// sheets, and ends submitted, which the tools never call printed. Without background,
+/// doc_print waits for the spooler's answer as before.
+#[test]
+fn a_print_job_being_sent_completes_and_reports_submitted_not_printed() {
+    let dir = workdir("print-job-sending");
+    let (spooler, go, sent) = gated_spooler(2);
+    let mut a = auto(&dir).with_print_spooler(spooler);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let job = ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office", "background": true }))["print_job"]["id"].as_u64().unwrap();
+    go.send(()).unwrap();
+    let mut status = json!(null);
+    for _ in 0..1000 {
+        status = ok(&mut a, "print_job_status", json!({ "job": job }));
+        if status["state"] == json!("sending") {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!((status["state"].as_str(), status["sent"].as_u64(), status["sheets"].as_u64()), (Some("sending"), Some(1), Some(2)), "{status}");
+    let c = ok(&mut a, "print_job_cancel", json!({ "job": job }));
+    assert_eq!(c["outcome"].as_str(), Some("too_late"), "{c}");
+    assert!(c["advice"].as_str().is_some_and(|s| s.contains("printer's queue")));
+    go.send(()).unwrap();
+    go.send(()).unwrap();
+    let done = finished_job(&mut a, job);
+    assert_eq!((done["state"].as_str(), done["spooler"].as_str()), (Some("submitted"), Some("request id is Office-7 (1 file(s))")), "{done}");
+    assert!(done["note"].as_str().is_some_and(|n| n.contains("whether it printed")), "submitted is not printed: {done}");
+    assert_eq!(sent.lock().unwrap().len(), 1);
+
+    // Waiting, as doc_print did before: the spooler's answer, with the job beside it.
+    let waiting = std::thread::spawn(move || {
+        for _ in 0..3 {
+            let _ = go.send(());
+        }
+    });
+    let r = ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office" }));
+    waiting.join().unwrap();
+    assert_eq!(r["job"].as_str(), Some("request id is Office-7 (1 file(s))"), "{r}");
+    assert_eq!(r["print_job"]["state"].as_str(), Some("submitted"), "{r}");
+    assert_eq!(ok(&mut a, "print_job_status", json!({}))["count"].as_u64(), Some(2));
+}
+
+/// Round 03-d: a submitted job is read back from the system's print queue by the name the
+/// queue gave it, each time its status is asked: printing, then finished there with the queue's
+/// reason. A queue that can't be read says so beside the job's own state.
+#[test]
+fn a_submitted_print_job_is_read_back_from_the_system_queue() {
+    use pdfcraft_engine::print::spool::{QueueState, QueuedJob};
+    let dir = workdir("print-job-queue");
+    let (spooler, go, _sent) = gated_spooler(0);
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let record = std::sync::Arc::clone(&asked);
+    let queue: pdfcraft_automation::PrintQueue = std::sync::Arc::new(move |id: &str| {
+        let mut asked = record.lock().unwrap();
+        asked.push(id.to_string());
+        match asked.len() {
+            1 => {
+                Ok(QueuedJob { id: id.into(), state: QueueState::Printing, message: "printing page 1".into(), reasons: vec!["job-printing".into()] })
+            }
+            2 => Ok(QueuedJob { id: id.into(), state: QueueState::Finished, message: String::new(), reasons: vec!["job-canceled-by-user".into()] }),
+            _ => Err("the print queue could not be read: timed out".into()),
+        }
+    });
+    let mut a = auto(&dir).with_print_spooler(spooler).with_print_queue(queue);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let job = ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office", "background": true }))["print_job"]["id"].as_u64().unwrap();
+    let queued = ok(&mut a, "print_job_status", json!({ "job": job }));
+    assert!(queued.get("queue").is_none(), "nothing to read back before the queue has the job: {queued}");
+    go.send(()).unwrap();
+    let done = finished_job(&mut a, job);
+    assert_eq!(done["state"].as_str(), Some("submitted"));
+    let printing = &done["queue"];
+    assert_eq!(
+        (printing["id"].as_str(), printing["state"].as_str(), printing["message"].as_str()),
+        (Some("Office-7"), Some("printing"), Some("printing page 1")),
+        "{done}"
+    );
+    let later = ok(&mut a, "print_job_status", json!({ "job": job }));
+    assert_eq!(
+        (later["queue"]["state"].as_str(), later["queue"]["reasons"][0].as_str()),
+        (Some("finished"), Some("job-canceled-by-user")),
+        "{later}"
+    );
+    assert!(later["queue"]["note"].as_str().is_some_and(|n| n.contains("only the printer shows")), "finished is not printed: {later}");
+    let unread = &ok(&mut a, "print_job_status", json!({}))["jobs"][0];
+    assert_eq!(
+        (unread["state"].as_str(), unread["queue"]["error"].as_str()),
+        (Some("submitted"), Some("the print queue could not be read: timed out")),
+        "{unread}"
+    );
+    assert_eq!(*asked.lock().unwrap(), ["Office-7", "Office-7", "Office-7"]);
+}
+
+#[test]
+fn a_waiting_print_job_says_when_its_printer_is_stopped() {
+    use pdfcraft_engine::print::spool::{PrinterState, PrinterStatus, QueueState, QueuedJob};
+    let dir = workdir("print-job-printer");
+    let (spooler, go, _sent) = gated_spooler(0);
+    let queue: pdfcraft_automation::PrintQueue =
+        std::sync::Arc::new(|id: &str| Ok(QueuedJob { id: id.into(), state: QueueState::Waiting, message: String::new(), reasons: Vec::new() }));
+    let reads = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let count = std::sync::Arc::clone(&reads);
+    let states: pdfcraft_automation::PrinterStates = std::sync::Arc::new(move || match count.fetch_add(1, std::sync::atomic::Ordering::SeqCst) {
+        0 => Ok(vec![
+            PrinterStatus { name: "Lab".into(), state: PrinterState::Idle, message: String::new(), reasons: Vec::new() },
+            PrinterStatus {
+                name: "Office".into(),
+                state: PrinterState::Stopped,
+                message: "Paper jam in tray 2".into(),
+                reasons: vec!["paused".into()],
+            },
+        ]),
+        _ => Err("the printers' states could not be read: lpstat reported an error".into()),
+    });
+    let mut a = auto(&dir).with_print_spooler(spooler).with_print_queue(queue).with_printer_states(states);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let job = ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office", "background": true }))["print_job"]["id"].as_u64().unwrap();
+    go.send(()).unwrap();
+    let done = finished_job(&mut a, job);
+    let printer = &done["queue"]["printer"];
+    assert_eq!(
+        (done["queue"]["state"].as_str(), printer["state"].as_str(), printer["message"].as_str(), printer["reasons"][0].as_str()),
+        (Some("waiting"), Some("stopped"), Some("Paper jam in tray 2"), Some("paused")),
+        "{done}"
+    );
+    assert!(printer["note"].as_str().is_some_and(|n| n.contains("until someone resumes")), "{done}");
+    let unread = ok(&mut a, "print_job_status", json!({ "job": job }));
+    assert_eq!(unread["queue"]["state"].as_str(), Some("waiting"), "the job's own state still stands: {unread}");
+    assert!(unread["queue"]["printer"]["error"].as_str().is_some_and(|e| e.contains("could not be read")), "{unread}");
+}
+
 #[test]
 fn printing_through_tools() {
     let dir = workdir("print");
     let mut a = auto(&dir);
     let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
     assert!(ok(&mut a, "printers", json!({}))["printers"].is_array());
-    let none = ok(&mut a, "printer_options", json!({ "printer": "No_Such_Queue_Pagewise" }));
+    let none = ok(&mut a, "printer_options", json!({ "printer": "No_Such_Queue_Panopage" }));
     assert_eq!((none["count"].as_u64(), none["options"].as_array().map(Vec::len)), (Some(0), Some(0)));
     assert!(matches!(a.call("printer_options", &json!({})), Err(ToolError::InvalidArgs(_))));
     assert!(matches!(
@@ -6429,11 +6738,68 @@ fn printing_through_tools() {
     assert!(matches!(a.call("doc_print", &json!({ "doc": doc, "pages": "99", "path": "x.pdf" })), Err(ToolError::InvalidArgs(_))));
 }
 
+/// Round 03-c: a printer's own margins can be given to `doc_print`; pages laid out where they
+/// will not print are named, and margins that are not four sides in points are refused.
+#[test]
+fn print_margins_through_tools() {
+    let dir = workdir("print-margins");
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let margins = json!({ "left": 12, "bottom": 30, "right": 12, "top": 12 });
+
+    let r = ok(&mut a, "doc_print", json!({ "doc": doc, "pages": "1", "margins": margins, "path": "fit.pdf" }));
+    assert_eq!(r["sheets"].as_u64(), Some(1));
+    assert!(r.get("beyond_printable_area").is_none(), "Fit keeps inside the margins: {r}");
+
+    // At 100% on paper far smaller than the page, the page runs past the edge of the sheet.
+    let r = ok(
+        &mut a,
+        "doc_print",
+        json!({ "doc": doc, "pages": "1", "layout": "actual", "paper": "100x100", "margins": margins, "path": "actual.pdf" }),
+    );
+    assert_eq!(r["beyond_printable_area"], json!([1]), "{r}");
+
+    // Round 03-b: margins given with units read as the same points.
+    let r = ok(
+        &mut a,
+        "doc_print",
+        json!({ "doc": doc, "pages": "1", "margins": { "left": "0.16in", "bottom": "30pt", "right": "4.2mm", "top": 12 }, "path": "units.pdf" }),
+    );
+    assert!(r.get("beyond_printable_area").is_none(), "{r}");
+
+    for bad in [
+        json!({ "left": "1/6in", "bottom": 0, "right": 0, "top": 0 }),
+        json!({ "left": "3in", "bottom": 0, "right": 0, "top": 0 }),
+        json!({ "left": "-1mm", "bottom": 0, "right": 0, "top": 0 }),
+        json!({ "left": 12, "bottom": 30, "right": 12 }),
+        json!({ "left": -1, "bottom": 0, "right": 0, "top": 0 }),
+        json!({ "left": 200, "bottom": 0, "right": 0, "top": 0 }),
+        json!({ "left": 1, "bottom": 1, "right": 1, "top": 1, "gutter": 1 }),
+        json!(12),
+    ] {
+        assert!(
+            matches!(
+                a.call("doc_print", &json!({ "doc": doc, "margins": bad, "path": "x.pdf" })),
+                Err(ToolError::InvalidArgs(m)) if m.contains("margins")
+            ),
+            "{bad}"
+        );
+    }
+    // Margins that leave no room on the paper are refused rather than printed off the sheet.
+    assert!(matches!(
+        a.call(
+            "doc_print",
+            &json!({ "doc": doc, "paper": "200x200", "margins": { "left": 100, "bottom": 0, "right": 100, "top": 0 }, "path": "x.pdf" })
+        ),
+        Err(ToolError::InvalidArgs(_))
+    ));
+}
+
 #[test]
 fn printer_papers_through_tools() {
     let dir = workdir("printer-papers");
     let mut a = auto(&dir);
-    let none = ok(&mut a, "printer_papers", json!({ "printer": "No_Such_Queue_Pagewise" }));
+    let none = ok(&mut a, "printer_papers", json!({ "printer": "No_Such_Queue_Panopage" }));
     assert_eq!((none["count"].as_u64(), none["papers"].as_array().map(Vec::len)), (Some(0), Some(0)));
     assert!(none["default"].is_null());
     assert!(matches!(a.call("printer_papers", &json!({})), Err(ToolError::InvalidArgs(_))));
@@ -9863,6 +10229,94 @@ fn actions_through_tools() {
     assert!(a.call("action_run", &json!({ "steps": [{ "step": "fly" }], "paths": ["a.pdf"], "folder": "x" })).is_err());
 }
 
+/// Make Accessible and Archive Documents run headlessly: Make Accessible returns what its own
+/// accessibility check found, and Archive Documents writes a file that declares PDF/A.
+#[test]
+fn make_accessible_and_archive_through_tools() {
+    let dir = workdir("actions-accessible-archive");
+    let mut a = auto(&dir);
+    let list = ok(&mut a, "action_list", json!({}));
+    for name in ["Make Accessible", "Archive Documents"] {
+        assert!(list["actions"].as_array().unwrap().iter().any(|x| x["name"] == name), "{name} is listed");
+    }
+    let r = ok(&mut a, "action_run", json!({ "action": "make accessible", "paths": ["a.pdf"], "folder": "out" }));
+    let checked = &r["files"][0]["accessibility"];
+    assert!(checked["failed"].is_u64() && checked["manual"].is_u64(), "{r}");
+    // The written file is tagged: the check of the result passes the Tagged PDF rule.
+    let doc = ok(&mut a, "doc_open", json!({ "path": "out/a.pdf" }))["doc"].as_u64().unwrap();
+    let report = ok(&mut a, "accessibility_check", json!({ "doc": doc, "rules": ["tagged-pdf"] }));
+    let tagged = report["results"].as_array().unwrap().iter().find(|x| x["rule"] == "tagged-pdf").cloned().unwrap_or_default();
+    assert_eq!(tagged["status"], "passed", "{report}");
+    // The fixtures' text is in a font they don't embed: the file is not passed on as PDF/A.
+    let r = ok(&mut a, "action_run", json!({ "action": "archive documents", "paths": ["b.pdf"], "folder": "out" }));
+    let error = r["files"][0]["error"].as_str().unwrap_or_default();
+    assert!(error.contains("PDF/A-2b") && error.contains("Helvetica"), "{r}");
+    assert!(!dir.join("out/b.pdf").exists(), "nothing was written for it");
+}
+
+/// Document actions through the tools: set, list, run for their event only, refuse an unknown
+/// event, and remove.
+#[test]
+fn document_actions_through_tools() {
+    let dir = workdir("doc-actions");
+    std::fs::write(dir.join("f.pdf"), form_pdf("name")).unwrap();
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "f.pdf" }))["doc"].as_u64().unwrap();
+    let set = ok(&mut a, "js_set_document_action", json!({ "doc": doc, "event": "will_save", "script": "getField('name').value = 'saved';" }));
+    assert_eq!(set["actions"][0]["event"], "will_save", "{set}");
+    assert!(a.call("js_set_document_action", &json!({ "doc": doc, "event": "on_open", "script": "1" })).is_err());
+    let r = ok(&mut a, "js_document_event", json!({ "doc": doc, "event": "did_save" }));
+    assert_eq!(r["ran"], false);
+    let r = ok(&mut a, "js_document_event", json!({ "doc": doc, "event": "will_save" }));
+    assert_eq!(r["ran"], true, "{r}");
+    let fields = ok(&mut a, "form_fields", json!({ "doc": doc }));
+    assert!(fields.to_string().contains("saved"), "{fields}");
+    let cleared = ok(&mut a, "js_set_document_action", json!({ "doc": doc, "event": "will_save" }));
+    assert_eq!(cleared["actions"].as_array().map(Vec::len), Some(0));
+}
+
+/// sign_timestamp asks the host's transport for a token, saves the timestamped file and lists the
+/// timestamp; a host without a transport, or an address that isn't http(s), is refused and
+/// nothing is written.
+#[test]
+fn document_timestamp_through_tools() {
+    use pdfcraft_engine::sign::{Certificate, DigestAlg, Name, PrivateKey, Time, timestamp};
+    let dir = workdir("doc-timestamp");
+    let mut plain = auto(&dir);
+    let doc = ok(&mut plain, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let refused = plain.call("sign_timestamp", &json!({ "doc": doc, "server": "https://tsa.example.com", "out": "t.pdf" })).unwrap_err();
+    assert!(refused.to_string().contains("no network access"), "{refused}");
+    assert!(!dir.join("t.pdf").exists());
+
+    let key = PrivateKey::generate_p256().unwrap();
+    let from = Time { year: 2026, month: 1, day: 1, hour: 0, minute: 0, second: 0 };
+    let cert = Certificate::self_signed(&Name::build("Test TSA", "", "Tests", "", "US"), &key, from, 10, &[7]).unwrap();
+    let urls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = urls.clone();
+    let send = move |url: &str, request: &[u8]| -> Result<Vec<u8>, String> {
+        seen.lock().unwrap().push(url.to_string());
+        let q = timestamp::parse_request(request).map_err(|e| e.to_string())?;
+        let signer = timestamp::TimestampSigner { key: &key, certificate: &cert, chain: &[], digest: DigestAlg::Sha256 };
+        let time = Time { year: 2026, month: 12, day: 19, hour: 8, minute: 0, second: 0 };
+        timestamp::respond(signer, timestamp::TimestampIssuance { query: &q, policy: "1.2.3.4", generation_time: time, serial: 1 })
+            .map_err(|e| e.to_string())
+    };
+    let mut a = auto(&dir).with_timestamp_transport(std::sync::Arc::new(send));
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    assert!(a.call("sign_timestamp", &json!({ "doc": doc, "server": "tsa.example.com", "out": "t.pdf" })).is_err());
+    assert!(urls.lock().unwrap().is_empty(), "nothing was sent for a bad address");
+    let r = ok(&mut a, "sign_timestamp", json!({ "doc": doc, "server": "https://tsa.example.com/stamp", "out": "t.pdf" }));
+    assert_eq!(urls.lock().unwrap().as_slice(), ["https://tsa.example.com/stamp"]);
+    assert!(r["timestamp"].is_object(), "{r}");
+    let original = std::fs::read(dir.join("a.pdf")).unwrap();
+    let written = std::fs::read(dir.join("t.pdf")).unwrap();
+    assert!(written.starts_with(&original) && written.len() > original.len(), "an incremental update of the file");
+    let reopened = ok(&mut a, "doc_open", json!({ "path": "t.pdf" }))["doc"].as_u64().unwrap();
+    let listed = ok(&mut a, "sign_list", json!({ "doc": reopened }));
+    let stamp = listed["signatures"].as_array().unwrap().iter().find(|x| x["sub_filter"] == "ETSI.RFC3161").cloned().unwrap_or_default();
+    assert_eq!(stamp["signed"], true, "the saved file holds the document timestamp: {listed}");
+}
+
 /// JavaScript stays off in the short-lived sessions used by the three file-processing entry
 /// points (#5080). The input's initialize script changes `qty` to 42, which is visible in the
 /// saved XFA data if any entry point opens it with JavaScript enabled.
@@ -9992,6 +10446,88 @@ fn pdfa_through_tools() {
     assert!(matches!(a.call("standards_remove_id", &json!({ "doc": doc, "standard": "pdfa" })), Err(ToolError::Failed(_))), "nothing left");
 }
 
+/// A tagged page with nothing on it, in English: all PDF/UA-1 needs besides a title is what
+/// Save as PDF/UA fixes.
+fn tagged_blank_pdf() -> Vec<u8> {
+    let objs = [
+        "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 4 0 R /Lang (en-US) >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] /StructParents 0 >>",
+        "<< /Type /StructTreeRoot /K 5 0 R >>",
+        "<< /Type /StructElem /S /Document /P 4 0 R /K [] >>",
+    ];
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, o) in objs.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = out.len();
+    out.extend_from_slice(b"xref\n0 6\n0000000000 65535 f \n");
+    for o in offsets {
+        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(format!("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").as_bytes());
+    out
+}
+
+#[test]
+fn pdfua_through_tools() {
+    let dir = workdir("pdfua");
+    let mut a = auto(&dir);
+    // Untagged text in a font the file doesn't embed: refused, nothing identified.
+    let plain = ok(&mut a, "doc_create", json!({ "from": "text", "text": "Read me" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "pdfua_verify", json!({ "doc": plain }));
+    assert_eq!(r["no_problems_found"], false);
+    assert!(r["issues"].as_array().unwrap().iter().any(|i| i["message"].as_str().unwrap().contains("isn't tagged")), "{r}");
+    assert!(matches!(a.call("pdfua_convert", &json!({ "doc": plain })), Err(ToolError::Failed(_))));
+    assert!(ok(&mut a, "pdfua_verify", json!({ "doc": plain }))["declared"].is_null());
+
+    let path = dir.join("tagged.pdf");
+    std::fs::write(&path, tagged_blank_pdf()).unwrap();
+    let doc = ok(&mut a, "doc_open", json!({ "path": path.to_string_lossy() }))["doc"].as_u64().unwrap();
+    ok(&mut a, "doc_set_info", json!({ "doc": doc, "key": "Title", "value": "Annual report" }));
+    let r = ok(&mut a, "pdfua_verify", json!({ "doc": doc }));
+    assert!(r["issues"].as_array().unwrap().iter().all(|i| i["fixable"] == true), "{r}");
+    let r = ok(&mut a, "pdfua_convert", json!({ "doc": doc }));
+    assert_eq!(r["no_problems_found"], true, "{r}");
+    assert_eq!(r["declared"], 1, "{r}");
+}
+
+#[test]
+fn pdfx_through_tools() {
+    let dir = workdir("pdfx");
+    let mut a = auto(&dir);
+    let text = ok(&mut a, "doc_create", json!({ "from": "text", "text": "Proof" }))["doc"].as_u64().unwrap();
+    ok(&mut a, "doc_set_info", json!({ "doc": text, "key": "Title", "value": "Proof" }));
+    let r = ok(&mut a, "pdfx_verify", json!({ "doc": text }));
+    assert!(r["issues"].as_array().unwrap().iter().any(|i| i["fixable"] == false), "the font isn't embedded: {r}");
+    assert!(matches!(a.call("pdfx_convert", &json!({ "doc": text })), Err(ToolError::Failed(_))));
+
+    let blank = ok(&mut a, "doc_create", json!({ "from": "blank" }))["doc"].as_u64().unwrap();
+    ok(&mut a, "doc_set_info", json!({ "doc": blank, "key": "Title", "value": "Poster" }));
+    let r = ok(&mut a, "pdfx_verify", json!({ "doc": blank }));
+    assert!(r["issues"].as_array().unwrap().iter().all(|i| i["fixable"] == true), "{r}");
+    let r = ok(&mut a, "pdfx_convert", json!({ "doc": blank }));
+    assert_eq!(r["no_problems_found"], true, "{r}");
+    assert_eq!(r["standard"], "PDF/X-4");
+}
+
+#[test]
+fn preflight_through_tools() {
+    let dir = workdir("preflight");
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_create", json!({ "from": "blank" }))["doc"].as_u64().unwrap();
+    ok(&mut a, "doc_set_info", json!({ "doc": doc, "key": "Title", "value": "Poster" }));
+    let r = ok(&mut a, "preflight_run", json!({ "doc": doc, "profile": "pdfx-4" }));
+    assert!(!r["findings"].as_array().unwrap().is_empty(), "{r}");
+    assert!(r["report"].as_str().unwrap().contains("Profile: PDF/X-4"), "{r}");
+    let r = ok(&mut a, "preflight_run", json!({ "doc": doc, "profile": "pdfx-4", "fix": true }));
+    assert!(r["findings"].as_array().unwrap().is_empty(), "{r}");
+    assert!(matches!(a.call("preflight_run", &json!({ "doc": doc, "profile": "print-readiness", "fix": true })), Err(ToolError::InvalidArgs(_))));
+    assert!(matches!(a.call("preflight_run", &json!({ "doc": doc, "profile": "nope" })), Err(ToolError::InvalidArgs(_))));
+}
+
 #[test]
 fn print_readiness_through_tools() {
     let dir = workdir("print-readiness");
@@ -10020,7 +10556,7 @@ fn exporting_to_word_html_and_rtf() {
     let dir = workdir("office");
     let mut a = auto(&dir);
     let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
-    for ext in ["docx", "pptx", "html", "rtf", "md"] {
+    for ext in ["docx", "pptx", "xlsx", "html", "rtf", "md"] {
         let r = ok(&mut a, "doc_export_office", json!({ "doc": doc, "path": format!("a.{ext}") }));
         assert_eq!(r["format"], ext);
     }
@@ -11860,6 +12396,60 @@ fn table_pdf() -> Vec<u8> {
     ])
 }
 
+/// A file stored in a zip archive (stored or deflated), read from its local header.
+fn zip_entry(zip: &[u8], name: &str) -> Option<String> {
+    use std::io::Read;
+    let mut at = 0usize;
+    while zip.get(at..at + 4)? == b"PK\x03\x04" {
+        let u16_at = |o: usize| zip.get(at + o..at + o + 2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize);
+        let u32_at = |o: usize| zip.get(at + o..at + o + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize);
+        let (method, size, name_len, extra_len) = (u16_at(8)?, u32_at(18)?, u16_at(26)?, u16_at(28)?);
+        let start = at + 30 + name_len + extra_len;
+        let data = zip.get(start..start + size)?;
+        if zip.get(at + 30..at + 30 + name_len)? == name.as_bytes() {
+            let mut out = String::new();
+            if method == 8 {
+                flate2::read::DeflateDecoder::new(data).read_to_string(&mut out).ok()?;
+            } else {
+                out = String::from_utf8(data.to_vec()).ok()?;
+            }
+            return Some(out);
+        }
+        at = start + size;
+    }
+    None
+}
+
+/// Export a PDF ▸ Spreadsheet: each page is a worksheet, its table a grid of cells whose figures
+/// are numbers.
+#[test]
+fn exporting_a_table_to_a_spreadsheet() {
+    let dir = workdir("xlsx");
+    std::fs::write(dir.join("table.pdf"), table_pdf()).unwrap();
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "table.pdf" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "doc_export_office", json!({ "doc": doc, "path": "table.xlsx" }));
+    assert_eq!(r["format"], "xlsx", "{r}");
+    let bytes = std::fs::read(dir.join("table.xlsx")).unwrap();
+    let workbook = zip_entry(&bytes, "xl/workbook.xml").unwrap();
+    assert!(workbook.contains("name=\"Page 1\"") && workbook.contains("name=\"Page 2\""), "{workbook}");
+    for sheet in ["xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml"] {
+        let xml = zip_entry(&bytes, sheet).unwrap();
+        for text in [">Name<", ">Qty<", ">Apple<", ">Pear<", "<v>12</v>", "<v>7</v>"] {
+            assert!(xml.contains(text), "{sheet} lacks {text}: {xml}");
+        }
+        if sheet.ends_with("sheet2.xml") {
+            // The turned page shows its text sideways, so its rows are not checked.
+            continue;
+        }
+        // Apple and its quantity share a row: A then B.
+        let apple = xml.find(">Apple<").unwrap();
+        let row = &xml[xml[..apple].rfind("<row ").unwrap()..];
+        let row = &row[..row.find("</row>").unwrap()];
+        assert!(row.contains("<v>12</v>") && row.contains("r=\"B"), "{row}");
+    }
+}
+
 /// Issue #740: `text_extract` with `rect` takes what Column select takes, in the displayed-page
 /// coordinates `text_find` reports, on upright and turned pages alike.
 #[test]
@@ -12667,6 +13257,105 @@ fn doc_print_a_selected_area() {
     }
 }
 
+/// Round 03-h (P15): `doc_print` prints shipping labels as the Print dialog does, each page cut
+/// to its printed area on 4 x 6 in label stock, and refuses a binding or flip it would otherwise
+/// ignore or read as left.
+#[test]
+fn doc_print_prints_labels_and_refuses_an_unknown_binding() {
+    let dir = workdir("print-label");
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "doc_print", json!({ "doc": doc, "pages": "1-2", "layout": "label", "path": "labels.pdf" }));
+    assert_eq!((r["sheets"].as_u64(), r["pages"].as_u64()), (Some(2), Some(2)), "one label to a sheet");
+    let out = pdfcraft_cos::Document::open(std::sync::Arc::new(std::fs::read(dir.join("labels.pdf")).unwrap())).unwrap();
+    for page in pdfcraft_model::pages(&out) {
+        let media: Vec<f64> =
+            out.resolve(page.dict.get(b"MediaBox").unwrap()).as_array().unwrap().iter().map(|v| out.resolve(v).as_f64().unwrap()).collect();
+        assert_eq!(media, [0.0, 0.0, 288.0, 432.0], "label stock when no paper is named");
+        let contents = out.resolve(page.dict.get(b"Contents").unwrap());
+        let pdfcraft_cos::Object::Stream(stream) = &*contents else { panic!("sheet content") };
+        let content = String::from_utf8(stream.decoded().unwrap()).unwrap();
+        let tokens: Vec<&str> = content.split_whitespace().collect();
+        let at = tokens.iter().position(|t| *t == "re").expect("the label is cut to its printed area");
+        let rect: Vec<f64> = tokens[at - 4..at].iter().map(|t| t.parse().unwrap()).collect();
+        assert_eq!(&tokens[at + 1..at + 3], ["W", "n"], "the rectangle is the clip: {content}");
+        assert!(rect[2] < 199.0 || rect[3] < 299.0, "the clip is the printed area, not the whole 200 x 300 page: {rect:?}");
+    }
+    let r = ok(&mut a, "doc_print", json!({ "doc": doc, "pages": "1", "layout": "label", "flip": true, "paper": "A6", "path": "a6.pdf" }));
+    assert_eq!(r["sheets"].as_u64(), Some(1));
+    for (args, why) in [
+        (json!({ "doc": doc, "layout": "booklet", "binding": "top", "path": "x.pdf" }), "unknown binding"),
+        (json!({ "doc": doc, "layout": "fit", "binding": "right", "path": "x.pdf" }), "binding needs layout booklet"),
+        (json!({ "doc": doc, "layout": "fit", "flip": true, "path": "x.pdf" }), "flip needs layout label"),
+    ] {
+        match a.call("doc_print", &args) {
+            Err(ToolError::InvalidArgs(m)) => assert!(m.contains(why), "{why}: {m}"),
+            other => panic!("{why}: {other:?}"),
+        }
+    }
+    let r = ok(&mut a, "doc_print", json!({ "doc": doc, "layout": "booklet", "binding": "right", "path": "booklet.pdf" }));
+    assert!(r["sheets"].as_u64().unwrap() > 0);
+}
+
+/// Round 03-f (P10): `doc_print` takes an image shift, [right, down] in points, and moves the
+/// page on the sheet by it; past two inches, or not two numbers, it is refused.
+#[test]
+fn doc_print_shifts_the_image_on_the_sheet() {
+    let dir = workdir("print-offset");
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    // The first `cm` on a sheet places the page: its e and f are where the page's corner lands.
+    let corner = |a: &mut Automation, args: Value, name: &str| {
+        let r = ok(a, "doc_print", args);
+        let out = pdfcraft_cos::Document::open(std::sync::Arc::new(std::fs::read(dir.join(name)).unwrap())).unwrap();
+        let page = pdfcraft_model::pages(&out).remove(0);
+        let contents = out.resolve(page.dict.get(b"Contents").unwrap());
+        let pdfcraft_cos::Object::Stream(stream) = &*contents else { panic!("sheet content") };
+        let content = String::from_utf8(stream.decoded().unwrap()).unwrap();
+        let tokens: Vec<&str> = content.split_whitespace().collect();
+        let at = tokens.iter().position(|t| *t == "cm").expect("the page is placed");
+        let e: f64 = tokens[at - 2].parse().unwrap();
+        let f: f64 = tokens[at - 1].parse().unwrap();
+        (e, f, r)
+    };
+    let base = json!({ "doc": doc, "pages": "1", "layout": "actual", "paper": "Letter" });
+    let mut plain = base.clone();
+    plain["path"] = json!("plain.pdf");
+    let (e0, f0, _) = corner(&mut a, plain, "plain.pdf");
+    let mut moved = base.clone();
+    moved["path"] = json!("moved.pdf");
+    moved["offset"] = json!([18, 36]);
+    let (e1, f1, r) = corner(&mut a, moved, "moved.pdf");
+    assert_eq!((e1 - e0, f1 - f0), (18.0, -36.0), "18 pt right and 36 pt down");
+    assert!(r.get("beyond_printable_area").is_none(), "a 200 x 300 page moved an inch stays on Letter: {r}");
+    // Round 03-b: the same shift given with units, and mixed with a number of points.
+    let mut with_units = base.clone();
+    with_units["path"] = json!("units.pdf");
+    with_units["offset"] = json!(["0.25in", "12.7mm"]);
+    let (e2, f2, _) = corner(&mut a, with_units, "units.pdf");
+    assert!((e2 - e1).abs() < 1e-6 && (f2 - f1).abs() < 1e-6, "0.25 in and 12.7 mm are 18 and 36 pt: {e2} {f2}");
+    let mut mixed = base.clone();
+    mixed["path"] = json!("mixed.pdf");
+    mixed["offset"] = json!([18, "1.27cm"]);
+    let (e3, f3, _) = corner(&mut a, mixed, "mixed.pdf");
+    assert!((e3 - e1).abs() < 1e-6 && (f3 - f1).abs() < 1e-6, "{e3} {f3}");
+    for (offset, why) in [
+        (json!([200, 0]), "offset"),
+        (json!(["3in", 0]), "offset"),
+        (json!([1]), "offset"),
+        (json!(["a", 0]), "offset"),
+        (json!(["3px", 0]), "offset"),
+    ] {
+        let mut args = base.clone();
+        args["path"] = json!("x.pdf");
+        args["offset"] = offset;
+        match a.call("doc_print", &args) {
+            Err(ToolError::InvalidArgs(m)) => assert!(m.contains(why), "{why}: {m}"),
+            other => panic!("{why}: {other:?}"),
+        }
+    }
+}
+
 /// Printer marks through the tools: added around the trim box (the page widened to make room),
 /// removable by kind.
 #[test]
@@ -12719,6 +13408,43 @@ fn convert_colours_through_tools() {
     let loses = r["loses_conformance"].as_array().unwrap();
     assert_eq!(loses[0], "PDF/A-3b", "{r}");
     assert!(loses[1].as_str().unwrap().starts_with("output intent "), "{r}");
+}
+
+/// doc_print's colour choice: color reaches the printer's job by name, grayscale saves the
+/// print-ready PDF grey as the Print dialog's Black and white does, and the two together, or
+/// color with nothing to print to, are refused with a reason.
+#[test]
+fn doc_print_asks_for_colour_and_saves_black_and_white_grey() {
+    let dir = workdir("print-colour");
+    let jobs = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let record = std::sync::Arc::clone(&jobs);
+    let spooler: pdfcraft_automation::PrintSpooler = std::sync::Arc::new(move |_pdf, job, _progress, _cancel| {
+        record.lock().unwrap().push((job.color, job.grayscale));
+        Ok(String::new())
+    });
+    let mut a = auto(&dir).with_print_spooler(spooler);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    ok(&mut a, "page_add_text", json!({ "doc": doc, "page": 1, "text": "Red", "at": [20, 20], "color": "#FF0000" }));
+    // No queue is named "Office" here, so its colour support is unknown and it is asked anyway.
+    ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office", "color": true }));
+    ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office", "grayscale": true }));
+    ok(&mut a, "doc_print", json!({ "doc": doc, "printer": "Office" }));
+    assert_eq!(*jobs.lock().unwrap(), [(true, false), (false, true), (false, false)]);
+    for refused in
+        [json!({ "doc": doc, "printer": "Office", "color": true, "grayscale": true }), json!({ "doc": doc, "path": "c.pdf", "color": true })]
+    {
+        assert!(matches!(err(&mut a, "doc_print", refused.clone()), ToolError::InvalidArgs(_)), "{refused}");
+    }
+    assert_eq!(jobs.lock().unwrap().len(), 3, "nothing more was sent");
+    // The saved print-ready PDF: red as it is, or made grey.
+    ok(&mut a, "doc_print", json!({ "doc": doc, "path": "colour.pdf" }));
+    ok(&mut a, "doc_print", json!({ "doc": doc, "path": "grey.pdf", "grayscale": true }));
+    let colours_left = |a: &mut Automation, path: &str| {
+        let saved = ok(a, "doc_open", json!({ "path": path }))["doc"].as_u64().unwrap();
+        ok(a, "doc_convert_colours", json!({ "doc": saved, "to": "gray" }))["colours"].as_u64().unwrap_or(0)
+    };
+    assert!(colours_left(&mut a, "colour.pdf") >= 1, "the colour print keeps its red");
+    assert_eq!(colours_left(&mut a, "grey.pdf"), 0, "the black and white print has no colour left");
 }
 
 /// Fix hairlines through the tools: counts what changed, and reports zero without an edit.
@@ -15009,4 +15735,137 @@ fn ai_translate_translates_every_page_and_writes_a_bilingual_markdown_file() {
     let doc = ok(&mut bare, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
     let e = err(&mut bare, "ai_translate", json!({ "doc": doc, "provider": provider }));
     assert!(matches!(&e, ToolError::Failed(m) if m.contains("no network access")), "{e}");
+}
+
+/// Output preview: the ink a page lays down, plate by plate, without changing the document.
+#[test]
+fn output_preview_reports_ink_coverage() {
+    let dir = workdir("output-preview");
+    let body = "0 0 0 rg 10 10 50 50 re f 1 0 0 rg 100 10 50 50 re f";
+    let pdf = format!(
+        "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n\
+         3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents 4 0 R >> endobj\n\
+         4 0 obj << /Length {} >> stream\n{body}\nendstream endobj\ntrailer << /Root 1 0 R >>\n%%EOF",
+        body.len()
+    );
+    std::fs::write(dir.join("ink.pdf"), pdf).unwrap();
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "ink.pdf" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "output_preview", json!({ "doc": doc, "page": 1, "points": [[35, 65], [125, 65], [180, 90], [500, 10]] }));
+    assert!(r["condition"].as_str().unwrap().contains("built in"), "{r}");
+    assert!(r["points"][0]["black"].as_f64().unwrap() > 80.0, "{r}");
+    assert!(r["points"][1]["magenta"].as_f64().unwrap() > 70.0 && r["points"][1]["cyan"].as_f64().unwrap() < 15.0, "{r}");
+    assert!(r["points"][2]["total"].as_f64().unwrap() < 2.0, "{r}");
+    assert!(r["points"][3].is_null(), "off the page");
+    assert!(r["max_total"].as_f64().unwrap() > 200.0 && r["share_over_limit"].as_f64().is_some(), "{r}");
+    assert!(ok(&mut a, "doc_info", json!({ "doc": doc }))["modified"].as_bool() != Some(true));
+    assert!(a.call("output_preview", &json!({ "doc": doc, "page": 2 })).is_err());
+    assert!(a.call("output_preview", &json!({ "doc": doc, "page": 1, "limit": 900 })).is_err());
+    // More points than one call reads is an error, not a shorter answer.
+    let many: Vec<[u32; 2]> = (0..1001).map(|i| [i % 200, 50]).collect();
+    let e = err(&mut a, "output_preview", json!({ "doc": doc, "page": 1, "points": many }));
+    assert!(e.to_string().contains("at most 1000 points"), "{e}");
+    let most: Vec<[u32; 2]> = (0..1000).map(|i| [i % 200, 50]).collect();
+    assert_eq!(ok(&mut a, "output_preview", json!({ "doc": doc, "page": 1, "points": most }))["points"].as_array().map(Vec::len), Some(1000));
+}
+
+/// A poster too large for the renderer at the resolution asked for is drawn at the most it allows,
+/// and the result says so rather than report the resolution asked for.
+#[test]
+fn postscript_export_reports_pages_drawn_at_a_lower_resolution() {
+    let dir = workdir("postscript-lower");
+    let mut a = auto(&dir);
+    // 24 × 36 inches: 10,800 pixels tall at 300 dpi, past the renderer's 8,192.
+    let doc = ok(&mut a, "doc_create", json!({ "from": "blank", "pages": 1, "width": 1728, "height": 2592 }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "doc_export_postscript", json!({ "doc": doc, "path": "poster.eps", "dpi": 300 }));
+    let lowered = r["lower_dpi"].as_array().unwrap_or_else(|| panic!("{r}"));
+    assert_eq!(lowered.len(), 1, "{r}");
+    assert_eq!(lowered[0]["page"], 1);
+    let used = lowered[0]["dpi"].as_f64().unwrap();
+    assert!(used < 300.0 && used > 200.0, "{r}");
+    let small = ok(&mut a, "doc_export_postscript", json!({ "doc": doc, "path": "small.eps", "dpi": 72 }));
+    assert!(small.get("lower_dpi").is_none(), "{small}");
+}
+
+/// Export to PostScript / EPS: a Level 3 program with one picture per page, or one page as EPS;
+/// each picture decodes to the page's pixels.
+#[test]
+fn exporting_to_postscript_and_eps() {
+    let dir = workdir("postscript");
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "doc_export_postscript", json!({ "doc": doc, "path": "a.ps", "dpi": 72 }));
+    assert_eq!((r["format"].as_str(), r["pages"].as_u64()), (Some("ps"), Some(3)), "{r}");
+    let ps = std::fs::read_to_string(dir.join("a.ps")).unwrap();
+    assert!(
+        ps.starts_with("%!PS-Adobe-3.0\n") && ps.contains("%%Pages: 3") && ps.contains("%%LanguageLevel: 3") && ps.ends_with("%%EOF\n"),
+        "{}",
+        &ps[..300]
+    );
+    assert_eq!(ps.matches("showpage").count(), 3);
+    assert_eq!(ps.matches("setpagedevice").count(), 3);
+    assert!(ps.lines().all(|l| l.len() <= 255 && l.is_ascii()), "clean 7-bit lines");
+    // The first page's picture: Width × Height RGB samples once decoded.
+    let header = &ps[ps.find("/Width ").unwrap()..];
+    let num = |key: &str| -> usize { header[header.find(key).unwrap() + key.len()..].split_whitespace().next().unwrap().parse().unwrap() };
+    let (w, h) = (num("/Width "), num("/Height "));
+    let data = &header[header.find("image\n").unwrap() + 6..header.find("~>").unwrap()];
+    let mut packed = Vec::new();
+    let mut group = Vec::new();
+    for b in data.bytes().filter(|b| !b.is_ascii_whitespace()) {
+        if b == b'z' {
+            packed.extend_from_slice(&[0; 4]);
+            continue;
+        }
+        group.push(u32::from(b - b'!'));
+        if group.len() == 5 {
+            packed.extend_from_slice(&group.iter().fold(0u32, |n, d| n * 85 + d).to_be_bytes());
+            group.clear();
+        }
+    }
+    if !group.is_empty() {
+        let k = group.len() - 1;
+        group.resize(5, 84);
+        packed.extend_from_slice(&group.iter().fold(0u32, |n, d| n.wrapping_mul(85).wrapping_add(*d)).to_be_bytes()[..k]);
+    }
+    let mut rgb = Vec::new();
+    std::io::Read::read_to_end(&mut flate2::read::ZlibDecoder::new(&packed[..]), &mut rgb).unwrap();
+    assert_eq!(rgb.len(), w * h * 3);
+    assert!(rgb.iter().any(|v| *v < 128), "the page's text is drawn");
+    let r = ok(&mut a, "doc_export_postscript", json!({ "doc": doc, "path": "two.eps", "pages": [2], "dpi": 72 }));
+    assert_eq!(r["pages"], 1, "{r}");
+    let eps = std::fs::read_to_string(dir.join("two.eps")).unwrap();
+    assert!(
+        eps.starts_with("%!PS-Adobe-3.0 EPSF-3.0\n") && eps.contains("%%Pages: 1") && eps.contains("%%Page: 2 1") && !eps.contains("setpagedevice")
+    );
+    assert!(a.call("doc_export_postscript", &json!({ "doc": doc, "path": "a.pdf2" })).is_err());
+    assert!(a.call("doc_export_postscript", &json!({ "doc": doc, "path": "b.ps", "dpi": 2000 })).is_err());
+}
+
+/// Encrypt with certificate: a copy only the recipient's digital ID opens, with the permissions
+/// given; the open document is unchanged.
+#[test]
+fn encrypting_a_copy_with_a_certificate() {
+    let dir = workdir("cert-encrypt");
+    let data = concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/");
+    std::fs::copy(format!("{data}rsa.crt.pem"), dir.join("recipient.pem")).unwrap();
+    let ec = pdfcraft_engine::sign::pkcs12::open(&std::fs::read(format!("{data}ec-p256.p12")).unwrap(), "test").unwrap();
+    std::fs::write(dir.join("ec.cer"), &ec.certificate.raw).unwrap();
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "doc_encrypt_certificate", json!({ "doc": doc, "certificates": ["recipient.pem"], "path": "secret.pdf", "copy": false }));
+    assert_eq!(r["recipients"].as_array().map(Vec::len), Some(1), "{r}");
+    assert!(ok(&mut a, "doc_info", json!({ "doc": doc }))["encrypted"].as_bool() != Some(true), "the open document is unchanged");
+    let bytes = std::fs::read(dir.join("secret.pdf")).unwrap();
+    assert!(String::from_utf8_lossy(&bytes).contains("/Adobe.PubSec"));
+    assert!(a.call("doc_open", &json!({ "path": "secret.pdf" })).is_err(), "only a recipient opens it");
+    let rsa = pdfcraft_engine::sign::pkcs12::open(&std::fs::read(format!("{data}rsa-aes.p12")).unwrap(), "test").unwrap();
+    let unlock = |rs: &[Vec<u8>]| rs.iter().find_map(|r| pdfcraft_engine::sign::envelope::open_envelope(r, &rsa).ok().flatten());
+    let opened = pdfcraft_cos::Document::open_with_certificate(std::sync::Arc::new(bytes), &unlock).unwrap();
+    let p = opened.output_handler().unwrap().permissions();
+    assert!(p.print() && p.modify() && !p.copy(), "{p:?}");
+    // A certificate without an RSA key, or no certificate at all, is refused.
+    assert!(a.call("doc_encrypt_certificate", &json!({ "doc": doc, "certificates": ["ec.cer"], "path": "no.pdf" })).is_err());
+    assert!(a.call("doc_encrypt_certificate", &json!({ "doc": doc, "certificates": [], "path": "no.pdf" })).is_err());
+    assert!(!dir.join("no.pdf").exists());
 }

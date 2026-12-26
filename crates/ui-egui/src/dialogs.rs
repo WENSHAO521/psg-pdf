@@ -9,17 +9,20 @@ use crate::{CloseRequest, Dialog, PdfCraftApp, PropsTab, panels::human_size, wid
 
 pub(super) mod appearance;
 pub mod bookmark_styles_ui;
+pub(super) mod certificate_ui;
 pub(super) mod comment_props;
 pub(super) mod convert_colours_ui;
 pub(super) mod credits;
 pub(super) mod hairlines_ui;
 pub(super) mod marks_ui;
+pub(super) mod output_preview_ui;
 pub(super) mod pageboxes;
 pub(super) mod palette;
 pub(super) mod preferences;
 pub(super) mod printer_marks_ui;
 mod prompts;
 pub(super) mod protect;
+pub(super) mod search_index_ui;
 pub(super) mod standards_ui;
 pub(super) mod word_count_ui;
 
@@ -114,6 +117,14 @@ fn dialogs(app: &mut PdfCraftApp, ctx: &egui::Context) {
     if app.dialog != Some(Dialog::WordCount) {
         app.word_count_draft.cancel();
     }
+    // Closing Manage embedded index stops an index being made: nothing is added once it's gone.
+    if app.dialog != Some(Dialog::SearchIndex) {
+        app.search_index_draft.cancel();
+    }
+    // The separation is drawn again when the dialog opens next.
+    if app.dialog != Some(Dialog::OutputPreview) {
+        app.output_preview_draft.clear();
+    }
     if app.dialog != Some(Dialog::FieldTable) {
         app.field_table_draft = None;
     }
@@ -157,17 +168,53 @@ fn dialogs(app: &mut PdfCraftApp, ctx: &egui::Context) {
     let remeasure = ctx.data(|d| d.get_temp::<Dialog>(shown)) != Some(kind);
     ctx.data_mut(|d| d.insert_temp(shown, kind));
     let modal = widgets::show_modal_sized(ctx, "dialog", remeasure, |ui| {
-        ui.set_width(match dialog {
+        let want = match dialog {
             Dialog::Properties(_) => 640.0,
-            Dialog::Print => 820.0,
+            Dialog::Print => crate::print_ui::dialog_width(ctx),
             Dialog::FieldProps | Dialog::BulkFieldProps => 600.0,
-            Dialog::Preferences => 610.0,
+            Dialog::Preferences => PREFERENCES_NAV_WIDTH + 16.0 + 610.0,
             Dialog::About => 820.0,
             Dialog::PinTool => 540.0,
+            Dialog::RedactProps => 780.0,
+            Dialog::Marks(pdfcraft_engine::MarkKind::HeaderFooter) => 820.0,
             _ => 520.0,
-        });
-        if dialog_body(ui, app, dialog, &mut req) {
-            dialog_footer(ui, app, dialog, &mut req);
+        };
+        // A dialog keeps inside the window: no wider than it less the card's padding and a margin,
+        // and no taller, scrolling instead, so neither its title nor its buttons are cut off on a
+        // small window or at a large interface size.
+        let (width, height) = widgets::dialog_room(ctx);
+        ui.set_width(f32::min(want, width));
+        // Drawn as it is while it fits; once taller than the window two frames running, in a
+        // scroll area exactly the window's room high (a scroll area sized by its contents would
+        // size by the modal's last height, which is what it is to fix), until it fits again. One
+        // tall frame is a layout settling, as when a tab changes, and is drawn as it is: scrolling
+        // for it would make the dialog jump for several frames.
+        let tall_id = egui::Id::unique("dialog").with("tall_frames");
+        let tall_frames = if remeasure { 0 } else { ctx.data(|d| d.get_temp::<u8>(tall_id)).unwrap_or(0) };
+        let top = ui.cursor().top();
+        if tall_frames >= 2 {
+            let shown =
+                egui::ScrollArea::vertical().id_salt("dialog-fit").max_height(height).min_scrolled_height(height).auto_shrink([false, true]).show(
+                    ui,
+                    |ui| {
+                        if dialog_body(ui, app, dialog, &mut req) {
+                            dialog_footer(ui, app, dialog, &mut req);
+                        }
+                    },
+                );
+            if shown.content_size.y <= height {
+                ctx.data_mut(|d| d.insert_temp(tall_id, 0u8));
+                ctx.request_repaint();
+            }
+        } else {
+            if dialog_body(ui, app, dialog, &mut req) {
+                dialog_footer(ui, app, dialog, &mut req);
+            }
+            let tall = ui.min_rect().bottom() - top > height + 1.0;
+            ctx.data_mut(|d| d.insert_temp(tall_id, if tall { tall_frames + 1 } else { 0 }));
+            if tall {
+                ctx.request_repaint();
+            }
         }
     });
     finish_dialog(app, dialog, modal.should_close(), &mut req);
@@ -179,6 +226,18 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
     match dialog {
         Dialog::WordCount => {
             req.close = crate::word_count_ui::body(ui, app);
+        }
+        Dialog::SearchIndex => {
+            widgets::fit_width(ui, 520.0);
+            req.close = crate::search_index_ui::body(ui, app);
+        }
+        Dialog::OutputPreview => {
+            widgets::fit_width(ui, 560.0);
+            req.close = crate::output_preview_ui::body(ui, app);
+        }
+        Dialog::CertificateEncrypt => {
+            widgets::fit_width(ui, 560.0);
+            req.close = crate::certificate_ui::body(ui, app);
         }
         Dialog::CreateImages => {
             let (go, cancel) = crate::create_ui::image_import_body(ui, app);
@@ -311,11 +370,17 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
             return false;
         }
         Dialog::PrintReadiness => {
-            ui.label(egui::RichText::new(tl!("Print readiness")).font(crate::theme::semibold(18.0)));
+            ui.label(egui::RichText::new(tl!("Print readiness")).font(crate::theme::semibold(crate::theme::size::LARGE_HEADING)));
             egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
                 ui.add(egui::Label::new(app.print_readiness_report.as_str()).wrap().selectable(true));
             });
-            req.close = widgets::pill_button(ui, tl!("Close"), true).clicked();
+            // The footer every dialog has: the button at its right.
+            ui.add_space(16.0);
+            ui.horizontal(|ui| {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    req.close = widgets::pill_button(ui, tl!("Close"), true).clicked();
+                });
+            });
             return false;
         }
         Dialog::Sign => {
@@ -437,8 +502,24 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
             req.close = crate::standards_ui::body(ui, app, &t);
             return false;
         }
+        Dialog::PdfUa => {
+            req.close = crate::standards_ui::pdfua_body(ui, app, &t);
+            return false;
+        }
+        Dialog::PdfX => {
+            req.close = crate::standards_ui::pdfx_body(ui, app, &t);
+            return false;
+        }
+        Dialog::Preflight => {
+            req.close = crate::standards_ui::preflight_body(ui, app, &t);
+            return false;
+        }
+        Dialog::Timestamp => {
+            req.close = crate::timestamp_ui::body(ui, app, &t);
+            return false;
+        }
         Dialog::ActionWizard => {
-            ui.set_width(620.0);
+            widgets::fit_width(ui, 620.0);
             req.close = crate::actions_ui::body(ui, app, &t);
             return false;
         }
@@ -449,13 +530,18 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
             return false;
         }
         Dialog::JsConsole => {
-            ui.set_width(640.0);
+            widgets::fit_width(ui, 640.0);
             req.close = crate::js_ui::console_body(ui, app, &t);
             return false;
         }
         Dialog::DocumentJs => {
-            ui.set_width(640.0);
+            widgets::fit_width(ui, 640.0);
             req.close = crate::js_ui::document_js_body(ui, app, &t);
+            return false;
+        }
+        Dialog::DocumentActions => {
+            widgets::fit_width(ui, 640.0);
+            req.close = crate::js_ui::document_actions_body(ui, app, &t);
             return false;
         }
         Dialog::Preferences => {
@@ -489,7 +575,7 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
             return false;
         }
         Dialog::Marks(kind) => {
-            ui.set_width(720.0);
+            widgets::fit_width(ui, 720.0);
             let (go, cancel) = crate::marks_ui::body(ui, app, &t, kind);
             req.apply = go;
             req.marks_now = req.apply;
@@ -564,7 +650,7 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
 /// `Dialog::Properties(tab)` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending, tab: PropsTab) -> bool {
     let t = Tokens::get(ui.ctx());
-    ui.label(egui::RichText::new(tl!("Document Properties")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Document Properties")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     ui.horizontal_wrapped(|ui| {
         for (tb, label) in [
@@ -609,12 +695,17 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
             if v.is_empty() {
                 ui.label(egui::RichText::new("—").color(t.text_faint));
             } else {
-                crate::widgets::label_ltr(ui, v, crate::theme::regular(13.0), t.text);
+                crate::widgets::label_ltr(ui, v, crate::theme::regular(crate::theme::size::BODY), t.text);
             }
         });
         ui.end_row();
     };
-    egui::ScrollArea::vertical().max_height(460.0).auto_shrink([false, true]).show(ui, |ui| {
+    // As tall as the window leaves room for under the title, tabs and Close: a fixed height cut
+    // the Advanced tab's last row in half on a window with room to show it all. The minimum is
+    // the same height so the rows take it at once, not a little more each frame as the dialog
+    // grows to make room (a scroll area is never taller than the room it is given).
+    let rows_h = (crate::widgets::dialog_room(ui.ctx()).1 - 200.0).max(240.0);
+    egui::ScrollArea::vertical().max_height(rows_h).min_scrolled_height(rows_h).auto_shrink([false, true]).show(ui, |ui| {
         if tab == PropsTab::SpaceAudit {
             ui.add_space(4.0);
             crate::optimize_ui::audit_table(ui, &app.space_audit, &t);
@@ -649,7 +740,7 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
                 let editable = doc.allows_modification();
                 let pages = i.pages.len();
                 let Some((_, v)) = app.view_draft.as_mut() else { return };
-                ui.label(egui::RichText::new(tl!("Layout and Magnification")).font(theme::semibold(12.5)));
+                ui.label(egui::RichText::new(tl!("Layout and Magnification")).font(theme::semibold(crate::theme::size::BODY)));
                 ui.end_row();
                 let label = ui.label(tl!("Navigation tab"));
                 ui.add_enabled_ui(editable, |ui| {
@@ -736,7 +827,7 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
                     ui.label(crate::i18n::fmt(tl!("of {pages}"), &[("pages", &pages.to_string())]));
                 });
                 ui.end_row();
-                ui.label(egui::RichText::new(tl!("Window Options")).font(theme::semibold(12.5)));
+                ui.label(egui::RichText::new(tl!("Window Options")).font(theme::semibold(crate::theme::size::BODY)));
                 ui.end_row();
                 ui.label("");
                 ui.add_enabled_ui(editable, |ui| {
@@ -752,7 +843,7 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
                     });
                 });
                 ui.end_row();
-                ui.label(egui::RichText::new(tl!("User Interface Options")).font(theme::semibold(12.5)));
+                ui.label(egui::RichText::new(tl!("User Interface Options")).font(theme::semibold(crate::theme::size::BODY)));
                 ui.end_row();
                 ui.label("");
                 ui.add_enabled_ui(editable, |ui| {
@@ -768,7 +859,7 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
                 None => {
                     row(ui, "Security method", tl!("No security").to_string());
                     row(ui, "Restrictions", tl!("None — everything is allowed").to_string());
-                    if doc.allows_security_change() && ui.button(tl!("Protect using password…")).clicked() {
+                    if doc.allows_security_change() && crate::widgets::pill_button(ui, tl!("Protect using password…"), false).clicked() {
                         req.link_command = Some("protect.password");
                     }
                 }
@@ -789,13 +880,13 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
                     // A restricted document asks for its permissions password first.
                     if doc.allows_security_change() || doc.can_unlock() {
                         ui.horizontal(|ui| {
-                            if doc.can_unlock() && ui.button(tl!("Unlock…")).clicked() {
+                            if doc.can_unlock() && crate::widgets::pill_button(ui, tl!("Unlock…"), false).clicked() {
                                 req.link_command = Some("protect.unlock");
                             }
-                            if ui.button(tl!("Change settings…")).clicked() {
+                            if crate::widgets::pill_button(ui, tl!("Change settings…"), false).clicked() {
                                 req.link_command = Some("protect.password");
                             }
-                            if ui.button(tl!("Remove security")).clicked() {
+                            if crate::widgets::pill_button(ui, tl!("Remove security"), false).clicked() {
                                 req.link_command = Some("protect.remove");
                             }
                         });
@@ -875,18 +966,18 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
                 let room = d.props.len() < 256 && file_props.len() < 256;
                 ui.horizontal(|ui| {
                     let add = editable && room && listed.is_none() && !unlisted && !name.is_empty() && !value.is_empty();
-                    if why(ui.add_enabled(add, egui::Button::new(tl!("Add")))).clicked() {
+                    if why(crate::widgets::pill_button_enabled(ui, add, tl!("Add"), false)).clicked() {
                         d.props.push((name.clone(), value.clone()));
                         d.name.clear();
                         d.value.clear();
                     }
                     let update = editable && !value.is_empty() && listed.and_then(|n| d.props.get(n)).is_some_and(|(_, v)| *v != value);
-                    if why(ui.add_enabled(update, egui::Button::new(tl!("Update")))).clicked()
+                    if why(crate::widgets::pill_button_enabled(ui, update, tl!("Update"), false)).clicked()
                         && let Some(p) = listed.and_then(|n| d.props.get_mut(n))
                     {
                         p.1 = value.clone();
                     }
-                    if why(ui.add_enabled(editable && listed.is_some(), egui::Button::new(tl!("Delete")))).clicked()
+                    if why(crate::widgets::pill_button_enabled(ui, editable && listed.is_some(), tl!("Delete"), false)).clicked()
                         && let Some(n) = listed.filter(|n| *n < d.props.len())
                     {
                         d.props.remove(n);
@@ -939,8 +1030,7 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
                         ui.horizontal_wrapped(|ui| {
                             ui.label(ends.len().to_string());
                             for n in (1..ends.len()).rev().take(12) {
-                                if ui
-                                    .small_button(crate::i18n::fmt(tl!("View revision {n}"), &[("n", &n.to_string())]))
+                                if crate::widgets::pill_button(ui, &crate::i18n::fmt(tl!("View revision {n}"), &[("n", &n.to_string())]), false)
                                     .on_hover_text(tl!("Open the file as it was saved then"))
                                     .clicked()
                                 {
@@ -996,7 +1086,7 @@ fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending
 /// `Dialog::Split` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_split(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
     let t = Tokens::get(ui.ctx());
-    ui.label(egui::RichText::new(tl!("Split document")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Split document")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     let Some((vi, id)) = app.active_ids() else { return false };
     let n = app.session.get(id).map(|d| d.info.pages.len()).unwrap_or(0);
@@ -1073,7 +1163,7 @@ fn dialog_replace_pages(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pend
         req.close = true;
         return false;
     };
-    ui.label(egui::RichText::new(tl!("Replace Pages")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Replace Pages")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     d.to = d.to.clamp(1, count);
     d.from = d.from.clamp(1, d.to);
@@ -1109,7 +1199,7 @@ fn dialog_replace_pages(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pend
     );
     ui.add_space(10.0);
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        if ui.add_enabled_ui(fits, |ui| widgets::pill_button(ui, tl!("OK"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, fits, tl!("OK"), true).clicked() {
             req.replace_now = true;
             req.close = true;
         }
@@ -1142,7 +1232,7 @@ fn dialog_redact_props(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pendi
 /// `Dialog::Extract` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_extract(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
     let (selected, total) = app.active_ids().map_or((Vec::new(), 0), |(i, _)| (app.views[i].target_pages(), app.views[i].page_count()));
-    ui.label(egui::RichText::new(tl!("Extract pages")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Extract pages")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     // Page ranges to take instead of the selection (#3593); the hint is the selection.
     let hint = match crate::combine_ui::range_of(&selected, total) {
@@ -1176,7 +1266,7 @@ fn dialog_extract(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -
     ui.add(widgets::checkbox(&mut app.extract_draft.separate, tl!("Extract pages as separate files")));
     ui.add_space(12.0);
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        if ui.add_enabled_ui(chosen.is_ok(), |ui| widgets::pill_button(ui, tl!("Extract"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, chosen.is_ok(), tl!("Extract"), true).clicked() {
             req.extract_now = true;
             req.close = true;
         }
@@ -1193,7 +1283,7 @@ fn dialog_rotate_pages(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pendi
     let n = app.active_ids().and_then(|(_, id)| app.session.get(id)).map_or(1, |d| d.info.pages.len());
     let d = &mut app.rotate_draft;
     let mut typing_to = false;
-    ui.label(egui::RichText::new(tl!("Rotate Pages")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Rotate Pages")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     egui::Grid::new("rotate-pages").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
         ui.label(tl!("Direction:"));
@@ -1273,7 +1363,7 @@ fn dialog_duplicate_field(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pe
         req.close = true;
         return false;
     };
-    ui.label(egui::RichText::new(tl!("Duplicate Field")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Duplicate Field")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     ui.label(crate::i18n::fmt(tl!("Duplicate \"{name}\" onto:"), &[("name", &d.name)]));
     widgets::radio_value(ui, &mut d.all, true, tl!("All pages"));
@@ -1306,7 +1396,7 @@ fn dialog_duplicate_field(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pe
 /// `Dialog::CertificateViewer` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_certificate_viewer(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
     let t = Tokens::get(ui.ctx());
-    ui.set_width(700.0);
+    widgets::fit_width(ui, 700.0);
     let trusted = app.session.trusted_certificates().to_vec();
     let Some(v) = app.cert_viewer.as_mut() else {
         req.close = true;
@@ -1326,7 +1416,7 @@ fn dialog_certificate_viewer(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut
 
 /// `Dialog::SummarizeComments` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_summarize_comments(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
-    ui.label(egui::RichText::new(tl!("Summarize Options")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Summarize Options")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     ui.label(tl!("Choose a layout:"));
     let _ = ui.add(widgets::radio(true, tl!("Comments only")));
@@ -1355,7 +1445,7 @@ fn dialog_summarize_comments(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut
 /// `Dialog::LockSignatures` content (#2149). Returns `false` when it has its own buttons and no
 /// footer is wanted.
 fn dialog_lock_signatures(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
-    ui.label(egui::RichText::new(tl!("Lock your signature into the page?")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Lock your signature into the page?")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     ui.label(tl!("A placed signature is a comment until it is locked: anyone with a PDF editor can move or remove it. Locking makes your Fill & Sign text, marks and signatures part of the page."));
     ui.add_space(8.0);
@@ -1380,7 +1470,7 @@ fn dialog_lock_signatures(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pe
 /// `Dialog::Revert` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_revert(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
     let name = app.active_ids().and_then(|(_, id)| app.session.get(id)).map(|d| d.name.clone()).unwrap_or_default();
-    ui.label(egui::RichText::new(tl!("Revert")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Revert")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     ui.label(crate::i18n::fmt(
         tl!("Revert to the previously saved version of “{name}”? Changes since then can't be undone afterwards."),
@@ -1405,7 +1495,7 @@ fn dialog_overwrite_changed(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut 
     let name = app.pending_overwrite.as_ref().and_then(|p| app.session.get(p.id)).map(|d| d.name.clone()).unwrap_or_default();
     #[cfg(target_arch = "wasm32")]
     let name = String::new();
-    ui.label(egui::RichText::new(tl!("Save over the changed file?")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Save over the changed file?")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     ui.label(crate::i18n::fmt(
         tl!("“{name}” changed on disk after it was opened or last saved. Saving now replaces that newer version with this one."),
@@ -1449,7 +1539,7 @@ fn dialog_print(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> 
         ui.ctx().input(|i| i.max_texture_side) as f32,
     );
     let view = &mut app.views[i];
-    view.set_print_grayscale(app.print_draft.grayscale);
+    view.set_print_grayscale(app.print_draft.prints_grey());
     view.queue_print_previews(&rasters);
     let (go, cancel) = crate::print_ui::body(ui, &mut app.print_draft, &t, &sizes, &labels, &mut |p| {
         view.need_thumbnail(p, true);
@@ -1488,9 +1578,14 @@ fn dialog_signature(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending)
 
 /// `Dialog::Preferences` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_preferences(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
-    // The Pagewise "paper" frame's settings page: the sections listed down the left, their cards
+    // The Panopage "paper" frame's settings page: the sections listed down the left, their cards
     // scrolling on the right (the cards keep 610 pt, as before).
-    ui.set_width(PREFERENCES_NAV_WIDTH + 16.0 + 610.0);
+    // The cards keep 610 pt where the window has room; on a narrower one they narrow, and below
+    // what a card needs the side list goes, the search staying, so the dialog stays inside.
+    let room = ui.available_width();
+    let beside = room - PREFERENCES_NAV_WIDTH - 16.0;
+    let (nav, cards_w) = if beside >= PREFERENCES_MIN_CARDS { (true, beside.min(610.0)) } else { (false, room) };
+    ui.set_width(if nav { PREFERENCES_NAV_WIDTH + 16.0 + cards_w } else { cards_w });
     let t = Tokens::get(ui.ctx());
     preferences::preferences_header(ui, &t);
     ui.add_space(10.0);
@@ -1504,16 +1599,18 @@ fn dialog_preferences(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pendin
     // A scrollbar of its own: the floating one lies over the right edge of the theme
     // cards and other full-width rows (#3557).
     ui.horizontal_top(|ui| {
-        ui.allocate_ui_with_layout(egui::vec2(PREFERENCES_NAV_WIDTH, max), egui::Layout::top_down(egui::Align::Min), |ui| {
-            ui.set_width(PREFERENCES_NAV_WIDTH);
-            // No taller than the settings beside it, so a short window keeps OK in sight.
-            egui::ScrollArea::vertical().id_salt("preferences-nav-scroll").max_height(max).show(ui, |ui| {
-                preferences::preferences_nav(ui, &t);
+        if nav {
+            ui.allocate_ui_with_layout(egui::vec2(PREFERENCES_NAV_WIDTH, max), egui::Layout::top_down(egui::Align::Min), |ui| {
+                ui.set_width(PREFERENCES_NAV_WIDTH);
+                // No taller than the settings beside it, so a short window keeps OK in sight.
+                egui::ScrollArea::vertical().id_salt("preferences-nav-scroll").max_height(max).show(ui, |ui| {
+                    preferences::preferences_nav(ui, &t);
+                });
             });
-        });
-        ui.add_space(16.0);
+            ui.add_space(16.0);
+        }
         ui.vertical(|ui| {
-            ui.set_width(610.0);
+            ui.set_width(cards_w);
             preferences_scroll(ui, max, |ui| preferences::preferences_body(ui, app, &t));
         });
     });
@@ -1523,6 +1620,9 @@ fn dialog_preferences(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pendin
 
 /// Width of the Preferences dialog's side list of sections.
 const PREFERENCES_NAV_WIDTH: f32 = 200.0;
+/// The narrowest the Preferences cards go beside the side list: their widest rows, the card's
+/// margins and the scroll bar's room.
+const PREFERENCES_MIN_CARDS: f32 = 590.0;
 
 fn preferences_scroll(ui: &mut egui::Ui, max: f32, add_contents: impl FnOnce(&mut egui::Ui)) {
     ui.scope(|ui| {
@@ -1547,7 +1647,7 @@ fn preferences_scroll(ui: &mut egui::Ui, max: f32, add_contents: impl FnOnce(&mu
 fn dialog_number_pages(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
     let t = Tokens::get(ui.ctx());
     use pdfcraft_engine::LabelStyle as L;
-    ui.label(egui::RichText::new(tl!("Number pages")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Number pages")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     let Some((_, id)) = app.active_ids() else { return false };
     let n = app.session.get(id).map(|d| d.info.pages.len()).unwrap_or(1).max(1);
@@ -1609,15 +1709,15 @@ fn dialog_recovery(ui: &mut egui::Ui, app: &mut PdfCraftApp) -> bool {
     let t = Tokens::get(ui.ctx());
     ui.horizontal(|ui| {
         ui.add(crate::icons::image("clock-3", 22.0, t.accent));
-        ui.label(egui::RichText::new(tl!("Recover unsaved documents?")).font(theme::semibold(18.0)));
+        ui.label(egui::RichText::new(tl!("Recover unsaved documents?")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     });
     ui.add_space(6.0);
-    ui.label(tl!("Pagewise didn't shut down normally. These documents had changes that were autosaved:"));
+    ui.label(tl!("Panopage didn't shut down normally. These documents had changes that were autosaved:"));
     ui.add_space(8.0);
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     egui::Grid::new("recoverable").num_columns(2).spacing([18.0, 6.0]).show(ui, |ui| {
         for m in &app.recoverable {
-            ui.label(egui::RichText::new(&m.name).font(theme::medium(13.0)));
+            ui.label(egui::RichText::new(&m.name).font(theme::medium(crate::theme::size::BODY)));
             let mins = now.saturating_sub(m.saved_at) / 60;
             let when = match mins {
                 0 => tl!("just now").to_string(),
@@ -1634,7 +1734,7 @@ fn dialog_recovery(ui: &mut egui::Ui, app: &mut PdfCraftApp) -> bool {
 
 /// `Dialog::Shortcuts` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_shortcuts(ui: &mut egui::Ui) -> bool {
-    ui.label(egui::RichText::new(tl!("Keyboard shortcuts")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Keyboard shortcuts")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     use crate::commands::{
         ACTUAL_SIZE, COPY, FIND_NEXT, FIND_PREV, FIRST_PAGE, FIT_WIDTH, LAST_PAGE, PAGE_LEVEL, PAGE_NEXT, PAGE_PREV, ROTATE_CCW, ROTATE_CW,
@@ -1681,10 +1781,32 @@ fn dialog_shortcuts(ui: &mut egui::Ui) -> bool {
     ] {
         rows.push((k, v));
     }
-    egui::ScrollArea::vertical().max_height(460.0).show(ui, |ui| {
+    // No taller than the window leaves under the title and Close; where the keys and what they
+    // do, side by side, are wider than the window has room for (a narrow window, or a language
+    // whose descriptions run long), each key goes above what it does.
+    let (room_w, room_h) = widgets::dialog_room(ui.ctx());
+    let list_h = (room_h - 100.0).min(460.0);
+    let width =
+        |text: egui::WidgetText, ui: &egui::Ui| text.into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body).size().x;
+    let keys_w = rows
+        .iter()
+        .map(|(k, _)| width(egui::RichText::new(k).font(egui::FontId::monospace(crate::theme::size::BODY)).into(), ui))
+        .fold(0.0, f32::max);
+    let what_w = rows.iter().map(|(_, v)| width(v.as_str().into(), ui)).fold(0.0, f32::max);
+    // The grid's gap, and the list's scroll bar beside it.
+    let narrow = ui.available_width() < 500.0 || keys_w + 24.0 + what_w + 16.0 > room_w;
+    egui::ScrollArea::vertical().max_height(list_h).show(ui, |ui| {
+        if narrow {
+            for (k, v) in &rows {
+                ui.label(egui::RichText::new(k).font(egui::FontId::monospace(crate::theme::size::BODY)));
+                ui.add(egui::Label::new(v.as_str()).wrap());
+                ui.add_space(6.0);
+            }
+            return;
+        }
         egui::Grid::new("keys").num_columns(2).spacing([24.0, 6.0]).show(ui, |ui| {
             for (k, v) in &rows {
-                ui.label(egui::RichText::new(k).font(egui::FontId::monospace(12.5)));
+                ui.label(egui::RichText::new(k).font(egui::FontId::monospace(crate::theme::size::BODY)));
                 ui.label(v);
                 ui.end_row();
             }
@@ -1717,7 +1839,7 @@ fn dialog_about(ui: &mut egui::Ui, req: &mut Pending) -> bool {
                 widgets::psg_mark(ui, 40.0);
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new(crate::brand::lockup()).font(theme::semibold(20.0)));
+                        ui.label(egui::RichText::new(crate::brand::lockup()).font(theme::semibold(crate::theme::size::TITLE)));
                         crate::brand::badge(ui);
                     });
                     ui.label(crate::i18n::fmt(tl!("Version {v}"), &[("v", &crate::brand::display_version())]));
@@ -1747,7 +1869,7 @@ fn dialog_about(ui: &mut egui::Ui, req: &mut Pending) -> bool {
 fn dialog_pin_tool(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
     let t = Tokens::get(ui.ctx());
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new(tl!("Pin tools to Home")).font(theme::semibold(18.0)));
+        ui.label(egui::RichText::new(tl!("Pin tools to Home")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if widgets::ghost_button(ui, "x", tl!("Close")).clicked() {
                 req.close = true;
@@ -1811,12 +1933,12 @@ fn dialog_pin_tool(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) 
             let tip = if pinned { tl!("Unpin from Home") } else { tl!("Pin to Home") };
             btn_resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, pinned, format!("{tip}: {label}")));
 
-            ui.painter().rect(btn_rect, egui::CornerRadius::same(6), btn_fill, btn_stroke, egui::StrokeKind::Inside);
-            ui.painter().text(btn_rect.center(), egui::Align2::CENTER_CENTER, btn_label, theme::medium(12.0), text_color);
+            ui.painter().rect(btn_rect, egui::CornerRadius::same(crate::theme::radius::CONTROL), btn_fill, btn_stroke, egui::StrokeKind::Inside);
+            ui.painter().text(btn_rect.center(), egui::Align2::CENTER_CENTER, btn_label, theme::medium(crate::theme::size::SMALL), text_color);
 
             let max_w = (btn_rect.left() - body.left() - 44.0).max(10.0);
-            widgets::row_text(ui, body.min + egui::vec2(38.0, 6.0), label, theme::semibold(13.5), t.text, max_w);
-            widgets::row_text(ui, body.min + egui::vec2(38.0, 24.0), &blurb, theme::regular(11.0), t.text_muted, max_w);
+            widgets::row_text(ui, body.min + egui::vec2(38.0, 6.0), label, theme::semibold(crate::theme::size::BODY), t.text, max_w);
+            widgets::row_text(ui, body.min + egui::vec2(38.0, 24.0), &blurb, theme::regular(crate::theme::size::CAPTION), t.text_muted, max_w);
 
             if btn_resp.clicked() || resp.clicked() {
                 toggle = Some(g.id);
@@ -1860,7 +1982,7 @@ fn dialog_footer(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: 
                     req.close = true;
                 }
             } else if dialog == Dialog::Split {
-                if ui.add_enabled_ui(req.split_ready.is_some(), |ui| widgets::pill_button(ui, tl!("Split"), true)).inner.clicked() {
+                if widgets::pill_button_enabled(ui, req.split_ready.is_some(), tl!("Split"), true).clicked() {
                     req.split_now = req.split_ready.clone();
                     req.close = true;
                 }

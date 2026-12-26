@@ -54,7 +54,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         ui.set_min_size(ui.available_size());
         egui::Frame::NONE.inner_margin(egui::Margin { left: 36, right: 28, top: 20, bottom: 12 }).show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(tl!("All tools")).font(theme::semibold(22.0)).color(t.text));
+                ui.label(egui::RichText::new(tl!("All tools")).font(theme::semibold(crate::theme::size::TITLE)).color(t.text));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if icons::button(ui, "minimize-2", 28.0, false, tl!("Collapse all tools")).clicked() {
                         app.all_tools_full = false;
@@ -65,8 +65,9 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             let field = ui.add(
                 widgets::line(&mut app.all_tools_query).hint_text(tl!("Search tools and commands…")).desired_width(ui.available_width().min(520.0)),
             );
-            // Typing goes straight to the search, as in Acrobat's tools view.
-            if !ui.memory(|m| m.focused().is_some()) {
+            // Typing goes straight to the search, as in Acrobat's tools view. By touch that would
+            // bring the on-screen keyboard up over the tools.
+            if !app.touch && !ui.memory(|m| m.focused().is_some()) {
                 field.request_focus();
             }
         });
@@ -85,7 +86,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     }
                     any = true;
                     ui.add_space(12.0);
-                    ui.label(egui::RichText::new(tl!(category.label)).font(theme::semibold(16.0)).color(t.text));
+                    ui.label(egui::RichText::new(tl!(category.label)).font(theme::semibold(crate::theme::size::HEADING)).color(t.text));
                     ui.add_space(10.0);
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing = vec2(14.0, 14.0);
@@ -118,12 +119,22 @@ fn tile(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, items: &[&'static str]) ->
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!(g.label)));
     let press = theme::Press::track(ui, &resp);
     crate::home::card_lift(ui, t, rect, press);
-    ui.painter().rect(rect, CornerRadius::same(10), press.fill(t.card, t.hover, t.pressed), Stroke::new(1.0, t.divider), egui::StrokeKind::Inside);
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(crate::theme::radius::DIALOG),
+        press.fill(t.card, t.hover, t.pressed),
+        Stroke::new(1.0, t.divider),
+        egui::StrokeKind::Inside,
+    );
     let body = rect.translate(press.offset());
     let ready = g.availability == Availability::Ready;
     icons::paint(ui, Rect::from_center_size(body.center_top() + vec2(0.0, 34.0), vec2(32.0, 32.0)), g.icon, 30.0, theme::tool_tint(t, false));
-    let mut job =
-        egui::text::LayoutJob::simple(tl!(g.label).to_owned(), theme::medium(13.0), if ready { t.text } else { t.text_muted }, body.width() - 16.0);
+    let mut job = egui::text::LayoutJob::simple(
+        tl!(g.label).to_owned(),
+        theme::medium(crate::theme::size::BODY),
+        if ready { t.text } else { t.text_muted },
+        body.width() - 16.0,
+    );
     job.halign = egui::Align::Center;
     job.wrap.max_rows = 2;
     let title = ui.fonts_mut(|f| f.layout_job(job));
@@ -142,7 +153,7 @@ fn tile(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, items: &[&'static str]) ->
     };
     if !note.is_empty() {
         let color = if items.is_empty() { t.text_faint } else { t.accent_text };
-        let mut job = egui::text::LayoutJob::simple_singleline(note.clone(), theme::regular(11.0), color);
+        let mut job = egui::text::LayoutJob::simple_singleline(note.clone(), theme::regular(crate::theme::size::CAPTION), color);
         job.halign = egui::Align::Center;
         job.wrap = egui::text::TextWrapping { max_width: body.width() - 16.0, max_rows: 1, break_anywhere: true, ..Default::default() };
         let galley = ui.fonts_mut(|f| f.layout_job(job));
@@ -150,10 +161,10 @@ fn tile(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, items: &[&'static str]) ->
         ui.painter().galley(body.center_top() + vec2(0.0, 64.0 + title_h), galley, color);
     }
     if let Some(b) = g.badge.filter(|_| g.availability == Availability::Ready) {
-        let font = theme::semibold(9.5);
+        let font = theme::semibold(crate::theme::size::BADGE);
         let w = widgets::text_width(ui, tl!(b), &font);
         let r = Rect::from_min_size(body.right_top() + vec2(-w - 18.0, 8.0), vec2(w + 10.0, 16.0));
-        ui.painter().rect_filled(r, CornerRadius::same(4), t.badge_new);
+        ui.painter().rect_filled(r, CornerRadius::same(crate::theme::radius::SMALL), t.badge_new);
         ui.painter().text(r.center(), Align2::CENTER_CENTER, tl!(b), font, Color32::WHITE);
     }
     let resp = if elided { resp.on_hover_text(format!("{}\n{note}", tl!(g.label))) } else { resp };

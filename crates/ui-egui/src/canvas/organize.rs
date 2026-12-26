@@ -98,6 +98,8 @@ fn organize_toolbar(view: &mut DocView, info: &DocInfo, editable: bool, dirty: b
     let n = info.pages.len();
     let (first, last) = (targets.first().copied().unwrap_or(0), targets.last().copied().unwrap_or(0));
     egui::Frame::NONE.fill(t.chrome).inner_margin(egui::Margin::symmetric(16, 8)).show(ui, |ui| {
+        // On a phone two fingers size the pages, and the selection shows on them and in the panel.
+        let narrow = ui.available_width() < crate::MIN_WINDOW_SIZE[0] - 32.0;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             let label = match view.selected.len() {
@@ -106,7 +108,12 @@ fn organize_toolbar(view: &mut DocView, info: &DocInfo, editable: bool, dirty: b
                 k => crate::i18n::fmt(tl!("{n} pages selected"), &[("n", &k.to_string())]),
             };
             // Fixed width so the buttons never shift as the selection text changes.
-            ui.add_sized([150.0, 30.0], egui::Label::new(egui::RichText::new(label).font(theme::medium(13.0)).color(t.text_muted)).truncate());
+            if !narrow {
+                ui.add_sized(
+                    [150.0, 30.0],
+                    egui::Label::new(egui::RichText::new(label).font(theme::medium(crate::theme::size::BODY)).color(t.text_muted)).truncate(),
+                );
+            }
             ui.add_enabled_ui(editable, |ui| {
                 ui.add_space(8.0);
                 if ui.add_enabled_ui(first > 0, |ui| icons::button(ui, "chevron-left", 30.0, false, tl!("Move earlier"))).inner.clicked() {
@@ -121,9 +128,12 @@ fn organize_toolbar(view: &mut DocView, info: &DocInfo, editable: bool, dirty: b
                     view.organize = false;
                 }
                 // What the grid shows is what is saved.
-                let save = ui.add_enabled_ui(dirty, |ui| widgets::pill_button(ui, tl!("Save pages"), true)).inner;
+                let save = widgets::pill_button_enabled(ui, dirty, tl!("Save pages"), true);
                 if save.on_hover_text(tl!("Save these pages as one PDF")).on_disabled_hover_text(tl!("No changes to save")).clicked() {
                     view.pending_action = Some(ViewAction::Save);
+                }
+                if narrow {
+                    return;
                 }
                 ui.add_space(8.0);
                 // Page size in the grid (right to left: in, the percentage, out).
@@ -135,8 +145,10 @@ fn organize_toolbar(view: &mut DocView, info: &DocInfo, editable: bool, dirty: b
                 {
                     view.grid_zoom_request = Some(zoom * GRID_ZOOM_STEP);
                 }
-                let percent = egui::Button::new(egui::RichText::new(format!("{:.0}%", zoom * 100.0)).font(theme::medium(12.0)).color(t.text_muted))
-                    .frame(false);
+                let percent = egui::Button::new(
+                    egui::RichText::new(format!("{:.0}%", zoom * 100.0)).font(theme::medium(crate::theme::size::SMALL)).color(t.text_muted),
+                )
+                .frame(false);
                 let percent = ui.add_sized([44.0, 30.0], percent);
                 percent.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Reset page size")));
                 if percent.on_hover_text(tl!("Reset page size")).clicked() {
@@ -335,13 +347,22 @@ pub(super) fn organize_grid(
                 let size = pr.size();
                 let selected = view.selected.contains(&i) || (view.selected.is_empty() && i == view.current);
                 if selected || resp.hovered() {
-                    ui.painter().rect_filled(c.shrink(6.0), CornerRadius::same(8), if selected { t.accent_soft } else { t.hover });
+                    ui.painter().rect_filled(
+                        c.shrink(6.0),
+                        CornerRadius::same(crate::theme::radius::CARD),
+                        if selected { t.accent_soft } else { t.hover },
+                    );
                 }
                 if view.selected.contains(&i) {
-                    ui.painter().rect_stroke(c.shrink(6.0), CornerRadius::same(8), Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
+                    ui.painter().rect_stroke(
+                        c.shrink(6.0),
+                        CornerRadius::same(crate::theme::radius::CARD),
+                        Stroke::new(1.5, t.accent),
+                        egui::StrokeKind::Inside,
+                    );
                 }
                 if show_page_edge_shadows {
-                    ui.painter().rect_filled(pr.translate(vec2(0.0, 1.5)), CornerRadius::same(1), t.page_shadow);
+                    ui.painter().rect_filled(pr.translate(vec2(0.0, 1.5)), CornerRadius::same(crate::theme::radius::PAPER), t.page_shadow);
                 }
                 ui.painter().rect_filled(pr, CornerRadius::ZERO, Color32::WHITE);
                 // A page drawn larger than its thumbnail gets a render at the size drawn, while
@@ -357,7 +378,7 @@ pub(super) fn organize_grid(
                     ui.painter().image(tex.id(), pr, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
                 }
                 ui.painter().rect_stroke(pr, CornerRadius::ZERO, Stroke::new(1.0, t.border), egui::StrokeKind::Outside);
-                let label_font = theme::medium(12.0);
+                let label_font = theme::medium(crate::theme::size::SMALL);
                 let label_w = (c.width() - 12.0).max(0.0);
                 let page_label = crate::widgets::fit_line(&p.label, label_w, |s| crate::widgets::text_width(ui, s, &label_font));
                 let label_pos = pos2(c.center().x, c.bottom() - 48.0);
@@ -420,11 +441,11 @@ pub(super) fn organize_grid(
                         view.selected = [i].into();
                         view.go_to_page(i);
                     }
-                    if ui.button(tl!("Extract pages")).clicked() {
+                    if crate::widgets::item_button(ui, tl!("Extract pages")).clicked() {
                         view.pending_action = Some(ViewAction::Extract);
                         ui.close();
                     }
-                    if ui.button(tl!("Split document…")).clicked() {
+                    if crate::widgets::item_button(ui, tl!("Split document…")).clicked() {
                         view.pending_action = Some(ViewAction::SplitBeforeSelected);
                         ui.close();
                     }
@@ -437,7 +458,7 @@ pub(super) fn organize_grid(
                         view.pending_action = Some(ViewAction::CopyPages { cut: true });
                         ui.close();
                     }
-                    if ui.button(tl!("Copy")).clicked() {
+                    if crate::widgets::item_button(ui, tl!("Copy")).clicked() {
                         view.pending_action = Some(ViewAction::CopyPages { cut: false });
                         ui.close();
                     }
@@ -493,7 +514,7 @@ pub(super) fn organize_grid(
                     text_at,
                     Align2::LEFT_TOP,
                     if pages.len() == 1 { tl!("1 page").to_string() } else { crate::i18n::fmt(tl!("{n} pages"), &[("n", &pages.len().to_string())]) },
-                    theme::medium(12.0),
+                    theme::medium(crate::theme::size::SMALL),
                     t.accent_text,
                 );
             }
@@ -527,7 +548,12 @@ pub(super) fn organize_grid(
     view.grid_gap = pointer.filter(|_| editable && view.org_drag.is_none()).and_then(|p| drop_gap(&cells, p));
     if editable && ui.input(|i| !i.raw.hovered_files.is_empty()) {
         let painter = ui.painter().with_clip_rect(viewport);
-        painter.rect_stroke(viewport.shrink(2.0), CornerRadius::same(6), Stroke::new(2.0, t.accent), egui::StrokeKind::Inside);
+        painter.rect_stroke(
+            viewport.shrink(2.0),
+            CornerRadius::same(crate::theme::radius::CONTROL),
+            Stroke::new(2.0, t.accent),
+            egui::StrokeKind::Inside,
+        );
         if let Some(gap) = view.grid_gap {
             let at = cells.iter().find(|(i, _)| *i == gap).map(|(_, r)| (r.left() + 3.0, r.y_range()));
             if let Some((x, row)) = at.or(cells.last().map(|(_, r)| (r.right() - 3.0, r.y_range()))) {

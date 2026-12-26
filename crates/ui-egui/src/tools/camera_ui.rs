@@ -171,7 +171,7 @@ pub(crate) fn bar(ctx: &egui::Context, view: &mut DocView, area: Rect, t: &Token
             egui::Frame::NONE
                 .fill(t.card)
                 .stroke(Stroke::new(1.0, t.border))
-                .corner_radius(CornerRadius::same(10))
+                .corner_radius(CornerRadius::same(crate::theme::radius::DIALOG))
                 .shadow(egui::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(if t.dark() { 90 } else { 30 }) })
                 .inner_margin(egui::Margin::symmetric(12, 8))
                 .show(ui, |ui| {
@@ -192,10 +192,11 @@ pub(crate) fn bar(ctx: &egui::Context, view: &mut DocView, area: Rect, t: &Token
                             }
                             ui.separator();
                             ui.label(tl!("Clean-up"));
-                            let slider = ui.add_enabled(
-                                allowed && done.look != Look::Original,
-                                egui::Slider::new(&mut done.level, 0..=crate::camera_ui::MAX_LEVEL).show_value(false),
-                            );
+                            let slider = ui
+                                .add_enabled_ui(allowed && done.look != Look::Original, |ui| {
+                                    crate::widgets::slider(ui, egui::Slider::new(&mut done.level, 0..=crate::camera_ui::MAX_LEVEL).show_value(false))
+                                })
+                                .inner;
                             // Enhance again once the slider is let go (or moved with the keys).
                             again |= slider.drag_stopped() || (slider.changed() && !slider.dragged());
                             if again && (done.look, done.level) != done.applied {
@@ -225,12 +226,13 @@ pub(crate) fn bar(ctx: &egui::Context, view: &mut DocView, area: Rect, t: &Token
                             }
                             return;
                         }
-                        let ready = allowed && view.camera.is_some();
-                        if ui.add_enabled_ui(ready, |ui| crate::widgets::pill_button(ui, tl!("Enhance page"), true)).inner.clicked() {
-                            view.pending_action = Some(ViewAction::EnhanceCamera);
-                        }
+                        // Cancel, then the main action at the end of the row, as in a dialog's footer.
                         if crate::widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
                             view.pending_action = Some(ViewAction::CancelCamera);
+                        }
+                        let ready = allowed && view.camera.is_some();
+                        if crate::widgets::pill_button_enabled(ui, ready, tl!("Enhance page"), true).clicked() {
+                            view.pending_action = Some(ViewAction::EnhanceCamera);
                         }
                     });
                 });

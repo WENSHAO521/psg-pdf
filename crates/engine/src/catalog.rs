@@ -62,7 +62,7 @@ const fn menu_item(label: &'static str, icon: &'static str, actions: &'static [&
     ToolItem { label, icon, command, availability: Ready, actions }
 }
 
-use Availability::{Planned, Provider, Ready};
+use Availability::{Provider, Ready};
 
 const RED: [u8; 3] = [0xE0, 0x3E, 0x3E];
 const PURPLE: [u8; 3] = [0x8E, 0x4E, 0xE6];
@@ -84,7 +84,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
             title: "Export to",
             items: &[
                 item("Microsoft Word (.docx)", "file-text", "export.docx", Ready),
-                item("Spreadsheet (.xlsx)", "grid-3x3", "export.xlsx", Planned("M10")),
+                item("Spreadsheet (.xlsx)", "grid-3x3", "export.xlsx", Ready),
                 item("Presentation (.pptx)", "presentation", "export.pptx", Ready),
                 item("Image (PNG)", "image", "export.image", Ready),
                 item("Export all images", "image", "export.all_images", Ready),
@@ -92,7 +92,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                 item("Rich Text Format (.rtf)", "file-text", "export.rtf", Ready),
                 item("Text (plain)", "type", "export.text", Ready),
                 item("Export PDF with outlined text…", "type", "export.outline_pdf", Ready),
-                item("PostScript / EPS", "file-down", "export.ps", Planned("M10")),
+                item("PostScript / EPS", "file-down", "export.ps", Ready),
             ],
         }],
     },
@@ -290,7 +290,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
             ToolSection {
                 title: "Advanced options",
                 items: &[
-                    item("Encrypt with certificate", "file-lock-2", "protect.certificate", Planned("M8")),
+                    item("Encrypt with certificate", "file-lock-2", "protect.certificate", Ready),
                     item("Security properties", "shield-check", "protect.properties", Ready),
                     item("Remove security", "lock-open", "protect.remove", Ready),
                 ],
@@ -391,7 +391,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
             title: "Certificates",
             items: &[
                 item("Digitally sign", "signature", "sign.digital", Ready),
-                item("Timestamp", "clock-3", "sign.timestamp", Planned("M9")),
+                item("Timestamp", "clock-3", "sign.timestamp", Ready),
                 item("Validate all signatures", "badge-check", "sign.validate", Ready),
                 item("Certify (visible signature)", "badge-check", "sign.certify", Ready),
                 item("Certify (invisible signature)", "badge-check", "sign.certify_invisible", Ready),
@@ -410,8 +410,8 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
             items: &[
                 item("Print readiness", "file-check", "prepress.readiness", Ready),
                 item("Export PDF with outlined text…", "type", "export.outline_pdf", Ready),
-                item("Output preview", "layers", "prepress.output_preview", Planned("M11")),
-                item("Preflight", "file-check", "preflight.run", Planned("M11")),
+                item("Output preview", "layers", "prepress.output_preview", Ready),
+                item("Preflight", "file-check", "preflight.run", Ready),
                 item("Convert colours", "palette", "prepress.convert_colors", Ready),
                 item("Set page boxes", "square-dashed-mouse-pointer", "page.boxes", Ready),
                 item("Add printer marks", "ruler", "prepress.marks", Ready),
@@ -436,7 +436,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                 item("Measurement information", "ruler", "measure.info", Ready),
                 item("Snapping", "ruler", "measure.snap", Ready),
                 item("Export measurements", "file-output", "measure.export", Ready),
-                item("Geospatial location", "compass", "measure.geo", Planned("M12")),
+                item("Geospatial location", "compass", "measure.geo", Ready),
             ],
         }],
     },
@@ -460,10 +460,10 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
             title: "Actions list",
             items: &[
                 item("Action Wizard", "list-checks", "actions.wizard", Ready),
-                item("Make accessible", "accessibility", "actions.make_accessible", Planned("M13")),
+                item("Make accessible", "accessibility", "actions.make_accessible", Ready),
                 item("Prepare for distribution", "send", "actions.distribution", Ready),
                 item("Optimize scanned documents", "scan-text", "actions.optimize_scans", Ready),
-                item("Archive documents", "file-check", "actions.archive", Planned("M13")),
+                item("Archive documents", "file-check", "actions.archive", Ready),
             ],
         }],
     },
@@ -485,7 +485,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                 item("Open accessibility report", "file-text", "a11y.report", Ready),
                 item("Add alternate text", "image", "a11y.alt_text", Ready),
                 item("Tags panel", "tag", "a11y.tags", Ready),
-                item("Fix reading order", "list-ordered", "a11y.reading_order", Planned("M12")),
+                item("Fix reading order", "list-ordered", "a11y.reading_order", Ready),
             ],
         }],
     },
@@ -500,9 +500,9 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
             title: "Standards",
             items: &[
                 item("Save as PDF/A", "file-check", "standards.pdfa", Ready),
-                item("Save as PDF/X", "file-check", "standards.pdfx", Planned("M11")),
-                item("Save as PDF/UA", "accessibility", "standards.pdfua", Planned("M11")),
-                item("Preflight", "file-check", "preflight.run", Planned("M11")),
+                item("Save as PDF/X", "file-check", "standards.pdfx", Ready),
+                item("Save as PDF/UA", "accessibility", "standards.pdfua", Ready),
+                item("Preflight", "file-check", "preflight.run", Ready),
             ],
         }],
     },
@@ -512,8 +512,8 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
         icon: "file-search",
         hue: GREEN,
         badge: None,
-        availability: Planned("M12"),
-        sections: &[ToolSection { title: "Index", items: &[item("Manage embedded index", "file-search", "search.index", Planned("M12"))] }],
+        availability: Ready,
+        sections: &[ToolSection { title: "Index", items: &[item("Manage embedded index", "file-search", "search.index", Ready)] }],
     },
     ToolGroup {
         id: "javascript",
@@ -527,7 +527,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
             items: &[
                 item("Console", "braces", "tools.js_console", Ready),
                 item("Document JavaScripts", "file-text", "tools.document_js", Ready),
-                item("Document actions", "list-checks", "js.actions", Planned("M6")),
+                item("Document actions", "list-checks", "js.actions", Ready),
             ],
         }],
     },
@@ -616,7 +616,7 @@ mod tests {
                         assert_eq!(group.availability, Ready, "{} already contains available tools", group.label);
                         assert!(crate::commands::command(item.command).is_some(), "{} has no registered command", item.command);
                     }
-                    Planned(_) => assert!(crate::commands::command(item.command).is_none(), "{} is already registered", item.command),
+                    Availability::Planned(_) => assert!(crate::commands::command(item.command).is_none(), "{} is already registered", item.command),
                     Provider => {}
                 }
             }

@@ -23,6 +23,15 @@ pub enum Handling {
     Label,
 }
 
+/// The Print dialog's Color choice: the printer's own setting, colour or black and white, kept
+/// as [`PrintDraft::colour`] and [`PrintDraft::grayscale`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ColourChoice {
+    PrinterDefault,
+    Colour,
+    BlackAndWhite,
+}
+
 /// The percent a custom scale can be (the dialog's field and a saved setting).
 pub const CUSTOM_SCALE: std::ops::RangeInclusive<f64> = 1.0..=1000.0;
 
@@ -42,7 +51,11 @@ pub struct PrintDraft {
     pub printer: Option<String>,
     pub copies: u32,
     pub collate: bool,
+    /// Black and white: the printer is asked for grayscale, Save as PDF saves the pages grey.
     pub grayscale: bool,
+    /// Colour asked of the printer by name, instead of its own default ([`ColourChoice`]); never
+    /// sent to a printer that prints black and white only ([`PrintDraft::printer_colour`]).
+    pub colour: bool,
     /// `None` = the printer's own default (its Properties), as Acrobat does.
     pub duplex: Option<spool::Duplex>,
     pub which: Which,
@@ -114,9 +127,15 @@ pub struct PrintDraft {
     pub papers_loading: Option<String>,
     /// A printer change requested reading papers; the app starts the read on the next frame.
     pub read_papers_for: Option<String>,
+    /// The unprintable margins of each paper, as read for this printer with its papers. Layouts
+    /// keep inside them while it is the printer picked ([`PrintDraft::margins`]).
+    pub printer_margins: Option<(String, Vec<spool::PaperMargins>)>,
     /// Whether each printer's driver takes two-sided settings, as read in the background for
     /// the printer picked (see [`TwoSidedSource`](super::TwoSidedSource)); `None` when it couldn't be read.
     pub two_sided: std::collections::BTreeMap<String, Option<bool>>,
+    /// Whether each printer prints in colour, as read in the background for the printer picked
+    /// (see [`ColourSource`](super::ColourSource)); `None` when it couldn't be read.
+    pub colours: std::collections::BTreeMap<String, Option<bool>>,
     /// The paper, sizing and two-sided choice each printer was last printed with, the printer
     /// printed to last first; kept across restarts (#2001).
     pub setups: Vec<(String, PrinterSetup)>,
@@ -133,6 +152,7 @@ impl Default for PrintDraft {
             copies: 1,
             collate: true,
             grayscale: false,
+            colour: false,
             duplex: None,
             which: Which::All,
             range: String::new(),
@@ -178,8 +198,10 @@ impl Default for PrintDraft {
             driver_options_loading: None,
             read_options_for: None,
             papers_loading: None,
+            printer_margins: None,
             read_papers_for: None,
             two_sided: Default::default(),
+            colours: Default::default(),
             setups: Vec::new(),
         }
     }
@@ -434,6 +456,33 @@ impl PrintDraft {
         printers.iter().find(|p| p.name == *last)
     }
 
+    /// The picked printer's unprintable margins on the chosen paper, when its driver reported
+    /// them; `None` otherwise (no printer, Save as PDF, a driver that says nothing), and the
+    /// layout then uses the whole sheet as before.
+    pub fn margins(&self) -> Option<print::Margins> {
+        let papers = self.driver_papers()?;
+        spool::paper_margins(papers, Some(&self.media()), self.paper_size())
+    }
+
+    /// The papers whose margins the picked printer's driver reported, while they are its.
+    fn driver_papers(&self) -> Option<&[spool::PaperMargins]> {
+        let (printer, papers) = self.printer_margins.as_ref()?;
+        (self.printer.as_deref() == Some(printer.as_str())).then_some(papers.as_slice())
+    }
+
+    /// The `media` the job asks for: the driver's own keyword for a paper it listed under the
+    /// chosen name (so `US Letter Borderless` goes as `Letter.Fullbleed`, not as plain `Letter`
+    /// of the same size), else the standard or custom name of the chosen paper. [`Self::margins`]
+    /// reads the edges of the same paper.
+    pub fn media(&self) -> String {
+        // A user's custom label is not a keyword from the driver's media catalog.
+        let name = (!self.paper_is_custom()).then(|| self.paper_name());
+        name.as_deref()
+            .and_then(|n| self.driver_papers()?.iter().find(|p| p.name == n))
+            .map(|p| p.keyword.clone())
+            .unwrap_or_else(|| print::paper_media(name.as_deref(), self.paper_size()))
+    }
+
     /// The engine settings for this draft (page count and labels from the document).
     pub fn settings(&self, count: usize, labels: &[String]) -> Result<print::Settings, String> {
         let size = Layout::Size(match self.size {
@@ -457,6 +506,8 @@ impl PrintDraft {
                 raster,
                 crops: Vec::new(),
                 area: Some(area),
+                margins: self.margins(),
+                offset: (0.0, 0.0),
             });
         }
         if self.cut_and_stack() && matches!(self.chosen_duplex(), Some(spool::Duplex::LongEdge | spool::Duplex::ShortEdge)) {
@@ -504,6 +555,9 @@ impl PrintDraft {
             raster: self.raster(),
             crops: self.crops.clone(),
             area: None,
+            margins: self.margins(),
+            // The dialog has no image shift yet (Print Center, UI-07); doc_print takes one.
+            offset: (0.0, 0.0),
         })
     }
 
@@ -525,6 +579,41 @@ impl PrintDraft {
     pub fn printer_two_sided(&self) -> Option<bool> {
         let p = self.printers.iter().find(|p| self.printer.as_ref() == Some(&p.name))?;
         p.two_sided.or_else(|| self.two_sided.get(&p.name).copied().flatten())
+    }
+
+    /// The Color choice as the dialog shows it.
+    pub fn colour_choice(&self) -> ColourChoice {
+        match (self.grayscale, self.colour) {
+            (true, _) => ColourChoice::BlackAndWhite,
+            (false, true) => ColourChoice::Colour,
+            (false, false) => ColourChoice::PrinterDefault,
+        }
+    }
+
+    /// Choose colour, black and white or the printer's own setting.
+    pub fn set_colour_choice(&mut self, choice: ColourChoice) {
+        self.grayscale = choice == ColourChoice::BlackAndWhite;
+        self.colour = choice == ColourChoice::Colour;
+    }
+
+    /// Whether the chosen printer prints in colour: `Some(false)` for a black-and-white printer;
+    /// `None` when unknown, still being read, and for Save as PDF. Read in the background for
+    /// the printer picked; the answer arrives in [`PrintDraft::colours`].
+    pub fn printer_colour(&self) -> Option<bool> {
+        self.colours.get(self.printer.as_ref()?).copied().flatten()
+    }
+
+    /// Whether the print comes out grey, so the preview shows it grey: Black and white is chosen,
+    /// or the printer prints black and white only.
+    pub fn prints_grey(&self) -> bool {
+        self.grayscale || self.printer_colour() == Some(false)
+    }
+
+    /// Whether this print asks the printer for colour by name: Colour is chosen and the printer
+    /// isn't known to print black and white only (it would print in black and white whatever it
+    /// was asked).
+    fn asks_for_colour(&self) -> bool {
+        self.colour && !self.grayscale && self.printer_colour() != Some(false)
     }
 
     /// The Two-sided choice as the chosen printer can take it: long or short edge is left out for
@@ -559,6 +648,7 @@ impl PrintDraft {
             grayscale: print::driver_needs_grayscale(self.grayscale, self.raster().as_ref()),
             // Set when the copy sent is made grey (`spooler_copy`, #5806).
             grey_pages: false,
+            color: self.asks_for_colour(),
             title: title.to_string(),
             // Only for the printer the options were read from.
             options: match (&self.printer, &self.driver_options) {
@@ -567,8 +657,7 @@ impl PrintDraft {
             }
             .into_iter()
             // The sheet the PDF was laid out on, not the queue's default paper.
-            // A user's custom label is not a keyword from the driver's media catalog.
-            .chain(Some(print::paper_media_option((!self.paper_is_custom()).then(|| self.paper_name()).as_deref(), self.paper_size())))
+            .chain(Some(("media".to_string(), self.media())))
             .collect(),
         }
     }

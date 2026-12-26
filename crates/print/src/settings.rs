@@ -183,6 +183,57 @@ pub struct Settings {
     /// page in `pages`, in that page's display space (points, origin at the bottom-left of the
     /// page as shown, y up), sized like a page of its own by a [`Layout::Size`] choice.
     pub area: Option<[f64; 4]>,
+    /// The edges of the paper the printer cannot print on, as its driver reports them. `None`
+    /// when they are not known: Fit, Multiple and Booklet then keep [`crate::MARGIN`] clear on
+    /// every side, and nothing is reported as cut off by them.
+    pub margins: Option<Margins>,
+    /// Moves everything printed on each sheet by (right, up) points, as a printer's image shift
+    /// does: to line pages up with forms or letterhead already printed on the paper, or to make up
+    /// for a printer that prints off centre. The same on every sheet, front and back; at most
+    /// [`MAX_OFFSET`] each way. Content moved past the paper or into the printer's margins is
+    /// reported as cut off, like any other ([`crate::beyond_printable_area`]).
+    pub offset: (f64, f64),
+}
+
+/// The farthest [`Settings::offset`] moves a sheet's content each way, in points (2 inches).
+pub const MAX_OFFSET: f64 = 144.0;
+
+/// The unprintable edges of a sheet, in points from each edge of the paper held portrait (as
+/// drivers report them: PPD `*ImageableArea`, Windows `PageImageableSize`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Margins {
+    pub left: f64,
+    pub bottom: f64,
+    pub right: f64,
+    pub top: f64,
+}
+
+/// The widest unprintable edge [`Margins::new`] takes, in points (2 inches). Drivers report a
+/// fraction of an inch; more is a misread value, not a printer.
+pub const MAX_MARGIN: f64 = 144.0;
+
+impl Margins {
+    /// The same margin on every side.
+    pub const fn uniform(m: f64) -> Margins {
+        Margins { left: m, bottom: m, right: m, top: m }
+    }
+
+    /// Margins from untrusted values: each finite and from 0 to [`MAX_MARGIN`], else `None`.
+    pub fn new(left: f64, bottom: f64, right: f64, top: f64) -> Option<Margins> {
+        let ok = |v: f64| v.is_finite() && (0.0..=MAX_MARGIN).contains(&v);
+        (ok(left) && ok(bottom) && ok(right) && ok(top)).then_some(Margins { left, bottom, right, top })
+    }
+
+    /// The margins of a paper of `paper` points whose printable rectangle is `imageable`
+    /// (`[llx, lly, urx, ury]`, the PPD `*ImageableArea` form), or `None` when that rectangle is
+    /// not inside the paper or leaves a margin past [`MAX_MARGIN`].
+    pub fn from_imageable(paper: (f64, f64), imageable: [f64; 4]) -> Option<Margins> {
+        let [x0, y0, x1, y1] = imageable;
+        if !(x0 < x1 && y0 < y1) {
+            return None;
+        }
+        Margins::new(x0, y0, paper.0 - x1, paper.1 - y1)
+    }
 }
 
 /// How pages are rendered when printing as image.
@@ -228,12 +279,18 @@ impl Default for Settings {
             raster: None,
             crops: Vec::new(),
             area: None,
+            margins: None,
+            offset: (0.0, 0.0),
         }
     }
 }
 
-/// Common paper sizes (points, portrait).
-pub const PAPERS: [(&str, (f64, f64)); 23] = [
+/// Common paper sizes (points, portrait), from 25.4 mm = 72 pt. New sizes go at the end: a
+/// saved choice is kept by its name, and `LABEL_PAPER` by its place.
+///
+/// ISO B and JIS B are different sheets with the same short names: JIS B5 is 182 × 257 mm, ISO
+/// B5 176 × 250 mm. Both are named with their series, so neither is taken for the other.
+pub const PAPERS: [(&str, (f64, f64)); 49] = [
     ("US Letter", (612.0, 792.0)),
     ("US Legal", (612.0, 1008.0)),
     ("Tabloid", (792.0, 1224.0)),
@@ -257,6 +314,32 @@ pub const PAPERS: [(&str, (f64, f64)); 23] = [
     ("US #10 Envelope (4.125 x 9.5 in)", (297.0, 684.0)),
     ("Folio (8.5 x 13 in)", (612.0, 936.0)),
     ("F4 (210 x 330 mm)", (595.28, 935.43)),
+    ("A7", (209.76, 297.64)),
+    ("A8", (147.40, 209.76)),
+    ("A9", (104.88, 147.40)),
+    ("A10", (73.70, 104.88)),
+    ("ISO B0 (1000 x 1414 mm)", (2834.65, 4008.19)),
+    ("ISO B1 (707 x 1000 mm)", (2004.09, 2834.65)),
+    ("ISO B2 (500 x 707 mm)", (1417.32, 2004.09)),
+    ("ISO B3 (353 x 500 mm)", (1000.63, 1417.32)),
+    ("ISO B4 (250 x 353 mm)", (708.66, 1000.63)),
+    ("ISO B5 (176 x 250 mm)", (498.90, 708.66)),
+    ("ISO B6 (125 x 176 mm)", (354.33, 498.90)),
+    ("ISO B7 (88 x 125 mm)", (249.45, 354.33)),
+    ("ISO B8 (62 x 88 mm)", (175.75, 249.45)),
+    ("ISO B9 (44 x 62 mm)", (124.72, 175.75)),
+    ("ISO B10 (31 x 44 mm)", (87.87, 124.72)),
+    ("JIS B4 (257 x 364 mm)", (728.50, 1031.81)),
+    ("JIS B5 (182 x 257 mm)", (515.91, 728.50)),
+    ("JIS B6 (128 x 182 mm)", (362.83, 515.91)),
+    ("C4 Envelope (229 x 324 mm)", (649.13, 918.43)),
+    ("C5 Envelope (162 x 229 mm)", (459.21, 649.13)),
+    ("C6 Envelope (114 x 162 mm)", (323.15, 459.21)),
+    ("DL Envelope (110 x 220 mm)", (311.81, 623.62)),
+    ("Postcard (Hagaki, 100 x 148 mm)", (283.46, 419.53)),
+    ("Photo 10 x 15 cm", (283.46, 425.20)),
+    ("Photo L (3.5 x 5 in)", (252.0, 360.0)),
+    ("Photo 8 x 10 in", (576.0, 720.0)),
 ];
 
 /// `PAPERS` index of the 4 × 6 in shipping label.
@@ -268,7 +351,9 @@ pub const LABEL_PAPER: usize = 19;
 /// The rest use PWG 5101.1 names (ARCH E1 is its `wide-format` size), spelled exactly as the
 /// spec and the IANA registry have them: a driverless printer may take only the names it
 /// advertises. They carry their dimensions, so CUPS feeds the PPD size of those dimensions
-/// whatever the driver calls it (`ARCHD`, `AnsiD`) (#3752).
+/// whatever the driver calls it (`ARCHD`, `AnsiD`) (#3752). The B sizes keep their series in the
+/// name too: a PPD's `B5` is JIS B5 (`jis_b5_182x257mm`) and its `ISOB5` is ISO B5
+/// (`iso_b5_176x250mm`), so the short keyword would feed the wrong sheet for one of them.
 pub fn cups_media(index: usize) -> Option<&'static str> {
     Some(match PAPERS.get(index)?.0 {
         "US Letter" => "Letter",
@@ -293,6 +378,32 @@ pub fn cups_media(index: usize) -> Option<&'static str> {
         "US #10 Envelope (4.125 x 9.5 in)" => "Env10",
         "Folio (8.5 x 13 in)" => "na_foolscap_8.5x13in",
         "F4 (210 x 330 mm)" => "om_folio_210x330mm",
+        "A7" => "iso_a7_74x105mm",
+        "A8" => "iso_a8_52x74mm",
+        "A9" => "iso_a9_37x52mm",
+        "A10" => "iso_a10_26x37mm",
+        "ISO B0 (1000 x 1414 mm)" => "iso_b0_1000x1414mm",
+        "ISO B1 (707 x 1000 mm)" => "iso_b1_707x1000mm",
+        "ISO B2 (500 x 707 mm)" => "iso_b2_500x707mm",
+        "ISO B3 (353 x 500 mm)" => "iso_b3_353x500mm",
+        "ISO B4 (250 x 353 mm)" => "iso_b4_250x353mm",
+        "ISO B5 (176 x 250 mm)" => "iso_b5_176x250mm",
+        "ISO B6 (125 x 176 mm)" => "iso_b6_125x176mm",
+        "ISO B7 (88 x 125 mm)" => "iso_b7_88x125mm",
+        "ISO B8 (62 x 88 mm)" => "iso_b8_62x88mm",
+        "ISO B9 (44 x 62 mm)" => "iso_b9_44x62mm",
+        "ISO B10 (31 x 44 mm)" => "iso_b10_31x44mm",
+        "JIS B4 (257 x 364 mm)" => "jis_b4_257x364mm",
+        "JIS B5 (182 x 257 mm)" => "jis_b5_182x257mm",
+        "JIS B6 (128 x 182 mm)" => "jis_b6_128x182mm",
+        "C4 Envelope (229 x 324 mm)" => "iso_c4_229x324mm",
+        "C5 Envelope (162 x 229 mm)" => "iso_c5_162x229mm",
+        "C6 Envelope (114 x 162 mm)" => "iso_c6_114x162mm",
+        "DL Envelope (110 x 220 mm)" => "iso_dl_110x220mm",
+        "Postcard (Hagaki, 100 x 148 mm)" => "jpn_hagaki_100x148mm",
+        "Photo 10 x 15 cm" => "om_small-photo_100x150mm",
+        "Photo L (3.5 x 5 in)" => "oe_photo-l_3.5x5in",
+        "Photo 8 x 10 in" => "na_govt-letter_8x10in",
         _ if index == LABEL_PAPER => "w288h432",
         // A size added to PAPERS without a name here: its tests fail, and meanwhile the queue's
         // paper stands, as it did for every size before #1583.

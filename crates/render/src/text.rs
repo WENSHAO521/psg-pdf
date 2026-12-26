@@ -770,6 +770,7 @@ use hayro::hayro_interpret::TransformExt;
 
 mod device;
 mod layout;
+mod marks;
 mod order;
 
 use device::{CELL_GAP, WORD_GAP};
@@ -780,6 +781,7 @@ pub use layout::layout;
 #[cfg(test)]
 use layout::{from_upright, to_upright};
 use layout::{is_rtl, union};
+pub(crate) use marks::mark_boxes;
 use order::barcode_rows;
 #[cfg(test)]
 use order::{Run, Scratch, Seg, collide, restarts_run};

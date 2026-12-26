@@ -5,7 +5,7 @@
 #   packaging/ci/release-notes.sh <tag> <folder with the release files>
 #   packaging/ci/release-notes.sh --title <tag> <folder>   the release's title, one line
 #
-# Titles read "Pagewise 0.21.0" for a stable release and "Pagewise 0.21.0 Beta 3" for a beta.
+# Titles read "Panopage 0.21.0" for a stable release and "Panopage 0.21.0 Beta 3" for a beta.
 # release-files.sh has already validated the downloads for all three platforms in both channels.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -33,7 +33,7 @@ for product in "${products[@]}"; do
   tagline[$product]="$(cargo xtask products get "$product" tagline 2>/dev/null)"
 done
 
-title="Pagewise $shown"
+title="Panopage $shown"
 if $title_only; then
   echo "$title"
   exit 0
@@ -56,7 +56,7 @@ if $beta; then
   echo "> work that matters."
   echo
 fi
-echo "Pagewise (頁衡) is a desktop application from Panorama Scholarly Group for reading, marking"
+echo "Panopage (全景頁) is a desktop application from Panorama Scholarly Group for reading, marking"
 echo "up, signing and organizing PDFs. It was called PSG PDF until 0.20: installed copies update to"
 echo "it like any release and keep their settings, and its downloads still start with \`psg-pdf-\`."
 echo
@@ -71,6 +71,9 @@ for product in "${products[@]}"; do
   echo "| Windows 10 and 11 (x64) | \`$s-$version-windows-x64.msi\` (installer) · \`$s-$version-windows-x64-portable.zip\` (portable) |"
   echo "| macOS 11 or later (Apple silicon and Intel) | \`$s-$version-macos-universal.dmg\` |"
   echo "| Linux (x86_64) | \`.deb\` (Debian, Ubuntu) · \`.rpm\` (Fedora, openSUSE) · \`.AppImage\` · \`.tar.gz\` |"
+  if [[ -e "$FILES/$s-$version-android-arm64.apk" ]]; then
+    echo "| Android 5 or later (64-bit ARM phones and tablets) | \`$s-$version-android-arm64.apk\` |"
+  fi
   echo
   echo "SHA-256 checksums: \`SHA256SUMS-$s.txt\`"
   echo
@@ -95,5 +98,5 @@ echo "list. Whether this build was code-signed is shown in the release workflow'
 echo
 echo "## Coming from the PSG PDF Suite (0.18)"
 echo
-echo "Pagewise replaces the suite and keeps your settings. The suite's copy of PSG Academic"
+echo "Panopage replaces the suite and keeps your settings. The suite's copy of PSG Academic"
 echo "PDF is removed with it; your Academic projects stay where they were."

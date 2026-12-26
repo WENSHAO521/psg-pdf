@@ -15,6 +15,25 @@ opens Windows printer preferences and submits jobs with copies, collation, duple
 
 - **macOS/Linux:** CUPS `lpstat`, `lpoptions` and `lp`. Jobs stream through stdin. Exact-size
   sheets use `fit-to-page=false`; shrink-to-fit uses IPP `print-scaling=auto-fit`.
+- **`lp` limit (PSG patch):** `lp` has 5 minutes to take a job and answer. Past that it is
+  killed, so the job stops, and the error says to check the printer's queue before printing
+  again: a scheduler that has stopped answering no longer holds the caller for good.
+- **Job state (PSG patch):** a `Cancel` token also says whether its job was cancelled
+  (`is_cancelled`) or has started reaching the spooler (`is_sending`), so a caller can tell a
+  job still waiting from one on its way without a second record of its own. It also says when
+  the job began waiting for the spooler and the printer's driver (`waiting_since`). A token made
+  `with_wait_limit` stops a job still waiting past the limit, whether or not anyone looks: once
+  the driver answers it is never sent, and it fails with `wait_limit_message`. A job the user
+  cancelled stays cancelled.
+- **Reading a job back (PSG patch):** `request_id` finds the queue's name for a job in `lp`'s
+  answer (in any wording), and `queued_job` reads that job back from CUPS with `lpstat`: waiting,
+  held, printing, finished there (with CUPS's reasons) or no longer listed, each look limited to
+  15 seconds. None of these says that paper came out. Windows can't be read back yet.
+- **Printer states (PSG patch):** `printer_statuses` reads every CUPS printer's state from
+  `lpstat -l -p` within 15 seconds: idle, printing or stopped in the queue, with the queue's
+  message (`Paused`, the reason given for stopping it) and reasons (`offline-report`,
+  `media-empty-error`, when the printer reports them). This is the queue's view: an idle queue
+  can lead to a printer that is off. Windows' printer states can't be read yet.
 - **macOS paper tray:** a job whose options name no `InputSlot` also sends `AP_D_InputSlot=`,
   the system Print dialog's Paper Feed: Auto Select. Without it CUPS uses the PPD's default
   tray, and a printer whose default tray is empty holds the job while CUPS reports it completed
@@ -161,6 +180,11 @@ The cross-platform GitHub Actions workflow is defined in `.github/workflows/prin
 It runs formatting, Clippy and this crate's own tests on Windows, Linux and macOS when print
 code changes, and supports manual runs. The Windows job executes the spooler regression above;
 physical printer fidelity still requires hardware verification.
+
+In PSG PDF (PSG note) that workflow is not copied: `cargo xtask vendored-tests` runs this crate's
+library tests in the Check gate, on Linux and on the Windows leg. The Windows leg neither
+installs the test driver nor sets `CRAFT_PRINT_REQUIRE_QUEUE`, so the paused-queue part runs only
+when the runner can add that printer by itself, and skips otherwise.
 
 Windows discovery reports driver duplex support in `Printer::two_sided` (a two-sided option in
 the driver's PrintCapabilities); CUPS leaves it unknown. Explicit simplex/duplex choices that the driver

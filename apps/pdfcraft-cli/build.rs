@@ -26,9 +26,9 @@ fn main() {
         println!("cargo:rustc-link-arg-bins=delayimp.lib");
     }
     let mut res = winresource::WindowsResource::new();
-    res.set("ProductName", "Pagewise")
-        .set("FileDescription", "Pagewise command-line tool")
-        .set("LegalCopyright", "Copyright (c) the Pagewise contributors. MIT OR Apache-2.0.")
+    res.set("ProductName", "Panopage")
+        .set("FileDescription", "Panopage command-line tool")
+        .set("LegalCopyright", "Copyright (c) the Panopage contributors. MIT OR Apache-2.0.")
         .set("OriginalFilename", "pdfcraft-cli.exe")
         .set("InternalName", "pdfcraft-cli");
     if let Err(e) = res.compile() {

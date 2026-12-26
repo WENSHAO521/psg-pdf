@@ -16,6 +16,8 @@ pub enum Os {
     MacOs,
     Linux,
     FreeBsd,
+    /// PSG patch.
+    Android,
 }
 
 impl Os {
@@ -25,6 +27,7 @@ impl Os {
             Self::MacOs => "macOS",
             Self::Linux => "Linux",
             Self::FreeBsd => "FreeBSD",
+            Self::Android => "Android",
         }
     }
 }
@@ -65,6 +68,8 @@ pub enum PackageKind {
     Flatpak,
     /// Linux or FreeBSD tarball (`bin/<app>`, `share/…`).
     TarGz,
+    /// PSG patch: Android package.
+    Apk,
 }
 
 impl PackageKind {
@@ -79,6 +84,7 @@ impl PackageKind {
             Self::ArchPkg => "Arch package (.pkg.tar.zst)",
             Self::Flatpak => "Flatpak bundle",
             Self::TarGz => "Tarball (.tar.gz)",
+            Self::Apk => "Android package (.apk)",
         }
     }
 
@@ -93,6 +99,7 @@ impl PackageKind {
             Self::ArchPkg => ".pkg.tar.zst",
             Self::Flatpak => ".flatpak",
             Self::TarGz => ".tar.gz",
+            Self::Apk => ".apk",
         }
     }
 }
@@ -115,6 +122,8 @@ impl Platform {
             Os::Linux
         } else if cfg!(target_os = "freebsd") {
             Os::FreeBsd
+        } else if cfg!(target_os = "android") {
+            Os::Android
         } else {
             return None;
         };
@@ -158,6 +167,9 @@ impl Platform {
             (Os::FreeBsd, Arch::X64) => &["freebsd-x86_64"],
             (Os::FreeBsd, Arch::Arm64) => &["freebsd-aarch64"],
             (Os::FreeBsd, _) => &[],
+            (Os::Android, Arch::Arm64) => &["android-arm64"],
+            (Os::Android, Arch::X64) => &["android-x86_64"],
+            (Os::Android, _) => &[],
         }
     }
 
@@ -168,6 +180,7 @@ impl Platform {
             Os::MacOs => &[PackageKind::Dmg],
             Os::Linux => &[PackageKind::AppImage, PackageKind::TarGz],
             Os::FreeBsd => &[PackageKind::TarGz],
+            Os::Android => &[PackageKind::Apk],
         }
     }
 
@@ -178,6 +191,7 @@ impl Platform {
             Os::MacOs => &[PackageKind::Dmg],
             Os::Linux => &[PackageKind::AppImage, PackageKind::Deb, PackageKind::Rpm, PackageKind::ArchPkg, PackageKind::Flatpak, PackageKind::TarGz],
             Os::FreeBsd => &[PackageKind::TarGz],
+            Os::Android => &[PackageKind::Apk],
         }
     }
 }
@@ -194,7 +208,7 @@ pub struct AssetName {
 /// Reads `<stem>-<version>-<os>-<arch>[-portable].<ext>`; `None` for checksums, zsync files, CLI
 /// and web bundles, or anything else.
 pub fn parse_asset_name(name: &str, stems: &[&str]) -> Option<AssetName> {
-    const KINDS: [PackageKind; 9] = [
+    const KINDS: [PackageKind; 10] = [
         PackageKind::PortableZip,
         PackageKind::TarGz,
         PackageKind::Msi,
@@ -204,6 +218,7 @@ pub fn parse_asset_name(name: &str, stems: &[&str]) -> Option<AssetName> {
         PackageKind::Rpm,
         PackageKind::ArchPkg,
         PackageKind::Flatpak,
+        PackageKind::Apk,
     ];
     let (kind, base) = KINDS.iter().find_map(|k| name.strip_suffix(k.suffix()).map(|b| (*k, b)))?;
     for stem in stems {
@@ -292,6 +307,18 @@ mod tests {
         assert_eq!(pick_asset(&only_arm, &["soundcraft"], Platform { os: Os::FreeBsd, arch: Arch::X64 }, &[PackageKind::TarGz]), None);
         let only_x64 = release(&["soundcraft-0.10.0-freebsd-x86_64.tar.gz"]);
         assert_eq!(pick_asset(&only_x64, &["soundcraft"], Platform { os: Os::FreeBsd, arch: Arch::Arm64 }, &[PackageKind::TarGz]), None);
+    }
+
+    /// PSG patch.
+    #[test]
+    fn android_takes_the_package_for_its_processor_and_no_test_build() {
+        let r = release(&["psg-pdf-0.22.0-linux-x86_64.AppImage", "psg-pdf-0.22.0-android-arm64-testkey.apk", "psg-pdf-0.22.0-android-arm64.apk"]);
+        let pick = |arch| {
+            let platform = Platform { os: Os::Android, arch };
+            pick_asset(&r, &["psg-pdf"], platform, platform.default_kinds()).map(|(a, _)| a.name.as_str())
+        };
+        assert_eq!(pick(Arch::Arm64), Some("psg-pdf-0.22.0-android-arm64.apk"));
+        assert_eq!(pick(Arch::X64), None);
     }
 
     #[test]

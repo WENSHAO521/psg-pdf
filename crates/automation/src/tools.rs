@@ -614,7 +614,7 @@ pub fn tools() -> Vec<ToolDef> {
         t(
             "form_fill",
             "Fill in form fields",
-            "Set several fields at once (one undo step). values maps field names (from form_fields) to: a string for text fields, combo boxes and radio groups (an option), true/false for check boxes (or one of a check box's options, to check that widget and clear the others), an array of strings for multi-select lists; {\"widget\": n} turns on button n (1-based) of a check box or radio group and never turns it off (to clear, use null for a radio group that allows it, false for a check box); of radio buttons sharing an option only that one is on unless the group has RadiosInUnison. A radio option is an export value as form_fields lists it in options; where one button's on-state name equals another button's export value, the export value wins, and an on-state name that no export value matches still selects its button. A radio option may also be a JSON number: a whole number names the option spelled as that integer (1, 1.0 and 1e0 all name \"1\"), any other number only an option spelled exactly as JSON prints it (1.5). A value that names no option is refused with the options listed. Appearances are regenerated so every viewer shows the values. Thai the field's font can't hold is drawn from Pagewise's built-in Thai face (a build without one refuses it). Any other value whose characters the field's font can't draw (Chinese in a Helvetica field) is still saved; `warnings` in the result names the field and character: Pagewise draws `?` there and asks other viewers to redraw the field from its value.",
+            "Set several fields at once (one undo step). values maps field names (from form_fields) to: a string for text fields, combo boxes and radio groups (an option), true/false for check boxes (or one of a check box's options, to check that widget and clear the others), an array of strings for multi-select lists; {\"widget\": n} turns on button n (1-based) of a check box or radio group and never turns it off (to clear, use null for a radio group that allows it, false for a check box); of radio buttons sharing an option only that one is on unless the group has RadiosInUnison. A radio option is an export value as form_fields lists it in options; where one button's on-state name equals another button's export value, the export value wins, and an on-state name that no export value matches still selects its button. A radio option may also be a JSON number: a whole number names the option spelled as that integer (1, 1.0 and 1e0 all name \"1\"), any other number only an option spelled exactly as JSON prints it (1.5). A value that names no option is refused with the options listed. Appearances are regenerated so every viewer shows the values. Thai the field's font can't hold is drawn from Panopage's built-in Thai face (a build without one refuses it). Any other value whose characters the field's font can't draw (Chinese in a Helvetica field) is still saved; `warnings` in the result names the field and character: Panopage draws `?` there and asks other viewers to redraw the field from its value.",
         )
         .with(schema(json!({ "doc": doc(), "values": { "type": "object", "description": "Field name → value." } }), &["doc", "values"])),
         t(
@@ -827,11 +827,11 @@ pub fn tools() -> Vec<ToolDef> {
         )
         .ro()
         .with(schema(json!({ "doc": doc() }), &["doc"])),
-        t("printers", "List printers", "The printers the system's print spooler knows (CUPS on macOS and Linux), with the default marked.").ro().with(schema(json!({}), &[])),
+        t("printers", "List printers", "The printers the system's print spooler knows (CUPS on macOS and Linux), with the default marked. On macOS and Linux each printer the print queue describes also has status: state idle, printing or stopped (stopped in the queue: jobs wait until someone resumes it), the queue's message and its reasons (such as offline-report or media-empty-error, when the printer reports them). This is the print queue's view; a printer can be off or out of paper while its queue is idle. status_error says why the states couldn't be read.").ro().with(schema(json!({}), &[])),
         t("print_color_profiles", "List printer colour profiles", "The RGB and grey ICC profiles installed on this computer that doc_print can convert the pages into (color_management app): name, path and color_space. Windows: the system colour folder; macOS: the ColorSync folders; Linux: the shared and per-user icc folders. CMYK profiles are left out: the printed pictures are RGB.")
             .ro()
             .with(schema(json!({}), &[])),
-        t("printer_options", "List printer options", "A printer driver's own job options (CUPS: from its PPD), such as the paper tray, paper type or finishing: key, label, group, default and choices. Pass chosen values to doc_print as options. Empty on Windows, where the driver's preferences window holds them.")
+        t("printer_options", "List printer options", "A printer driver's own job options (CUPS: from its PPD), such as the paper tray, paper type or finishing: key, label, group, default and choices. Pass chosen values to doc_print as options. Empty on Windows, where the driver's preferences window holds them. color: whether the printer prints in colour (false for a black-and-white printer), left out when it can't be told.")
             .ro()
             .with(schema(json!({ "printer": { "type": "string" } }), &["printer"])),
         t(
@@ -844,7 +844,7 @@ pub fn tools() -> Vec<ToolDef> {
         t(
             "doc_print",
             "Print",
-            "Print with Acrobat's Print dialog options, or save the print-ready PDF. pages: a range such as \"1-3, 6, 9-\" (page labels allowed, \"(n)\" for the nth page whatever its label, unless a page is labelled exactly \"(n)\", since labels are looked up first; default all); subset odd/even (by page number, as Acrobat counts them: pages 2, 7-10 with even prints 2, 8 and 10, not every second page of the range); reverse. layout: fit (default), actual, shrink, custom (scale %), multiple (per_sheet 2/4/6/9/16, which turns the sheet to suit the grid, or a custom grid of cols across by rows down, each 1-99, on the sheet as oriented (auto prints portrait); order, border, auto_rotate; cut-stack order arranges single-sided sheets for cutting into piles and stacking left to right, top to bottom, keeping sheet order within each pile; duplex must be off), booklet (booklet_subset both/front/back, binding left/right; a booklet sets two-sided itself, as Acrobat does: both flips on the short edge, front or back prints one-sided), poster (scale %, overlap pt, cut_marks). orientation auto/portrait/landscape; comments_forms document / document-and-markups (default) / document-and-stamps / form-fields-only; paper Letter/Legal/Tabloid, ARCH A/B/C/D/E1/E, ANSI C/D/E, A0/A1/A2/A3/A4/A5/A6, US #10 Envelope, a driver paper name from printer_papers, or dimensions \"<w>x<h>\"; when printer is given and paper is omitted, uses the printer's default paper if available; use layout actual for 100% in the print-ready PDF; printer drivers may still substitute paper or scale. Then path (save) or printer (a name or \"default\") with copies, collate, duplex off/long-edge/short-edge, grayscale, and options (driver options from printer_options, CUPS). color_management app (Acrobat's Color Handling, the app managing colours) prints the pages as images converted into color_profile with rendering_intent and black_point_compensation; turn the driver's own colour management off for that job, or the printer converts them again.",
+            "Print with Acrobat's Print dialog options, or save the print-ready PDF. pages: a range such as \"1-3, 6, 9-\" (page labels allowed, \"(n)\" for the nth page whatever its label, unless a page is labelled exactly \"(n)\", since labels are looked up first; default all); subset odd/even (by page number, as Acrobat counts them: pages 2, 7-10 with even prints 2, 8 and 10, not every second page of the range); reverse. layout: fit (default), actual, shrink, custom (scale %), multiple (per_sheet 2/4/6/9/16, which turns the sheet to suit the grid, or a custom grid of cols across by rows down, each 1-99, on the sheet as oriented (auto prints portrait); order, border, auto_rotate; cut-stack order arranges single-sided sheets for cutting into piles and stacking left to right, top to bottom, keeping sheet order within each pile; duplex must be off), booklet (booklet_subset both/front/back, binding left/right; a booklet sets two-sided itself, as Acrobat does: both flips on the short edge, front or back prints one-sided), poster (scale %, overlap pt, cut_marks), label (each page cut to its printed area, turned so its text reads upright and fitted one to a sheet, on 4 x 6 in label stock unless paper is given; flip turns it a further half turn; at most 50 pages are cut, the rest print whole). orientation auto/portrait/landscape; comments_forms document / document-and-markups (default) / document-and-stamps / form-fields-only; paper Letter/Legal/Tabloid, ARCH A/B/C/D/E1/E, ANSI C/D/E, A0/A1/A2/A3/A4/A5/A6, US #10 Envelope, a driver paper name from printer_papers, or dimensions \"<w>x<h>\"; when printer is given and paper is omitted, uses the printer's default paper if available; use layout actual for 100% in the print-ready PDF; printer drivers may still substitute paper or scale. Then path (save) or printer (a name or \"default\") with copies, collate, duplex off/long-edge/short-edge, grayscale or color, and options (driver options from printer_options, CUPS). color_management app (Acrobat's Color Handling, the app managing colours) prints the pages as images converted into color_profile with rendering_intent and black_point_compensation; turn the driver's own colour management off for that job, or the printer converts them again.",
         )
         .with(schema(
             json!({
@@ -852,7 +852,7 @@ pub fn tools() -> Vec<ToolDef> {
                 "pages": { "type": "string" },
                 "subset": { "type": "string", "enum": ["all", "odd", "even"] },
                 "reverse": { "type": "boolean" },
-                "layout": { "type": "string", "enum": ["fit", "actual", "shrink", "custom", "multiple", "booklet", "poster"] },
+                "layout": { "type": "string", "enum": ["fit", "actual", "shrink", "custom", "multiple", "booklet", "poster", "label"] },
                 "scale": { "type": "number", "exclusiveMinimum": 0 },
                 "per_sheet": { "type": "integer", "minimum": 1, "maximum": 256 },
                 "cols": { "type": "integer", "minimum": 1, "maximum": 99, "description": "Custom pages per sheet: columns across the sheet; give rows too, and no per_sheet." },
@@ -865,15 +865,31 @@ pub fn tools() -> Vec<ToolDef> {
                 "creep": { "type": "number", "minimum": 0, "maximum": 10, "description": "Booklet creep compensation: points each sheet's pages move toward the fold, times the sheet's place from the outside (default 0)." },
                 "overlap": { "type": "number", "minimum": 0 },
                 "cut_marks": { "type": "boolean" },
+                "flip": { "type": "boolean", "description": "Label: turn each label a further half turn on the sheet." },
+                "offset": { "type": "array", "items": { "type": ["number", "string"], "minimum": -144, "maximum": 144 }, "minItems": 2, "maxItems": 2, "description": "Image shift: how far to move everything printed on each sheet [right, down] (negative: left, up), each in points or a length with its unit such as \"3mm\", \"0.1in\" or \"0.5cm\", the same on every sheet, front and back; to line pages up with forms or letterhead already on the paper, or to make up for a printer that prints off centre. At most 144 points (2 inches) each way; what it moves past the paper or the printer's margins is reported in beyond_printable_area." },
                 "orientation": { "type": "string", "enum": ["auto", "portrait", "landscape"] },
                 "comments_forms": { "type": "string", "enum": ["document", "document-and-markups", "document-and-stamps", "form-fields-only"] },
                 "paper": { "type": "string", "description": "A paper name (US Letter, A4…) or a size of its own such as 8.5x14in, 210x297mm, 10x15cm or 612x792pt (1 to 200 inches a side)." },
+                "margins": {
+                    "type": "object",
+                    "description": "The printer's unprintable edges, each in points or a length with its unit such as \"5mm\" or \"0.25in\", of the paper held portrait (as printer_papers or the driver reports them). Fit, Multiple and Booklet keep inside them instead of the assumed 18 pt; the output lists beyond_printable_area, the sheets whose pages are cut off.",
+                    "properties": {
+                        "left": { "type": ["number", "string"], "minimum": 0, "maximum": 144 },
+                        "bottom": { "type": ["number", "string"], "minimum": 0, "maximum": 144 },
+                        "right": { "type": ["number", "string"], "minimum": 0, "maximum": 144 },
+                        "top": { "type": ["number", "string"], "minimum": 0, "maximum": 144 }
+                    },
+                    "required": ["left", "bottom", "right", "top"],
+                    "additionalProperties": false
+                },
                 "path": { "type": "string" },
                 "printer": { "type": "string" },
+                "background": { "type": "boolean", "description": "With printer: return at once with the print job's id and state (queued) instead of waiting for the spooler's answer; follow it with print_job_status and stop it with print_job_cancel (default false)." },
                 "copies": { "type": "integer", "minimum": 1, "maximum": 999 },
                 "collate": { "type": "boolean" },
                 "duplex": { "type": "string", "enum": ["off", "long-edge", "short-edge", "printer"], "description": "Two-sided printing (default off); printer uses the printer's current default: Windows sends its duplex setting when supported, otherwise preserves the driver default, including manual two-sided preferences; CUPS leaves the setting unspecified." },
-                "grayscale": { "type": "boolean" },
+                "grayscale": { "type": "boolean", "description": "Black and white: the printer is asked for grayscale; with path, every saved sheet is grey: colours are converted, and a sheet whose colour can't be (a shading, a pattern, some pictures) is drawn as a grey picture of itself, no longer searchable text, listed in grey_pictures." },
+                "color": { "type": "boolean", "description": "With printer: ask the printer for colour instead of its own default colour setting (CUPS print-color-mode=color, Windows PageOutputColor Color). Refused with grayscale, and for a printer that prints black and white only (printer_options' color says which; a printer that can't tell is asked anyway)." },
                 "area": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "Print a selected area: [x0, y0, x1, y1] in points from the top-left of the displayed page, of the one page in pages, sized by layout fit/actual/shrink/custom." },
                 "as_image": { "type": "boolean", "description": "Print as image (Acrobat's Advanced Print Setup): every page rendered to a picture at dpi before it is placed on the paper, for printers that skip text, shading or transparency; the print is no longer searchable text, and with grayscale the pictures are grey, so the printer isn't asked for grayscale (a driver without that setting still prints them)." },
                 "dpi": { "type": "number", "minimum": 72, "maximum": 600, "description": "Resolution for as_image (default 300)." },
@@ -885,6 +901,19 @@ pub fn tools() -> Vec<ToolDef> {
             }),
             &["doc"],
         )),
+        t(
+            "print_job_status",
+            "Print job status",
+            "Where doc_print's print jobs stand, by job id (from doc_print's print_job) or all jobs of this session: state queued (being prepared, or waiting on the printer's driver; print_job_cancel stops it, and a driver that hasn't answered in 5 minutes fails the job without sending it), sending (reaching the system's print queue; sent and sheets on Windows), submitted (the print queue accepted it, with the spooler's answer; this is not proof that it printed), failed (with error) or cancelled (nothing was sent); finished once the state no longer changes. A submitted job that the system's print queue named (macOS and Linux) also has queue: where the queue says it stands now, waiting, held, printing, finished (done there, which may be cancelled or stopped; see reasons) or not_listed, with its message and reasons, or an error if the queue couldn't be read; a waiting or held job also has printer, its printer's state in the queue as printers gives it (stopped says why the job waits). The last 32 finished jobs are kept.",
+        )
+        .ro()
+        .with(schema(json!({ "job": { "type": "integer", "minimum": 1 } }), &[])),
+        t(
+            "print_job_cancel",
+            "Cancel a print job",
+            "Stop a doc_print job that has not started reaching the system's print queue: outcome cancelled (nothing is sent) or too_late (it was already being sent or had finished; cancel it from the printer's queue). Returns the job's status.",
+        )
+        .with(schema(json!({ "job": { "type": "integer", "minimum": 1 } }), &["job"])),
         t("content_list", "List added content", "Text and images added with page_add_text/page_add_image (or Edit a PDF ▸ Add content), per page with a 1-based index, rect (points from the top-left of the page), and text style; text painted in gray or CMYK also has gray (its level) or cmyk ([c, m, y, k]).")
             .ro()
             .with(schema(json!({ "doc": doc() }), &["doc"])),
@@ -958,7 +987,7 @@ pub fn tools() -> Vec<ToolDef> {
         t("link_list", "List links", "Every link: page, 1-based index (for link_edit/link_delete), rect (points from the top-left of the page), and where it goes (url, or to_page with its zoom). A relative url also has resolved_url, the address resolved against the document's base URI (catalog /URI /Base); a link active only in its /QuadPoints has active_areas, one rect per quadrilateral. With text_links: true, also the web and email addresses written as plain page text with no link over them, which the viewer opens on a click: page, rects (one per line), url, and blocked (why it won't open) when the link check refuses it. Only http, https and mailto addresses are found. At most 100 pages are read per call, from text_links_from (default 1); text_links_next_page then gives the page to continue from.")
             .ro()
             .with(schema(json!({ "doc": doc(), "text_links": { "type": "boolean" }, "text_links_from": { "type": "integer", "minimum": 1 } }), &["doc"])),
-        t("link_open", "Open a linked PDF", "Follow a local GoToR link in Pagewise: open the referenced PDF as a new document, respecting --root. page and index use link_list numbering. A named destination is looked up in the target, as the app does; one the target doesn't define is reported with a warning. Absolute file specifications require allow_absolute: true after reviewing the target; relative links need no opt-in.")
+        t("link_open", "Open a linked PDF", "Follow a local GoToR link in Panopage: open the referenced PDF as a new document, respecting --root. page and index use link_list numbering. A named destination is looked up in the target, as the app does; one the target doesn't define is reported with a warning. Absolute file specifications require allow_absolute: true after reviewing the target; relative links need no opt-in.")
             .with(schema(
                 json!({ "doc": doc(), "page": { "type": "integer", "minimum": 1 }, "index": { "type": "integer", "minimum": 1 }, "password": { "type": "string", "description": "Optional password for the linked PDF." }, "allow_absolute": { "type": "boolean", "description": "Explicitly allow an absolute local GoToR target (default false). Existing validation and --root confinement still apply." } }),
                 &["doc", "page", "index"],
@@ -1009,6 +1038,8 @@ pub fn tools() -> Vec<ToolDef> {
             .cmd("measure.scale").with(schema(json!({"doc":doc(),"page":{"type":"integer","minimum":1},"at":point(),"rect":{"type":"array","items":{"type":"number"},"minItems":4,"maxItems":4},"name":{"type":"string"},"unit":{"type":"string"},"precision":{"type":"integer","minimum":0,"maximum":6},"units_per_point":{"type":"number","exclusiveMinimum":0},"page_distance":{"type":"number","exclusiveMinimum":0},"page_unit":{"type":"string","enum":["pt","in","mm","cm"]},"points":measure_points(),"distance":{"type":"number","exclusiveMinimum":0}}), &["doc","page"])),
         t("measure_snap", "Snap a measurement vertex", "Snap a point to vector paths, endpoints, midpoints or intersections. Coordinates and tolerance are in display points. Bounded extraction reports truncated geometry.")
             .ro().cmd("measure.snap").with(schema(json!({"doc":doc(),"page":{"type":"integer","minimum":1},"at":point(),"tolerance":{"type":"number","minimum":0,"maximum":10000},"endpoints":{"type":"boolean"},"midpoints":{"type":"boolean"},"intersections":{"type":"boolean"},"paths":{"type":"boolean"}}), &["doc","page","at"])),
+        t("measure_geo", "Geospatial location", "Read the page's geospatial viewports (a /VP viewport whose /Measure has /Subtype /GEO: name, user-space bbox, coordinate system), and for points in the page's top-left coordinates the latitude and longitude of each (null where no map is), fitted from the viewport's /LPTS and /GPTS. With two or more points all on a map, distance_m is the path through them on the WGS 84 ellipsoid; with three or more, area_m2 is the area they enclose on a sphere of the earth's surface. Changes nothing.")
+            .ro().cmd("measure.geo").with(schema(json!({"doc":doc(),"page":{"type":"integer","minimum":1},"points":measure_points()}), &["doc","page"])),
         t("measure_export", "Export measurements as CSV", "Atomically write saved measurement values, labels, authors and scale ratios as spreadsheet-safe CSV. Returns how many unsupported measurements were left out.")
             .cmd("measure.export").with(schema(json!({"doc":doc(),"out":path_arg()}), &["doc","out"])),
         t("comment_list", "List comments", "Every comment (annotation other than links, form widgets and pop-ups) with its page, index, id, type, author, text, date, rectangle, colour, review status, checkmark and replies (each with its own status and checkmark); the points that shape a line, polygon or callout, and a callout's text box. Annotations grouped with a comment (/RT /Group) are listed once, as that comment with its attributes, and named in its `group`. comment_delete deletes just the member named, as Acrobat does (Replace Text's strikeout and caret go together).")
@@ -1064,7 +1095,7 @@ pub fn tools() -> Vec<ToolDef> {
             comment_ref(json!({ "status": { "type": "string", "enum": ["none", "accepted", "rejected", "cancelled", "completed"] }, "author": { "type": "string" } })),
             &["doc", "status"],
         )),
-        t("sign_list", "List and validate signatures", "Every signature field with its validation: status (valid, unknown = intact but the signer isn't trusted, invalid, unsigned), signer and certificate, date, reason, location, certification level, page and rect, whether Pagewise draws that state into the signature's own appearance as displayed (verdict_shown; never written to the file), the revision it covers and changes made after signing (none, allowed, disallowed), with Acrobat-style explanations.")
+        t("sign_list", "List and validate signatures", "Every signature field with its validation: status (valid, unknown = intact but the signer isn't trusted, invalid, unsigned), signer and certificate, date, reason, location, certification level, page and rect, whether Panopage draws that state into the signature's own appearance as displayed (verdict_shown; never written to the file), the revision it covers and changes made after signing (none, allowed, disallowed), with Acrobat-style explanations.")
             .ro()
             .with(schema(json!({ "doc": doc() }), &["doc"])),
         t("sign_id_create", "Create a digital ID", "Create a self-signed digital ID and save it as a password-protected .p12 file (Acrobat: Configure a new digital ID ▸ Create a new digital ID ▸ Save to file). Default key: 2048-bit RSA, valid 5 years.").with(schema(
@@ -1089,6 +1120,9 @@ pub fn tools() -> Vec<ToolDef> {
             .ro()
             .cmd("sign.digital")
             .with(schema(json!({}), &[])),
+        t("sign_timestamp", "Add a document timestamp", "Add a document timestamp (RFC 3161, ISO 32000-2 §12.8.2.2): ask the timestamp server at server (an https:// or http:// address) for a token over the whole file as it is now, append it as a standalone timestamp signature, save the file to out, and show it, as signing does. Only the file's SHA-256 fingerprint is sent, never its contents. A refused or malformed answer writes nothing. Returns path, bytes and the new timestamp as sign_list describes it (its time is trusted only when the server's certificate is in the trusted certificates, see sign_trust). The automation tools open no sockets themselves: the request goes through the HTTP transport of the host that runs them, and a host without one (pdfcraft-cli) refuses.")
+            .cmd("sign.timestamp")
+            .with(schema(json!({ "doc": doc(), "server": { "type": "string" }, "out": { "type": "string" } }), &["doc", "server", "out"])),
         t("sign_document", "Sign a document", "Sign with a digital ID (a .p12/.pfx path, or on macOS a Keychain identity: \"keychain:<common name or fingerprint>\" from sign_keychain_ids, or on Windows a store identity: \"windows:<common name or fingerprint>\" from sign_windows_ids) and save the signed file to `out` (signing always saves, as in Acrobat; the document then shows the signed file). Sign an existing empty signature field (`field`), or a new one on `page` at `rect` (omit rect for an invisible signature). certify: no_changes, form_fill or comments makes a certification signature. graphic shows a picture where the signer's name would be large (Acrobat: Configure Signature Appearance): {\"image\": path} (PNG or JPEG), {\"text\": name} (typed in the Fill & Sign script font) or {\"strokes\": [[[x, y], …], …]} (y up, the drawing pad 1 wide); it needs a visible signature. appearance chooses what a visible signature shows (default: name, date and labels; reason, location and distinguished_name are off unless turned on). labels gives the words of its labels, e.g. in another language (default English: \"Digitally signed by\", \"DN: \", \"Reason: \", \"Location: \", \"Date: \"; include the separator); each must be in Western European characters (Windows-1252), the only ones the signature's font draws, or the call is refused naming the label and character. PAdES B-B, SHA-256 (SHA-384 for P-384 keys). On a dynamic (XFA) form, run_form_scripts: true runs the field's own signing scripts: preSign just before signing, so what it changes is signed too (form_scripts.changed lists each field it changed, with the values before and after), and postSign after, left unsaved. Without it they don't run, and form_scripts.skipped says the field has them.")
             .cmd("sign.digital")
             .with(schema(
@@ -1248,6 +1282,25 @@ pub fn tools() -> Vec<ToolDef> {
             }),
             &["doc"],
         )),
+        t(
+            "doc_encrypt_certificate",
+            "Encrypt with certificate",
+            "Write a copy of the document at path that only the holders of the given certificates' private keys can open (certificate security, AES-256; each recipient's certificate must have an RSA key). certificates are files of the recipients' certificates (.cer, .crt, .pem, .der, .p7b; a bundle's first certificate is used). printing/changes/copy/accessibility are what the recipients may do (default: everything). The open document is unchanged, and this application can't open the copy: the recipients open it in a reader that has their digital ID. Signed documents are refused, as encrypting them again would invalidate their signatures.",
+        )
+        .cmd("protect.certificate")
+        .with(schema(
+            json!({
+                "doc": doc(),
+                "certificates": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Certificate files of the recipients." },
+                "path": { "type": "string", "description": "Where to write the protected copy." },
+                "printing": { "type": "string", "enum": ["none", "low", "high"], "description": "Default high." },
+                "changes": { "type": "string", "enum": ["none", "pages", "fill-sign", "comment-fill-sign", "any-except-extract"], "description": "Default any-except-extract." },
+                "copy": { "type": "boolean", "description": "Allow copying text and images (default true)." },
+                "accessibility": { "type": "boolean", "description": "Allow screen readers to read the text (default true)." },
+                "encrypt_metadata": { "type": "boolean", "description": "Default true." },
+            }),
+            &["doc", "certificates", "path"],
+        )),
         t("doc_unprotect", "Remove security", "Remove password security (the document must have been opened with its permissions password, or have none). Applied by the next doc_save. Undoable.")
             .cmd("protect.remove")
             .destructive()
@@ -1298,7 +1351,7 @@ pub fn tools() -> Vec<ToolDef> {
         t(
             "doc_header_footer",
             "Add header and footer",
-            "Add a header and/or footer to pages. Text boxes: header_left/center/right, footer_left/center/right. Tokens: <<1>> page number, <<n>> page count, <<1 of n>>, <<Page 1 of n>>, <<1/n>>, dates <<m/d/yyyy>> <<yyyy-mm-dd>> <<mmmm d, yyyy>> <<dd.mm.yyyy>> (and more), Bates <<Bates Number#6#1#PREFIX#SUFFIX>>. shrink: true scales the page content down evenly into the room the header and footer leave free, so they don't cover it. font: Helvetica (default), Times or Courier; Thai is drawn from Pagewise's built-in Thai face beside it (a build without one refuses it). replace: true swaps out existing ones (Update). Undoable.",
+            "Add a header and/or footer to pages. Text boxes: header_left/center/right, footer_left/center/right. Tokens: <<1>> page number, <<n>> page count, <<1 of n>>, <<Page 1 of n>>, <<1/n>>, dates <<m/d/yyyy>> <<yyyy-mm-dd>> <<mmmm d, yyyy>> <<dd.mm.yyyy>> (and more), Bates <<Bates Number#6#1#PREFIX#SUFFIX>>. shrink: true scales the page content down evenly into the room the header and footer leave free, so they don't cover it. font: Helvetica (default), Times or Courier; Thai is drawn from Panopage's built-in Thai face beside it (a build without one refuses it). replace: true swaps out existing ones (Update). Undoable.",
         )
         .cmd("edit.header_footer")
         .with(schema(
@@ -1317,7 +1370,7 @@ pub fn tools() -> Vec<ToolDef> {
             }),
             &["doc"],
         )),
-        t("doc_watermark", "Add watermark", "Add a watermark to pages: text, or a picture from `file` (an image, or page `file_page` of a PDF) at `scale` of the page (default 0.5); rotated (degrees counter-clockwise, default 45), semi-transparent (opacity 0–1, default 0.5), text fitted to the page unless font_size is given (Thai drawn from Pagewise's built-in Thai face; a build without one refuses it), on top unless behind: true; moved from the page centre by `offset_x` (right) and `offset_y` (up) points (default 0). replace: true swaps out existing ones. Undoable.")
+        t("doc_watermark", "Add watermark", "Add a watermark to pages: text, or a picture from `file` (an image, or page `file_page` of a PDF) at `scale` of the page (default 0.5); rotated (degrees counter-clockwise, default 45), semi-transparent (opacity 0–1, default 0.5), text fitted to the page unless font_size is given (Thai drawn from Panopage's built-in Thai face; a build without one refuses it), on top unless behind: true; moved from the page centre by `offset_x` (right) and `offset_y` (up) points (default 0). replace: true swaps out existing ones. Undoable.")
             .cmd("edit.watermark")
             .with(schema(
                 json!({
@@ -1362,9 +1415,12 @@ pub fn tools() -> Vec<ToolDef> {
             .ro()
             .cmd("edit.background")
             .with(schema(json!({ "doc": doc(), "pages": pages("to check (default: all)") }), &["doc"])),
-        t("doc_remove_marks", "Remove header & footer, watermark, background or printer marks", "Remove every header and footer, watermark, background or printer marks Pagewise (or a compatible tool) added. Undoable.")
+        t("doc_remove_marks", "Remove header & footer, watermark, background or printer marks", "Remove every header and footer, watermark, background or printer marks Panopage (or a compatible tool) added. Undoable.")
             .destructive()
             .with(schema(json!({ "doc": doc(), "kind": { "type": "string", "enum": ["header_footer", "watermark", "background", "printer_marks"] } }), &["doc", "kind"])),
+        t("doc_export_postscript", "Export to PostScript or EPS", "Write pages as a PostScript Language Level 3 program (.ps) or one page as Encapsulated PostScript (.eps, the first of pages), chosen by path's extension. Each page is drawn as the viewer shows it at dpi (72 to 600, default 300) and placed as an RGB picture, so its text can't be searched or copied in the PostScript. A page too large for the renderer at that resolution is drawn at the most it allows, listed in `lower_dpi` ({page, dpi}). Includes unsaved edits. Fails past 1 GB of output.")
+            .cmd("export.ps")
+            .with(schema(json!({ "doc": doc(), "path": { "type": "string" }, "pages": pages("to export (default all)"), "dpi": { "type": "number", "minimum": 72, "maximum": 600, "default": 300 } }), &["doc", "path"])),
         t("doc_export_images", "Export pages as images", "Write pages as PNG, JPEG or TIFF files (`<name>_page_<n>.png|jpg|tif`) into a folder, at a resolution (default 150 dpi). JPEG and TIFF are flattened onto white paper. A page too large for the renderer at that resolution is drawn at the most it allows, listed in `lower_dpi` ({page, dpi}). Includes unsaved edits.")
             .cmd("export.image")
             .with(schema(
@@ -1468,6 +1524,10 @@ pub fn tools() -> Vec<ToolDef> {
                 }),
                 &["doc"],
             )),
+        t("accessibility_reading_order", "List reading order", "List the structure tags that draw content on one page, numbered in the order a screen reader reads them, with each one's box on the page in user space ([x0, y0, x1, y1], null when its content draws nothing visible). The numbers are the ones Fix reading order shows on the page. Use accessibility_move_tag with the object and generation to change the order.")
+            .ro()
+            .cmd("a11y.reading_order")
+            .with(schema(json!({ "doc": doc(), "page": { "type": "integer", "minimum": 1 } }), &["doc", "page"])),
         t("accessibility_tag_content", "List tag content", "List the marked-content references directly owned by one reachable indirect structure tag, including page, MCID and extracted text.")
             .ro()
             .cmd("a11y.tags")
@@ -1513,13 +1573,26 @@ pub fn tools() -> Vec<ToolDef> {
         t("js_set_document_script", "Edit a document JavaScript", "Add or replace the document-level JavaScript `name` with `script`, or delete it (script omitted). Undoable.")
             .cmd("tools.document_js")
             .with(schema(json!({ "doc": doc(), "name": { "type": "string", "minLength": 1 }, "script": { "type": "string" } }), &["doc", "name"])),
+        t("js_document_actions", "Document actions", "List the document's actions: the JavaScript run on each document event that has one (event: will_close, will_save, did_save, will_print, did_print; the catalog's /AA).")
+            .ro()
+            .cmd("js.actions")
+            .with(schema(json!({ "doc": doc() }), &["doc"])),
+        t("js_set_document_action", "Set a document action", "Set the JavaScript run on a document event (will_close before the document closes, will_save and did_save around a save, will_print and did_print around printing), or remove it (script omitted or empty). Undoable. The desktop app runs will_close, will_save and did_save scripts when JavaScript is on; doc_save does not run them (use js_document_event).")
+            .cmd("js.actions")
+            .with(schema(
+                json!({ "doc": doc(), "event": { "type": "string", "enum": ["will_close", "will_save", "did_save", "will_print", "did_print"] }, "script": { "type": "string" } }),
+                &["doc", "event"],
+            )),
+        t("js_document_event", "Run a document action", "Run the document's JavaScript for event, as the desktop app does before closing or around saving. Field changes are one undoable step. Returns ran (false when there is no script for the event or JavaScript is off), the alerts, console output, requests and errors.")
+            .cmd("js.actions")
+            .with(schema(json!({ "doc": doc(), "event": { "type": "string", "enum": ["will_close", "will_save", "did_save", "will_print", "did_print"] } }), &["doc", "event"])),
         t("form_set_script", "Set a field's JavaScript", "Field Properties ▸ Run custom script: set field's JavaScript for event keystroke, format, validate or calculate (the field's actions; calculated fields join the calculation order) or mouse_up (a button's action). Omit script to remove it. The scripts use Acrobat's object model (event.value, event.rc, getField, util.printf, …) and run when the field changes. Undoable.")
             .cmd("form.prepare")
             .with(schema(
                 json!({ "doc": doc(), "field": { "type": "string" }, "event": { "type": "string", "enum": ["keystroke", "format", "validate", "calculate", "mouse_up"] }, "script": { "type": "string" } }),
                 &["doc", "field", "event"],
             )),
-        t("doc_export_office", "Export to Word, PowerPoint, HTML, RTF or Markdown", "Export a PDF ▸ Word (.docx), PowerPoint (.pptx, one slide per page), HTML (.html, one file with images inline), RTF (.rtf) or Markdown (.md or .markdown: pipe tables, images left out), chosen by path's extension: text, headings, bold and italic. HTML uses rich styling by default; set html_mode to simple for CSS-free headings, paragraphs, emphasis and tables. Simple HTML keeps text and inline images but omits colour and layout styling. RTF keeps inline PNG and JPEG pictures in reading order and bakes PDF rotation into their pixels. Word uses inferred tables, bordered only along the grid lines the page draws, and positioned editable shapes on pages with artwork, rotated or large text; each source page retains its size. Font matching and vector graphics remain limited. Export reads forms 50 deep and up to 50 000 a page, counting forms the page draws itself. Pages that go past either limit, or that have pictures past what one export may hold or decode, are listed in truncated_pages, with a warning; what was left out is missing.")
+        t("doc_export_office", "Export to Word, PowerPoint, spreadsheet, HTML, RTF or Markdown", "Export a PDF ▸ Word (.docx), PowerPoint (.pptx, one slide per page), spreadsheet (.xlsx, one worksheet per page: inferred tables as cell grids with numbers such as 1,234.50 or 12% stored as numbers, other paragraphs one row each in column A, pictures left out), HTML (.html, one file with images inline), RTF (.rtf) or Markdown (.md or .markdown: pipe tables, images left out), chosen by path's extension: text, headings, bold and italic. HTML uses rich styling by default; set html_mode to simple for CSS-free headings, paragraphs, emphasis and tables. Simple HTML keeps text and inline images but omits colour and layout styling. RTF keeps inline PNG and JPEG pictures in reading order and bakes PDF rotation into their pixels. Word uses inferred tables, bordered only along the grid lines the page draws, and positioned editable shapes on pages with artwork, rotated or large text; each source page retains its size. Font matching and vector graphics remain limited. Export reads forms 50 deep and up to 50 000 a page, counting forms the page draws itself. Pages that go past either limit, or that have pictures past what one export may hold or decode, are listed in truncated_pages, with a warning; what was left out is missing.")
             .cmd("export.docx")
             .with(schema(json!({ "doc": doc(), "path": { "type": "string" }, "html_mode": { "type": "string", "enum": ["rich", "simple"], "default": "rich" } }), &["doc", "path"])),
         t("doc_export_outlined_pdf", "Export PDF with outlined text", "Export a separate PDF with ordinary page text converted to vector paths. Page text in the copy is not searchable or selectable. Rejects unsupported page content, signed and encrypted files without writing an output. The source is kept.")
@@ -1529,6 +1602,10 @@ pub fn tools() -> Vec<ToolDef> {
             .ro()
             .cmd("standards.pdfa")
             .with(schema(json!({ "doc": doc(), "level": { "type": "string", "enum": ["2b", "3b"], "description": "Default 2b." } }), &["doc"])),
+        t("output_preview", "Output preview", "Print production ▸ Output preview: separate a page into cyan, magenta, yellow and black ink for a printing condition (the document's CMYK output intent, else a built-in coated offset press) and report the highest total ink, the share of the page over limit percent (default 300), each plate's average coverage, and the coverage at points (up to 1,000 of them, [x, y] in points from the top-left of the displayed page; null off the page; more is an error). Simulated from the page as it is shown: spot inks appear through their process equivalents. Changes nothing.")
+            .ro()
+            .cmd("prepress.output_preview")
+            .with(schema(json!({ "doc": doc(), "page": { "type": "integer", "minimum": 1 }, "dpi": { "type": "number", "minimum": 36, "maximum": 300, "default": 72 }, "limit": { "type": "number", "minimum": 0, "maximum": 400, "default": 300 }, "points": { "type": "array", "items": point(), "maxItems": 1000 } }), &["doc", "page"])),
         t("print_readiness", "Print readiness", "Verification only. Reports effective image resolution where each image is drawn (not against the page size), page boxes and bleed past the trim, output intents, fonts that are not embedded, and the PDF/A-2b structural result. Does not modify the document, embed fonts, invent a press profile, or check PDF/X.")
             .ro()
             .cmd("prepress.readiness")
@@ -1536,13 +1613,43 @@ pub fn tools() -> Vec<ToolDef> {
         t("pdfa_convert", "Save as PDF/A", "Standards ▸ Save as PDF/A: fix what can be fixed for PDF/A-2b or 3b (XMP identification and metadata, an sRGB output intent, forbidden actions and JavaScript, annotation print flags, image interpolation, encryption, the file header, the file identifier). Returns what was fixed and what remains (e.g. fonts that aren't embedded). Undoable; save the document to keep it.")
             .cmd("standards.pdfa")
             .with(schema(json!({ "doc": doc(), "level": { "type": "string", "enum": ["2b", "3b"] } }), &["doc"])),
+        t("pdfua_verify", "Verify PDF/UA", "Standards ▸ PDF/UA ▸ Verify: what the document needs for PDF/UA-1 (ISO 14289-1) as far as it can be decided from the file: tags and MarkInfo, a title in XMP shown in the window, embedded fonts, and the accessibility checker's machine-decidable rules. Each issue has its clause, message and whether Save as PDF/UA fixes it. Not a validator: the reading order, the tags' meaning and colour still need a person.")
+            .ro()
+            .cmd("standards.pdfua")
+            .with(schema(json!({ "doc": doc() }), &["doc"])),
+        t("pdfua_convert", "Save as PDF/UA", "Standards ▸ Save as PDF/UA: mark a tagged document as tagged, have the window show its title, mirror the title into XMP and identify the document as PDF/UA-1 (pdfuaid:part). Fails, changing nothing, while anything Save as PDF/UA can't fix remains (pdfua_verify lists it; make_accessible-style steps such as tagging and setting the language come first). Undoable; save the document to keep it.")
+            .cmd("standards.pdfua")
+            .with(schema(json!({ "doc": doc() }), &["doc"])),
+        t("pdfx_verify", "Verify PDF/X", "Standards ▸ PDF/X ▸ Verify: what the document needs for PDF/X-4 (ISO 15930-7) as far as it can be decided from the file: no encryption, a GTS_PDFX output intent with a profile, a trim or art box on each page inside its media box, Trapped, a title, a file identifier, no JavaScript or additional actions, embedded fonts. Each issue has its clause, message and whether Save as PDF/X fixes it. Not a validator: colour use, transparency and overprint are not checked.")
+            .ro()
+            .cmd("standards.pdfx")
+            .with(schema(json!({ "doc": doc() }), &["doc"])),
+        t("search_index_status", "Embedded index status", "Whether the document has an embedded search index (Panopage's own, in the catalog's /PieceInfo /PanopageIndex): when it was made (PDF date), how many pages it holds, whether it is current, and the 1-based pages changed since. With query, also the pages the index finds it on (case folded, white space as single spaces), leaving out changed pages; null with no index.")
+            .ro()
+            .cmd("search.index")
+            .with(schema(json!({ "doc": doc(), "query": { "type": "string" } }), &["doc"])),
+        t("search_index_embed", "Embed search index", "Read the text of every page and keep it inside the PDF as an embedded search index, replacing one Panopage embedded before. Find then reads the pages that hold a word first. Undoable; save the document to keep it. Returns the status as search_index_status does.")
+            .cmd("search.index")
+            .with(schema(json!({ "doc": doc() }), &["doc"])),
+        t("search_index_remove", "Remove search index", "Remove the embedded search index Panopage added. Other applications' page-piece data stays. Undoable. Returns the status as search_index_status does.")
+            .cmd("search.index")
+            .with(schema(json!({ "doc": doc() }), &["doc"])),
+        t("pdfx_convert", "Save as PDF/X", "Standards ▸ Save as PDF/X: add a FOGRA39 output intent where there is no PDF/X one, a trim box the size of each page that has none, Trapped False (unless it says True) and a file identifier, remove JavaScript and additional actions, and identify the document as PDF/X-4 (GTS_PDFXVersion and pdfxid:). Fails, changing nothing, while anything it can't fix remains (pdfx_verify lists it). Undoable; save the document to keep it.")
+            .cmd("standards.pdfx")
+            .with(schema(json!({ "doc": doc() }), &["doc"])),
+        t("preflight_run", "Run preflight", "Prepress ▸ Preflight: run a profile (pdfa-2b, pdfa-3b, pdfua-1, pdfx-4 or print-readiness) and return each finding (severity error, warning or info; text; source clause; page; whether the profile's fixup fixes it) with a plain-text report. With fix true, first apply the profile's fixup (that standard's Save as; print-readiness has none), undoable, then report what remains.")
+            .cmd("preflight.run")
+            .with(schema(
+                json!({ "doc": doc(), "profile": { "type": "string", "enum": ["pdfa-2b", "pdfa-3b", "pdfua-1", "pdfx-4", "print-readiness"] }, "fix": { "type": "boolean", "default": false } }),
+                &["doc", "profile"],
+            )),
         t("standards_remove_id", "Remove PDF/A or PDF/X identification", "Remove what identifies the document as PDF/A (its pdfaid: XMP properties) or PDF/X (GTS_PDFXVersion and GTS_PDFXConformance, in the document information and as pdfxid: or pdfx: XMP properties), e.g. after edits it no longer meets. Output intents and other metadata stay. Fails when the document declares nothing of the kind. Undoable.")
             .with(schema(json!({ "doc": doc(), "standard": { "type": "string", "enum": ["pdfa", "pdfx"] } }), &["doc", "standard"])),
         t("action_list", "List actions", "Action Wizard: the built-in actions (name, description, steps) and every step an action can use (id, label, whether it takes a text argument).")
             .ro()
             .cmd("actions.wizard")
             .with(schema(json!({}), &[])),
-        t("action_run", "Run an action", "Action Wizard: run a built-in action (action: its name) or a list of steps ([{step, arg}], ids from action_list) on each PDF in paths, writing the results into folder under the same names. Returns each file's step log or error.")
+        t("action_run", "Run an action", "Action Wizard: run a built-in action (action: its name) or a list of steps ([{step, arg}], ids from action_list) on each PDF in paths, writing the results into folder under the same names. Returns each file's step log or error, and, after a check_accessibility step, how many accessibility rules passed, failed and need a manual check. A save_as_pdfa step fails a file that still breaks the standard.")
             .cmd("actions.wizard")
             .with(schema(
                 json!({
@@ -1675,7 +1782,7 @@ pub fn tools() -> Vec<ToolDef> {
         t(
             "fill_sign_add",
             "Fill & Sign: type text or place a mark",
-            "Fill in a form that has no fields, as Acrobat's Fill & Sign does: type text (`text`, default 10 pt; `font_size` 4–300 pt; optional `color` as #RRGGBB for text/date, default black; `border` 0–12 pt around it, default none, in its colour or `border_color`), place a check, cross, dot or line, today's date (in Preferences ▸ Date format, see fill_sign_date_format, or `format`; `font_size` also applies), or a signature or initials (either `text` drawn in a script font, or `path` to a local PNG/JPEG image up to 4 MiB and 32 megapixels, scaled down to 4 megapixels, preserving transparency; with `scan: true`, `path` is instead a photo of a signature on paper, within the same limits: the signature is found, and the paper, shadows and table around it are removed, with `sensitivity` 0–100, default 50, picking up fainter ink when higher). `at` [x, y] is in points from the top-left of the page: text's top-left, mark's centre, signature's left edge centred vertically. Image signatures fit within 150 pt wide and 32 pt tall (24 pt for initials). Creates movable, undoable annotations. Typed Thai is drawn from Pagewise's built-in Thai face (a build without one refuses it); other typed text the standard fonts can't draw is saved and drawn as `?` (`warnings` in the result says so); a typed signature neither the script font nor its fallback can draw is refused (pass `path` instead).",
+            "Fill in a form that has no fields, as Acrobat's Fill & Sign does: type text (`text`, default 10 pt; `font_size` 4–300 pt; optional `color` as #RRGGBB for text/date, default black; `border` 0–12 pt around it, default none, in its colour or `border_color`), place a check, cross, dot or line, today's date (in Preferences ▸ Date format, see fill_sign_date_format, or `format`; `font_size` also applies), or a signature or initials (either `text` drawn in a script font, or `path` to a local PNG/JPEG image up to 4 MiB and 32 megapixels, scaled down to 4 megapixels, preserving transparency; with `scan: true`, `path` is instead a photo of a signature on paper, within the same limits: the signature is found, and the paper, shadows and table around it are removed, with `sensitivity` 0–100, default 50, picking up fainter ink when higher). `at` [x, y] is in points from the top-left of the page: text's top-left, mark's centre, signature's left edge centred vertically. Image signatures fit within 150 pt wide and 32 pt tall (24 pt for initials). Creates movable, undoable annotations. Typed Thai is drawn from Panopage's built-in Thai face (a build without one refuses it); other typed text the standard fonts can't draw is saved and drawn as `?` (`warnings` in the result says so); a typed signature neither the script font nor its fallback can draw is refused (pass `path` instead).",
         )
         .cmd("sign.fill.text")
         .with(schema(
@@ -1758,7 +1865,7 @@ pub fn tools() -> Vec<ToolDef> {
             .ro()
             .cmd("edit.edit_text")
             .with(schema(json!({ "doc": doc(), "page": { "type": "integer", "minimum": 1 } }), &["doc", "page"])),
-        t("image_edit", "Edit an image", "Change one of a page's images (number from page_images): action move (rect: new full placement box in top-left-origin points, based on page_images.rect), crop (rect: the part to keep, top-left-origin points; the pixels stay in place and page_images.visible_rect shows the result; a later move carries the crop along), remove_crop (remove a crop created by Pagewise while preserving clipping paths from the original document), rotate (quarters clockwise, default 1), rotate_by (degrees: any angle clockwise about the visible centre; the box in page_images then becomes the turned image's bounding box), transform (matrix: 6 numbers [a, b, c, d, e, f] in top-left-origin points, applied after the current placement so a point (x, y) of the image moves to (a·x + c·y + e, b·x + d·y + f); finite, with a·d − b·c not 0; the box in page_images becomes the transformed image's bounding box), flip_horizontal (reflect left/right on the displayed page), flip_vertical (reflect top/bottom on the displayed page; both flip actions follow the page rotation), replace (path: an image file, drawn in the same place), delete, ungroup (Form artwork only: its content is drawn in place, so its text becomes editable with text_paragraphs/text_edit and its pictures separate; refused for knockout groups and for transparency groups that blend inside, are drawn translucent or blend in a colour space other than the page's, which would composite differently, and for forms whose /DefaultGray, /DefaultRGB or /DefaultCMYK the page doesn't share, which would stop remapping their colours), or arrange: bring_to_front, send_to_back, bring_forward, send_backward (reorder stacking order among content on the page; errors when the image is already at the requested limit; arranging an added image converts it into an ordinary page image). Undoable. The selected image crop transforms with its pixels, isolating shared path scopes while retaining neighboring painting. Text-outline clips return a clear error. Rotation/flip use the visible centre. Form artwork supports move/resize/rotate/flip/delete as a group; replace and image_save only support raster images.")
+        t("image_edit", "Edit an image", "Change one of a page's images (number from page_images): action move (rect: new full placement box in top-left-origin points, based on page_images.rect), crop (rect: the part to keep, top-left-origin points; the pixels stay in place and page_images.visible_rect shows the result; a later move carries the crop along), remove_crop (remove a crop created by Panopage while preserving clipping paths from the original document), rotate (quarters clockwise, default 1), rotate_by (degrees: any angle clockwise about the visible centre; the box in page_images then becomes the turned image's bounding box), transform (matrix: 6 numbers [a, b, c, d, e, f] in top-left-origin points, applied after the current placement so a point (x, y) of the image moves to (a·x + c·y + e, b·x + d·y + f); finite, with a·d − b·c not 0; the box in page_images becomes the transformed image's bounding box), flip_horizontal (reflect left/right on the displayed page), flip_vertical (reflect top/bottom on the displayed page; both flip actions follow the page rotation), replace (path: an image file, drawn in the same place), delete, ungroup (Form artwork only: its content is drawn in place, so its text becomes editable with text_paragraphs/text_edit and its pictures separate; refused for knockout groups and for transparency groups that blend inside, are drawn translucent or blend in a colour space other than the page's, which would composite differently, and for forms whose /DefaultGray, /DefaultRGB or /DefaultCMYK the page doesn't share, which would stop remapping their colours), or arrange: bring_to_front, send_to_back, bring_forward, send_backward (reorder stacking order among content on the page; errors when the image is already at the requested limit; arranging an added image converts it into an ordinary page image). Undoable. The selected image crop transforms with its pixels, isolating shared path scopes while retaining neighboring painting. Text-outline clips return a clear error. Rotation/flip use the visible centre. Form artwork supports move/resize/rotate/flip/delete as a group; replace and image_save only support raster images.")
             .cmd("edit.edit_text")
             .with(schema(
                 json!({
@@ -1798,7 +1905,7 @@ pub fn tools() -> Vec<ToolDef> {
             .ro()
             .cmd("edit.edit_text")
             .with(schema(json!({ "doc": doc(), "page": { "type": "integer", "minimum": 1 }, "paragraph": { "type": "integer", "minimum": 1 }, "text": { "type": "string" }, "size": { "type": "number" }, "width": { "type": "number" }, "font_resource":{"type":"string"}, "ranges":{"type":"array","maxItems":1024,"items":{"type":"object"}} }), &["doc", "page", "paragraph"])),
-        t("text_edit", "Edit text", "Replace the text of one paragraph (paragraph, from text_paragraphs: rewrapped to the paragraph's width with its line spacing) or one line (line, from text_lines) in place, keeping position, size and colour. For a mixed-style region, editor_text supplies visual row breaks; surviving text keeps its source-run styles and inserted text inherits the surrounding run. For a paragraph, also change its formatting: font (helvetica, times, courier) with bold/italic, size (points), color (#rrggbb), align (left, center, right, justify), underline, line_spacing (× size), char_spacing (points) and scale (horizontal, percent), or move it (dx, dy in points; up is +dy) and rewrap it to a new width (points); text may then be omitted. Its own font is reused when it can show every character and no font/weight change is requested; otherwise it uses a standard font matching the source style or, for text no standard font can show, real fallback outlines from Pagewise's own faces, from the one that has every character: the craft-fonts Japanese faces (Mincho/Gothic matching the requested/source family and available weight) or, behind them, the bundled Inter face, which carries the Latin, Greek and Cyrillic letters they lack (Uzbek қ, Kazakh ә). The result shows the font used, and for a paragraph its text unless the document's security doesn't allow copying. Missing Japanese weights use Regular, not synthetic bold; the small web build has only Gothic Regular. Paragraph bold may be set without font to keep the source family. Text that no available font can show is refused. A paragraph number is refused when an earlier edit merged that paragraph into a neighbour (list the page again); the result's stale_paragraphs names the numbers gone. Undoable.")
+        t("text_edit", "Edit text", "Replace the text of one paragraph (paragraph, from text_paragraphs: rewrapped to the paragraph's width with its line spacing) or one line (line, from text_lines) in place, keeping position, size and colour. For a mixed-style region, editor_text supplies visual row breaks; surviving text keeps its source-run styles and inserted text inherits the surrounding run. For a paragraph, also change its formatting: font (helvetica, times, courier) with bold/italic, size (points), color (#rrggbb), align (left, center, right, justify), underline, line_spacing (× size), char_spacing (points) and scale (horizontal, percent), or move it (dx, dy in points; up is +dy) and rewrap it to a new width (points); text may then be omitted. Its own font is reused when it can show every character and no font/weight change is requested; otherwise it uses a standard font matching the source style or, for text no standard font can show, real fallback outlines from Panopage's own faces, from the one that has every character: the craft-fonts Japanese faces (Mincho/Gothic matching the requested/source family and available weight) or, behind them, the bundled Inter face, which carries the Latin, Greek and Cyrillic letters they lack (Uzbek қ, Kazakh ә). The result shows the font used, and for a paragraph its text unless the document's security doesn't allow copying. Missing Japanese weights use Regular, not synthetic bold; the small web build has only Gothic Regular. Paragraph bold may be set without font to keep the source family. Text that no available font can show is refused. A paragraph number is refused when an earlier edit merged that paragraph into a neighbour (list the page again); the result's stale_paragraphs names the numbers gone. Undoable.")
             .cmd("edit.edit_text")
             .with(schema(
                 json!({ "doc": doc(), "page": { "type": "integer", "minimum": 1 }, "line": { "type": "integer", "minimum": 1 },
@@ -1870,13 +1977,13 @@ pub fn tools() -> Vec<ToolDef> {
         t(
             "xfa_to_static",
             "Convert an XFA form to a static form",
-            "Make an XFA form an ordinary PDF form: the XFA packets (template, data, scripts) and Pagewise's private keys go; the pages as laid out and the fields with their values stay, so every viewer shows the same form and none lays it out again. Its scripts no longer run. Undoable until saved.",
+            "Make an XFA form an ordinary PDF form: the XFA packets (template, data, scripts) and Panopage's private keys go; the pages as laid out and the fields with their values stay, so every viewer shows the same form and none lays it out again. Its scripts no longer run. Undoable until saved.",
         )
         .destructive()
         .with(schema(json!({ "doc": doc() }), &["doc"])),
         t("edit_undo", "Undo", "Undo the last edit of a document.").cmd("edit.undo").with(schema(json!({ "doc": doc() }), &["doc"])),
         t("edit_redo", "Redo", "Redo the last undone edit of a document.").cmd("edit.redo").with(schema(json!({ "doc": doc() }), &["doc"])),
-        t("command_list", "List commands", "Every registered Pagewise command with its menu, shortcut, whether it is enabled now, and the tool that automates it.")
+        t("command_list", "List commands", "Every registered Panopage command with its menu, shortcut, whether it is enabled now, and the tool that automates it.")
             .ro()
             .with(schema(json!({ "doc": doc(), "filter":{"type":"string"}, "enabled_only":{"type":"boolean"} }), &[])),
         t("command_run", "Run a command", "Run a registry command through its headless tool. Pass that tool's arguments in params (see command_list). Unknown params are ignored with warnings; path confinement still applies.")

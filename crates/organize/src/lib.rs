@@ -777,6 +777,54 @@ pub fn remove_standard_id(doc: &mut Document, standard: Standard) -> Result<(), 
     Ok(())
 }
 
+/// The title the catalog's XMP packet gives (`dc:title`), `None` without one or when the packet
+/// can't be read safely.
+pub fn xmp_title(doc: &Document) -> Option<String> {
+    xmp::info_value(doc, "Title")
+}
+
+/// Save as PDF/X: identify the document as `version` ("PDF/X-4") in its document information
+/// (`GTS_PDFXVersion`, and `Trapped` as False unless it says True or False already) and in its
+/// XMP metadata (`pdfxid:GTS_PDFXVersion`, `pdf:Trapped`, the title as `dc:title` where the
+/// packet has none). Only the identification: whether the document meets ISO 15930 is for the
+/// caller to check first.
+pub fn declare_pdfx(doc: &mut Document, version: &str) -> Result<(), OrganizeError> {
+    // /Trapped is a name (a string in some older files); only True is kept as it is.
+    let said_true = doc
+        .trailer()
+        .get(b"Info")
+        .map(|i| doc.resolve(i))
+        .and_then(|i| i.as_dict().and_then(|d| d.get(b"Trapped").map(|t| doc.resolve(t))))
+        .is_some_and(|t| match &*t {
+            Object::Name(n) => n.as_slice() == b"True",
+            Object::String(s) => s.bytes.as_slice() == b"True",
+            _ => false,
+        });
+    // A file saying True only in its XMP (pdf:Trapped) keeps it.
+    let said_true = said_true || xmp::trapped(doc).as_deref() == Some("True");
+    let trapped = if said_true { "True" } else { "False" };
+    let title = info(doc, "Title");
+    xmp::declare_pdfx(doc, version, trapped, title.as_deref())?;
+    // An earlier identification goes: PDF/X-4 has no conformance level, and the old
+    // version's and level's copies (pdfx: custom properties, XMP) would disagree with it.
+    xmp::remove_properties(doc, &["pdfxid:GTS_PDFXConformance"])?;
+    xmp::remove_custom_properties(doc, &["GTS_PDFXVersion", "GTS_PDFXConformance"])?;
+    if info(doc, "GTS_PDFXConformance").is_some() {
+        set_info_entry(doc, b"GTS_PDFXConformance", None)?;
+    }
+    set_info_entry(doc, b"GTS_PDFXVersion", Some(Object::String(PdfString::text(version))))?;
+    set_info_entry(doc, b"Trapped", Some(Object::name(trapped)))?;
+    Ok(())
+}
+
+/// Save as PDF/UA: identify the document as PDF/UA-`part` in its XMP metadata (`pdfuaid:part`),
+/// with its title mirrored as `dc:title` where the packet has none. Only the identification:
+/// whether the document meets ISO 14289-1 is for the caller to check first.
+pub fn declare_pdfua(doc: &mut Document, part: u8) -> Result<(), OrganizeError> {
+    let title = info(doc, "Title");
+    xmp::declare_pdfua(doc, part, title.as_deref())
+}
+
 #[cfg(test)]
 thread_local! {
     /// Steps taken on this thread by loops whose cost follows the input's shape, so a test can

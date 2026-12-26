@@ -3,7 +3,7 @@
 //! `craft_update`'s `CheckResultDialog`.
 
 #[cfg(not(target_arch = "wasm32"))]
-use craft_update::updater::{Action, CheckSource, Status, Updater};
+use craft_update::updater::{Action, CheckSource, Status, SystemInstaller, Updater};
 #[cfg(not(target_arch = "wasm32"))]
 use craft_update::{CheckResultDialog, CheckResultResponse};
 
@@ -116,6 +116,13 @@ impl PdfCraftApp {
         self.updates.startup_check = on;
     }
 
+    /// Updates are packages that `installer` hands to the system, which closes the app when it
+    /// replaces it (the Android app sets this).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn set_system_installer(&mut self, installer: SystemInstaller) {
+        self.updates.updater.set_system_installer(installer);
+    }
+
     /// Replaces the network with `source` (tests).
     #[cfg(not(target_arch = "wasm32"))]
     pub fn set_update_source(&mut self, source: UpdateSource) {
@@ -166,7 +173,9 @@ pub(crate) fn dialog(app: &mut PdfCraftApp, ctx: &egui::Context) {
             Action::None => {}
             Action::OpenUrl(url) => app.open_url(&url),
             Action::Close => {
-                app.request_quit(ctx);
+                if !app.updates.updater.open_installer() {
+                    app.request_quit(ctx);
+                }
             }
         }
         // A requested check that found a release is answered by the prompt, not by this dialog.
@@ -237,28 +246,30 @@ mod tests {
             "the MSI registers another name or publisher"
         );
         assert!(wxs.contains(&format!(r"App Paths\{}.exe", app.id)));
-        assert_eq!(app.former_names, ["PSG PDF", "PSG PDF Suite"]);
+        // Every name the MSI registered before (Pagewise, PSG PDF), then the suite's.
+        assert_eq!(app.former_names, ["Pagewise", "PSG PDF", "PSG PDF Suite"]);
+        assert_eq!(&app.former_names[..2], crate::brand::PRODUCT.earlier_names());
     }
 
     #[test]
     fn the_rename_keeps_the_install_footprint() {
-        // Pagewise was PSG PDF: installed copies live in "PSG PDF" folders and bundles, so the
-        // updater must keep looking there (packaging/products.toml windows_folder, bundle_name).
+        // Panopage was PSG PDF, then Pagewise: installed copies live in "PSG PDF" folders and
+        // bundles, so the updater must keep looking there (packaging/products.toml windows_folder, bundle_name).
         let app = &crate::UPDATE_APP;
-        assert_eq!(app.name, "Pagewise");
+        assert_eq!(app.name, "Panopage");
         assert_eq!(app.install_name(), "PSG PDF");
         let wxs = include_str!("../../../../packaging/windows/psg-pdf.wxs");
         assert!(wxs.contains(&format!(r#"<?define ProductFolder="{}" ?>"#, app.install_name())));
         assert!(wxs.contains(&format!(r#"<?define ProductRegKey="Software\{}" ?>"#, app.install_name())));
         let plist = include_str!("../../../../packaging/macos/Info.plist.in");
         assert!(plist.contains(&format!("<key>CFBundleExecutable</key>\n  <string>{}</string>", app.install_name())));
-        // A later release may rename its files and bundle after Pagewise; this copy still finds
+        // A later release may rename its files and bundle after Panopage; this copy still finds
         // and installs them.
         let stems: Vec<&str> = app.stems().collect();
-        for file in ["psg-pdf-0.22.0-macos-universal.dmg", "pagewise-0.22.0-macos-universal.dmg"] {
+        for file in ["psg-pdf-0.22.0-macos-universal.dmg", "panopage-0.22.0-macos-universal.dmg", "pagewise-0.22.0-macos-universal.dmg"] {
             assert!(craft_update::platform::parse_asset_name(file, &stems).is_some(), "{file}");
         }
-        assert_eq!(app.bundle_names().collect::<Vec<_>>(), ["PSG PDF.app", "Pagewise.app"]);
+        assert_eq!(app.bundle_names().collect::<Vec<_>>(), ["PSG PDF.app", "Panopage.app"]);
     }
 
     /// An app with one open document holding a form, and with `dirty` an unsaved change to it.
@@ -377,7 +388,7 @@ mod tests {
         app.updates.updater.offer(craft_update::Release {
             tag: "v99.0.0".into(),
             version: craft_update::parse_version("99.0.0"),
-            name: "Pagewise 99.0.0".into(),
+            name: "Panopage 99.0.0".into(),
             html_url: "https://github.com/WENSHAO521/psg-pdf/releases/tag/v99.0.0".into(),
             ..Default::default()
         });

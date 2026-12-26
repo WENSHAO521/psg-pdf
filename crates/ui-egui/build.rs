@@ -8,14 +8,14 @@
 //!
 //! A missing or malformed file gives empty tables (or no names) and a warning.
 //!
-//! - `CRAFT_I18N_DIR`, a craft-i18n checkout (storytold/craft-i18n, at the SHA in
+//! - `CRAFT_I18N_DIR`, a craft-i18n checkout (WENSHAO521/craft-i18n, Panopage's fork, at the SHA in
 //!   `craft-i18n.rev`): `craft_i18n.rs` holds `CRAFT_I18N`, one (locale, shared catalog, PdfCraft
 //!   catalog) entry per locale that has a `pdfcraft.tsv`. Unset, or not a checkout (a warning),
 //!   it is empty and the interface is English only; with `CRAFT_I18N_REQUIRED=1` (CI and releases)
 //!   that is an error instead. Recipe: craft-i18n's `docs/integration.md`.
 //!   The catalogs are written for PdfCraft, so each is embedded from a copy in `OUT_DIR` with the
 //!   app name replaced ([`rebrand`]): the English keys then match this app's own strings, and the
-//!   translations name Pagewise (頁衡 in Traditional and 页衡 in Simplified Chinese).
+//!   translations name Panopage (全景頁 in Traditional and 全景页 in Simplified Chinese).
 
 use std::fmt::Write as _;
 
@@ -76,12 +76,12 @@ fn craft_i18n() -> String {
             }
             None => None,
         };
-        match copy(&app).and_then(|app| with_psg_rows(&app, &code)) {
+        match copy(&app) {
             Ok(app) => embedded.push((code, shared, app)),
             Err(e) => println!("cargo::warning={e}; {code} is left out"),
         }
     }
-    let mut o = String::from("/// (locale, shared catalog, Pagewise's catalog), one entry per locale; `\"\"` for a missing file.\n");
+    let mut o = String::from("/// (locale, shared catalog, Panopage's catalog), one entry per locale; `\"\"` for a missing file.\n");
     o.push_str("pub static CRAFT_I18N: &craft_i18n::Embedded = &[\n");
     for (code, shared, app) in embedded {
         // `{:?}` escapes the path (Windows backslashes) as a Rust string literal.
@@ -95,14 +95,41 @@ fn craft_i18n() -> String {
 /// The name the craft-i18n catalogs use for this app, and the name it carries here
 /// (`psg_brand::Product::Pdf.name()`; build scripts can't use the crate, so it is repeated).
 const UPSTREAM_NAME: &str = "PdfCraft";
-const APP_NAME: &str = "Pagewise";
+const APP_NAME: &str = "Panopage";
+/// Names this app carried before, which rows written for it may still use ("Pagewise", its name
+/// from 0.21.0): they read as [`APP_NAME`]. A translation that wrote the Latin
+/// former name meant the Latin name (the Chinese lockup "Pagewise 頁衡"), so it gets the Latin
+/// [`APP_NAME`] too, not the Chinese one.
+const FORMER_NAMES: &[&str] = &["Pagewise"];
+
+/// The Chinese names the app carried before (頁衡 / 页衡, with Pagewise), and the ones that
+/// replace them (`psg_brand::Product::name_hant` / `name_hans`). Rows that wrote the old one read
+/// as the new.
+const FORMER_CHINESE_NAMES: &[(&str, &str)] = &[("頁衡", "全景頁"), ("页衡", "全景页")];
+
+/// `text` with every former name of the app written as [`APP_NAME`], and every former Chinese
+/// name as today's.
+fn current_names(text: &str) -> std::borrow::Cow<'_, str> {
+    let mut text = std::borrow::Cow::Borrowed(text);
+    for former in FORMER_NAMES {
+        if text.contains(former) {
+            text = std::borrow::Cow::Owned(text.replace(former, APP_NAME));
+        }
+    }
+    for (former, now) in FORMER_CHINESE_NAMES {
+        if text.contains(former) {
+            text = std::borrow::Cow::Owned(text.replace(former, now));
+        }
+    }
+    text
+}
 
 /// The app's name in the translations of `locale`: its Chinese name in Chinese
 /// (`psg_brand::Product::name_hant` / `name_hans`), the Latin one everywhere else.
 fn local_name(locale: &str) -> &'static str {
     match locale {
-        "zh-hant" | "zh-Hant" | "zh-TW" | "zh-HK" => "頁衡",
-        "zh-hans" | "zh-Hans" | "zh-CN" | "zh" => "页衡",
+        "zh-hant" | "zh-Hant" | "zh-TW" | "zh-HK" => "全景頁",
+        "zh-hans" | "zh-Hans" | "zh-CN" | "zh" => "全景页",
         _ => APP_NAME,
     }
 }
@@ -117,11 +144,11 @@ fn rebrand_text(text: &str, locale: &str) -> String {
         let fields: Vec<&str> = line.splitn(3, '\t').collect();
         match fields.as_slice() {
             [context, source, translation] if !line.starts_with('#') => {
-                out.push_str(&context.replace(UPSTREAM_NAME, APP_NAME));
+                out.push_str(&current_names(context).replace(UPSTREAM_NAME, APP_NAME));
                 out.push('\t');
-                out.push_str(&source.replace(UPSTREAM_NAME, APP_NAME));
+                out.push_str(&current_names(source).replace(UPSTREAM_NAME, APP_NAME));
                 out.push('\t');
-                out.push_str(&replace_name(translation, local));
+                out.push_str(&replace_name(&current_names(translation), local));
             }
             _ => out.push_str(&line.replace(UPSTREAM_NAME, APP_NAME)),
         }
@@ -130,7 +157,7 @@ fn rebrand_text(text: &str, locale: &str) -> String {
 }
 
 /// `translation` with every [`UPSTREAM_NAME`] replaced by `local`. A Chinese name takes no spaces
-/// from its Chinese neighbours ("關於 PdfCraft" becomes "關於頁衡", not "關於 頁衡"), while a space
+/// from its Chinese neighbours ("關於 PdfCraft" becomes "關於全景頁", not "關於 全景頁"), while a space
 /// beside Latin text, digits or a placeholder stays.
 fn replace_name(translation: &str, local: &str) -> String {
     let cjk_name = !local.is_ascii();
@@ -168,23 +195,6 @@ fn rebrand(path: &std::path::Path, dir: &std::path::Path, locale: &str) -> Resul
     let out = dir.join(name);
     std::fs::write(&out, rebrand_text(&text, locale)).map_err(|e| format!("{}: {e}", out.display()))?;
     Ok(out)
-}
-
-/// PSG's own interface strings, which craft-i18n doesn't carry: `i18n/psg/<locale>.tsv` at the
-/// repository root, in the same TSV format. They are appended to the (rebranded) app catalog, so
-/// they need the craft-i18n catalogs too; without them the interface is English, as before.
-fn with_psg_rows(app: &std::path::Path, code: &str) -> Result<std::path::PathBuf, String> {
-    let root = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default());
-    let rows = root.join("../../i18n/psg").join(format!("{code}.tsv"));
-    println!("cargo::rerun-if-changed={}", rows.display());
-    let Ok(extra) = std::fs::read_to_string(&rows) else { return Ok(app.to_path_buf()) };
-    let mut text = std::fs::read_to_string(app).map_err(|e| format!("{}: {e}", app.display()))?;
-    if !text.ends_with('\n') {
-        text.push('\n');
-    }
-    text.push_str(&extra);
-    std::fs::write(app, text).map_err(|e| format!("{}: {e}", app.display()))?;
-    Ok(app.to_path_buf())
 }
 
 /// One embedded locale: its code, its `common.tsv` if it has one, and its PdfCraft catalog.

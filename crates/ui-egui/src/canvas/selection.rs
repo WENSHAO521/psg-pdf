@@ -211,6 +211,37 @@ pub(super) struct SelectionAllows {
     pub translate: bool,
 }
 
+/// The selection bar's height on a touch screen, with room to the words under it.
+const TOUCH_BAR: f32 = 62.0;
+
+/// The top of the selected words on screen.
+fn rect_above(selection: &Selection, xf: &super::PageXform, text: &PageText) -> f32 {
+    selection.rects(text).first().map_or(0.0, |first| xf.view_rect(*first).top())
+}
+
+/// The selection bar on a touch screen: icons a finger hits, Copy first as on every phone, which
+/// fit a narrow screen in any language.
+fn selection_icons(ui: &mut egui::Ui, comment: bool, copy: bool, translate: bool) -> Option<SelectionAction> {
+    let mut items = vec![
+        ("copy", tl!("Copy"), copy, SelectionAction::Copy),
+        ("highlighter", tl!("Highlight"), comment, SelectionAction::Markup(comments::CommentTool::Highlight)),
+        ("underline", tl!("Underline"), comment, SelectionAction::Markup(comments::CommentTool::Underline)),
+        ("strikethrough", tl!("Strikethrough"), comment, SelectionAction::Markup(comments::CommentTool::StrikeOut)),
+        ("message-square-plus", tl!("Add comment"), comment, SelectionAction::Note),
+    ];
+    if translate {
+        items.push(("languages", tl!("Translate"), copy, SelectionAction::Translate));
+    }
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        items.into_iter().fold(None, |chosen, (icon, label, enabled, action)| {
+            let clicked = ui.add_enabled_ui(enabled, |ui| crate::icons::button(ui, icon, 44.0, false, label)).inner.clicked();
+            if clicked { Some(action) } else { chosen }
+        })
+    })
+    .inner
+}
+
 /// Actions on an existing text selection, next to the selected words.
 pub(super) fn selection_actions(
     ui: &mut egui::Ui,
@@ -219,8 +250,12 @@ pub(super) fn selection_actions(
     info: &DocInfo,
     prefs: &comments::CommentPrefs,
     allow: SelectionAllows,
+    touch: bool,
 ) -> bool {
     let SelectionAllows { comment: can_comment, copy: can_copy, translate: can_translate } = allow;
+    if touch {
+        view.paint_selection_handles(ui, viewport);
+    }
     if ui.input(|input| input.pointer.is_decidedly_dragging()) {
         return false;
     }
@@ -247,10 +282,24 @@ pub(super) fn selection_actions(
     // wider in some languages), so it never covers a side panel; a first guess before it has one.
     let width = egui::AreaState::load(ui.ctx(), id).and_then(|a| a.size).map_or(SELECTION_BAR_GUESS, |s| s.x);
     let x = rect.left().clamp(viewport.left() + 8.0, (viewport.right() - width - 8.0).max(viewport.left() + 8.0));
-    let y = if rect.bottom() + 48.0 < viewport.bottom() { rect.bottom() + 6.0 } else { (rect.top() - 44.0).max(viewport.top() + 6.0) };
+    // Under a finger the bar goes over the words, clear of the handles that hang below them.
+    let above = rect_above(&selection, &xf, text);
+    let y = if touch && above - TOUCH_BAR > viewport.top() {
+        above - TOUCH_BAR
+    } else if touch {
+        rect.bottom() + 30.0
+    } else if rect.bottom() + 48.0 < viewport.bottom() {
+        rect.bottom() + 6.0
+    } else {
+        (rect.top() - 44.0).max(viewport.top() + 6.0)
+    };
     let mut chosen = None;
     egui::Area::new(id).order(egui::Order::Foreground).fixed_pos(pos2(x, y)).show(ui.ctx(), |ui| {
         egui::Frame::popup(ui.style()).show(ui, |ui| {
+            if touch {
+                chosen = selection_icons(ui, can_comment, can_copy, can_translate);
+                return;
+            }
             ui.horizontal(|ui| {
                 for (label, action) in [
                     (tl!("Add comment"), SelectionAction::Note),

@@ -1,4 +1,4 @@
-//! `translate_pages`: translate a document paragraph by paragraph through Pagewise Translate
+//! `translate_pages`: translate a document paragraph by paragraph through Panopage Translate
 //! (`psg-translate`), with stable segment ids, protected spans and quality checks.
 //!
 //! Like `ai_ask` and `ai_translate`, the call names the AI provider, the key comes from the
@@ -80,7 +80,7 @@ impl Automation {
         let profile = crate::ai::provider(a.get("provider"))?;
         let Some(transport) = self.ai_transport.clone() else {
             return Err(failed(
-                "this host has no network access for AI providers: the automation tools and pdfcraft-cli open no sockets. Use Pagewise, or a host that provides a transport",
+                "this host has no network access for AI providers: the automation tools and pdfcraft-cli open no sockets. Use Panopage, or a host that provides a transport",
             ));
         };
         let target = match out_path {

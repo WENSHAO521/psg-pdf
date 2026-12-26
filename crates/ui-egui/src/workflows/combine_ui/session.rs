@@ -391,14 +391,17 @@ impl PdfCraftApp {
     /// Add every PDF, image and text file in a folder the user picks (and its subfolders, if
     /// `recursive`).
     pub fn combine_add_folder(&mut self, recursive: bool) {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
         {
             let title = if recursive { tl!("Add folder and subfolders") } else { tl!("Add folder") };
             let dialog = rfd::AsyncFileDialog::new().set_title(title);
             self.ask_one(crate::pickers::Ask::Folder(dialog), None, move |app, dir| app.add_folder_to_combine(&dir, recursive));
         }
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(any(target_arch = "wasm32", target_os = "android"))]
         let _ = recursive;
+        // Android lends a folder to save into, not one to list; its file screen has Select all.
+        #[cfg(target_os = "android")]
+        self.pick_files(crate::files::FilePurpose::Combine, true);
     }
 
     /// Add the files at `paths` to the Combine files list and show it: `pdfcraft --combine` and

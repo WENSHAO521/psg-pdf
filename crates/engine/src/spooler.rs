@@ -143,21 +143,8 @@ pub fn flattened(bytes: Arc<Vec<u8>>, dpi: f64) -> Option<Vec<u8>> {
         let mut done = 0usize;
         for i in transparent {
             let Some(page) = pages.get(i) else { continue };
-            let Some(picture) = sheet_picture(&doc, &mut renderer, page, i, dpi, &mut budget) else { continue };
-            let mut xobjects = Dict::new();
-            for (name, image) in picture.tiles {
-                xobjects.set(name, Object::Ref(doc.add(Object::Stream(image))));
-            }
-            let mut resources = Dict::new();
-            resources.set("XObject", Object::Dict(xobjects));
-            let contents = doc.add(Object::Stream(Stream::flate(Dict::new(), &picture.content)));
-            let replaced = doc.update_dict(page.obj, |d| {
-                d.set("Contents", Object::Ref(contents));
-                d.set("Resources", Object::Dict(resources));
-                d.remove(b"Annots");
-                d.remove(b"Group");
-            });
-            if replaced.is_ok() {
+            let Some(picture) = sheet_picture(&doc, &mut renderer, page, i, dpi, &mut budget, false) else { continue };
+            if draw_as_picture(&mut doc, page, picture) {
                 done += 1;
             }
         }
@@ -165,6 +152,92 @@ pub fn flattened(bytes: Arc<Vec<u8>>, dpi: f64) -> Option<Vec<u8>> {
     })
     .ok()
     .flatten()
+}
+
+/// Replace `page`'s content with `picture` (its comments and transparency group go too, as the
+/// picture already shows them). False when the page can't be changed.
+fn draw_as_picture(doc: &mut pdfcraft_cos::Document, page: &pdfcraft_model::Page, picture: Picture) -> bool {
+    let mut xobjects = Dict::new();
+    for (name, image) in picture.tiles {
+        xobjects.set(name, Object::Ref(doc.add(Object::Stream(image))));
+    }
+    let mut resources = Dict::new();
+    resources.set("XObject", Object::Dict(xobjects));
+    let contents = doc.add(Object::Stream(Stream::flate(Dict::new(), &picture.content)));
+    doc.update_dict(page.obj, |d| {
+        d.set("Contents", Object::Ref(contents));
+        d.set("Resources", Object::Dict(resources));
+        d.remove(b"Annots");
+        d.remove(b"Group");
+    })
+    .is_ok()
+}
+
+/// How far apart a pixel's red, green and blue may be and still count as grey when
+/// [`all_grey`] looks for colour left after [`greyed`]: anti-aliasing and rounding stay under it.
+const GREY_TOLERANCE: u8 = 12;
+/// The resolution [`all_grey`] looks for colour at: small, since colour left after Convert
+/// colours is a shading, a pattern or a picture, not a hairline.
+const COLOUR_CHECK_DPI: f64 = 36.0;
+
+/// `bytes` with every page grey, for a black-and-white copy with no printer driver behind it
+/// (Print ▸ Save as PDF in Black and white, `doc_print` grayscale to a file). [`greyed`] first
+/// keeps text and vectors as they are; a page that still shows colour after it (a shading, a
+/// pattern, an inline image or a picture Convert colours can't re-encode) is then drawn as a
+/// grey picture of itself at [`FLATTEN_DPI`], so it is no longer searchable text. The pages
+/// drawn so are listed. `None` when the copy can't be read or written, or a page that still
+/// shows colour can't be drawn: the caller then has no grey copy to give.
+pub fn all_grey(bytes: Arc<Vec<u8>>) -> Option<(Vec<u8>, Vec<usize>)> {
+    let grey = match greyed(bytes.clone())? {
+        Some(grey) => Arc::new(grey),
+        None => bytes,
+    };
+    guard(|| {
+        let mut doc = pdfcraft_cos::Document::open(grey.clone()).ok()?;
+        let pages = pdfcraft_model::pages(&doc);
+        let config = RenderConfig { for_print: true, ..RenderConfig::default() };
+        let mut renderer = PageRenderer::new(grey.clone(), config);
+        if renderer.page_count() != pages.len() {
+            return None;
+        }
+        let mut coloured = Vec::new();
+        for (i, page) in pages.iter().enumerate() {
+            if shows_colour(&doc, &mut renderer, page, i)? {
+                coloured.push(i);
+            }
+        }
+        if coloured.is_empty() {
+            return Some((Arc::try_unwrap(grey.clone()).unwrap_or_else(|shared| (*shared).clone()), coloured));
+        }
+        let mut budget = MAX_FLATTENED_BYTES;
+        for &i in &coloured {
+            let page = pages.get(i)?;
+            let picture = sheet_picture(&doc, &mut renderer, page, i, FLATTEN_DPI, &mut budget, true)?;
+            if !draw_as_picture(&mut doc, page, picture) {
+                return None;
+            }
+        }
+        write_full(&doc, &SaveOptions::default()).ok().map(|bytes| (bytes, coloured))
+    })
+    .ok()
+    .flatten()
+}
+
+/// Whether page `index` draws any colour, rendered small over white; `None` when it doesn't
+/// render.
+fn shows_colour(doc: &pdfcraft_cos::Document, renderer: &mut PageRenderer, page: &pdfcraft_model::Page, index: usize) -> Option<bool> {
+    let (w, h) = page.display_size(doc);
+    let scale = flatten_scale(w, h, COLOUR_CHECK_DPI) as f32;
+    if !(scale.is_finite() && scale > 0.0) {
+        return None;
+    }
+    let r = renderer.render(RenderRequest { page: index, scale, tag: PRINT_TAG, ..Default::default() });
+    if r.error.is_some() || r.rgba.len() != (r.width as usize) * (r.height as usize) * 4 {
+        return None;
+    }
+    let mut rgba = r.rgba.to_vec();
+    crate::print_raster::over_white(&mut rgba, false);
+    Some(rgba.as_chunks::<4>().0.iter().any(|&[r, g, b, _]| r.max(g).max(b) - r.min(g).min(b) > GREY_TOLERANCE))
 }
 
 /// A page drawn as tiles: the content that draws them, and each tile's resource name and image.
@@ -191,6 +264,7 @@ fn sheet_picture(
     index: usize,
     dpi: f64,
     budget: &mut usize,
+    grey: bool,
 ) -> Option<Picture> {
     // The renderer draws the page as displayed (crop box, `/UserUnit`, `/Rotate`), y down; the
     // view matrix takes that display space (y up) back to the page's user space.
@@ -214,16 +288,21 @@ fn sheet_picture(
                 return None;
             }
             let mut rgba = r.rgba.to_vec();
-            crate::print_raster::over_white(&mut rgba, false);
-            let rgb: Vec<u8> = rgba.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
+            // Grey: Rec. 601 luma, as Print as image makes grey pictures; one sample a pixel.
+            crate::print_raster::over_white(&mut rgba, grey);
+            let samples: Vec<u8> = if grey {
+                rgba.as_chunks::<4>().0.iter().map(|p| p[0]).collect()
+            } else {
+                rgba.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect()
+            };
             let mut image = Dict::new();
             image.set("Type", Object::name("XObject"));
             image.set("Subtype", Object::name("Image"));
             image.set("Width", Object::Int(i64::from(tw)));
             image.set("Height", Object::Int(i64::from(th)));
-            image.set("ColorSpace", Object::name("DeviceRGB"));
+            image.set("ColorSpace", Object::name(if grey { "DeviceGray" } else { "DeviceRGB" }));
             image.set("BitsPerComponent", Object::Int(8));
-            let image = Stream::flate(image, &rgb);
+            let image = Stream::flate(image, &samples);
             used = used.saturating_add(image.raw.len());
             if used > *budget {
                 return None;
@@ -326,9 +405,14 @@ mod tests {
 
     /// A one-page PDF filling the page in red.
     fn red_page() -> Vec<u8> {
+        page_drawing(b"1 0 0 rg 0 0 612 792 re f".to_vec())
+    }
+
+    /// A one-page Letter PDF whose content is `content`.
+    fn page_drawing(content: Vec<u8>) -> Vec<u8> {
         let mut doc = Document::new_empty();
         let pages = doc.root().and_then(|r| doc.get(r).as_dict().and_then(|d| d.reference(b"Pages"))).unwrap();
-        let content = doc.add(Object::Stream(Stream::from_raw(Dict::new(), b"1 0 0 rg 0 0 612 792 re f".to_vec())));
+        let content = doc.add(Object::Stream(Stream::from_raw(Dict::new(), content)));
         let mut page = Dict::new();
         page.set("Type", Object::name("Page"));
         page.set("Parent", Object::Ref(pages));
@@ -364,6 +448,36 @@ mod tests {
         // Already grey: nothing to convert, and the pages are still grey.
         assert_eq!(greyed(Arc::new(grey)), Some(None));
         assert_eq!(greyed(Arc::new(b"not a PDF".to_vec())), None);
+    }
+
+    /// A black-and-white copy with no driver behind it is grey all through: what Convert colours
+    /// reaches stays vector, and a page with colour it leaves (here an inline RGB picture) is drawn
+    /// as a grey picture of itself and listed.
+    #[test]
+    fn a_black_and_white_copy_has_no_colour_left() {
+        let renders_grey = |bytes: &[u8]| {
+            let bytes = Arc::new(bytes.to_vec());
+            let doc = Document::open(bytes.clone()).unwrap();
+            let pages = pdfcraft_model::pages(&doc);
+            let mut renderer = PageRenderer::new(bytes, RenderConfig { for_print: true, ..RenderConfig::default() });
+            pages.iter().enumerate().all(|(i, p)| shows_colour(&doc, &mut renderer, p, i) == Some(false))
+        };
+        assert!(!renders_grey(&red_page()), "the check sees red");
+        let (grey, pictured) = all_grey(Arc::new(red_page())).expect("a grey copy");
+        assert!(pictured.is_empty(), "red paint converts and stays vector");
+        assert!(!first_page_content(grey.clone()).contains(" rg"));
+        assert!(renders_grey(&grey));
+
+        let mut inline = b"q 612 0 0 792 0 0 cm BI /W 2 /H 1 /CS /RGB /BPC 8 ID ".to_vec();
+        inline.extend_from_slice(&[255, 0, 0, 0, 0, 255]);
+        inline.extend_from_slice(b" EI Q");
+        let picture = page_drawing(inline);
+        assert_eq!(greyed(Arc::new(picture.clone())), Some(None), "Convert colours leaves an inline picture as it is");
+        assert!(!renders_grey(&picture));
+        let (grey, pictured) = all_grey(Arc::new(picture)).expect("a grey copy");
+        assert_eq!(pictured, [0], "the page is drawn as a grey picture");
+        assert!(renders_grey(&grey), "no colour left");
+        assert_eq!(all_grey(Arc::new(b"not a PDF".to_vec())), None);
     }
 
     /// On Windows a grayscale job's copy is grey and the job says its pages are; elsewhere the

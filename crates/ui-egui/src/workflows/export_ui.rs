@@ -21,6 +21,8 @@ pub enum ExportKind {
     /// Export all images: the images pages use, as files.
     AllImages,
     OutlinedPdf,
+    /// Export to PostScript / EPS: the pages as pictures in a PostScript program.
+    PostScript,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -30,11 +32,13 @@ pub struct ExportDraft {
     pub format: ImageFormat,
     /// Export all images ▸ skip images with fewer pixels than this on their shorter side.
     pub min_side: u32,
+    /// Export to PostScript ▸ write EPS (one page) rather than PostScript.
+    pub eps: bool,
 }
 
 impl Default for ExportDraft {
     fn default() -> Self {
-        Self { dpi: 150.0, range: PageRange::default(), format: ImageFormat::Png, min_side: 0 }
+        Self { dpi: 150.0, range: PageRange::default(), format: ImageFormat::Png, min_side: 0, eps: false }
     }
 }
 
@@ -50,11 +54,12 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: E
             ExportKind::Text => tl!("Export to Text"),
             ExportKind::AllImages => tl!("Export All Images"),
             ExportKind::OutlinedPdf => tl!("Export PDF with outlined text…"),
+            ExportKind::PostScript => tl!("Export to PostScript"),
         })
-        .font(theme::semibold(18.0)),
+        .font(theme::semibold(crate::theme::size::LARGE_HEADING)),
     );
     ui.add_space(8.0);
-    if kind == ExportKind::Image {
+    if kind == ExportKind::Image || kind == ExportKind::PostScript {
         ui.horizontal(|ui| {
             ui.label(tl!("Resolution"));
             craft_ui::ComboBox::from_id_salt("export-dpi")
@@ -65,6 +70,23 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: E
                     }
                 });
         });
+    }
+    if kind == ExportKind::PostScript {
+        ui.horizontal(|ui| {
+            ui.label(tl!("Format"));
+            let label = |eps: bool| if eps { tl!("EPS (.eps), first page only") } else { tl!("PostScript (.ps)") };
+            craft_ui::ComboBox::from_id_salt("export-ps").selected_text(label(d.eps)).show_ui(ui, |ui| {
+                for eps in [false, true] {
+                    ui.selectable_value(&mut d.eps, eps, label(eps));
+                }
+            });
+        });
+        ui.label(
+            egui::RichText::new(tl!("Each page becomes a picture at this resolution, so its text can't be searched or copied in the PostScript."))
+                .small()
+                .color(t.text_faint),
+        );
+    } else if kind == ExportKind::Image {
         ui.horizontal(|ui| {
             ui.label(tl!("Format"));
             let mut quality = match d.format {
@@ -81,7 +103,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: E
             });
             if let ImageFormat::Jpeg { .. } = d.format {
                 ui.label(tl!("Quality"));
-                if ui.add(egui::Slider::new(&mut quality, 10..=100)).changed() {
+                if crate::widgets::slider(ui, egui::Slider::new(&mut quality, 10..=100)).changed() {
                     d.format = ImageFormat::Jpeg { quality };
                 }
             }
@@ -115,14 +137,14 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: E
     }
     ui.add_space(6.0);
     if kind != ExportKind::OutlinedPdf {
-        ui.label(egui::RichText::new(tl!("Pages")).font(theme::semibold(12.5)));
+        ui.label(egui::RichText::new(tl!("Pages")).font(theme::semibold(crate::theme::size::BODY)));
         d.range.ui(ui, count);
     }
     ui.add_space(12.0);
     let (mut apply, mut cancel) = (false, false);
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         let ok = count > 0 && (kind == ExportKind::OutlinedPdf || !d.range.pages(count).is_empty());
-        if ui.add_enabled_ui(ok, |ui| widgets::pill_button(ui, tl!("Export"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, ok, tl!("Export"), true).clicked() {
             apply = true;
         }
         if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
@@ -136,6 +158,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: E
 struct ExportTask<'a> {
     src: ExportSource,
     kind: ExportKind,
+    eps: bool,
     dpi: f64,
     format: ImageFormat,
     min_side: u32,
@@ -146,7 +169,7 @@ struct ExportTask<'a> {
 }
 
 fn run(task: ExportTask<'_>, mut sink: impl FnMut(&str, Vec<u8>) -> Result<(), String>) -> String {
-    let ExportTask { src, kind, dpi, format, min_side, pages, stem, status, lang } = task;
+    let ExportTask { src, kind, eps, dpi, format, min_side, pages, stem, status, lang } = task;
     // May run on a worker thread: messages are drawn in the UI's language.
     crate::i18n::set_current(lang);
     let total = pages.len();
@@ -180,10 +203,39 @@ fn run(task: ExportTask<'_>, mut sink: impl FnMut(&str, Vec<u8>) -> Result<(), S
         }
         return msg;
     }
+    if kind == ExportKind::PostScript {
+        set(0, None);
+        use pdfcraft_engine::postscript::{PsKind, postscript};
+        let (ps_kind, ext) = if eps { (PsKind::Eps, "eps") } else { (PsKind::PostScript, "ps") };
+        let written = postscript(&src, &pages, dpi, ps_kind, &stem, &|| false).and_then(|ps| {
+            let lowered = ps.lowered;
+            sink(&format!("{stem}.{ext}"), ps.bytes).map(|()| lowered)
+        });
+        let lowered = match written {
+            Err(e) => return crate::i18n::fmt(tl!("Export stopped: {e}"), &[("e", &e)]),
+            Ok(lowered) => lowered,
+        };
+        let mut msg = if eps {
+            crate::i18n::fmt(tl!("Exported page {n} as EPS"), &[("n", &pages.first().map_or(1, |p| p + 1).to_string())])
+        } else if total == 1 {
+            crate::i18n::fmt(tl!("Exported 1 page as PostScript"), &[])
+        } else {
+            crate::i18n::fmt(tl!("Exported {n} pages as PostScript"), &[("n", &total.to_string())])
+        };
+        // Pages too large for the renderer at the chosen resolution are drawn at the most it
+        // allows: say so, as image export does.
+        if let Some(lowest) = lowered.iter().map(|(_, d)| *d).reduce(f64::min) {
+            msg.push_str(&crate::i18n::fmt(
+                tl!(" ({n} at {dpi} dpi, the largest size they can be drawn at)"),
+                &[("n", &lowered.len().to_string()), ("dpi", &format!("{lowest}"))],
+            ));
+        }
+        return msg;
+    }
     let mut ex = Exporter::from_source(src);
     match kind {
         // Handled above.
-        ExportKind::AllImages | ExportKind::OutlinedPdf => String::new(),
+        ExportKind::AllImages | ExportKind::OutlinedPdf | ExportKind::PostScript => String::new(),
         ExportKind::Image => {
             set(0, None);
             // Pages are drawn several at once and handed over in order: the progress counts the
@@ -252,6 +304,7 @@ impl PdfCraftApp {
         let dpi = self.export_draft.dpi;
         let format = self.export_draft.format;
         let min_side = self.export_draft.min_side;
+        let eps = self.export_draft.eps;
         let status: ExportStatus = Arc::new(Mutex::new(Some((0, pages.len(), None))));
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -263,7 +316,7 @@ impl PdfCraftApp {
                     let sink = |name: &str, bytes: Vec<u8>| {
                         crate::editing::write_atomically(&dir.join(name).to_string_lossy(), &bytes).map_err(|e| format!("{name}: {e}"))
                     };
-                    let msg = run(ExportTask { src, kind, dpi, format, min_side, pages, stem, status: &st, lang }, sink);
+                    let msg = run(ExportTask { src, kind, eps, dpi, format, min_side, pages, stem, status: &st, lang }, sink);
                     if let Ok(mut s) = st.lock() {
                         let (done, total) = s.as_ref().map_or((0, 0), |(d, t, _)| (*d, *t));
                         let done_msg = crate::i18n::fmt(tl!("{msg} to {dir}"), &[("msg", &msg), ("dir", &shown)]);
@@ -287,10 +340,10 @@ impl PdfCraftApp {
         }
         #[cfg(target_arch = "wasm32")]
         {
-            let msg =
-                run(ExportTask { src, kind, dpi, format, min_side, pages, stem, status: &status, lang: crate::i18n::current() }, |name, bytes| {
-                    crate::editing::download(name, &bytes)
-                });
+            let msg = run(
+                ExportTask { src, kind, eps, dpi, format, min_side, pages, stem, status: &status, lang: crate::i18n::current() },
+                |name, bytes| crate::editing::download(name, &bytes),
+            );
             if let Ok(mut s) = status.lock() {
                 *s = Some((0, 0, Some(msg)));
             }

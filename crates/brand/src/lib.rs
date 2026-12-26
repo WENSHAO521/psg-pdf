@@ -1,4 +1,4 @@
-//! The PSG design system: what Pagewise (頁衡, formerly PSG PDF) and the retired PSG Academic PDF
+//! The PSG design system: what Panopage (全景頁, formerly PSG PDF and Pagewise) and the retired PSG Academic PDF
 //! share, and what tells them apart.
 //!
 //! Both products take their names, brand colours, shape and spacing tokens and the release label
@@ -23,7 +23,7 @@ pub const PUBLISHER_SHORT: &str = "PSG";
 pub const BYLINE: &str = "A Panorama Scholarly Group product";
 /// Panorama Scholarly Group's website.
 pub const WEBSITE: &str = "https://panorama-sg.com/";
-/// Pagewise's own website (it kept the address it had as PSG PDF).
+/// Panopage's own website (it kept the address it had as PSG PDF).
 pub const PDF_WEBSITE: &str = "https://pdf.panorama-sg.com/";
 /// The repository both products are developed and released from.
 pub const REPOSITORY: &str = "https://github.com/WENSHAO521/psg-pdf";
@@ -32,11 +32,11 @@ pub const RELEASES: &str = "https://github.com/WENSHAO521/psg-pdf/releases";
 /// Where problems are reported.
 pub const ISSUES: &str = "https://github.com/WENSHAO521/psg-pdf/issues";
 
-/// Pagewise's ink: the logo tile, text, and the filled marker of a selected mode (light theme).
+/// Panopage's ink: the logo tile, text, and the filled marker of a selected mode (light theme).
 pub const INK: Rgb = [0x1b, 0x1f, 0x27];
-/// Pagewise's paper: the logo's page, and the warm ground of the light theme's chrome.
+/// Panopage's paper: the logo's middle panel, and the warm ground of the light theme's chrome.
 pub const PAPER: Rgb = [0xf2, 0xee, 0xe5];
-/// Pagewise's vermilion as an interface colour: the logo's level line (#D9432B) deepened so white
+/// Panopage's vermilion as an interface colour: the logo's horizon and sun (#D9432B) deepened so white
 /// text on it keeps 4.5:1. Primary buttons, the active tool, focus, progress.
 pub const VERMILION: Rgb = [0xc8, 0x38, 0x1f];
 
@@ -48,7 +48,7 @@ pub const CREAM: Rgb = [0xf5, 0xef, 0xe1];
 /// One of the two PSG products.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Product {
-    /// Pagewise (頁衡), formerly PSG PDF: professional PDF reading, editing and management.
+    /// Panopage (全景頁), formerly PSG PDF and Pagewise: professional PDF reading, editing and management.
     Pdf,
     /// PSG Academic PDF: scholarly typesetting and publication-grade PDF production.
     Academic,
@@ -66,20 +66,21 @@ impl Product {
         }
     }
 
-    /// The product name, in window titles, menus, installers and the About window. Pagewise was
-    /// called PSG PDF until 2026-12; see [`Product::former_name`].
+    /// The product name, in window titles, menus, installers and the About window. Panopage was
+    /// called PSG PDF until 0.20.3 and Pagewise from 0.21.0; see
+    /// [`Product::former_name`] and [`Product::earlier_names`].
     pub const fn name(self) -> &'static str {
         match self {
-            Product::Pdf => "Pagewise",
+            Product::Pdf => "Panopage",
             Product::Academic => "PSG Academic PDF",
         }
     }
 
-    /// The product's Chinese name, written beside the Latin one ("Pagewise 頁衡") and used for it in
+    /// The product's Chinese name, written beside the Latin one ("Panopage 全景頁") and used for it in
     /// Traditional Chinese text; `None` for a product without one.
     pub const fn name_hant(self) -> Option<&'static str> {
         match self {
-            Product::Pdf => Some("頁衡"),
+            Product::Pdf => Some("全景頁"),
             Product::Academic => None,
         }
     }
@@ -87,7 +88,7 @@ impl Product {
     /// The product's name in Simplified Chinese text; `None` for a product without one.
     pub const fn name_hans(self) -> Option<&'static str> {
         match self {
-            Product::Pdf => Some("页衡"),
+            Product::Pdf => Some("全景页"),
             Product::Academic => None,
         }
     }
@@ -103,6 +104,16 @@ impl Product {
         }
     }
 
+    /// Every name the product was shown under before [`Product::name`], newest first: the names
+    /// installed copies may have registered in Programs and Features and with the updater, so an
+    /// update still recognises them. Empty for a product never renamed.
+    pub const fn earlier_names(self) -> &'static [&'static str] {
+        match self {
+            Product::Pdf => &["Pagewise", "PSG PDF"],
+            Product::Academic => &[],
+        }
+    }
+
     /// The one-line description used by installers, shortcuts and the update dialog
     /// (`tagline` in `packaging/products.toml`).
     pub const fn tagline(self) -> &'static str {
@@ -112,7 +123,7 @@ impl Product {
         }
     }
 
-    /// The brand colour (`accent` in `packaging/products.toml`): Pagewise's vermilion (the logo's
+    /// The brand colour (`accent` in `packaging/products.toml`): Panopage's vermilion (the logo's
     /// seal red #D9432B, deepened so white text on it keeps 4.5:1), academic purple for PSG
     /// Academic PDF. It marks the product in the interface and in documents.
     pub const fn brand(self) -> Rgb {
@@ -165,7 +176,7 @@ impl Product {
     }
 
     /// The window title for a build of `version`: the product name, then the release label when
-    /// the build is not a stable release ("Pagewise Beta").
+    /// the build is not a stable release ("Panopage Beta").
     pub fn window_title(self, version: &str) -> String {
         match Release::of(version).badge() {
             Some(badge) => format!("{} {badge}", self.name()),
@@ -240,7 +251,7 @@ pub struct Surfaces {
 
 /// The neutral surfaces of the light (`dark == false`) or dark theme.
 pub const fn surfaces(dark: bool) -> Surfaces {
-    // Warm paper and ink, from the Pagewise brand (ink #1B1F27, paper #F2EEE5): the chrome is
+    // Warm paper and ink, from the Panopage brand (ink #1B1F27, paper #F2EEE5): the chrome is
     // paper-toned and quiet so the pages, and the vermilion accent, are what stands out.
     if dark {
         Surfaces {

@@ -58,26 +58,46 @@ impl PageRange {
     }
 
     pub(crate) fn ui(&mut self, ui: &mut egui::Ui, count: usize) {
-        ui.horizontal(|ui| {
-            widgets::radio_value(ui, &mut self.all, true, tl!("All pages"));
-            widgets::radio_value(ui, &mut self.all, false, tl!("Pages from"));
-            ui.add_enabled(!self.all, egui::DragValue::new(&mut self.from).range(1..=count.max(1)));
-            ui.label(tl!("to"));
-            ui.add_enabled(!self.all, egui::DragValue::new(&mut self.to).range(1..=count.max(1)));
-            ui.label(tl!("Subset"));
-            let label = match self.subset {
-                Subset::All => tl!("All pages in range"),
-                Subset::Even => tl!("Even pages only"),
-                Subset::Odd => tl!("Odd pages only"),
-            };
-            craft_ui::ComboBox::from_id_salt("mark-subset").selected_text(label).show_ui(ui, |ui| {
-                ui.selectable_value(&mut self.subset, Subset::All, tl!("All pages in range"));
-                ui.selectable_value(&mut self.subset, Subset::Even, tl!("Even pages only"));
-                ui.selectable_value(&mut self.subset, Subset::Odd, tl!("Odd pages only"));
+        // On a narrow dialog the subset goes under the range, so the row keeps inside it.
+        if ui.available_width() < PAGE_RANGE_ROW {
+            widgets::row_or_wrap(ui, |ui| self.range_ui(ui, count));
+            widgets::row_or_wrap(ui, |ui| self.subset_ui(ui));
+        } else {
+            widgets::row_or_wrap(ui, |ui| {
+                self.range_ui(ui, count);
+                self.subset_ui(ui);
             });
+        }
+    }
+
+    fn range_ui(&mut self, ui: &mut egui::Ui, count: usize) {
+        widgets::radio_value(ui, &mut self.all, true, tl!("All pages"));
+        widgets::radio_value(ui, &mut self.all, false, tl!("Pages from"));
+        ui.add_enabled(!self.all, egui::DragValue::new(&mut self.from).range(1..=count.max(1)));
+        ui.label(tl!("to"));
+        ui.add_enabled(!self.all, egui::DragValue::new(&mut self.to).range(1..=count.max(1)));
+    }
+
+    fn subset_ui(&mut self, ui: &mut egui::Ui) {
+        ui.label(tl!("Subset"));
+        let label = match self.subset {
+            Subset::All => tl!("All pages in range"),
+            Subset::Even => tl!("Even pages only"),
+            Subset::Odd => tl!("Odd pages only"),
+        };
+        craft_ui::ComboBox::from_id_salt("mark-subset").selected_text(label).show_ui(ui, |ui| {
+            ui.selectable_value(&mut self.subset, Subset::All, tl!("All pages in range"));
+            ui.selectable_value(&mut self.subset, Subset::Even, tl!("Even pages only"));
+            ui.selectable_value(&mut self.subset, Subset::Odd, tl!("Odd pages only"));
         });
     }
 }
+
+/// About how wide the header and footer's font row and its margins row each are.
+const HF_ROW: f32 = 480.0;
+
+/// About how wide the page range and its subset are on one row.
+const PAGE_RANGE_ROW: f32 = 480.0;
 
 /// How many pages a frame the Background dialog checks for a backdrop of their own, so a long
 /// document never stalls the dialog.
@@ -203,6 +223,8 @@ pub struct MarksDraft {
     pub range: PageRange,
     /// Replace existing marks of this kind (Update).
     pub replace: bool,
+    /// Opened as Bates numbering (a header or footer carrying a Bates number): the dialog says so.
+    pub bates: bool,
     /// Which header/footer box Insert Page Number / Insert Date type into.
     pub focused_box: usize,
     pub page_format: usize,
@@ -228,6 +250,7 @@ impl Default for MarksDraft {
             bg: Background::default(),
             range: PageRange::default(),
             replace: false,
+            bates: false,
             focused_box: 1,
             page_format: 0,
             date_format: 0,
@@ -470,17 +493,28 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
     let mut browse = false;
     let verb = if d.replace { tl!("Update") } else { tl!("Add") };
     let title = match kind {
+        MarkKind::HeaderFooter if d.bates => tl!("Bates numbering").to_string(),
         MarkKind::HeaderFooter => crate::i18n::fmt(tl!("{verb} Header and Footer"), &[("verb", verb)]),
         MarkKind::Watermark => crate::i18n::fmt(tl!("{verb} Watermark"), &[("verb", verb)]),
         MarkKind::Background => crate::i18n::fmt(tl!("{verb} Background"), &[("verb", verb)]),
         // Printer marks have a dialog of their own (printer_marks_ui); this one is never opened for them.
         MarkKind::PrinterMarks => tl!("Add printer marks").to_string(),
     };
-    ui.label(egui::RichText::new(title).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(title).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     match kind {
         MarkKind::HeaderFooter => {
-            ui.horizontal(|ui| {
+            // The font and the margins share a row where the dialog has room, and take a row each
+            // where it hasn't.
+            let narrow = ui.available_width() < 780.0;
+            // Narrower still (the smallest window), the font's style and the side margins take
+            // a row of their own.
+            let narrowest = ui.available_width() < HF_ROW;
+            let style_row = |ui: &mut egui::Ui, d: &mut MarksDraft| {
+                ui.add(widgets::checkbox(&mut d.hf.underline, tl!("Underline")));
+                color_button(ui, &mut d.hf.color);
+            };
+            let font_row = |ui: &mut egui::Ui, d: &mut MarksDraft, style: bool| {
                 // The standard faces a header can be drawn in (#3754).
                 ui.label(tl!("Font:"));
                 craft_ui::ComboBox::from_id_salt("hf-font").selected_text(d.hf.font.label()).width(100.0).show_ui(ui, |ui| {
@@ -490,12 +524,19 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                 });
                 ui.label(tl!("Size"));
                 ui.add(egui::DragValue::new(&mut d.hf.font_size).range(4.0..=72.0).speed(0.5));
-                ui.add(widgets::checkbox(&mut d.hf.underline, tl!("Underline")));
-                color_button(ui, &mut d.hf.color);
-                ui.add_space(16.0);
-                ui.label(format!("{} ({})", tl!("Margins"), units.label()));
+                if style {
+                    style_row(ui, d);
+                }
+            };
+            let margins_row = |ui: &mut egui::Ui, d: &mut MarksDraft, sides: std::ops::Range<usize>| {
+                if sides.start == 0 {
+                    ui.label(format!("{} ({})", tl!("Margins"), units.label()));
+                }
                 let per = units.per_point();
                 for (label, k) in [(tl!("Top"), 0), (tl!("Bottom"), 1), (tl!("Left"), 2), (tl!("Right"), 3)] {
+                    if !sides.contains(&k) {
+                        continue;
+                    }
                     ui.label(label);
                     let mut v = d.hf.margins[k] * per;
                     // Up to 10 inches, whatever the unit.
@@ -504,17 +545,38 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                         d.hf.margins[k] = v / per;
                     }
                 }
-            });
+            };
+            if narrowest {
+                widgets::row_or_wrap(ui, |ui| font_row(ui, d, false));
+                widgets::row_or_wrap(ui, |ui| style_row(ui, d));
+                widgets::row_or_wrap(ui, |ui| margins_row(ui, d, 0..2));
+                widgets::row_or_wrap(ui, |ui| margins_row(ui, d, 2..4));
+            } else if narrow {
+                widgets::row_or_wrap(ui, |ui| font_row(ui, d, true));
+                widgets::row_or_wrap(ui, |ui| margins_row(ui, d, 0..4));
+            } else {
+                widgets::row_or_wrap(ui, |ui| {
+                    font_row(ui, d, true);
+                    ui.add_space(16.0);
+                    margins_row(ui, d, 0..4);
+                });
+            }
             ui.add_space(8.0);
+            // Three boxes to a row, each up to 220 pt, narrower where the dialog is.
+            let box_w = ((ui.available_width() - 20.0) / 3.0).clamp(100.0, 220.0);
             egui::Grid::new("hf-boxes").num_columns(3).spacing([10.0, 4.0]).show(ui, |ui| {
                 for row in 0..2 {
                     for col in 0..3 {
-                        ui.label(egui::RichText::new(tl!(BOX_NAMES[row * 3 + col])).small());
+                        // Over the box it names, on two lines in a language whose words run long.
+                        ui.scope(|ui| {
+                            ui.set_max_width(box_w);
+                            ui.add(egui::Label::new(egui::RichText::new(tl!(BOX_NAMES[row * 3 + col])).small()).wrap());
+                        });
                     }
                     ui.end_row();
                     for col in 0..3 {
                         let k = row * 3 + col;
-                        let r = ui.add_sized([220.0, 40.0], crate::widgets::block(&mut d.hf.text[k]).desired_rows(2).id_salt(("hf-box", k)));
+                        let r = ui.add_sized([box_w, 40.0], crate::widgets::block(&mut d.hf.text[k]).desired_rows(2).id_salt(("hf-box", k)));
                         if r.gained_focus() || r.has_focus() {
                             d.focused_box = k;
                         }
@@ -522,7 +584,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                     ui.end_row();
                 }
             });
-            ui.horizontal(|ui| {
+            let page_number_row = |ui: &mut egui::Ui, d: &mut MarksDraft| {
                 craft_ui::ComboBox::from_id_salt("hf-page-format").selected_text(PAGE_FORMATS[d.page_format].trim_matches(['<', '>'])).show_ui(
                     ui,
                     |ui| {
@@ -531,10 +593,11 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                         }
                     },
                 );
-                if ui.button(tl!("Insert Page Number")).clicked() {
+                if crate::widgets::pill_button(ui, tl!("Insert Page Number"), false).clicked() {
                     d.hf.text[d.focused_box].push_str(PAGE_FORMATS[d.page_format]);
                 }
-                ui.add_space(12.0);
+            };
+            let date_row = |ui: &mut egui::Ui, d: &mut MarksDraft| {
                 craft_ui::ComboBox::from_id_salt("hf-date-format").selected_text(DATE_FORMATS[d.date_format].trim_matches(['<', '>'])).show_ui(
                     ui,
                     |ui| {
@@ -543,17 +606,37 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                         }
                     },
                 );
-                if ui.button(tl!("Insert Date")).clicked() {
+                if crate::widgets::pill_button(ui, tl!("Insert Date"), false).clicked() {
                     d.hf.text[d.focused_box].push_str(DATE_FORMATS[d.date_format]);
                 }
+            };
+            let insert_row = |ui: &mut egui::Ui, d: &mut MarksDraft| {
+                page_number_row(ui, d);
                 ui.add_space(12.0);
+                date_row(ui, d);
+            };
+            let start_row = |ui: &mut egui::Ui, d: &mut MarksDraft| {
                 ui.label(tl!("Start page number"));
                 ui.add(egui::DragValue::new(&mut d.hf.start_number).range(1..=999_999));
-            });
+            };
+            if narrowest {
+                widgets::row_or_wrap(ui, |ui| page_number_row(ui, d));
+                widgets::row_or_wrap(ui, |ui| date_row(ui, d));
+                widgets::row_or_wrap(ui, |ui| start_row(ui, d));
+            } else if narrow {
+                widgets::row_or_wrap(ui, |ui| insert_row(ui, d));
+                widgets::row_or_wrap(ui, |ui| start_row(ui, d));
+            } else {
+                widgets::row_or_wrap(ui, |ui| {
+                    insert_row(ui, d);
+                    ui.add_space(12.0);
+                    start_row(ui, d);
+                });
+            }
             ui.add(widgets::checkbox(&mut d.hf.shrink, tl!("Shrink the page content to make room for the header and footer")));
         }
         MarkKind::Watermark => {
-            ui.horizontal(|ui| {
+            widgets::row_or_wrap(ui, |ui| {
                 ui.label(tl!("Source"));
                 widgets::radio_value(ui, &mut d.use_file, false, tl!("Text"));
                 widgets::radio_value(ui, &mut d.use_file, true, tl!("File"));
@@ -569,7 +652,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                             crate::widgets::block(&mut d.wm.text).desired_rows(2).desired_width(320.0).hint_text("CONFIDENTIAL").id_salt("wm-text"),
                         );
                     });
-                    ui.horizontal(|ui| {
+                    widgets::row_or_wrap(ui, |ui| {
                         ui.add_enabled_ui(!d.use_file, |ui| ui.add(widgets::checkbox(&mut d.fit, tl!("Fit to page"))));
                         ui.add_enabled_ui(!d.fit, |ui| {
                             ui.label(tl!("Size"));
@@ -580,26 +663,26 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                         });
                         color_button(ui, &mut d.wm.color);
                     });
-                    ui.horizontal(|ui| {
+                    widgets::row_or_wrap(ui, |ui| {
                         ui.label(tl!("Rotation"));
                         for r in [-45.0, 0.0, 45.0] {
                             widgets::radio_value(ui, &mut d.wm.rotation, r, if r == 0.0 { tl!("None").to_string() } else { format!("{r}°") });
                         }
                         ui.add(egui::DragValue::new(&mut d.wm.rotation).range(-180.0..=180.0).suffix("°"));
                     });
-                    ui.horizontal(|ui| {
+                    widgets::row_or_wrap(ui, |ui| {
                         ui.label(tl!("Opacity"));
                         let mut pct = d.wm.opacity * 100.0;
-                        if ui.add(egui::Slider::new(&mut pct, 0.0..=100.0).suffix("%")).changed() {
+                        if crate::widgets::slider(ui, egui::Slider::new(&mut pct, 0.0..=100.0).suffix("%")).changed() {
                             d.wm.opacity = pct / 100.0;
                         }
                     });
-                    ui.horizontal(|ui| {
+                    widgets::row_or_wrap(ui, |ui| {
                         ui.label(tl!("Location"));
                         widgets::radio_value(ui, &mut d.wm.behind, true, tl!("Appear behind page"));
                         widgets::radio_value(ui, &mut d.wm.behind, false, tl!("Appear on top of page"));
                     });
-                    ui.horizontal(|ui| {
+                    widgets::row_or_wrap(ui, |ui| {
                         ui.label(tl!("Offset from centre"));
                         ui.label(tl!("Horizontal"));
                         ui.add(egui::DragValue::new(&mut d.wm.offset[0]).range(-MAX_OFFSET..=MAX_OFFSET).suffix(" pt"));
@@ -611,7 +694,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
         }
         MarkKind::PrinterMarks => {}
         MarkKind::Background => {
-            ui.horizontal(|ui| {
+            widgets::row_or_wrap(ui, |ui| {
                 widgets::radio_value(ui, &mut d.use_file, false, tl!("From colour"));
                 ui.add_enabled_ui(!d.use_file, |ui| color_button(ui, &mut d.bg.color));
                 ui.add_space(12.0);
@@ -620,10 +703,10 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
             if d.use_file {
                 browse |= file_source(ui, d, MarkKind::Background);
             }
-            ui.horizontal(|ui| {
+            widgets::row_or_wrap(ui, |ui| {
                 ui.label(tl!("Opacity"));
                 let mut pct = d.bg.opacity * 100.0;
-                if ui.add(egui::Slider::new(&mut pct, 0.0..=100.0).suffix("%")).changed() {
+                if crate::widgets::slider(ui, egui::Slider::new(&mut pct, 0.0..=100.0).suffix("%")).changed() {
                     d.bg.opacity = pct / 100.0;
                 }
             });
@@ -633,7 +716,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
         }
     }
     ui.add_space(8.0);
-    ui.label(egui::RichText::new(tl!("Page Range Options")).font(theme::semibold(12.5)));
+    ui.label(egui::RichText::new(tl!("Page Range Options")).font(theme::semibold(crate::theme::size::BODY)));
     d.range.ui(ui, count);
     ui.add_space(8.0);
     // The preview: the current page (or the page stepped to), or the first one the range selects
@@ -655,7 +738,10 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
     let size_h = page.1.max(1.0);
     let (wm, fit) = (d.wm.clone(), d.fit);
     let file_name = d.use_file.then(|| d.file.as_ref().map(|f| f.0.clone())).flatten();
-    ui.horizontal(|ui| {
+    // The page steps and what the range covers go beside the preview, or under it where they
+    // don't fit beside it (a small window, or a language whose words run long).
+    let under = widgets::ran_wide(ui, "marks preview");
+    let draw = |ui: &mut egui::Ui| {
         preview(ui, t, page, picture, tint, |p, r, s| match kind {
             MarkKind::HeaderFooter => {
                 if hf.shrink {
@@ -692,7 +778,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                     egui::Stroke::new(1.0, Color32::GRAY),
                     egui::StrokeKind::Inside,
                 );
-                p.text(centre, egui::Align2::CENTER_CENTER, file_name.clone().unwrap_or_default(), egui::FontId::proportional(10.0), Color32::GRAY);
+                p.text(centre, egui::Align2::CENTER_CENTER, file_name.clone().unwrap_or_default(), egui::FontId::proportional(10.0), Color32::GRAY); // page's own size: the file name on the mark's preview
             }
             MarkKind::Watermark => {
                 let text = if wm.text.trim().is_empty() { "CONFIDENTIAL" } else { wm.text.trim() };
@@ -715,7 +801,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                     r.center(),
                     egui::Align2::CENTER_CENTER,
                     file_name.clone().unwrap_or_default(),
-                    egui::FontId::proportional(10.0),
+                    egui::FontId::proportional(10.0), // page's own size
                     Color32::GRAY,
                 );
             }
@@ -750,7 +836,11 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                 ui.label(egui::RichText::new(tl!("Replaces the existing one on those pages.")).small().color(t.text_faint));
             }
         });
-    });
+    };
+    let row = if under { ui.vertical(draw) } else { ui.horizontal(draw) };
+    if !under {
+        widgets::check_row(ui, "marks preview", row.response.rect);
+    }
     // Text the standard fonts can't draw is refused on apply (#125), so it's refused here, with the
     // preview (drawn in the interface font, which can draw it) no longer the only answer (#2013).
     let undrawable = undrawable(kind, d);
@@ -775,7 +865,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, kind: M
                 MarkKind::PrinterMarks => true,
             }
             && !d.range.pages(count).is_empty();
-        if ui.add_enabled_ui(ready, |ui| widgets::pill_button(ui, tl!("OK"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, ready, tl!("OK"), true).clicked() {
             apply = true;
         }
         if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
@@ -823,9 +913,9 @@ fn file_source(ui: &mut egui::Ui, d: &mut MarksDraft, kind: MarkKind) -> bool {
     // Browse… is desktop-only.
     #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
     let mut browse = false;
-    ui.horizontal(|ui| {
+    widgets::row_or_wrap(ui, |ui| {
         #[cfg(not(target_arch = "wasm32"))]
-        if ui.button(tl!("Browse…")).clicked() {
+        if crate::widgets::pill_button(ui, tl!("Browse…"), false).clicked() {
             browse = true;
         }
         ui.label(d.file.as_ref().map(|f| f.0.clone()).unwrap_or_else(|| tl!("No file chosen").to_string()));
@@ -834,11 +924,11 @@ fn file_source(ui: &mut egui::Ui, d: &mut MarksDraft, kind: MarkKind) -> bool {
             ui.add(egui::DragValue::new(&mut d.file_page).range(1..=9999));
         }
     });
-    ui.horizontal(|ui| {
+    widgets::row_or_wrap(ui, |ui| {
         ui.label(tl!("Scale relative to target page"));
         let scale = if kind == MarkKind::Background { &mut d.bg.scale } else { &mut d.wm.scale };
         let mut pct = *scale * 100.0;
-        if ui.add(egui::Slider::new(&mut pct, 5.0..=100.0).suffix("%")).changed() {
+        if crate::widgets::slider(ui, egui::Slider::new(&mut pct, 5.0..=100.0).suffix("%")).changed() {
             *scale = pct / 100.0;
         }
     });

@@ -938,7 +938,7 @@ impl OcrVerify {
         }
         if let Some(region) = region {
             let Some(info) = app.session.get(doc).and_then(|d| d.info.pages.get(page)) else {
-                app.notify_error("the page is gone");
+                app.notify_command_failed("ocr.correct", "the page is gone");
                 return;
             };
             // Refuse before running: an empty, inverted or out-of-page rectangle never
@@ -947,12 +947,12 @@ impl OcrVerify {
             let (w, h) = (info.width * scale, info.height * scale);
             let px = [region[0] * scale, region[1] * scale, region[2] * scale, region[3] * scale];
             if clamp_region(px, w.max(1.0) as u32, h.max(1.0) as u32).is_none() {
-                app.notify_error("the selected region is empty or outside the page");
+                app.notify_command_failed("ocr.correct", "the selected region is empty or outside the page");
                 return;
             }
         }
         let Some(mut job) = app.session.ocr_job(doc, &[page], settings) else {
-            app.notify_error("the document is no longer open");
+            app.notify_command_failed("ocr.correct", "the document is no longer open");
             return;
         };
         if let Some(region) = region {
@@ -984,7 +984,7 @@ impl OcrVerify {
         // The OS can refuse a new thread: then nothing runs, and the page's words stay as they were.
         if let Err(e) = launch(app, "pdfcraft-ocr-reread", work) {
             self.message = format!("the re-read could not start: {e}");
-            app.notify_error(self.message.clone());
+            app.notify_command_failed("ocr.correct", self.message.clone());
             return;
         }
         self.reread = Some(Reread { page, region, progress });
@@ -1075,13 +1075,13 @@ impl OcrVerify {
         // it was read from, so it is refused with the reason and the words stay.
         if let Some(why) = self.guard.as_ref().and_then(|g| app.session.stale_reason(g)) {
             self.message = why.clone();
-            app.notify_error(why);
+            app.notify_command_failed("ocr.correct", why);
             return;
         }
         match result {
             Err(why) => {
                 self.message = why.clone();
-                app.notify_error(why);
+                app.notify_command_failed("ocr.correct", why);
             }
             Ok(words) => {
                 let applied = if let Some(region) = region {
@@ -1101,7 +1101,7 @@ impl OcrVerify {
                             app.notify_tr("The page was read again; its words were replaced (undo in the panel)");
                         };
                     }
-                    Err(why) => app.notify_error(why),
+                    Err(why) => app.notify_command_failed("ocr.correct", why),
                 }
             }
         }
@@ -1253,7 +1253,7 @@ impl OcrVerify {
             if self.phase == Phase::Idle {
                 self.phase = Phase::RecoverableError;
             }
-            app.notify_error(self.message.clone());
+            app.notify_command_failed("ocr.correct", self.message.clone());
             return;
         }
         self.dictionary_language = language;
@@ -1432,13 +1432,13 @@ fn follow_active_document(app: &mut PdfCraftApp) {
 /// A pane's caption; the focused pane's name is underlined (Ctrl+Tab moves the focus).
 fn pane_title(ui: &mut egui::Ui, t: &Tokens, name: &str, focused: bool) {
     ui.add_space(2.0);
-    let font = theme::semibold(11.5);
+    let font = theme::semibold(crate::theme::size::SMALL);
     let w = ui.fonts_mut(|f| f.layout_no_wrap(name.to_owned(), font.clone(), t.text).size().x);
     let (rect, _) = ui.allocate_exact_size(egui::vec2(w, 14.0), egui::Sense::hover());
     ui.painter().text(rect.left_center(), egui::Align2::LEFT_CENTER, name.to_uppercase(), font, t.text_muted);
     if focused {
         let r = egui::Rect::from_min_max(rect.left_bottom() + egui::vec2(0.0, 1.0), rect.right_bottom() + egui::vec2(0.0, 2.0));
-        ui.painter().rect_filled(r, egui::CornerRadius::same(1), t.accent);
+        ui.painter().rect_filled(r, egui::CornerRadius::same(crate::theme::radius::PAPER), t.accent);
     }
     ui.add_space(4.0);
 }
@@ -1484,7 +1484,7 @@ fn toolbar(app: &mut PdfCraftApp, ui: &mut egui::Ui, n: &mut Intents) {
         ui.add_enabled(on, egui::DragValue::new(&mut d.to).range(1..=9999));
 
         ui.separator();
-        if ui.add_enabled_ui(run_enabled, |ui| widgets::pill_button(ui, tl!("Run OCR"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, run_enabled, tl!("Run OCR"), true).clicked() {
             n.run = true;
         }
         if v.phase == Phase::Running && widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
@@ -1493,10 +1493,10 @@ fn toolbar(app: &mut PdfCraftApp, ui: &mut egui::Ui, n: &mut Intents) {
         if v.reread.is_some() && widgets::pill_button(ui, tl!("Cancel re-read"), false).clicked() {
             n.cancel_reread = true;
         }
-        if ui.add_enabled_ui(accept_enabled, |ui| widgets::pill_button(ui, tl!("Accept"), false)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, accept_enabled, tl!("Accept"), false).clicked() {
             n.accept = true;
         }
-        if ui.add_enabled_ui(v.can_reject(), |ui| widgets::pill_button(ui, tl!("Reject"), false)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, v.can_reject(), tl!("Reject"), false).clicked() {
             n.reject = true;
         }
         ui.separator();
@@ -1705,7 +1705,7 @@ fn source_pane(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, n: &mut Int
     let s = (rect.width() / info.width.max(1.0)).min(rect.height() / info.height.max(1.0)).max(0.01);
     let size = egui::vec2(info.width * s, info.height * s);
     let img_rect = egui::Rect::from_min_size(rect.min + (rect.size() - size) * 0.5, size);
-    painter.rect_filled(img_rect.expand(2.0), egui::CornerRadius::same(2), t.hover);
+    painter.rect_filled(img_rect.expand(2.0), egui::CornerRadius::same(crate::theme::radius::MARK), t.hover);
     if let Some(preview) = &app.ocr_verify.preview
         && let Some(tex) = &preview.texture
     {
@@ -1986,21 +1986,22 @@ fn inspector(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, n: &mut Inten
     let (mut correction, verified) = (app.ocr_verify.correction.clone(), app.ocr_verify.is_verified(key));
     let field = ui.add(egui::TextEdit::singleline(&mut correction).hint_text(tl!("Corrected text (Enter commits)")));
     let commit = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-    ui.horizontal(|ui| {
-        if ui.add(egui::Button::new(tl!("Remove")).small()).clicked() {
+    // Wrapped: on one line the buttons are wider than the pane, which would grow over the page.
+    ui.horizontal_wrapped(|ui| {
+        if crate::widgets::pill_button(ui, tl!("Remove"), false).clicked() {
             n.set_removed = Some(true);
         }
-        if ui.add(egui::Button::new(tl!("Restore")).small()).clicked() {
+        if crate::widgets::pill_button(ui, tl!("Restore"), false).clicked() {
             n.set_removed = Some(false);
         }
-        if ui.add(egui::Button::new(tl!("+ Dictionary")).small()).clicked() {
+        if crate::widgets::pill_button(ui, tl!("+ Dictionary"), false).clicked() {
             n.dictionary_add = true;
         }
         let mut on = verified;
         if ui.add(crate::widgets::checkbox(&mut on, tl!("Verified"))).changed() {
             n.set_word_verified = Some(on);
         }
-        if ui.add(egui::Button::new(tl!("Undo")).small()).on_hover_text(tl!("Undo the last review change (Ctrl+Z)")).clicked() {
+        if crate::widgets::pill_button(ui, tl!("Undo"), false).on_hover_text(tl!("Undo the last review change (Ctrl+Z)")).clicked() {
             n.undo = true;
         }
     });
@@ -2145,7 +2146,7 @@ fn apply(app: &mut PdfCraftApp, n: Intents) {
                     app.notify_fmt(tl!("The page's words were applied as one undoable step ({n} words)"), &[("n", &count.to_string())]);
                 }
                 Ok(_) => {}
-                Err(why) => app.notify_error(why),
+                Err(why) => app.notify_command_failed("ocr.correct", why),
             }
         }
         if n.reject_page {
@@ -2184,11 +2185,11 @@ fn do_accept(v: &mut OcrVerify, app: &mut PdfCraftApp) {
                     app.notify_fmt(tl!("Recognized text applied ({n} words, one undoable step)"), &[("n", &count.to_string())]);
                 }
             }
-            Err(why) => app.notify_error(why),
+            Err(why) => app.notify_command_failed("ocr.correct", why),
         },
         OutputMode::EditableText => match v.editable_output(&app.session) {
             Ok((bytes, name)) => save_editable(app, bytes, name, doc),
-            Err(why) => app.notify_error(why),
+            Err(why) => app.notify_command_failed("ocr.correct", why),
         },
     }
 }
@@ -2249,7 +2250,7 @@ fn save_editable(app: &mut PdfCraftApp, bytes: Arc<Vec<u8>>, name: String, doc: 
             }
         });
         if let Err(e) = saved {
-            app.notify_error(e);
+            app.notify_command_failed("ocr.correct", e);
         }
     }
 }
@@ -2267,7 +2268,7 @@ fn write_editable(app: &mut PdfCraftApp, target: &std::path::Path, bytes: Arc<Ve
         }
         Err(e) => {
             with_state(app, |v, _| v.phase = Phase::ReviewReady);
-            app.notify_error(e);
+            app.notify_command_failed("ocr.correct", e);
         }
     }
 }

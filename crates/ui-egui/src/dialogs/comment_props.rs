@@ -330,7 +330,9 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
     });
     let Some(d) = app.comment_props.as_mut() else { return (false, true) };
     let kind = tl!(crate::comments_panel::subtype_label(&d.edited.subtype)).to_string();
-    ui.label(egui::RichText::new(crate::i18n::fmt(tl!("{kind} Properties"), &[("kind", &kind)])).font(theme::semibold(18.0)));
+    ui.label(
+        egui::RichText::new(crate::i18n::fmt(tl!("{kind} Properties"), &[("kind", &kind)])).font(theme::semibold(crate::theme::size::LARGE_HEADING)),
+    );
     if !d.others.is_empty() {
         let n = (d.others.len() + 1).to_string();
         ui.label(egui::RichText::new(crate::i18n::fmt(tl!("Changes here apply to all {n} selected comments"), &[("n", &n)])).color(t.text_muted));
@@ -412,7 +414,12 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
                     let percent = |ui: &mut egui::Ui, label: &str, value: &mut f64, enabled: bool| {
                         let name = ui.add_enabled(enabled, egui::Label::new(label));
                         let mut pct = *value * 100.0;
-                        if ui.add_enabled(enabled, egui::Slider::new(&mut pct, 0.0..=100.0).suffix("%")).labelled_by(name.id).changed() {
+                        if ui
+                            .add_enabled_ui(enabled, |ui| crate::widgets::slider(ui, egui::Slider::new(&mut pct, 0.0..=100.0).suffix("%")))
+                            .inner
+                            .labelled_by(name.id)
+                            .changed()
+                        {
                             *value = pct / 100.0;
                         }
                         ui.end_row();
@@ -454,7 +461,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
                     let min_width = if e.font_size.is_some() { 0.0 } else { 0.5 };
                     if let Some(w) = e.width.as_mut() {
                         ui.label(tl!("Thickness"));
-                        ui.add(egui::Slider::new(w, min_width..=crate::comments::MAX_LINE_WIDTH).step_by(0.5).suffix(" pt"));
+                        crate::widgets::slider(ui, egui::Slider::new(w, min_width..=crate::comments::MAX_LINE_WIDTH).step_by(0.5).suffix(" pt"));
                         ui.end_row();
                     }
                     if let Some(ends) = e.endings.as_mut() {

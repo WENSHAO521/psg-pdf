@@ -87,6 +87,11 @@ pub struct Job {
     /// it, still prints the job instead of refusing it. Off, a driver that drops `grayscale` is
     /// refused, since the pages would come out in colour. Windows only; CUPS never refuses.
     pub grey_pages: bool,
+    /// Ask the printer for colour (PSG patch): CUPS `print-color-mode=color`, Windows
+    /// `PageOutputColor` `Color`. Off, and with `grayscale` off, the printer's own colour setting
+    /// applies. `grayscale` wins when both are set. A printer that prints black and white only
+    /// ([`colour`] says `Some(false)`) still prints in black and white: ask [`colour`] first.
+    pub color: bool,
     pub title: String,
     /// The printer driver's own job options (a PPD keyword and the chosen value), such as the
     /// paper tray or paper type; see [`printer_options`]. CUPS only.
@@ -103,6 +108,7 @@ impl Default for Job {
             scaling: Scaling::Exact,
             grayscale: false,
             grey_pages: false,
+            color: false,
             title: "Craft".into(),
             options: Vec::new(),
         }
@@ -188,6 +194,8 @@ fn lp_args_for(job: &Job, apple: bool) -> Vec<String> {
     }
     if job.grayscale {
         opt("print-color-mode=monochrome");
+    } else if job.color {
+        opt("print-color-mode=color");
     }
     opt(match job.scaling {
         Scaling::Exact => "fit-to-page=false",
@@ -525,6 +533,12 @@ const OUTPUT_CAP: u64 = 4 << 20;
 /// connected. The exit status is not checked, as `Command::output` leaves it to the caller.
 #[cfg(all(unix, not(target_arch = "wasm32")))]
 fn output_within(command: &mut std::process::Command, limit: std::time::Duration) -> std::io::Result<Vec<u8>> {
+    run_within(command, limit).map(|(_, out)| out)
+}
+
+/// [`output_within`], with whether the command exited successfully.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+fn run_within(command: &mut std::process::Command, limit: std::time::Duration) -> std::io::Result<(bool, Vec<u8>)> {
     use std::io::Read as _;
     use std::process::Stdio;
     let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
@@ -557,11 +571,11 @@ fn output_within(command: &mut std::process::Command, limit: std::time::Duration
     let deadline = std::time::Instant::now() + limit;
     loop {
         match child.try_wait() {
-            Ok(Some(_)) => {
+            Ok(Some(status)) => {
                 // A moment's grace, so output written just before an exit at the deadline counts.
                 let left = deadline.saturating_duration_since(std::time::Instant::now()).max(std::time::Duration::from_millis(100));
                 return match rx.recv_timeout(left) {
-                    Ok(read) => read,
+                    Ok(read) => read.map(|out| (status.success(), out)),
                     Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Err(timed_out()),
                     Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Err(std::io::Error::other("the command's output was lost")),
                 };
@@ -579,6 +593,282 @@ fn output_within(command: &mut std::process::Command, limit: std::time::Duration
     }
 }
 
+/// Where a job stands in the system's print queue (CUPS), as the queue tells it. Read back after
+/// the queue accepted the job: none of these says that paper came out of the printer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum QueueState {
+    /// Waiting its turn in the queue (a paused or busy printer keeps it here).
+    Waiting,
+    /// Held in the queue until someone releases it (a hold time, authentication, an operator).
+    Held,
+    /// Being sent to the printer now.
+    Printing,
+    /// The queue has finished with it: sent to the printer, or cancelled or stopped there.
+    /// [`QueuedJob::reasons`] can say which; CUPS does not always.
+    Finished,
+    /// The queue no longer lists it: its history was cleared, or the job was never there.
+    NotListed,
+}
+
+impl QueueState {
+    /// The state's name for tools and logs.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Waiting => "waiting",
+            Self::Held => "held",
+            Self::Printing => "printing",
+            Self::Finished => "finished",
+            Self::NotListed => "not_listed",
+        }
+    }
+}
+
+/// A job as the system's print queue reports it ([`queued_job`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QueuedJob {
+    /// The queue's own name for the job, such as `Office-42`.
+    pub id: String,
+    pub state: QueueState,
+    /// The queue's latest message about the job (`printing page 1`), often empty.
+    pub message: String,
+    /// The queue's reasons for the job's state, as IPP keywords (`job-printing`,
+    /// `job-canceled-by-user`, `job-hold-until-specified`).
+    pub reasons: Vec<String>,
+}
+
+/// The longest message kept from the queue, in characters.
+const MAX_QUEUE_MESSAGE: usize = 256;
+/// The most reasons kept for one job.
+const MAX_QUEUE_REASONS: usize = 16;
+
+/// The job's name in the queue from the answer `lp` gave when it took the job: `Office-42` from
+/// `request id is Office-42 (1 file(s))`. `printer` is the queue the job went to, when the job
+/// named one; the answer's wording may be translated, so the name is found by its form
+/// (`<queue>-<number>`), not by the words around it.
+pub fn request_id(answer: &str, printer: Option<&str>) -> Option<String> {
+    let digits = |rest: &str| rest.bytes().take_while(u8::is_ascii_digit).count();
+    match printer {
+        // The queue's own name, then `-` and the job's number, wherever the words put it.
+        Some(queue) if !queue.is_empty() => {
+            let prefix = format!("{queue}-");
+            answer.match_indices(&prefix).find_map(|(at, _)| {
+                let before = answer.get(..at).and_then(|b| b.chars().next_back());
+                let rest = answer.get(at + prefix.len()..)?;
+                let n = digits(rest);
+                let after = rest.get(n..).and_then(|a| a.chars().next());
+                let bounded = |c: Option<char>| c.is_none_or(|c| !(c.is_alphanumeric() || "-_.@".contains(c)));
+                (n > 0 && bounded(before) && bounded(after)).then(|| format!("{prefix}{}", rest.get(..n).unwrap_or_default()))
+            })
+        }
+        // No queue named: the first word of that form, in ASCII queue-name characters.
+        _ => answer
+            .split(|c: char| !(c.is_ascii_alphanumeric() || "-_.@".contains(c)))
+            .find(|w| w.rsplit_once('-').is_some_and(|(queue, number)| !queue.is_empty() && !number.is_empty() && digits(number) == number.len()))
+            .map(str::to_string),
+    }
+}
+
+/// Parse `lpstat -l -o` output: each job's name, latest message and reasons (its `Status:` and
+/// `Alerts:` lines), in the order listed.
+pub fn parse_lpstat_jobs(out: &str) -> Vec<(String, String, Vec<String>)> {
+    let mut jobs: Vec<(String, String, Vec<String>)> = Vec::new();
+    for line in out.lines() {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        if !line.starts_with(char::is_whitespace) {
+            if let Some(id) = line.split_whitespace().next() {
+                jobs.push((id.to_string(), String::new(), Vec::new()));
+            }
+            continue;
+        }
+        let Some(job) = jobs.last_mut() else { continue };
+        let detail = line.trim_start();
+        if let Some(message) = detail.strip_prefix("Status:") {
+            job.1 = message.trim().chars().take(MAX_QUEUE_MESSAGE).collect();
+        } else if let Some(reasons) = detail.strip_prefix("Alerts:") {
+            job.2 = reasons.split_whitespace().filter(|r| *r != "none").take(MAX_QUEUE_REASONS).map(str::to_string).collect();
+        }
+    }
+    jobs
+}
+
+/// The job's state from the listing it was found in (`finished`: the completed jobs) and its
+/// reasons.
+fn queue_state(finished: bool, reasons: &[String]) -> QueueState {
+    if finished {
+        QueueState::Finished
+    } else if reasons.iter().any(|r| r == "job-printing") {
+        QueueState::Printing
+    } else if reasons.iter().any(|r| r.contains("hold") || r.contains("held")) {
+        QueueState::Held
+    } else {
+        QueueState::Waiting
+    }
+}
+
+/// How long each look at the queue may take: it reads the scheduler's own records.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+const QUEUED_JOB_LIMIT: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// Read the job named `id` ([`request_id`]) back from the system's print queue: whether it is
+/// still waiting, held or printing there, or the queue has finished with it. On CUPS this asks
+/// `lpstat` for the queue's jobs not yet completed, then its completed ones; each look may take
+/// [`QUEUED_JOB_LIMIT`]. Windows' queue can't be read back yet.
+pub fn queued_job(id: &str) -> Result<QueuedJob, Error> {
+    #[cfg(all(unix, not(target_arch = "wasm32")))]
+    {
+        let queue = id.rsplit_once('-').map_or(id, |(queue, _)| queue);
+        queued_job_via(
+            id,
+            &mut lpstat_with(&["-W", "not-completed", "-l", "-o", queue]),
+            &mut lpstat_with(&["-W", "completed", "-l", "-o", queue]),
+            QUEUED_JOB_LIMIT,
+        )
+    }
+    #[cfg(not(all(unix, not(target_arch = "wasm32"))))]
+    {
+        let _ = id;
+        Err(Error::Spool("the print queue can't be read back on this platform yet".into()))
+    }
+}
+
+/// [`queued_job`] with the two `lpstat` commands and their limit supplied, so tests can stand in
+/// for them.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+fn queued_job_via(
+    id: &str,
+    not_completed: &mut std::process::Command,
+    completed: &mut std::process::Command,
+    limit: std::time::Duration,
+) -> Result<QueuedJob, Error> {
+    let unread = |e: std::io::Error| Error::Spool(format!("the print queue could not be read: {e}"));
+    for (finished, command) in [(false, not_completed), (true, completed)] {
+        let (answered, out) = run_within(command, limit).map_err(unread)?;
+        let jobs = parse_lpstat_jobs(&String::from_utf8_lossy(&out));
+        if let Some((_, message, reasons)) = jobs.into_iter().find(|(job, _, _)| job == id) {
+            return Ok(QueuedJob { id: id.to_string(), state: queue_state(finished, &reasons), message, reasons });
+        }
+        // A listing that failed (an unknown queue, a scheduler that isn't running) says nothing
+        // about the job: it is not read as an empty queue.
+        if !answered {
+            return Err(Error::Spool("the print queue could not be read: lpstat reported an error".into()));
+        }
+    }
+    Ok(QueuedJob { id: id.to_string(), state: QueueState::NotListed, message: String::new(), reasons: Vec::new() })
+}
+
+/// Whether a printer's queue takes jobs now, as the system's print queue (CUPS) tells it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PrinterState {
+    /// Ready for the next job.
+    Idle,
+    /// Sending a job to the printer now.
+    Printing,
+    /// Stopped (paused) in the queue: jobs wait there until someone starts the printer again.
+    Stopped,
+}
+
+impl PrinterState {
+    /// The state's name for tools and logs.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Idle => "idle",
+            Self::Printing => "printing",
+            Self::Stopped => "stopped",
+        }
+    }
+}
+
+/// A printer as the system's print queue reports it ([`printer_statuses`]). This is the queue's
+/// view: an idle queue can still lead to a printer that is switched off or out of paper, which
+/// only [`PrinterStatus::reasons`] may say (`offline-report`, `media-empty-error`), and only when
+/// the printer tells CUPS.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PrinterStatus {
+    /// The destination name, as in [`Printer::name`].
+    pub name: String,
+    pub state: PrinterState,
+    /// The queue's latest message about the printer (`Paused`, `printing page 1`, the reason
+    /// someone gave for stopping it), often empty.
+    pub message: String,
+    /// The printer's state reasons, as IPP keywords (`paused`, `offline-report`,
+    /// `media-empty-warning`).
+    pub reasons: Vec<String>,
+}
+
+/// Parse `lpstat -l -p` output: each printer's state, its message (the indented line under its
+/// first line, before the details) and its reasons (its `Alerts:` line). A printer whose first
+/// line reads in no known way is left out rather than guessed at.
+pub fn parse_lpstat_status(out: &str) -> Vec<PrinterStatus> {
+    let mut list: Vec<PrinterStatus> = Vec::new();
+    // Whether the current printer's details have begun: its message comes before them.
+    let mut details = true;
+    for line in out.lines() {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        if let Some(rest) = line.strip_prefix("printer ") {
+            let mut words = rest.split_whitespace();
+            let (name, state) = (words.next(), words.next());
+            let state = match state {
+                Some("is") => Some(PrinterState::Idle),
+                Some("now") => Some(PrinterState::Printing),
+                Some("disabled") => Some(PrinterState::Stopped),
+                _ => None,
+            };
+            details = true;
+            if let (Some(name), Some(state)) = (name, state) {
+                list.push(PrinterStatus { name: name.to_string(), state, message: String::new(), reasons: Vec::new() });
+                details = false;
+            }
+            continue;
+        }
+        if !line.starts_with(char::is_whitespace) {
+            details = true;
+            continue;
+        }
+        let Some(printer) = list.last_mut() else { continue };
+        let detail = line.trim_start();
+        if let Some(reasons) = detail.strip_prefix("Alerts:") {
+            printer.reasons = reasons.split_whitespace().filter(|r| *r != "none").take(MAX_QUEUE_REASONS).map(str::to_string).collect();
+            details = true;
+        } else if detail.starts_with("Form mounted:") || detail.starts_with("Description:") {
+            details = true;
+        } else if !details {
+            printer.message = detail.chars().take(MAX_QUEUE_MESSAGE).collect();
+            details = true;
+        }
+    }
+    list
+}
+
+/// How long the look at the printers' states may take: it reads the scheduler's own records.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+const PRINTER_STATUS_LIMIT: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// Every printer's state as the system's print queue tells it now: idle, printing or stopped,
+/// with the queue's message and reasons. On CUPS this asks `lpstat -l -p`, which may take
+/// [`PRINTER_STATUS_LIMIT`]. Windows' printer states can't be read yet.
+pub fn printer_statuses() -> Result<Vec<PrinterStatus>, Error> {
+    #[cfg(all(unix, not(target_arch = "wasm32")))]
+    {
+        printer_statuses_via(&mut lpstat_with(&["-l", "-p"]), PRINTER_STATUS_LIMIT)
+    }
+    #[cfg(not(all(unix, not(target_arch = "wasm32"))))]
+    {
+        Err(Error::Spool("the printers' states can't be read on this platform yet".into()))
+    }
+}
+
+/// [`printer_statuses`] with the `lpstat` command and its limit supplied, so tests can stand in
+/// for it.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+fn printer_statuses_via(command: &mut std::process::Command, limit: std::time::Duration) -> Result<Vec<PrinterStatus>, Error> {
+    let (answered, out) = run_within(command, limit).map_err(|e| Error::Spool(format!("the printers' states could not be read: {e}")))?;
+    // A listing that failed (a scheduler that isn't running) says nothing about any printer.
+    if !answered {
+        return Err(Error::Spool("the printers' states could not be read: lpstat reported an error".into()));
+    }
+    Ok(parse_lpstat_status(&String::from_utf8_lossy(&out)))
+}
+
 #[cfg(all(test, unix, not(target_arch = "wasm32")))]
 mod lpstat_limits {
     use super::*;
@@ -589,6 +879,107 @@ mod lpstat_limits {
         let mut c = Command::new("sh");
         c.args(["-c", script]);
         c
+    }
+
+    /// `lpstat -W … -l -o Office` as CUPS 2.4 prints it, taken from a real scheduler: a job
+    /// printing, one held, one waiting; and the completed ones.
+    const NOT_COMPLETED: &str = "Office-5                root              1024   Tue Dec 15 20:50:01 2026\n\tStatus: printing page 1\n\tAlerts: job-printing\n\tqueued for Office\nOffice-3                root              1024   Tue Dec 15 20:49:40 2026\n\tAlerts: job-hold-until-specified\n\tqueued for Office\nOffice-7                root              1024   Tue Dec 15 20:52:00 2026\n\tAlerts: none\n\tqueued for Office\n";
+    const COMPLETED: &str = "Office-6                root              1024   Tue Dec 15 20:50:29 2026\n\tStatus: \n\tAlerts: job-canceled-by-user\n\tqueued for Office\nOffice-1                root              1024   Tue Dec 15 20:49:40 2026\n\tStatus: \n\tAlerts: processing-to-stop-point\n\tqueued for Office\n";
+
+    fn printed(text: &str) -> Command {
+        let mut c = sh("printf '%s' \"$LISTING\"");
+        c.env("LISTING", text);
+        c
+    }
+
+    /// `lpstat -l -p` as CUPS 2.4 prints it, taken from a real scheduler: a printer stopped with
+    /// a reason, one printing, one idle with an alert, one stopped with none given (cut short
+    /// after their reasons).
+    const PRINTERS: &str = "printer Lab disabled since Thu Dec 17 04:45:11 2026 -\n\tPaper jam in tray 2\n\tForm mounted:\n\tContent types: any\n\tPrinter types: unknown\n\tDescription: Lab\n\tAlerts: paused\n\tLocation: \n\tUsers allowed:\n\t\t(all)\nprinter Slow now printing Slow-9.  enabled since Thu Dec 17 04:45:15 2026\n\tprinting page 1\n\tForm mounted:\n\tDescription: Slow\n\tAlerts: none\nprinter Office is idle.  enabled since Tue Dec 15 20:49:48 2026\n\tForm mounted:\n\tContent types: any\n\tDescription: Office laser\n\tAlerts: media-empty-warning\n\tLocation: \nprinter Old disabled since Thu Dec 17 04:45:16 2026 -\n\tPaused\n\tForm mounted:\n\tDescription: Old\n\tAlerts: paused\n";
+
+    #[test]
+    fn each_printers_state_is_read_from_the_queue() {
+        let read = printer_statuses_via(&mut printed(PRINTERS), Duration::from_secs(10)).unwrap();
+        let got: Vec<_> = read.iter().map(|p| (p.name.as_str(), p.state, p.message.as_str(), p.reasons.join(" "))).collect();
+        assert_eq!(
+            got,
+            vec![
+                ("Lab", PrinterState::Stopped, "Paper jam in tray 2", "paused".to_string()),
+                ("Slow", PrinterState::Printing, "printing page 1", String::new()),
+                ("Office", PrinterState::Idle, "", "media-empty-warning".to_string()),
+                ("Old", PrinterState::Stopped, "Paused", "paused".to_string()),
+            ]
+        );
+        // Without the details (`lpstat -p`) the message is still the line under the first.
+        let short = parse_lpstat_status(
+            "printer Lab disabled since Thu Dec 17 04:45:11 2026 -\n\tPaper jam in tray 2\nprinter Office is idle.  enabled since Tue\n",
+        );
+        assert_eq!(
+            short.iter().map(|p| (p.state, p.message.as_str())).collect::<Vec<_>>(),
+            [(PrinterState::Stopped, "Paper jam in tray 2"), (PrinterState::Idle, "")]
+        );
+        // A first line that reads in no known way is left out, not taken for idle.
+        assert!(parse_lpstat_status("printer Lab est en pause\n\tPaused\n").is_empty());
+        // A scheduler that isn't running is an error, not a list with no printers.
+        let failed = printer_statuses_via(&mut sh("echo 'lpstat: Scheduler is not running.' >&2; exit 1"), Duration::from_secs(10));
+        assert!(matches!(failed, Err(Error::Spool(ref m)) if m.contains("could not be read")), "{failed:?}");
+    }
+
+    #[test]
+    fn a_job_is_read_back_from_the_queue_by_its_name() {
+        let read = |id: &str| queued_job_via(id, &mut printed(NOT_COMPLETED), &mut printed(COMPLETED), Duration::from_secs(10));
+        let printing = read("Office-5").unwrap();
+        assert_eq!(
+            (printing.state, printing.message.as_str(), printing.reasons.clone()),
+            (QueueState::Printing, "printing page 1", vec!["job-printing".to_string()])
+        );
+        assert_eq!(read("Office-3").map(|j| j.state), Ok(QueueState::Held));
+        let waiting = read("Office-7").unwrap();
+        assert_eq!((waiting.state, waiting.reasons.len()), (QueueState::Waiting, 0), "\"none\" is no reason");
+        // Completed: finished, with CUPS's reason when it gives one; never "printed".
+        let cancelled = read("Office-6").unwrap();
+        assert_eq!((cancelled.state, cancelled.reasons.clone()), (QueueState::Finished, vec!["job-canceled-by-user".to_string()]));
+        assert_eq!(read("Office-1").map(|j| j.state), Ok(QueueState::Finished));
+        assert_eq!(read("Office-99").map(|j| j.state), Ok(QueueState::NotListed), "history cleared");
+        // A name that only starts like another job's is not that job.
+        assert_eq!(read("Office-").map(|j| j.state), Ok(QueueState::NotListed));
+    }
+
+    #[test]
+    fn a_listing_that_fails_is_an_error_not_an_empty_queue() {
+        // As CUPS answers for a queue it doesn't know: an error on stderr, exit status 1, no listing.
+        let failing = || sh("echo 'lpstat: Invalid destination name in list \"Office\".' >&2; exit 1");
+        let read = queued_job_via("Office-5", &mut failing(), &mut printed(COMPLETED), Duration::from_secs(10));
+        assert!(read.is_err_and(|e| e.to_string().contains("the print queue could not be read")));
+        // The completed listing failing too, after the job wasn't among those still in the queue.
+        let read = queued_job_via("Office-6", &mut printed(NOT_COMPLETED), &mut failing(), Duration::from_secs(10));
+        assert!(read.is_err_and(|e| e.to_string().contains("the print queue could not be read")));
+        // A job found in a listing is still read, and a job in neither listing is not listed.
+        let found = queued_job_via("Office-6", &mut printed(NOT_COMPLETED), &mut printed(COMPLETED), Duration::from_secs(10));
+        assert_eq!(found.map(|j| j.state), Ok(QueueState::Finished));
+    }
+
+    #[test]
+    fn a_queue_that_never_answers_is_an_error_in_time() {
+        let started = Instant::now();
+        let read = queued_job_via("Office-5", &mut sh("sleep 30"), &mut printed(COMPLETED), Duration::from_millis(300));
+        assert!(read.is_err_and(|e| e.to_string().contains("the print queue could not be read")));
+        assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
+    }
+
+    #[test]
+    fn the_job_name_comes_from_lps_answer_in_any_wording() {
+        assert_eq!(request_id("request id is Office-42 (1 file(s))", Some("Office")), Some("Office-42".into()));
+        assert_eq!(request_id("request id is Office-42 (1 file(s))", None), Some("Office-42".into()));
+        assert_eq!(request_id("要求 ID 為 Front_Desk.2F-7（1 個檔案）", Some("Front_Desk.2F")), Some("Front_Desk.2F-7".into()), "translated");
+        assert_eq!(request_id("request id is Lobby-42 (1 file(s))", Some("Office")), None, "another queue's job is not this one");
+        assert_eq!(request_id("spooled 3 sheet(s)", None), None, "Windows names no job");
+        assert_eq!(request_id("", None), None);
+        // Messages and reasons are capped, CRLF is dropped, lines before any job are ignored.
+        let long = format!("\tStatus: stray\nA-1 x\r\n\tStatus: {}\r\n\tAlerts: {}\r\n", "m".repeat(1000), "r ".repeat(100));
+        let jobs = parse_lpstat_jobs(&long);
+        assert_eq!(jobs.len(), 1);
+        assert_eq!((jobs[0].1.chars().count(), jobs[0].2.len()), (MAX_QUEUE_MESSAGE, MAX_QUEUE_REASONS));
     }
 
     /// storytold/pdfcraft#6761: a scheduler that never answers gives an empty list in time.
@@ -670,6 +1061,90 @@ pub fn xps_driver(printer: &str) -> Option<bool> {
     }
 }
 
+/// Whether `printer` prints in colour (PSG patch): `Some(false)` for a black-and-white printer,
+/// `None` when it can't be told or no queue has that name. On Windows that is its driver's
+/// PrintCapabilities: a colour option besides Monochrome and Grayscale. On CUPS it is the queue's
+/// `printer-type` colour bit as `lpoptions -p` reports it (from the PPD's `ColorDevice`, or the
+/// printer's IPP `color-supported`), read within [`COLOUR_LIMIT`]. It can wait on the device or
+/// the scheduler, so a Print dialog asks it for the printer picked, off the UI thread.
+pub fn colour(printer: &str) -> Option<bool> {
+    #[cfg(windows)]
+    {
+        windows::colour_named(printer)
+    }
+    #[cfg(all(unix, not(target_arch = "wasm32")))]
+    {
+        // Queue names never contain `/` or `=`; anything else is not a queue to ask about.
+        if !is_ppd_keyword(printer) {
+            return None;
+        }
+        let mut command = std::process::Command::new("lpoptions");
+        command.args(["-p", printer]).env("LC_ALL", "C").env("LANG", "C");
+        match run_within(&mut command, COLOUR_LIMIT) {
+            Ok((true, out)) => parse_lpoptions_colour(&String::from_utf8_lossy(&out)),
+            _ => None,
+        }
+    }
+    #[cfg(not(any(windows, all(unix, not(target_arch = "wasm32")))))]
+    {
+        let _ = printer;
+        None
+    }
+}
+
+/// How long [`colour`] waits for `lpoptions` on CUPS.
+#[cfg(all(unix, not(target_arch = "wasm32")))]
+pub const COLOUR_LIMIT: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// CUPS' `printer-type` bit for a colour printer (`CUPS_PRINTER_COLOR`, cups.h).
+const CUPS_PRINTER_COLOR: u64 = 0x0008;
+
+/// Whether the destination `lpoptions -p <printer>` describes prints in colour, from its
+/// `printer-type` (PSG patch): `None` when the answer has no readable `printer-type`. The answer
+/// is one line of `name=value` pairs, a value with spaces in quotes; only a whole `printer-type`
+/// name counts, never the words inside another option's quoted value.
+pub fn parse_lpoptions_colour(out: &str) -> Option<bool> {
+    // An answer is a few hundred bytes; a longer one is read only as far as this.
+    const MAX: usize = 64 * 1024;
+    let mut type_value = None;
+    let mut token = String::new();
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    let mut finish = |token: &mut String| {
+        if let Some(v) = token.strip_prefix("printer-type=") {
+            type_value = Some(v.to_string());
+        }
+        token.clear();
+    };
+    for c in out.chars().take(MAX) {
+        if escaped {
+            token.push(c);
+            escaped = false;
+        } else if c == '\\' {
+            escaped = true;
+        } else if let Some(q) = quote {
+            if c == q {
+                quote = None;
+            } else {
+                token.push(c);
+            }
+        } else if c == '\'' || c == '"' {
+            quote = Some(c);
+        } else if c.is_whitespace() {
+            finish(&mut token);
+        } else if token.len() < 256 {
+            token.push(c);
+        }
+    }
+    finish(&mut token);
+    let value = type_value?;
+    let bits = match value.strip_prefix("0x").or_else(|| value.strip_prefix("0X")) {
+        Some(hex) => u64::from_str_radix(hex, 16).ok()?,
+        None => value.parse::<u64>().ok()?,
+    };
+    Some(bits & CUPS_PRINTER_COLOR != 0)
+}
+
 /// The Print dialog's printers from lpstat's two answers: the spooler's queues (`-p -d`), then
 /// the driverless destinations of `available` (`-e`) that have no queue — CUPS builds a temporary
 /// queue when `lp` sends them a job. Each destination once, queues first; the default still comes
@@ -741,16 +1216,34 @@ pub fn parse_windows_printers(out: &str) -> Vec<Printer> {
 /// printer in power save can hold that query for a long time; a driver call can't be
 /// interrupted, but a job cancelled meanwhile is never sent when the call returns.
 #[derive(Clone, Debug, Default)]
-pub struct Cancel(std::sync::Arc<std::sync::atomic::AtomicU8>);
+pub struct Cancel(std::sync::Arc<std::sync::atomic::AtomicU8>, std::sync::Arc<std::sync::OnceLock<std::time::Instant>>, Option<std::time::Duration>);
 
 const PENDING: u8 = 0;
 const CANCELLED: u8 = 1;
 const SENDING: u8 = 2;
+const TIMED_OUT: u8 = 3;
 const CANCELLED_MESSAGE: &str = "the print job was cancelled before anything was sent to the printer";
+
+/// Why a job that waited `limit` for the spooler and the printer's driver was stopped.
+pub fn wait_limit_message(limit: std::time::Duration) -> String {
+    let minutes = limit.as_secs().div_ceil(60).max(1);
+    let wait = if minutes == 1 { "1 minute".to_string() } else { format!("{minutes} minutes") };
+    format!(
+        "the printer's driver did not answer within {wait}, so the job was stopped and nothing was sent; check that the printer is on and awake, then print again"
+    )
+}
 
 impl Cancel {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// A token whose job may wait `limit` for the spooler and the printer's driver
+    /// ([`Cancel::start_waiting`]). A job still waiting then is stopped, whether or not anyone
+    /// looks ([`Cancel::expire`]): once the driver answers it is never sent, and its submission
+    /// fails with [`wait_limit_message`].
+    pub fn with_wait_limit(limit: std::time::Duration) -> Self {
+        Self(Default::default(), Default::default(), Some(limit))
     }
 
     /// Cancels the job unless it has started reaching the spooler. `true`: it will never be sent
@@ -760,16 +1253,79 @@ impl Cancel {
         use std::sync::atomic::Ordering::{AcqRel, Acquire};
         match self.0.compare_exchange(PENDING, CANCELLED, AcqRel, Acquire) {
             Ok(_) => true,
-            Err(state) => state == CANCELLED,
+            Err(state) => state == CANCELLED || state == TIMED_OUT,
+        }
+    }
+
+    /// Whether [`Cancel::cancel`] stopped the job: it is never sent.
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Acquire) == CANCELLED
+    }
+
+    /// Whether the job has started reaching the spooler: too late to cancel it here.
+    pub fn is_sending(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Acquire) == SENDING
+    }
+
+    /// Whether the job was stopped for waiting past its limit ([`Cancel::with_wait_limit`]): it
+    /// is never sent. A job someone cancelled first stays cancelled.
+    pub fn is_timed_out(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Acquire) == TIMED_OUT
+    }
+
+    /// Start the job's wait for the spooler and the printer's driver, once: the submission
+    /// functions call this when they begin, and a caller can call it earlier to count from then
+    /// (before its own driver questions, or a lock that another job's driver call holds). Not in
+    /// a browser, which has neither a spooler nor a clock to count with.
+    pub fn start_waiting(&self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = self.1.set(std::time::Instant::now());
+    }
+
+    /// When the job began to wait for the spooler and the printer's driver ([`Cancel::start_waiting`]),
+    /// if it has. A driver call can't be interrupted, so a caller that gives up on a job waiting
+    /// too long cancels it: it is then never sent, whenever the driver answers.
+    pub fn waiting_since(&self) -> Option<std::time::Instant> {
+        self.1.get().copied()
+    }
+
+    /// Stop the job if it is still waiting past its limit; `true` when it is stopped for that,
+    /// now or before. A job cancelled, or already being sent, is left as it is.
+    pub fn expire(&self) -> bool {
+        use std::sync::atomic::Ordering::{AcqRel, Acquire};
+        let waited_too_long = match (self.2, self.waiting_since()) {
+            (Some(limit), Some(since)) => since.elapsed() >= limit,
+            _ => false,
+        };
+        if waited_too_long {
+            let _ = self.0.compare_exchange(PENDING, TIMED_OUT, AcqRel, Acquire);
+        }
+        self.is_timed_out()
+    }
+
+    /// Why the job may not go on: it was cancelled, or has waited past its limit. Checked as a
+    /// submission begins, so a job already stopped is refused for that reason before its PDF is
+    /// read or its printer looked up, on every platform alike.
+    fn stopped(&self) -> Option<Error> {
+        self.expire();
+        match self.0.load(std::sync::atomic::Ordering::Acquire) {
+            TIMED_OUT => Some(Error::Spool(wait_limit_message(self.2.unwrap_or_default()))),
+            CANCELLED => Some(Error::Spool(CANCELLED_MESSAGE.into())),
+            _ => None,
         }
     }
 
     /// The last point before anything reaches the spooler: the job is being sent from here on,
-    /// unless it was cancelled.
-    pub(crate) fn start_sending(&self) -> Result<(), Error> {
+    /// unless it was cancelled or has waited past its limit.
+    ///
+    /// PSG patch: public, for a caller that sends the job somewhere else itself (Android's print
+    /// screen).
+    pub fn start_sending(&self) -> Result<(), Error> {
         use std::sync::atomic::Ordering::{AcqRel, Acquire};
+        self.expire();
         match self.0.compare_exchange(PENDING, SENDING, AcqRel, Acquire) {
             Ok(_) | Err(SENDING) => Ok(()),
+            Err(TIMED_OUT) => Err(Error::Spool(wait_limit_message(self.2.unwrap_or_default()))),
             Err(_) => Err(Error::Spool(CANCELLED_MESSAGE.into())),
         }
     }
@@ -801,6 +1357,10 @@ pub fn submit_with_progress(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usiz
 /// PrintTicket provider, on macOS and Linux before `lp` starts. A cancelled job returns an error
 /// and nothing is sent.
 pub fn submit_cancellable(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usize, usize), cancel: &Cancel) -> Result<String, Error> {
+    cancel.start_waiting();
+    if let Some(stopped) = cancel.stopped() {
+        return Err(stopped);
+    }
     #[cfg(all(unix, not(target_arch = "wasm32")))]
     {
         let _ = progress;
@@ -817,15 +1377,37 @@ pub fn submit_cancellable(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usize,
     }
 }
 
+/// How long `lp` is given to take a job and answer. It reads the job from stdin and hands it to
+/// the local scheduler, which takes far less than this even for a long document; a scheduler
+/// that has stopped answering (a hung `cupsd`, a remote server that has gone away) would
+/// otherwise hold the job, and the progress card, forever.
+#[cfg(any(test, all(unix, not(target_arch = "wasm32"))))]
+pub(crate) const LP_LIMIT: std::time::Duration = std::time::Duration::from_secs(300);
+
 /// [`submit`] with the spooler command given, so tests can stand in for `lp`.
 ///
 /// The job goes to `lp` on stdin, never through a file: a predictable job folder in a shared
 /// temp directory lets another local user read printed documents or swap the file before `lp`
 /// reads it.
 #[cfg(any(test, all(unix, not(target_arch = "wasm32"))))]
-pub(crate) fn submit_via(mut lp: std::process::Command, pdf: &[u8], job: &Job, cancel: &Cancel) -> Result<String, Error> {
-    use std::io::Write;
+pub(crate) fn submit_via(lp: std::process::Command, pdf: &[u8], job: &Job, cancel: &Cancel) -> Result<String, Error> {
+    submit_via_within(lp, pdf, job, cancel, LP_LIMIT)
+}
+
+/// [`submit_via`] giving `lp` `limit` to take the job and answer: an `lp` still running then is
+/// killed and reaped, so the job stops, and the error says so.
+#[cfg(any(test, all(unix, not(target_arch = "wasm32"))))]
+pub(crate) fn submit_via_within(
+    mut lp: std::process::Command,
+    pdf: &[u8],
+    job: &Job,
+    cancel: &Cancel,
+    limit: std::time::Duration,
+) -> Result<String, Error> {
+    use std::io::{Read, Write};
     use std::process::Stdio;
+    /// The most of `lp`'s output that is kept: its reply is one line.
+    const REPLY_CAP: u64 = 64 << 10;
     cancel.start_sending()?;
     let mut child = lp
         .args(lp_args(job))
@@ -835,39 +1417,84 @@ pub(crate) fn submit_via(mut lp: std::process::Command, pdf: &[u8], job: &Job, c
         .spawn()
         .map_err(|e| Error::Spool(format!("the print spooler is not available: {e}")))?;
     let stdin = child.stdin.take();
-    // Feed the job on its own thread while collecting the output, so neither side can fill a
-    // pipe and wait on the other. Dropping `stdin` at the end closes it: the end of the job.
-    let fed_and_out = std::thread::scope(|s| {
-        let feeder = std::thread::Builder::new().name("print job".into()).spawn_scoped(s, move || match stdin {
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    // Read a pipe to its end, keeping the first `REPLY_CAP` bytes and dropping the rest, so `lp`
+    // never waits on a full pipe.
+    let drain = |pipe: Option<Box<dyn Read + Send>>| -> Vec<u8> {
+        let mut out = Vec::new();
+        if let Some(mut pipe) = pipe {
+            let _ = (&mut pipe).take(REPLY_CAP).read_to_end(&mut out);
+            let _ = std::io::copy(&mut pipe, &mut std::io::sink());
+        }
+        out
+    };
+    // Feed the job and read the replies on threads of their own while the deadline is kept here,
+    // so neither side can fill a pipe and wait on the other. Dropping `stdin` at the end closes
+    // it: the end of the job. Killing `lp` closes its ends of the pipes, which ends all three.
+    let waited = std::thread::scope(|s| {
+        let spawn = |name: &str| std::thread::Builder::new().name(name.into());
+        let feeder = spawn("print job").spawn_scoped(s, move || match stdin {
             Some(mut stdin) => stdin.write_all(pdf),
             None => Err(std::io::Error::other("no pipe to the spooler")),
         });
-        match feeder {
-            Ok(feeder) => {
-                let out = child.wait_with_output();
-                Ok((feeder.join(), out))
+        let out = spawn("print job reply").spawn_scoped(s, move || drain(stdout.map(|p| Box::new(p) as Box<dyn Read + Send>)));
+        let err = spawn("print job errors").spawn_scoped(s, move || drain(stderr.map(|p| Box::new(p) as Box<dyn Read + Send>)));
+        let stop = |child: &mut std::process::Child| {
+            let _ = child.kill();
+            let _ = child.wait();
+        };
+        let (feeder, out, err) = match (feeder, out, err) {
+            (Ok(f), Ok(o), Ok(e)) => (f, o, e),
+            (f, o, e) => {
+                // No thread to feed it or to read it: stop `lp` rather than leave it with an empty
+                // or unread job.
+                stop(&mut child);
+                let failed = [f.err(), o.err(), e.err()].into_iter().flatten().next();
+                let why = failed.map_or_else(String::new, |e| format!(": {e}"));
+                return Err(Error::Spool(format!("the print job could not be sent to the spooler{why}")));
             }
-            Err(e) => {
-                // No thread to feed it: stop `lp` rather than leave it with an empty job.
-                let _ = child.kill();
-                let _ = child.wait();
-                Err(Error::Spool(format!("the print job could not be sent to the spooler: {e}")))
+        };
+        let deadline = std::time::Instant::now() + limit;
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break Ok(status),
+                Ok(None) if std::time::Instant::now() >= deadline => {
+                    stop(&mut child);
+                    break Err(Error::Spool(timed_out_message(limit)));
+                }
+                Ok(None) => std::thread::sleep(std::time::Duration::from_millis(20)),
+                Err(e) => {
+                    stop(&mut child);
+                    break Err(Error::Spool(format!("the print spooler is not available: {e}")));
+                }
             }
-        }
+        };
+        let (fed, out, err) = (feeder.join(), out.join().unwrap_or_default(), err.join().unwrap_or_default());
+        status.map(|status| (status, fed, out, err))
     });
-    let (fed, out) = fed_and_out?;
-    let out = out.map_err(|e| Error::Spool(format!("the print spooler is not available: {e}")))?;
-    if !out.status.success() {
+    let (status, fed, stdout, stderr) = waited?;
+    if !status.success() {
         // `lp` may refuse before reading the job (an unknown printer); its message says why,
         // and the broken pipe that leaves behind does not.
-        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        let err = String::from_utf8_lossy(&stderr).trim().to_string();
         return Err(Error::Spool(if err.is_empty() { "the print job was refused".into() } else { err }));
     }
     match fed {
-        Ok(Ok(())) => Ok(job_message(&out.stdout)),
+        Ok(Ok(())) => Ok(job_message(&stdout)),
         Ok(Err(e)) => Err(Error::Spool(format!("the print job could not be sent to the spooler: {e}"))),
         Err(_) => Err(Error::Spool("the print job could not be sent to the spooler".into())),
     }
+}
+
+/// What a job that `lp` held past `limit` reports: it was stopped, and part of it may have
+/// reached the queue.
+#[cfg(any(test, all(unix, not(target_arch = "wasm32"))))]
+pub(crate) fn timed_out_message(limit: std::time::Duration) -> String {
+    let secs = limit.as_secs();
+    let (n, unit) = if secs >= 60 && secs.is_multiple_of(60) { (secs / 60, "minute") } else { (secs, "second") };
+    let wait = format!("{n} {unit}{}", if n == 1 { "" } else { "s" });
+    format!("the print job was stopped: the print spooler did not answer within {wait}. Check the printer's queue before printing again")
 }
 
 /// `lp`'s reply ("request id is Office-12"), without the "(0 file(s))" CUPS adds when the job came
@@ -902,7 +1529,14 @@ fn windows_preview(job: &Job) -> Vec<String> {
                 Scaling::ShrinkToFit => "shrink-to-fit",
             }
         ),
-        format!("color={}", if job.grayscale { "monochrome" } else { "(driver default)" }),
+        format!(
+            "color={}",
+            match (job.grayscale, job.color) {
+                (true, _) => "monochrome",
+                (false, true) => "color",
+                (false, false) => "(driver default)",
+            }
+        ),
     ]
 }
 

@@ -12,13 +12,22 @@
   </defs>
   <g id="psg-pdf">
     <rect x="40" y="40" width="944" height="944" rx="208" fill="#1b1f27" />
-    <g transform="translate(40,40) scale(0.921875)">
-      <path d="M320,168H576L704,296V792H320Z" fill="#f2eee5" />
-      <path d="M576,168V296H704Z" fill="#c9c1b1" />
-      <g class="detail">
-        <rect x="176" y="520" width="672" height="56" fill="#d9432b" />
-        <circle cx="512" cy="548" r="16" fill="#f2eee5" />
+    <clipPath id="pnp-sky">
+      <rect x="376" y="288" width="272" height="288" />
+    </clipPath>
+    <clipPath id="pnp-sky-compact">
+      <rect x="384" y="272" width="256" height="300" />
+    </clipPath>
+    <g class="detail">
+      <path d="M160,240L360,288V736L160,784Z" fill="#c9c1b1" />
+      <path d="M376,288H648V736H376Z" fill="#f2eee5" />
+      <path d="M664,288L864,240V784L664,736Z" fill="#c9c1b1" />
+      <g clip-path="url(#pnp-sky)">
+        <circle cx="512" cy="584" r="100" fill="#d9432b" />
       </g>
+      <path d="M160,580L360,572V600L160,612Z" fill="#d9432b" />
+      <rect x="376" y="572" width="272" height="28" fill="#d9432b" />
+      <path d="M664,572L864,580V612L664,600Z" fill="#d9432b" />
     </g>
   </g>
 </svg>

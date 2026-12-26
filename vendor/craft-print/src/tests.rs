@@ -31,6 +31,38 @@ fn spooler_arguments_and_printer_list() {
     assert_eq!(lp_args(&Job::default())[0], "-n", "no -d: the default printer");
 }
 
+/// PSG patch: a job that asks for colour says so to CUPS, and grayscale wins when both are set;
+/// with neither, the queue's own colour setting applies.
+#[test]
+fn a_colour_job_asks_cups_for_colour() {
+    let args = |job: Job| spool::lp_args_for(&job, false).join(" ");
+    assert!(args(Job { color: true, ..Job::default() }).contains("-o print-color-mode=color"));
+    let both = args(Job { color: true, grayscale: true, ..Job::default() });
+    assert!(both.contains("print-color-mode=monochrome") && !both.contains("print-color-mode=color"), "{both}");
+    assert!(!args(Job::default()).contains("print-color-mode"), "the queue's own setting");
+}
+
+/// PSG patch: `lpoptions -p` names a colour queue by its `printer-type` colour bit, and only the
+/// whole `printer-type` option counts, not words inside another option's quoted value.
+#[test]
+fn lpoptions_says_which_queues_print_in_colour() {
+    // As CUPS 2.4 answers for a colour laser (0x80000c: local, colour, remote off) and a
+    // black-and-white one; the quoted values carry spaces and the other's name.
+    let colour = "copies=1 device-uri=ipp://office.local/ipp/print finishings=3 marker-change-time=0 number-up=1 printer-info='Office Colour' printer-is-accepting-jobs=true printer-location='Room 2' printer-make-and-model='Laser C500 printer-type=4' printer-state=3 printer-type=8388620 printer-uri-supported=ipp://localhost/printers/Office\n";
+    let mono = "copies=1 printer-info=\"Mono printer-type=8388620\" printer-state=3 printer-type=8388612\n";
+    assert_eq!(parse_lpoptions_colour(colour), Some(true));
+    assert_eq!(parse_lpoptions_colour(mono), Some(false));
+    assert_eq!(parse_lpoptions_colour("printer-type=0xC"), Some(true));
+    for unreadable in ["", "lpoptions: Unknown printer or class.", "printer-type=", "printer-type=many", "printer-info='printer-type=8'"] {
+        assert_eq!(parse_lpoptions_colour(unreadable), None, "{unreadable:?}");
+    }
+    // A hostile answer: one long unquoted run and an unterminated quote are read within bounds.
+    let long = format!("printer-type=8 x{}", "y".repeat(1 << 20));
+    assert_eq!(parse_lpoptions_colour(&long), Some(true));
+    assert_eq!(parse_lpoptions_colour("printer-type=8 printer-info='never closed"), Some(true));
+    assert_eq!(spool::colour("not/a queue"), None, "not a queue name: nothing is run");
+}
+
 #[test]
 fn lpstat_output_is_untranslated() {
     // A localized lpstat (here Polish) is unreadable to parse_lpstat...
@@ -106,10 +138,15 @@ const STAND_IN_LP: &str = "CRAFT_STAND_IN_LP";
 /// Not a test of its own: [`stand_in_lp`] re-runs this binary with only this test selected, and it
 /// then plays `lp`. It records its arguments and stdin in the folder named by [`STAND_IN_LP`], or,
 /// when the folder is `refuse`, exits without reading stdin, the way `lp` refuses an unknown
-/// printer.
+/// printer, or, when it is `hang`, waits without reading stdin, the way `lp` waits on a scheduler
+/// that has stopped answering.
 #[test]
 fn stand_in_for_lp() {
     let Some(record) = std::env::var_os(STAND_IN_LP) else { return };
+    if record == "hang" {
+        std::thread::sleep(std::time::Duration::from_secs(60));
+        std::process::exit(0);
+    }
     if record == "refuse" {
         eprintln!("lp: The printer or class does not exist.");
         std::process::exit(1);
@@ -163,12 +200,15 @@ fn print_jobs_reach_lp_on_stdin_never_through_a_shared_temp_folder() {
 fn a_job_cancels_until_it_starts_reaching_the_spooler() {
     // Pending: cancelling wins, and the job refuses to start sending; cancelling again agrees.
     let pending = Cancel::new();
+    assert!(!pending.is_cancelled() && !pending.is_sending(), "a new job waits");
     assert!(pending.cancel(), "a pending job is never sent");
+    assert!(pending.is_cancelled() && !pending.is_sending());
     assert_eq!(pending.start_sending(), Err(Error::Spool(CANCELLED_MESSAGE.into())));
     assert!(pending.cancel(), "still cancelled");
     // Sending: too late to cancel; a job sent as several copies keeps sending.
     let sending = Cancel::new();
     assert_eq!(sending.start_sending(), Ok(()));
+    assert!(sending.is_sending() && !sending.is_cancelled());
     assert!(!sending.cancel(), "a job being sent completes; the system's queue cancels it");
     assert_eq!(sending.start_sending(), Ok(()), "the next copy of the same job");
     // A clone is the same token: the UI keeps one while the worker submits with the other.
@@ -176,6 +216,82 @@ fn a_job_cancels_until_it_starts_reaching_the_spooler() {
     let ui = worker.clone();
     assert!(ui.cancel());
     assert!(worker.start_sending().is_err());
+}
+
+#[test]
+fn a_job_says_when_it_began_waiting_for_the_spooler() {
+    // Submitting starts the clock, so a caller can give up on a driver that never answers; a
+    // clock already started keeps its first time.
+    let cancel = Cancel::new();
+    assert_eq!(cancel.waiting_since(), None, "a new job has not begun waiting");
+    assert!(cancel.cancel());
+    let before = std::time::Instant::now();
+    let sent = spool::submit_cancellable(b"%PDF-1.7 cancelled", &Job::default(), &mut |_, _| {}, &cancel);
+    assert!(sent.is_err(), "a cancelled job is never sent");
+    let since = cancel.waiting_since().expect("submitting starts the clock");
+    assert!(since >= before);
+    cancel.start_waiting();
+    assert_eq!(cancel.waiting_since(), Some(since), "the first time stands");
+    // A clone shares the clock.
+    let early = Cancel::new();
+    early.clone().start_waiting();
+    assert!(early.waiting_since().is_some());
+}
+
+/// A job already stopped when its submission begins is refused for that reason on every
+/// platform, before its PDF is read or its printer looked up: on Windows the PDF used to be read
+/// first, so an unreadable one (or an unknown printer) hid the reason the job was stopped.
+#[test]
+fn a_job_stopped_before_it_is_submitted_says_why_on_every_platform() {
+    let unknown = Job { printer: Some("craft-no-such-printer".into()), ..Job::default() };
+    let cancelled = Cancel::new();
+    assert!(cancelled.cancel());
+    let sent = spool::submit_cancellable(b"not a pdf", &unknown, &mut |_, _| {}, &cancelled);
+    assert_eq!(sent, Err(Error::Spool(CANCELLED_MESSAGE.into())));
+    let limit = std::time::Duration::ZERO;
+    let late = Cancel::with_wait_limit(limit);
+    late.start_waiting();
+    let sent = spool::submit_cancellable(b"not a pdf", &unknown, &mut |_, _| {}, &late);
+    assert_eq!(sent, Err(Error::Spool(wait_limit_message(limit))));
+    assert!(late.is_timed_out() && !late.is_sending());
+}
+
+#[test]
+fn a_job_past_its_wait_limit_is_never_sent_and_a_cancelled_one_stays_cancelled() {
+    let limit = std::time::Duration::ZERO;
+    let message = Err(Error::Spool(wait_limit_message(limit)));
+    // Past the limit when the driver answers, though no one looked: refused, never sent.
+    let late = Cancel::with_wait_limit(limit);
+    late.start_waiting();
+    assert_eq!(late.start_sending(), message);
+    assert!(late.is_timed_out() && !late.is_cancelled() && !late.is_sending());
+    assert!(late.cancel(), "it will never be sent");
+    assert!(late.is_timed_out(), "and the reason stays");
+    // Looked at past the limit: stopped at once.
+    let looked = Cancel::with_wait_limit(limit);
+    looked.start_waiting();
+    assert!(looked.expire());
+    assert_eq!(looked.start_sending(), message);
+    // Cancelled by the user first: stays cancelled.
+    let cancelled = Cancel::with_wait_limit(limit);
+    cancelled.start_waiting();
+    assert!(cancelled.cancel());
+    assert!(!cancelled.expire());
+    assert_eq!(cancelled.start_sending(), Err(Error::Spool(CANCELLED_MESSAGE.into())));
+    // Already sending, or never started waiting, or no limit: left alone.
+    let sending = Cancel::with_wait_limit(limit);
+    assert_eq!(sending.start_sending(), Ok(()));
+    sending.start_waiting();
+    assert!(!sending.expire());
+    assert_eq!(sending.start_sending(), Ok(()), "the next copy of the same job");
+    assert!(!Cancel::with_wait_limit(limit).expire(), "not waiting yet");
+    let unlimited = Cancel::new();
+    unlimited.start_waiting();
+    assert!(!unlimited.expire());
+    assert_eq!(
+        wait_limit_message(std::time::Duration::from_secs(300)).split(';').next(),
+        Some("the printer's driver did not answer within 5 minutes, so the job was stopped and nothing was sent")
+    );
 }
 
 #[test]
@@ -200,6 +316,29 @@ fn a_refused_print_job_reports_the_spoolers_message() {
     let pdf = vec![b'%'; 3 << 20];
     let err = spool::submit_via(stand_in_lp("refuse".as_ref()), &pdf, &Job::default(), &Cancel::new());
     assert_eq!(err, Err(Error::Spool("lp: The printer or class does not exist.".into())));
+}
+
+#[test]
+fn an_lp_that_never_answers_is_stopped_at_its_deadline() {
+    // `lp` waits on the scheduler; one that has stopped answering held the job, and the
+    // progress card, for good. Past the limit `lp` is killed and the job reports that it was
+    // stopped. The job is bigger than any pipe buffer, so the thread feeding it is stuck too
+    // until `lp` goes.
+    let pdf = vec![b'%'; 3 << 20];
+    let started = std::time::Instant::now();
+    let limit = std::time::Duration::from_secs(1);
+    let sent = spool::submit_via_within(stand_in_lp("hang".as_ref()), &pdf, &Job::default(), &Cancel::new(), limit);
+    let took = started.elapsed();
+    assert_eq!(sent, Err(Error::Spool(spool::timed_out_message(limit))));
+    assert!(took < std::time::Duration::from_secs(20), "stopped at the deadline, not when lp gave up: {took:?}");
+    // The limit given to the real `lp`, as the message words it.
+    assert_eq!(
+        spool::timed_out_message(spool::LP_LIMIT),
+        "the print job was stopped: the print spooler did not answer within 5 minutes. Check the printer's queue before printing again"
+    );
+    assert!(spool::timed_out_message(std::time::Duration::from_secs(60)).contains("within 1 minute."));
+    assert!(spool::timed_out_message(std::time::Duration::from_secs(1)).contains("within 1 second."));
+    assert!(spool::timed_out_message(std::time::Duration::from_secs(90)).contains("within 90 seconds."));
 }
 
 #[test]

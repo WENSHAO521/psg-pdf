@@ -2998,3 +2998,65 @@ fn flate_wrapped_jpeg_rejects_corruption_and_spent_budget() {
         assert_eq!(out.skipped.len(), 1, "{:?}", out.skipped);
     }
 }
+
+/// An opaque RGB PNG of `w × h` pixels, `rgb` row by row, with no resolution or colour profile.
+fn rgb_png(w: u32, h: u32, rgb: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut out, w, h);
+        enc.set_color(png::ColorType::Rgb);
+        enc.set_depth(png::BitDepth::Eight);
+        enc.write_header().unwrap().write_image_data(rgb).unwrap();
+    }
+    out
+}
+
+#[test]
+fn image_pages_added_one_at_a_time_make_the_same_document_as_all_at_once() {
+    // A photo-like page, a black-and-white page and the 4 × 2 PNG with transparency.
+    let colour: Vec<u8> = (0..40u32 * 30).flat_map(|i| [(i % 251) as u8, (i * 7 % 253) as u8, (i * 13 % 255) as u8]).collect();
+    let bilevel: Vec<u8> = (0..40u32 * 30).flat_map(|i| if i % 3 == 0 { [0, 0, 0] } else { [255, 255, 255] }).collect();
+    let images = [
+        ("page-1.png".to_string(), rgb_png(40, 30, &colour)),
+        ("page-2.png".to_string(), rgb_png(40, 30, &bilevel)),
+        ("photo.png".to_string(), png_bytes(true)),
+    ];
+    let save = |doc: &Document| write_full(doc, &SaveOptions::default()).unwrap();
+    let together = save(&from_images_with_resolution(&images, ImageResolution::Dpi(150.0)).unwrap());
+
+    let mut files = ImagePages::new(ImageResolution::Dpi(150.0)).unwrap();
+    for (name, bytes) in &images {
+        files.add_file(name, bytes).unwrap();
+    }
+    assert_eq!(files.len(), 3);
+    assert_eq!(save(&files.finish().unwrap()), together, "one at a time is the same document");
+
+    // An opaque picture's samples make the page its PNG does, without the PNG.
+    let mut samples = ImagePages::new(ImageResolution::Dpi(150.0)).unwrap();
+    samples.add_rgb("page-1.png", (40, 30), colour.clone()).unwrap();
+    samples.add_rgb("page-2.png", (40, 30), bilevel.clone()).unwrap();
+    samples.add_file("photo.png", &png_bytes(true)).unwrap();
+    assert_eq!(save(&samples.finish().unwrap()), together);
+}
+
+#[test]
+fn image_pages_count_what_their_pictures_take_as_stored() {
+    let mut pages = ImagePages::new(ImageResolution::Embedded).unwrap();
+    assert!(pages.is_empty());
+    assert_eq!(pages.stored_bytes(), 0);
+    // A flat page compresses to far less than its samples.
+    pages.add_rgb("blank.png", (200, 100), vec![255; 200 * 100 * 3]).unwrap();
+    let one = pages.stored_bytes();
+    assert!(one > 0 && one < 200 * 100 * 3 / 10, "{one} bytes stored for a blank page");
+    // The transparent PNG's soft mask is counted too.
+    pages.add_file("photo.png", &png_bytes(true)).unwrap();
+    assert!(pages.stored_bytes() > one);
+    assert_eq!(pages.len(), 2);
+
+    // Samples that don't match the size, and a document with no page, are refused.
+    let mut bad = ImagePages::new(ImageResolution::Embedded).unwrap();
+    assert!(matches!(bad.add_rgb("x.png", (2, 2), vec![0; 11]), Err(CreateError::Image(..))));
+    assert!(matches!(bad.add_rgb("x.png", (0, 2), Vec::new()), Err(CreateError::Image(..))));
+    assert!(matches!(bad.finish(), Err(CreateError::Invalid(_))));
+    assert!(matches!(ImagePages::new(ImageResolution::Dpi(0.0)), Err(CreateError::Invalid(_))));
+}

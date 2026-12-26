@@ -47,7 +47,7 @@ done
 # Each product's identity (checked against packaging/products.toml by `cargo xtask products check`).
 case "$PRODUCT" in
   psg-pdf)
-    NAME="Pagewise"
+    NAME="Panopage"
     APP_ID=com.panoramascholarly.psgpdf
     BINARIES="psg-pdf pdfcraft-cli"
     PACKAGES="-p psg-pdf -p pdfcraft-cli"

@@ -9,8 +9,15 @@
 // The settings object in `persist` is one `json!` literal past the default limit of 128.
 #![recursion_limit = "256"]
 
-/// Pagewise as craft-update knows it: releases come only from Pagewise's own repository, never
-/// from PdfCraft's, so an update can't replace Pagewise with PdfCraft. Nothing is checked at
+// Neither crate supports Android. `psg-android` has the parts of both that this crate uses, under
+// the same names, so the code below is the same everywhere.
+#[cfg(target_os = "android")]
+extern crate psg_android as arboard;
+#[cfg(target_os = "android")]
+extern crate psg_android as rfd;
+
+/// Panopage as craft-update knows it: releases come only from Panopage's own repository, never
+/// from PdfCraft's, so an update can't replace Panopage with PdfCraft. Nothing is checked at
 /// startup (the app works offline); Help ▸ Check for updates asks when the user chooses to.
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
@@ -21,16 +28,17 @@ pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
     // The MSI's Manufacturer (packaging/windows/*.wxs): the updater finds its own uninstall
     // record by it, so an MSI copy can update itself.
     publisher: brand::PUBLISHER,
-    // Pagewise continues the 0.18.x "PSG PDF Suite" MSI and the PSG PDF MSIs after it (same
-    // UpgradeCode), so its updater recognises those installs as its own (docs/products.md,
-    // "Migrating from the suite" and "Renamed products").
-    former_names: &["PSG PDF", "PSG PDF Suite"],
+    // Panopage continues the 0.18.x "PSG PDF Suite" MSI and the PSG PDF and Pagewise MSIs after
+    // it (same UpgradeCode), so its updater recognises those installs as its own
+    // (docs/products.md, "Migrating from the suite" and "Renamed products").
+    former_names: &["Pagewise", "PSG PDF", "PSG PDF Suite"],
     // The install footprint kept the name it had before the rename: the Windows folder and
     // registry key, the macOS bundle `PSG PDF.app`, the portable `PSGPDFData` folder.
     install_name: Some(brand::INSTALL_NAME),
-    // Release files may also be named after Pagewise (`pagewise-<version>-…`), so a later release
-    // can rename its files and this copy still finds its update (docs/products.md).
-    former_ids: &["pagewise"],
+    // Release files may also be named after the product (`panopage-<version>-…`, or
+    // `pagewise-<version>-…` as 0.21 allowed), so a later release can rename
+    // its files and this copy still finds its update (docs/products.md).
+    former_ids: &["panopage", "pagewise"],
     // packaging/products.toml `app_id`: what the macOS bundle and Linux packages are called.
     app_id: Some("com.panoramascholarly.psgpdf"),
     // Releases are signed with PSG's own key, so updates need no paid certificate
@@ -83,14 +91,16 @@ mod hotbar;
 mod panels;
 pub mod panes;
 pub use print_ui::{
-    DefaultPaperSource, Handling as PrintHandling, OptionsSource, PrintDraft, PrinterPapersSource, PrinterSetup, PrinterSource, Spooler,
-    TwoSidedSource, Which as PrintWhich, system_printers, system_two_sided,
+    ColourChoice, ColourSource, DefaultPaperSource, Handling as PrintHandling, OptionsSource, PrintDraft, PrinterMarginsSource, PrinterPapersSource,
+    PrinterSetup, PrinterSource, Spooler, TwoSidedSource, Which as PrintWhich, system_colour, system_printers, system_two_sided,
 };
 pub use redact_ui::{HiddenDraft, PagesDraft as RedactPagesDraft, RedactPrefs, SearchDraft as RedactSearchDraft, SearchMode as RedactSearchMode};
 pub mod i18n;
+mod notice;
 pub mod theme;
 pub mod viewer_prefs;
 mod widgets;
+pub use notice::NoticeKind;
 
 use pdfcraft_engine::{DocId, Session};
 
@@ -103,6 +113,14 @@ pub use editing::download_mime_type;
 /// 1440-wide screen at 150 % scaling, the tightest common half-screen split on Windows; the mode
 /// bar, tab strip and notice bars adapt below the old 820 minimum (#1913).
 pub const MIN_WINDOW_SIZE: [f32; 2] = [480.0, 520.0];
+
+/// Whether an interface for fingers ([`PdfCraftApp::touch`]) is on a phone, upright or on its side, or
+/// in a slice of a split screen as small: less than any desktop window across
+/// ([`MIN_WINDOW_SIZE`]) either way. It then has the phone's bars (`chrome::phone`). The whole window
+/// counts, so the on-screen keyboard doesn't make a phone of a tablet.
+fn on_a_phone(ctx: &egui::Context) -> bool {
+    ctx.viewport_rect().size().min_elem() < MIN_WINDOW_SIZE[0]
+}
 pub use editing::{CloseRequest, SaveTarget};
 pub use files::{ExtractDraft, FilePurpose, FileRequest, RotateDraft, SplitDraft, SplitMode, SplitPlan};
 pub use recovery::{AUTOSAVE_SECS, RecoveryMeta, RecoveryStore, default_dictionary_dir};
@@ -139,19 +157,22 @@ use canvas::wheel_pager;
 use canvas::zoom_snap;
 use dialogs::appearance;
 pub use dialogs::bookmark_styles_ui;
+use dialogs::certificate_ui;
 use dialogs::comment_props;
 use dialogs::convert_colours_ui;
 use dialogs::credits;
 use dialogs::hairlines_ui;
 use dialogs::marks_ui;
+use dialogs::output_preview_ui;
 use dialogs::pageboxes;
 use dialogs::palette;
 use dialogs::printer_marks_ui;
 use dialogs::protect;
+use dialogs::search_index_ui;
 use dialogs::standards_ui;
 use dialogs::word_count_ui;
 pub use home::folders_ui;
-pub use hooks::{FailedInbox, HostDirtyFn, HostSaveFn, Inbox, OsEvent, OsEventsFn};
+pub use hooks::{FailedInbox, HostDirtyFn, HostSaveFn, Inbox, OsEvent, OsEventsFn, ShareFn};
 use menus::tab_context;
 use panels::all_tools_ui;
 use panels::comments_panel;
@@ -181,6 +202,7 @@ use platform::pickers;
 pub use platform::portable;
 #[cfg(not(target_arch = "wasm32"))]
 use platform::system_fonts;
+use platform::touch;
 pub use platform::ui_scale;
 pub use platform::updates;
 pub use platform::window_controls;
@@ -207,10 +229,12 @@ use tools::link_ui;
 use tools::measure_ui;
 use tools::object_ui;
 pub use tools::prepare;
+use tools::reading_order_ui;
 use tools::redact_ui;
 use tools::sign_ui;
 use tools::stamps_ui;
 use tools::tags_ui;
+use tools::timestamp_ui;
 use widgets::icon_data;
 pub use widgets::icons;
 use workflows::a11y_ui;
@@ -421,6 +445,22 @@ pub struct PdfCraftApp {
     /// The desktop's text scaling (GNOME's text scaling factor), which the desktop app reads at
     /// launch. 1.0 elsewhere, so tests and screenshots don't depend on the machine.
     pub system_text_scale: f32,
+    /// The interface is made for fingers (the Android app): touches on the pages scroll, zoom and
+    /// select as they do in a phone's PDF viewer (`platform::touch`). Off on the desktop, where
+    /// Windows gives a pen's strokes as touches too.
+    pub touch: bool,
+    pub(crate) fingers: touch::Touch,
+    /// The view ([`DocView::view_key`]) the fingers were put down on: with split view, not always
+    /// the active one.
+    pub(crate) fingers_on: Option<u64>,
+    /// The interface has a phone's bars this frame ([`on_a_phone`]).
+    pub(crate) phone: bool,
+    pub(crate) phone_row: chrome::phone::Row,
+    /// The page number being typed after a tap on the page count.
+    pub(crate) phone_page: Option<String>,
+    /// Hands a copy of the document (its file name and bytes) to other apps, where the system has a
+    /// way to (the Android app sets it).
+    pub share: Option<ShareFn>,
     /// The interface size last given to egui ([`ui_scale::sync`]).
     ui_scale_applied: Option<f32>,
     /// Preferences: bake Fill & Sign marks into the page when saving. Off, so a normal save stays editable.
@@ -465,11 +505,16 @@ pub struct PdfCraftApp {
     pub default_paper_source: Option<DefaultPaperSource>,
     /// Where a printer's supported paper sizes come from: driver capabilities unless a test stands in.
     pub printer_papers_source: Option<PrinterPapersSource>,
+    /// Where a printer's unprintable margins per paper come from: the driver (PPD) unless a test stands in.
+    pub printer_margins_source: Option<PrinterMarginsSource>,
     /// What print jobs go to: the system spooler unless a test stands in ([`Spooler`]).
     pub spooler: Option<Spooler>,
     /// Reads the picked printer's two-sided support in the background (the desktop app sets it;
     /// see [`TwoSidedSource`]). Without one the dialog goes by the printer list alone.
     pub two_sided_source: Option<TwoSidedSource>,
+    /// Reads whether the picked printer prints in colour, in the background (the desktop app
+    /// sets it; see [`ColourSource`]). Without one the dialog offers colour to every printer.
+    pub colour_source: Option<ColourSource>,
     // A browser has no background print work: the type is empty there.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) print_tasks: print_ui::PrintTasks,
@@ -557,6 +602,10 @@ pub struct PdfCraftApp {
     /// Search query for the Pin a tool selection dialog.
     pub pin_tool_search: String,
     pub toast: Option<(String, f64)>,
+    /// What kind of notice the toast shows: news, an error, or an internal error (UI-12).
+    pub toast_kind: NoticeKind,
+    /// For an internal error, the details its Copy details button copies ([`notice::internal_details`]).
+    pub toast_details: Option<String>,
     /// The form script message the toast shows now, if it shows one: drawn with its title and
     /// icon (#4293).
     pub toast_script: Option<pdfcraft_engine::js::Message>,
@@ -687,6 +736,16 @@ pub struct PdfCraftApp {
     pub action_files_override: Option<Vec<String>>,
     /// Standards ▸ PDF/A: level and last result.
     pub pdfa: standards_ui::PdfaState,
+    /// Standards ▸ PDF/UA: the last check's problems (`None`: not checked yet).
+    pub pdfua: Option<Vec<pdfcraft_engine::pdfua::Issue>>,
+    /// Standards ▸ PDF/X: the last check's problems (`None`: not checked yet).
+    pub pdfx: Option<Vec<pdfcraft_engine::pdfx::Issue>>,
+    /// Prepress ▸ Preflight: the chosen profile and its last run (`None`: not run yet).
+    pub preflight: (pdfcraft_engine::preflight_run::Profile, Option<Vec<pdfcraft_engine::preflight_run::Finding>>),
+    /// Certificates ▸ Timestamp: the request on its way, if any.
+    pub timestamp: timestamp_ui::TimestampState,
+    /// Preferences: the timestamp server's address (empty until the user gives one).
+    pub timestamp_server: String,
     /// Compare files: the chosen older document and the last result.
     pub compare_old: Option<DocId>,
     /// The Compare Files dialog's Pages field: the new file's pages to compare, empty for all.
@@ -695,6 +754,8 @@ pub struct PdfCraftApp {
     /// The JavaScript console and the Document JavaScripts draft.
     pub js_console: js_ui::JsConsole,
     pub doc_js: js_ui::DocJsDraft,
+    /// Document actions: the event and script being edited.
+    pub doc_actions: js_ui::DocActionsDraft,
     pub a11y: a11y_ui::A11yState,
     pub(crate) tags_state: tags_ui::State,
     /// Rules skipped by hand, for the document they were skipped in.
@@ -809,6 +870,11 @@ pub struct PdfCraftApp {
     /// [`Self::dialog_epoch`]).
     dialog_seen: Option<Dialog>,
     dialog_epoch: u64,
+    /// The control that had the keyboard focus while no dialog was open, given it back when the
+    /// dialog closes (UI-13), and whether a dialog was open last frame.
+    focus_before_dialog: Option<egui::Id>,
+    dialog_was_open: bool,
+    focus_restore_pending: bool,
     /// The egui context, for commands that change window or theme state.
     ctx: Option<egui::Context>,
     /// The window's size and place kept across a minimized close (desktop).
@@ -832,6 +898,12 @@ pub struct PdfCraftApp {
     /// Number pages dialog settings (1-based pages).
     pub number_draft: NumberDraft,
     pub(crate) word_count_draft: word_count_ui::Draft,
+    /// Search index ▸ Manage embedded index: the index being made.
+    pub(crate) search_index_draft: search_index_ui::Draft,
+    /// Output preview: the plates shown, the ink limit and the separation drawn.
+    pub(crate) output_preview_draft: output_preview_ui::Draft,
+    /// Encrypt with certificate: the recipients and permissions chosen.
+    pub(crate) certificate_draft: certificate_ui::Draft,
     /// The AI assistant: the providers people added (Preferences) and each document's conversation.
     pub(crate) ai: panels::ai::AiState,
     pub printer_marks_draft: printer_marks_ui::PrinterMarksDraft,

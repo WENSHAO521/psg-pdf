@@ -102,7 +102,7 @@ impl PdfCraftApp {
         let javascript = self.session.javascript();
         let work = move || {
             crate::i18n::set_current(lang);
-            let (mut ok, mut failed) = (0, Vec::new());
+            let (mut ok, mut failed, mut checked) = (0, Vec::new(), Vec::new());
             for (i, (name, bytes)) in files.into_iter().enumerate() {
                 if let Ok(mut s) = p.lock() {
                     s.done = i;
@@ -112,16 +112,28 @@ impl PdfCraftApp {
                     write_result(&dir, &name, &r.bytes).map_err(|e| e.to_string())?;
                     #[cfg(target_arch = "wasm32")]
                     crate::editing::download(&name, &r.bytes)?;
-                    Ok(())
+                    Ok(r.accessibility)
                 });
                 match r {
-                    Ok(()) => ok += 1,
+                    Ok(accessibility) => {
+                        ok += 1;
+                        // A file is written however its accessibility check came out: say what it found.
+                        if let Some(c) = accessibility {
+                            checked.push(crate::i18n::fmt(
+                                tl!("{name}: {failed} failed, {manual} need a manual check"),
+                                &[("name", &name), ("failed", &c.failed.to_string()), ("manual", &c.manual.to_string())],
+                            ));
+                        }
+                    }
                     Err(e) => failed.push(format!("{name}: {}", e)),
                 }
             }
             let done =
                 if ok == 1 { crate::i18n::fmt(tl!("1 file done"), &[]) } else { crate::i18n::fmt(tl!("{n} files done"), &[("n", &ok.to_string())]) };
             let mut msg = format!("{}: {done}", action.name);
+            if !checked.is_empty() {
+                msg.push_str(&crate::i18n::fmt(tl!("; accessibility check: {list}"), &[("list", &checked.join("; "))]));
+            }
             if !failed.is_empty() {
                 msg.push_str(&crate::i18n::fmt(tl!("; failed: {list}"), &[("list", &failed.join("; "))]));
             }
@@ -238,7 +250,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
     if app.wizard.editing.is_some() {
         return edit_body(ui, app, t);
     }
-    ui.label(egui::RichText::new(tl!("Action Wizard")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Action Wizard")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     let actions = app.all_actions();
     if app.wizard.selected.as_ref().is_none_or(|s| !actions.iter().any(|a| &a.name == s)) {
@@ -247,28 +259,32 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
     ui.horizontal_top(|ui| {
         ui.vertical(|ui| {
             ui.set_width(220.0);
-            egui::Frame::new().fill(t.hover).corner_radius(egui::CornerRadius::same(6)).inner_margin(egui::Margin::same(6)).show(ui, |ui| {
-                ui.set_width(208.0);
-                ui.set_min_height(260.0);
-                for a in &actions {
-                    let on = app.wizard.selected.as_deref() == Some(a.name.as_str());
-                    let name = if a.builtin { tl!(&a.name) } else { &a.name };
-                    if ui.selectable_label(on, name).clicked() {
-                        app.wizard.selected = Some(a.name.clone());
+            egui::Frame::new()
+                .fill(t.hover)
+                .corner_radius(egui::CornerRadius::same(crate::theme::radius::CONTROL))
+                .inner_margin(egui::Margin::same(6))
+                .show(ui, |ui| {
+                    ui.set_width(208.0);
+                    ui.set_min_height(260.0);
+                    for a in &actions {
+                        let on = app.wizard.selected.as_deref() == Some(a.name.as_str());
+                        let name = if a.builtin { tl!(&a.name) } else { &a.name };
+                        if ui.selectable_label(on, name).clicked() {
+                            app.wizard.selected = Some(a.name.clone());
+                        }
                     }
-                }
-            });
+                });
         });
         ui.vertical(|ui| {
             let Some(a) = actions.iter().find(|a| app.wizard.selected.as_deref() == Some(a.name.as_str())) else { return };
             let name = if a.builtin { tl!(&a.name) } else { &a.name };
-            ui.label(egui::RichText::new(name).font(theme::semibold(15.0)));
+            ui.label(egui::RichText::new(name).font(theme::semibold(crate::theme::size::HEADING)));
             if !a.description.is_empty() {
                 let description = if a.builtin { tl!(&a.description) } else { &a.description };
                 ui.label(egui::RichText::new(description).color(t.text_muted));
             }
             ui.add_space(6.0);
-            ui.label(egui::RichText::new(tl!("Steps")).font(theme::semibold(13.0)));
+            ui.label(egui::RichText::new(tl!("Steps")).font(theme::semibold(crate::theme::size::BODY)));
             for (i, s) in a.steps.iter().enumerate() {
                 let arg = s.arg().filter(|x| !x.is_empty()).map(|x| format!(": {x}")).unwrap_or_default();
                 ui.label(format!("{}. {}{arg}", i + 1, tl!(s.label())));
@@ -279,15 +295,15 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
     let selected_custom = app.wizard.selected.as_ref().and_then(|n| app.custom_actions.iter().position(|a| &a.name == n));
     let mut close = false;
     ui.horizontal(|ui| {
-        if ui.button(tl!("New Action…")).clicked() {
+        if crate::widgets::pill_button(ui, tl!("New Action…"), false).clicked() {
             app.wizard.editing = Some((None, Action { name: String::new(), description: String::new(), steps: Vec::new(), builtin: false }));
         }
         if let Some(i) = selected_custom {
-            if ui.button(tl!("Edit…")).clicked() {
+            if crate::widgets::pill_button(ui, tl!("Edit…"), false).clicked() {
                 let a = app.custom_actions[i].clone();
                 app.wizard.editing = Some((Some(a.name.clone()), a));
             }
-            if ui.button(tl!("Delete")).clicked() {
+            if crate::widgets::pill_button(ui, tl!("Delete"), false).clicked() {
                 app.custom_actions.remove(i);
                 app.wizard.selected = None;
             }
@@ -309,7 +325,10 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool
 /// unique and non-empty and at least one step exists.
 fn edit_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
     let Some((original, a)) = app.wizard.editing.as_mut() else { return false };
-    ui.label(egui::RichText::new(if original.is_some() { tl!("Edit Action") } else { tl!("New Action") }).font(theme::semibold(18.0)));
+    ui.label(
+        egui::RichText::new(if original.is_some() { tl!("Edit Action") } else { tl!("New Action") })
+            .font(theme::semibold(crate::theme::size::LARGE_HEADING)),
+    );
     ui.add_space(8.0);
     egui::Grid::new("action-edit").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
         let name_label = ui.label(tl!("Action name:"));
@@ -320,29 +339,32 @@ fn edit_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
         ui.end_row();
     });
     ui.add_space(6.0);
-    ui.label(egui::RichText::new(tl!("Steps")).font(theme::semibold(13.0)));
+    ui.label(egui::RichText::new(tl!("Steps")).font(theme::semibold(crate::theme::size::BODY)));
     let mut remove = None;
-    egui::Frame::new().fill(t.hover).corner_radius(egui::CornerRadius::same(6)).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        if a.steps.is_empty() {
-            ui.label(egui::RichText::new(tl!("Add the steps this action runs, in order.")).color(t.text_muted));
-        }
-        for (i, s) in a.steps.iter_mut().enumerate() {
-            ui.push_id(i, |ui| {
-                ui.horizontal(|ui| {
-                    let step_label = ui.label(format!("{}. {}", i + 1, tl!(s.label())));
-                    if let Some(arg) = s.arg_mut() {
-                        ui.add(crate::widgets::line(arg).desired_width(220.0)).labelled_by(step_label.id);
-                    }
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.button(tl!("Remove")).clicked() {
-                            remove = Some(i);
+    egui::Frame::new().fill(t.hover).corner_radius(egui::CornerRadius::same(crate::theme::radius::CONTROL)).inner_margin(egui::Margin::same(8)).show(
+        ui,
+        |ui| {
+            ui.set_width(ui.available_width());
+            if a.steps.is_empty() {
+                ui.label(egui::RichText::new(tl!("Add the steps this action runs, in order.")).color(t.text_muted));
+            }
+            for (i, s) in a.steps.iter_mut().enumerate() {
+                ui.push_id(i, |ui| {
+                    ui.horizontal(|ui| {
+                        let step_label = ui.label(format!("{}. {}", i + 1, tl!(s.label())));
+                        if let Some(arg) = s.arg_mut() {
+                            ui.add(crate::widgets::line(arg).desired_width(220.0)).labelled_by(step_label.id);
                         }
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if crate::widgets::pill_button(ui, tl!("Remove"), false).clicked() {
+                                remove = Some(i);
+                            }
+                        });
                     });
                 });
-            });
-        }
-    });
+            }
+        },
+    );
     if let Some(i) = remove {
         a.steps.remove(i);
     }
@@ -357,7 +379,7 @@ fn edit_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
                 }
             },
         );
-        if ui.button(tl!("Add Step")).clicked() {
+        if crate::widgets::pill_button(ui, tl!("Add Step"), false).clicked() {
             a.steps.push(all[(*add).min(all.len() - 1)].clone());
         }
     });
@@ -372,7 +394,7 @@ fn edit_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
     let ok = !name.is_empty() && !taken && !a.steps.is_empty();
     ui.horizontal(|ui| {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui.add_enabled_ui(ok, |ui| widgets::pill_button(ui, tl!("Save"), true)).inner.clicked() {
+            if widgets::pill_button_enabled(ui, ok, tl!("Save"), true).clicked() {
                 done = true;
             }
             if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {

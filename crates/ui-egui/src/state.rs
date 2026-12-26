@@ -102,6 +102,12 @@ pub(crate) type GridFile = (String, Result<Vec<u8>, std::path::PathBuf>);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dialog {
     WordCount,
+    /// Search index ▸ Manage embedded index.
+    SearchIndex,
+    /// Print production ▸ Output preview.
+    OutputPreview,
+    /// Protect ▸ Encrypt with certificate.
+    CertificateEncrypt,
     CreateImages,
     Properties(PropsTab),
     About,
@@ -195,6 +201,16 @@ pub enum Dialog {
     ActionWizard,
     /// Standards ▸ PDF/A.
     PdfA,
+    /// Standards ▸ PDF/UA.
+    PdfUa,
+    /// Standards ▸ PDF/X.
+    PdfX,
+    /// Prepress ▸ Preflight.
+    Preflight,
+    /// JavaScript ▸ Document actions.
+    DocumentActions,
+    /// Certificates ▸ Timestamp.
+    Timestamp,
     /// Custom stamps ▸ Create.
     CreateStamp,
     /// Prepare for accessibility ▸ Add alternate text.

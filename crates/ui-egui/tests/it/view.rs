@@ -2985,12 +2985,12 @@ trailer << /Root 1 0 R >>
     h.run_steps(6);
     let n = h.state().views.len() - 1;
     // Until page 1's raster is in, full screen veils it and the click reaches no field; on a slow
-    // machine that takes more frames than the six above.
-    for _ in 0..600 {
-        if h.state().views[n].presentation_settled() {
-            break;
-        }
+    // machine that takes more frames than the six above. The raster is drawn on another thread,
+    // so wait for it by the clock: frames alone can run out first (Windows CI).
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !h.state().views[n].presentation_settled() && std::time::Instant::now() < deadline {
         h.run_steps(1);
+        std::thread::sleep(std::time::Duration::from_millis(5));
     }
     assert!(h.state().views[n].presentation_settled(), "page 1 is shown");
     let r = h.state().views[n].page_screen_rect(0).expect("page 1 on screen");
@@ -3334,12 +3334,12 @@ fn full_screen_click_on_a_field_fills_it_and_turns_no_page() {
     h.run_steps(6);
     let n = h.state().views.len() - 1;
     // Until page 1's raster is in, full screen veils it and a click turns the page; on a slow
-    // machine that takes more frames than the six above.
-    for _ in 0..600 {
-        if h.state().views[n].presentation_settled() {
-            break;
-        }
+    // machine that takes more frames than the six above. The raster is drawn on another thread,
+    // so wait for it by the clock: frames alone can run out first (Windows CI).
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !h.state().views[n].presentation_settled() && std::time::Instant::now() < deadline {
         h.run_steps(1);
+        std::thread::sleep(std::time::Duration::from_millis(5));
     }
     assert!(h.state().views[n].presentation_settled(), "page 1 is shown");
     let r = h.state().views[n].page_screen_rect(0).expect("page 1 on screen");
@@ -3682,7 +3682,7 @@ fn a_page_whose_content_was_cut_is_named_in_a_notice() {
     h.run_steps(2);
     assert_eq!(h.state().views[0].cut_pages(), [0]);
     assert!(h.state().views[0].page_errors().is_empty(), "a cut page still draws");
-    h.get_by_label_contains("Page 1 holds more content than Pagewise can read");
+    h.get_by_label_contains("Page 1 holds more content than Panopage can read");
     // Automation counts pages from 1, as the notice does (review on #2113).
     let client = slot.lock().unwrap().take().expect("the control channel");
     let rx = client.send("ui.state", serde_json::json!({}));

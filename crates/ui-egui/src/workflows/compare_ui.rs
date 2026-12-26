@@ -52,7 +52,7 @@ pub fn colour(kind: Kind) -> Color32 {
 
 /// The Compare Files dialog: pick the older document. Returns (compare, cancel).
 pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (bool, bool) {
-    ui.label(egui::RichText::new(tl!("Compare Files")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Compare Files")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     let Some((active_i, new)) = app.active_ids() else { return (false, true) };
     let others: Vec<(DocId, String)> =
@@ -91,7 +91,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
     ui.horizontal(|ui| {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let ready = app.compare_old.is_some() && pages_error.is_none();
-            if ui.add_enabled_ui(ready, |ui| widgets::pill_button(ui, tl!("Compare"), true)).inner.clicked() {
+            if widgets::pill_button_enabled(ui, ready, tl!("Compare"), true).clicked() {
                 go = true;
             }
             if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
@@ -116,11 +116,11 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, state: &Option<CompareState>,
     ui.horizontal_wrapped(|ui| {
         for k in [Kind::Replaced, Kind::Inserted, Kind::Deleted] {
             let (dot, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
-            ui.painter().rect_filled(dot, egui::CornerRadius::same(2), colour(k));
+            ui.painter().rect_filled(dot, egui::CornerRadius::same(crate::theme::radius::MARK), colour(k));
             ui.label(crate::i18n::fmt(tl!("{n} {kind}"), &[("n", &c.count(k).to_string()), ("kind", tl!(k.label()))]));
         }
         let (dot, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
-        ui.painter().rect_filled(dot, egui::CornerRadius::same(2), VISUAL);
+        ui.painter().rect_filled(dot, egui::CornerRadius::same(crate::theme::radius::MARK), VISUAL);
         ui.label(crate::i18n::fmt(tl!("{n} {kind}"), &[("n", &s.visual.len().to_string()), ("kind", tl!("Visual"))]));
     });
     ui.horizontal(|ui| {
@@ -142,14 +142,15 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, state: &Option<CompareState>,
         }
     });
     ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        if ui.button(tl!("Mark as comments")).clicked() {
+    // Wrapped: three buttons don't fit the panel's width on one line.
+    ui.horizontal_wrapped(|ui| {
+        if crate::widgets::pill_button(ui, tl!("Mark as comments"), false).clicked() {
             action = Some(PanelAction::Mark);
         }
-        if ui.button(tl!("Report…")).clicked() {
+        if crate::widgets::pill_button(ui, tl!("Report…"), false).clicked() {
             action = Some(PanelAction::Report);
         }
-        if ui.button(tl!("Clear")).clicked() {
+        if crate::widgets::pill_button(ui, tl!("Clear"), false).clicked() {
             action = Some(PanelAction::Clear);
         }
     });
@@ -164,7 +165,7 @@ pub(crate) fn panel(ui: &mut egui::Ui, t: &Tokens, state: &Option<CompareState>,
         let r = ui.push_id(i, |ui| {
             ui.horizontal(|ui| {
                 let (bar, _) = ui.allocate_exact_size(egui::vec2(4.0, 34.0), egui::Sense::hover());
-                ui.painter().rect_filled(bar, egui::CornerRadius::same(2), colour(ch.kind));
+                ui.painter().rect_filled(bar, egui::CornerRadius::same(crate::theme::radius::MARK), colour(ch.kind));
                 ui.vertical(|ui| {
                     ui.label(
                         egui::RichText::new(crate::i18n::fmt(
@@ -206,7 +207,7 @@ impl PdfCraftApp {
         let count = self.views.get(i).map_or(0, |v| v.page_count());
         let pages = match crate::page_selection_ui::parse(&self.compare_pages, count) {
             Ok(pages) => pages,
-            Err(e) => return self.notify_error(e.said(&|s| crate::i18n::t(s).to_string())),
+            Err(e) => return self.notify_command_failed("doc.compare", e.said(&|s| crate::i18n::t(s).to_string())),
         };
         match self.session.compare_pages(old, new, &pages) {
             Ok(result) => {
@@ -240,7 +241,7 @@ impl PdfCraftApp {
                     crate::i18n::fmt(tl!("{n} differences found"), &[("n", &n.to_string())])
                 });
             }
-            Err(e) => self.notify_error(e),
+            Err(e) => self.notify_command_failed("doc.compare", e),
         }
     }
 
@@ -284,15 +285,15 @@ impl PdfCraftApp {
                         crate::i18n::fmt(tl!("Added {n} comments"), &[("n", &n.to_string())])
                     });
                 }
-                Err(e) => self.notify_error(e),
+                Err(e) => self.notify_command_failed("doc.compare", e),
             },
             PanelAction::Report => match self.session.compare_report_of(old, new, &pages) {
                 Ok(bytes) => {
                     if let Err(e) = self.open_bytes("Compare Report.pdf", None, bytes.to_vec()) {
-                        self.notify_error(e);
+                        self.notify_command_failed("doc.compare", e);
                     }
                 }
-                Err(e) => self.notify_error(e),
+                Err(e) => self.notify_command_failed("doc.compare", e),
             },
             PanelAction::Clear => {
                 self.compare = None;
@@ -421,7 +422,7 @@ pub(crate) fn compare_area(app: &mut PdfCraftApp, old: usize, new: usize, ui: &m
             egui::pos2(caption.min.x + 10.0, caption.center().y),
             egui::Align2::LEFT_CENTER,
             label,
-            egui::FontId::proportional(12.0),
+            egui::FontId::proportional(crate::theme::size::SMALL),
             t.text_muted,
         );
         let body = egui::Rect::from_min_max(egui::pos2(r.min.x, r.min.y + caption_h), r.max);

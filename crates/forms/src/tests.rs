@@ -7575,3 +7575,45 @@ fn a_four_entry_mk_colour_with_a_null_is_cmyk_with_zero() {
     let rgb = off(&mut doc, "rgb");
     assert!(rgb.contains("0 0 1 rg") && rgb.contains("1 0 0 RG"), "three numbers stay RGB: {rgb}");
 }
+
+/// Document actions: editing a will-save script changes only its `/JS`, so the actions chained
+/// after it (`/Next`) and its other entries stay; an action of another type is kept, run after a
+/// new script; and removing a script that chains others keeps the chain behind an empty script,
+/// which isn't listed.
+#[test]
+fn editing_a_document_action_keeps_its_chain_and_other_actions() {
+    let mut doc = document(&[
+        "<< /Type /Catalog /Pages 2 0 R /AA << /WS 4 0 R /DS 6 0 R >> >>".into(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>".into(),
+        "<< /S /JavaScript /JS (first();) /Next 5 0 R /Custom true >>".into(),
+        "<< /S /URI /URI (https://example.com/) >>".into(),
+        "<< /S /Named /N /Print >>".into(),
+    ]);
+    // The action the catalog's /AA names for `key`, read as a reader of the file would.
+    let trigger = |doc: &Document, key: &[u8]| {
+        let cat = doc.get(doc.root().unwrap());
+        let aa = doc.resolve(cat.as_dict().unwrap().get(b"AA").unwrap()).as_dict().cloned().unwrap();
+        doc.resolve(aa.get(key).unwrap()).as_dict().cloned().unwrap()
+    };
+    set_document_action(&mut doc, DocumentEvent::WillSave, Some("changed();")).unwrap();
+    let doc = reopen(&doc);
+    let ws = trigger(&doc, b"WS");
+    assert_eq!(ws.get(b"Next"), Some(&Object::Ref(pdfcraft_cos::ObjRef::new(5, 0))), "the chain stays");
+    assert!(ws.get(b"Custom").is_some(), "other entries stay");
+    assert_eq!(document_actions(&doc), vec![(DocumentEvent::WillSave, "changed();".to_string())]);
+
+    // Did save holds a Named action: a script goes before it, and it still runs after.
+    let mut doc = doc;
+    set_document_action(&mut doc, DocumentEvent::DidSave, Some("before();")).unwrap();
+    let doc = reopen(&doc);
+    let ds = trigger(&doc, b"DS");
+    assert_eq!(ds.get(b"Next"), Some(&Object::Ref(pdfcraft_cos::ObjRef::new(6, 0))));
+
+    // Removing the will-save script keeps its chain; the empty script isn't listed.
+    let mut doc = doc;
+    set_document_action(&mut doc, DocumentEvent::WillSave, None).unwrap();
+    let doc = reopen(&doc);
+    assert!(trigger(&doc, b"WS").get(b"Next").is_some(), "the chained action is still run");
+    assert_eq!(document_actions(&doc), vec![(DocumentEvent::DidSave, "before();".to_string())]);
+}

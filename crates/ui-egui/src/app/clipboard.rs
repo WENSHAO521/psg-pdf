@@ -133,13 +133,13 @@ impl PdfCraftApp {
         }
         let Some(doc) = self.session.get(id) else { return false };
         if cut && !doc.allows_modification() {
-            self.notify_error(tl!("The document's security settings don't allow this change"));
+            self.notify_command_failed("edit.copy", tl!("The document's security settings don't allow this change"));
             return false;
         }
         let clip = match doc.copy_objects(page, &targets) {
             Ok(clip) => clip,
             Err(e) => {
-                self.notify_error(e);
+                self.notify_command_failed("edit.copy", e);
                 return false;
             }
         };
@@ -187,14 +187,14 @@ impl PdfCraftApp {
         let Some((id, page)) = self.views.get(i).map(|v| (v.id, v.current)) else { return false };
         let (Some(doc), Some(clipboard)) = (self.session.get(id), self.object_clipboard.as_mut()) else { return false };
         if !doc.allows_modification() {
-            self.notify_error(tl!("The document's security settings don't allow this change"));
+            self.notify_failed(tl!("Paste"), tl!("The document's security settings don't allow this change"));
             return false;
         }
         let before = doc.editable_objects(page).unwrap_or_default();
         let edit = match clipboard.paste(doc, page) {
             Ok(edit) => edit,
             Err(e) => {
-                self.notify_error(e);
+                self.notify_failed(tl!("Paste"), e);
                 return false;
             }
         };
@@ -260,7 +260,7 @@ impl PdfCraftApp {
                 true
             }
             Err(e) => {
-                self.notify_error(e);
+                self.notify_command_failed("comment.copy", e);
                 false
             }
         }

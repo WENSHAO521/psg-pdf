@@ -454,7 +454,7 @@ pub(crate) fn floating_margins(app: &PdfCraftApp) -> f32 {
     FLOATING_SPAN * sheets as f32
 }
 
-/// The frame of a side panel. In a window wide enough ([`panels_float`]), the Pagewise "paper"
+/// The frame of a side panel. In a window wide enough ([`panels_float`]), the Panopage "paper"
 /// frame: a rounded sheet with a hairline and a soft shadow, floating on the desk with
 /// [`SHEET_MARGIN`] around it. Otherwise the plain docked panel.
 pub(crate) fn floating_sheet(ctx: &egui::Context, t: &crate::theme::Tokens) -> egui::Frame {
@@ -490,7 +490,7 @@ pub(crate) fn restore_dividers(ui: &mut egui::Ui) {
     }
 }
 
-/// The Pagewise "paper" frame draws no hairlines between areas: egui's separator line at each
+/// The Panopage "paper" frame draws no hairlines between areas: egui's separator line at each
 /// bar's and panel's inner edge (and under a pane's header) is drawn in the parent's divider
 /// stroke, which this makes transparent, keeping its width so the layout is the same. Returns the
 /// stroke for the caller to put back once the bars and panels are drawn; inside them

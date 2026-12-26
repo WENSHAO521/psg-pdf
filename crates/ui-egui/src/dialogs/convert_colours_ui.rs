@@ -46,30 +46,30 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
     let current = app.views[i].current;
     let d = &mut app.convert_colours_draft;
     d.for_document(id);
-    ui.label(egui::RichText::new(tl!("Convert colours")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Convert colours")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     widgets::section_title(ui, tl!("Convert to"));
-    ui.horizontal(|ui| {
+    widgets::row_or_wrap(ui, |ui| {
         widgets::radio_value(ui, &mut d.settings.target, ColourTarget::Gray, tl!("Grayscale"));
         widgets::radio_value(ui, &mut d.settings.target, ColourTarget::Rgb, tl!("RGB"));
         widgets::radio_value(ui, &mut d.settings.target, ColourTarget::Cmyk, tl!("CMYK"));
     });
     ui.label(egui::RichText::new(tl!("By the standard device formulas; profiles are not applied.")).small().color(t.text_muted));
     widgets::section_title(ui, tl!("Options"));
-    ui.horizontal(|ui| {
+    widgets::row_or_wrap(ui, |ui| {
         ui.add(widgets::checkbox(&mut d.settings.preserve_black, tl!("Preserve black")));
         ui.label(egui::RichText::new(tl!("pure black stays 100% K or gray 0 instead of a mix")).small().color(t.text_muted));
     });
-    ui.horizontal(|ui| {
+    widgets::row_or_wrap(ui, |ui| {
         ui.add(widgets::checkbox(&mut d.settings.images, tl!("Pictures too")));
         ui.label(egui::RichText::new(tl!("re-encoded in the target space; JPEGs stay JPEG")).small().color(t.text_muted));
     });
-    ui.horizontal(|ui| {
+    widgets::row_or_wrap(ui, |ui| {
         ui.add(widgets::checkbox(&mut d.settings.annotations, tl!("Comments and form fields")));
         ui.label(egui::RichText::new(tl!("their appearances as well as the page")).small().color(t.text_muted));
     });
     widgets::section_title(ui, tl!("Pages"));
-    ui.horizontal(|ui| {
+    widgets::row_or_wrap(ui, |ui| {
         widgets::radio_value(ui, &mut d.range, Range::All, tl!("All"));
         widgets::radio_value(ui, &mut d.range, Range::Current, crate::i18n::fmt(tl!("Current page ({n})"), &[("n", &(current + 1).to_string())]));
         let (mut a, mut b) = match d.range {
@@ -91,7 +91,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
     ui.add_space(12.0);
     let (mut go, mut cancel) = (false, false);
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if ui.add_enabled_ui(count > 0, |ui| widgets::pill_button(ui, tl!("Convert"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, count > 0, tl!("Convert"), true).clicked() {
             go = true;
         }
         if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {

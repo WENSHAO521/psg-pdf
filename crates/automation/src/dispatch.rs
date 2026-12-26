@@ -302,6 +302,7 @@ impl Automation {
                 out
             }
             "doc_protect" => self.doc_protect(&a)?,
+            "doc_encrypt_certificate" => self.doc_encrypt_certificate(&a)?,
             "page_replace" => {
                 let pages = self.pages(&a, "pages")?;
                 let path = self.resolve(a.str("path")?, false)?;
@@ -705,6 +706,7 @@ impl Automation {
                 summary(self.session.get(new).ok_or_else(|| failed("the document vanished"))?)
             }
             "doc_export_images" | "doc_export_text" | "doc_export_all_images" => self.export(name, &a)?,
+            "doc_export_postscript" => self.doc_export_postscript(&a)?,
             "doc_header_footer" | "doc_watermark" | "doc_background" | "doc_printer_marks" | "doc_remove_marks" => self.marks(name, &a)?,
             "doc_backdrops" => self.backdrops(&a)?,
             "doc_unprotect" => {
@@ -755,6 +757,8 @@ impl Automation {
             "content_delete" => self.content_delete(&a)?,
             "content_copy" => self.content_copy(&a)?,
             "doc_print" => self.doc_print(&a)?,
+            "print_job_status" => self.print_job_status(&a)?,
+            "print_job_cancel" => self.print_job_cancel(&a)?,
             "doc_fix_hairlines" => self.fix_hairlines(&a)?,
             "attachment_add" => {
                 let path = self.resolve(a.str("path")?, false)?;
@@ -830,6 +834,7 @@ impl Automation {
             "measure_scale" => self.measurement_scale(&a)?,
             "measure_snap" => self.measurement_snap(&a)?,
             "measure_export" => self.measurement_export(&a)?,
+            "measure_geo" => self.measurement_geo(&a)?,
             "comment_list" => self.comment_list(&a)?,
             "comment_add" => self.comment_add(&a)?,
             "stamp_custom" => self.stamp_custom(&a)?,
@@ -846,6 +851,9 @@ impl Automation {
             "js_run" => self.js_run(&a)?,
             "js_document_scripts" => self.js_document_scripts(&a)?,
             "js_set_document_script" => self.js_set_document_script(&a)?,
+            "js_document_actions" => self.js_document_actions(&a)?,
+            "js_set_document_action" => self.js_set_document_action(&a)?,
+            "js_document_event" => self.js_document_event(&a)?,
             "js_enabled" => self.js_enabled(&a)?,
             "form_set_script" => self.form_set_script(&a)?,
             "form_merge_data" => self.form_merge_data(&a)?,
@@ -855,9 +863,18 @@ impl Automation {
             "action_list" => self.action_list()?,
             "pdfa_verify" => self.pdfa_verify(&a)?,
             "print_readiness" => self.print_readiness(&a)?,
+            "output_preview" => self.output_preview(&a)?,
             "doc_export_office" => self.doc_export_office(&a)?,
             "doc_export_outlined_pdf" => self.doc_export_outlined_pdf(&a)?,
             "pdfa_convert" => self.pdfa_convert(&a)?,
+            "pdfua_verify" => self.pdfua_verify(&a)?,
+            "pdfua_convert" => self.pdfua_convert(&a)?,
+            "pdfx_verify" => self.pdfx_verify(&a)?,
+            "pdfx_convert" => self.pdfx_convert(&a)?,
+            "search_index_status" => self.search_index_status(&a)?,
+            "search_index_embed" => self.search_index_embed(&a)?,
+            "search_index_remove" => self.search_index_remove(&a)?,
+            "preflight_run" => self.preflight_run(&a)?,
             "standards_remove_id" => {
                 let standard = match a.str("standard")? {
                     "pdfa" => pdfcraft_engine::Standard::PdfA,
@@ -884,6 +901,7 @@ impl Automation {
             "accessibility_figures" => self.accessibility_figures(&a)?,
             "accessibility_set_alt" => self.accessibility_set_alt(&a)?,
             "accessibility_tags" => self.accessibility_tags(&a)?,
+            "accessibility_reading_order" => self.accessibility_reading_order(&a)?,
             "accessibility_tag_content" => self.accessibility_tag_content(&a)?,
             "accessibility_set_tag_property" => self.accessibility_set_tag_property(&a)?,
             "accessibility_mark_tag_artifact" => self.accessibility_mark_tag_artifact(&a)?,
@@ -891,6 +909,7 @@ impl Automation {
             "accessibility_move_tag" => self.accessibility_move_tag(&a)?,
             "sign_id_create" => self.sign_id_create(&a)?,
             "sign_document" => self.sign_document(&a)?,
+            "sign_timestamp" => self.sign_timestamp(&a)?,
             "sign_keychain_ids" => {
                 #[cfg(target_os = "macos")]
                 let ids: Vec<Value> = pdfcraft_engine::sign::keychain::identities(None)

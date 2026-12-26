@@ -27,6 +27,8 @@ pub enum FilePurpose {
     CreateMultipleSeparate,
     /// Find text and redact ▸ Import list: a text file with one word or phrase per line.
     RedactWords,
+    /// Encrypt with certificate ▸ Add certificate: the recipients' certificate files.
+    RecipientCertificates,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -98,6 +100,9 @@ fn files_picker(purpose: FilePurpose) -> rfd::AsyncFileDialog {
     }
     if purpose == FilePurpose::RedactWords {
         return dialog.add_filter_any_case(tl!("Text"), &["txt"]);
+    }
+    if purpose == FilePurpose::RecipientCertificates {
+        return dialog.add_filter_any_case(tl!("Certificates"), &["cer", "crt", "pem", "der", "p7b", "p7c"]);
     }
     if !matches!(purpose, FilePurpose::CreateMultiple | FilePurpose::CreateMultipleSeparate | FilePurpose::InsertPages | FilePurpose::Combine) {
         return dialog.add_filter_any_case("PDF", &["pdf"]);
@@ -552,7 +557,7 @@ impl PdfCraftApp {
                 }
             });
             if let Err(m) = used {
-                self.notify_fmt("That didn't work: an internal error stopped it ({m}).", &[("m", m.as_str())]);
+                self.notify_internal("received files", None, &m, false);
             }
         }
     }
@@ -597,6 +602,7 @@ impl PdfCraftApp {
                 let dir = self.export_dir_override.as_ref().map(std::path::PathBuf::from);
                 self.stage_create_separate(files.into_iter().map(Ok), dir);
             }
+            FilePurpose::RecipientCertificates => self.add_recipient_certificates(files),
             FilePurpose::RedactWords => {
                 let Some((name, bytes)) = files.into_iter().next() else { return };
                 if bytes.len() > crate::redact_ui::MAX_WORD_LIST_BYTES {
@@ -678,7 +684,7 @@ impl PdfCraftApp {
                         at = at.saturating_add(pages);
                     }
                 }
-                Err(e) => self.notify_error(e),
+                Err(e) => self.notify_command_failed("page.insert", e),
             }
         }
         if at > start
@@ -1027,7 +1033,7 @@ impl PdfCraftApp {
         {
             let path = format!("{stem}.{ext}");
             match crate::editing::download(&path, &bytes) {
-                Err(e) => self.notify_error(e),
+                Err(e) => self.notify_command_failed(office_command(format), e),
                 Ok(()) => {
                     if let Some(pages) = pages {
                         self.notify_fmt("Exported to {path}. Content was omitted on pages {pages}.", &[("path", &path), ("pages", &pages)]);
@@ -1068,7 +1074,7 @@ impl PdfCraftApp {
     pub fn merge_data_files(&mut self, files: Vec<(String, Vec<u8>)>) {
         let csv = match pdfcraft_engine::merge_data_files(&files) {
             Ok(c) => c,
-            Err(e) => return self.notify_error(e),
+            Err(e) => return self.notify_command_failed("form.merge_data", e),
         };
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -1123,7 +1129,7 @@ impl PdfCraftApp {
                         Ok(()) => app.notify_fmt("Exported to {path}", &[("path", &path.display().to_string())]),
                         Err(e) => app.notify_fmt("Couldn't write {name}: {e}", &[("name", &path.display().to_string()), ("e", &e.to_string())]),
                     },
-                    Err(e) => app.notify_error(e),
+                    Err(e) => app.notify_command_failed(if comments { "comment.export" } else { "form.export_data" }, e),
                 }
             };
             match self.save_override.clone() {
@@ -1159,7 +1165,7 @@ impl PdfCraftApp {
             Ok(bytes) => {
                 let _ = crate::editing::download(&format!("{stem}.xfdf"), &bytes);
             }
-            Err(e) => self.notify_error(e),
+            Err(e) => self.notify_command_failed(if comments { "comment.export" } else { "form.export_data" }, e),
         }
     }
 }
@@ -1285,5 +1291,19 @@ mod font_scan_tests {
     #[test]
     fn a_panicking_font_scan_finishes_with_an_empty_list() {
         assert!(super::discover_fonts_safely(|| panic!("synthetic font scan failure")).is_empty());
+    }
+}
+
+/// The export command for an office format, whose name an error in that export carries.
+#[cfg(target_arch = "wasm32")]
+fn office_command(format: pdfcraft_engine::compare::OfficeFormat) -> &'static str {
+    use pdfcraft_engine::compare::OfficeFormat::*;
+    match format {
+        Docx => "export.docx",
+        Pptx => "export.pptx",
+        Xlsx => "export.xlsx",
+        Html | HtmlSimple => "export.html",
+        Rtf => "export.rtf",
+        Markdown => "export.text",
     }
 }

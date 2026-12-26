@@ -1,11 +1,11 @@
-//! Design tokens and egui style (paper chrome, ink text, one accent: Pagewise's vermilion).
+//! Design tokens and egui style (paper chrome, ink text, one accent: Panopage's vermilion).
 //! The colours come from the PSG Desktop Design System (`psg-brand`, `psg-desktop-ui`), shared
 //! with PSG Academic PDF; Dark Gray keeps pages white. Every custom widget reads `Tokens::get`.
 
 use std::sync::Arc;
 
 use egui::epaint::text::{FallbackAlign, FontTweak, HintingTarget, SmoothHinting};
-use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Rect, Response, Stroke, Vec2, Visuals};
+use egui::{Color32, FontData, FontDefinitions, FontFamily, FontId, Response};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum ThemeKind {
@@ -75,7 +75,19 @@ pub struct Tokens {
 
 impl Tokens {
     /// The tokens of `kind`: the PSG Desktop Design System's shared neutrals (`psg_brand::surfaces`,
-    /// the same ones PSG Academic PDF draws with) and Pagewise's vermilion accent.
+    /// the same ones PSG Academic PDF draws with) and Panopage's vermilion accent.
+    /// Text in one of the design system's tones: a status label, a strength meter, an icon that
+    /// says how something went.
+    pub fn tone_text(&self, tone: psg_brand::Tone) -> Color32 {
+        match tone {
+            psg_brand::Tone::Neutral => self.text_muted,
+            psg_brand::Tone::Info => self.accent_text,
+            psg_brand::Tone::Success => self.success,
+            psg_brand::Tone::Warning => self.warning,
+            psg_brand::Tone::Danger => self.danger,
+        }
+    }
+
     pub fn for_kind(kind: ThemeKind) -> Self {
         let dark = kind == ThemeKind::Dark;
         let p = psg_desktop_ui::Palette::new(crate::brand::PRODUCT, dark);
@@ -104,7 +116,7 @@ impl Tokens {
             warning: p.tone(psg_brand::Tone::Warning).text,
             danger: p.tone(psg_brand::Tone::Danger).text,
             page_shadow: p.shadow,
-            radius: psg_brand::radius::CONTROL,
+            radius: metrics::CONTROL_RADIUS,
         }
     }
 
@@ -118,66 +130,9 @@ impl Tokens {
     }
 }
 
-/// Hover and press amounts for chrome controls. The wash eases in; holding the pointer
-/// darkens it and drops the content one pixel, so a click reads as a key settling.
-#[derive(Clone, Copy, Debug)]
-pub struct Press {
-    pub hover: f32,
-    pub down: f32,
-}
-
-impl Press {
-    pub fn track(ui: &egui::Ui, resp: &Response) -> Self {
-        let hot = resp.hovered() || resp.is_pointer_button_down_on();
-        let ease = egui::emath::easing::quadratic_out;
-        // With animation effects off the wash and the press are simply there.
-        let (hover, down) = if crate::motion::animated(ui.ctx()) { (0.12, 0.06) } else { (0.0, 0.0) };
-        Self {
-            hover: ui.ctx().animate_bool_with_time_and_easing(resp.id.with("chrome-hover"), hot, hover, ease),
-            down: ui.ctx().animate_bool_with_time_and_easing(resp.id.with("chrome-down"), resp.is_pointer_button_down_on(), down, ease),
-        }
-    }
-
-    pub fn fill(self, rest: Color32, hover: Color32, pressed: Color32) -> Color32 {
-        rest.lerp_to_gamma(hover, self.hover).lerp_to_gamma(pressed, self.down)
-    }
-
-    /// One pixel down at a full press.
-    pub fn offset(self) -> Vec2 {
-        Vec2::new(0.0, self.down)
-    }
-
-    /// The colour [`Self::wash`] paints. A selected row is a neutral well, a shade deeper than
-    /// a pressed one; [`Self::wash`] marks it with a vermilion bar, so the selection is not a
-    /// coloured background.
-    pub fn wash_color(self, t: &Tokens, selected: bool) -> Color32 {
-        if selected {
-            let well = t.hover.lerp_to_gamma(t.pressed, 0.7);
-            self.fill(well, t.pressed, t.pressed.lerp_to_gamma(t.text, 0.06))
-        } else {
-            self.fill(Color32::TRANSPARENT, t.hover, t.pressed)
-        }
-    }
-
-    /// Soft wash behind a row or control. A `selected` one also gets a short vermilion bar at its
-    /// leading edge (the right edge in a right-to-left layout), which carries the selection by
-    /// shape as well as by colour.
-    pub fn wash(self, ui: &egui::Ui, rect: Rect, radius: impl Into<CornerRadius>, selected: bool) {
-        let t = Tokens::get(ui.ctx());
-        let fill = self.wash_color(&t, selected);
-        if fill.a() > 0 {
-            ui.painter().rect_filled(rect, radius, fill);
-        }
-        if selected && rect.height() >= 12.0 {
-            let rtl = ui.style().right_to_left;
-            let x = if rtl { rect.right() - 5.0 } else { rect.left() + 2.0 };
-            let bar = Rect::from_min_max(egui::pos2(x, rect.top() + 6.0), egui::pos2(x + 3.0, rect.bottom() - 6.0));
-            // The text accent, not the brand vermilion: it keeps 3:1 on the well in both themes
-            // (the brand vermilion falls to about 2.5:1 on the dark well).
-            ui.painter().rect_filled(bar, CornerRadius::same(2), t.accent_text);
-        }
-    }
-}
+/// Hover and press amounts for chrome controls: the design system's shared [`Press`], so every
+/// custom-drawn control answers the pointer alike.
+pub use psg_desktop_ui::press::Press;
 
 /// The colour of what is selected or being placed on a page: selection frames and handles, the
 /// box being dragged out, the field or link being edited, the text cursor's frame. One blue in
@@ -191,14 +146,7 @@ pub const PAGE_SELECTION: Color32 = Color32::from_rgb(0x14, 0x73, 0xE6);
 /// not by a coloured wash and outline. Returns `(fill, glyph, text)`; `text` is for a label
 /// drawn on the well.
 pub fn active_colors(t: &Tokens) -> (Color32, Color32, Color32) {
-    let rgb = |[r, g, b]: psg_brand::Rgb| Color32::from_rgb(r, g, b);
-    let (ink, paper) = (rgb(psg_brand::INK), rgb(psg_brand::PAPER));
-    if t.dark() {
-        (paper, t.accent, ink)
-    } else {
-        // The light vermilion that keeps 4.5:1 on ink (the brand vermilion is too dark there).
-        (ink, Color32::from_rgb(0xf0, 0x7a, 0x63), paper)
-    }
+    psg_desktop_ui::Palette::new(crate::brand::PRODUCT, t.dark()).active()
 }
 
 /// The tint of a tool's icon in a list, a card or a picker: the neutral icon colour, and
@@ -460,6 +408,53 @@ pub fn semibold(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("semibold".into()))
 }
 
+/// The interface's type sizes, by role. Text in the interface takes one of these, never a size of
+/// its own; text drawn as a picture of the page (a stamp's face, a mark's preview, a signature)
+/// keeps the page's size. The scale is `psg_brand::text`; `CAPTION`, `LARGE_HEADING` and `BADGE`
+/// are the exceptions listed in docs/design-system.md.
+pub mod size {
+    use psg_brand::text;
+
+    /// The text inside a small badge or tag chip. Exception: below the scale, so the chip stays
+    /// the height of the row it sits in.
+    pub const BADGE: f32 = 10.0;
+    /// Captions, hints and notes under a control, and upper-case section labels (egui's `Small`).
+    pub const CAPTION: f32 = super::metrics::SMALL;
+    /// Secondary text: list details, panel notes.
+    pub const SMALL: f32 = text::SMALL;
+    /// Body text, labels, buttons and list rows.
+    pub const BODY: f32 = text::BODY;
+    /// Panel titles, section headings and card titles.
+    pub const HEADING: f32 = text::HEADING;
+    /// Dialog titles and the home page's section headings (egui's `Heading`).
+    pub const LARGE_HEADING: f32 = super::metrics::HEADING;
+    /// A page's own title, such as Combine files or All tools.
+    pub const TITLE: f32 = text::TITLE;
+    /// The home page's greeting.
+    pub const DISPLAY: f32 = text::DISPLAY;
+}
+
+/// The interface's corner radii, by role. Shapes take one of these, never a radius of their own.
+/// The scale is `psg_brand::radius`; `PAPER`, `MARK` and `PILL` are the exceptions listed in
+/// docs/design-system.md.
+pub mod radius {
+    pub use psg_brand::radius::{CARD, CONTROL, DIALOG, SHEET, SMALL};
+
+    /// A page's own corner and its shadow, and form fields drawn on the page: paper is all but
+    /// square.
+    pub const PAPER: u8 = 1;
+    /// Selection outlines, handles, swatches and bars drawn on or over the page, where a chrome
+    /// radius would hide the corner being pointed at.
+    pub const MARK: u8 = 2;
+    /// Fully round ends, whatever the height: epaint clamps a radius to half the shorter side.
+    /// Pills, the search boxes, progress tracks.
+    pub const PILL: u8 = u8::MAX;
+}
+
+/// Every number the design system's style writes into egui's, in one place (re-exported from
+/// `psg_desktop_ui::style::metrics`).
+pub use psg_desktop_ui::style::metrics;
+
 /// Install the palette, widget styling, text sizes and right-to-left flag for the chosen theme.
 pub fn apply(ctx: &egui::Context, kind: ThemeKind) {
     // Keep the native window inherited. A concrete egui theme pins macOS's
@@ -469,74 +464,14 @@ pub fn apply(ctx: &egui::Context, kind: ThemeKind) {
     let rtl = crate::i18n::current().rtl();
     let t = Tokens::for_kind(kind);
     ctx.data_mut(|d| d.insert_temp(egui::Id::unique("pdfcraft-theme"), t));
-    // Shared design-system components (psg-desktop-ui) drawn in this window use Pagewise's palette.
+    // Shared design-system components (psg-desktop-ui) drawn in this window use Panopage's palette.
     psg_desktop_ui::style::remember_product(ctx, crate::brand::PRODUCT);
-    let mut v = if t.dark() { Visuals::dark() } else { Visuals::light() };
-    v.panel_fill = t.panel;
-    v.window_fill = t.card;
-    v.window_stroke = Stroke::new(1.0, t.border);
-    v.extreme_bg_color = t.field;
-    v.faint_bg_color = t.hover;
-    v.selection.bg_fill = t.accent_soft;
-    v.selection.stroke = Stroke::new(1.0, t.accent);
-    v.hyperlink_color = t.accent_text;
-    v.override_text_color = Some(t.text);
-    v.warn_fg_color = t.warning;
-    v.error_fg_color = t.danger;
-    v.window_corner_radius = CornerRadius::same(10);
-    v.menu_corner_radius = CornerRadius::same(8);
-    v.window_shadow = egui::Shadow { offset: [0, 8], blur: 28, spread: 0, color: Color32::from_black_alpha(if t.dark() { 110 } else { 38 }) };
-    v.popup_shadow = egui::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(if t.dark() { 90 } else { 30 }) };
-    for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
-        w.corner_radius = CornerRadius::same(t.radius);
-        w.fg_stroke.color = t.text;
-    }
-    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, t.divider);
-    v.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
-    v.widgets.inactive.bg_fill = t.field;
-    v.widgets.inactive.bg_stroke = Stroke::NONE;
-    v.widgets.hovered.weak_bg_fill = t.hover;
-    v.widgets.hovered.bg_fill = t.hover;
-    v.widgets.hovered.bg_stroke = Stroke::NONE;
-    v.widgets.active.weak_bg_fill = t.pressed;
-    v.widgets.active.bg_fill = t.pressed;
-    // Stock buttons (menus, dialogs) use the same pointing hand as the custom chrome.
-    v.interact_cursor = Some(egui::CursorIcon::PointingHand);
-    v.widgets.open.weak_bg_fill = t.hover;
-    // Crisper text at 100–150 % scaling (#76): glyphs sit on whole pixels instead of being
-    // rendered at quarter-pixel offsets, which egui notes blurs them. In the light theme, a mild
-    // gamma darkens the antialiased edges of dark text (egui's default is linear, which reads thin
-    // and grey next to the system's text); the dark theme keeps egui's own curve. At 200 % both
-    // make little difference.
-    v.text_options.subpixel_binning = false;
-    if !t.dark() {
-        v.text_options.color_transfer_function = egui::epaint::FontColorTransferFunction::Gamma(0.75);
-    }
-    ctx.set_visuals(v);
-    ctx.global_style_mut(|s| {
-        // RTL languages mirror stock chrome (menus, combo boxes, scroll bars, headers).
-        // Labels still get their paragraph direction explicitly from `bidi::ui_direction`.
-        s.right_to_left = rtl;
-        s.spacing.item_spacing = egui::vec2(8.0, 6.0);
-        s.spacing.button_padding = egui::vec2(10.0, 5.0);
-        s.spacing.menu_margin = egui::Margin::same(6);
-        s.spacing.scroll.bar_width = 8.0;
-        s.spacing.scroll.floating = true;
-        s.spacing.scroll.floating_width = 3.0;
-        s.spacing.scroll.foreground_color = true;
-        // A calm handle: half-strength ink at rest over the area (still 3:1 on paper), firmer
-        // under the pointer, and no track behind it.
-        s.spacing.scroll.active_handle_opacity = 0.5;
-        s.spacing.scroll.interact_handle_opacity = 0.7;
-        s.spacing.scroll.active_background_opacity = 0.0;
-        s.spacing.scroll.interact_background_opacity = 0.0;
-        s.text_styles.insert(egui::TextStyle::Body, regular(13.0));
-        s.text_styles.insert(egui::TextStyle::Button, regular(13.0));
-        s.text_styles.insert(egui::TextStyle::Small, regular(11.0));
-        s.text_styles.insert(egui::TextStyle::Heading, semibold(17.0));
-        s.interaction.tooltip_delay = 0.35;
-    });
-    let style = ctx.global_style();
+    // The design system's one egui style (the paper frame), plus this window's reading direction.
+    // RTL languages mirror stock chrome (menus, combo boxes, scroll bars, headers); labels still
+    // get their paragraph direction explicitly from `bidi::ui_direction`.
+    let mut style = ctx.global_style().as_ref().clone();
+    psg_desktop_ui::style::apply(&mut style, &psg_desktop_ui::Palette::new(crate::brand::PRODUCT, t.dark()));
+    style.right_to_left = rtl;
     ctx.set_style_of(egui::Theme::Light, style.clone());
     ctx.set_style_of(egui::Theme::Dark, style);
     ctx.data_mut(|d| d.insert_temp(direction_key(), rtl));

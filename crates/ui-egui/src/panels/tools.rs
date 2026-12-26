@@ -110,7 +110,7 @@ pub(crate) fn tool_families() -> Vec<(&'static str, Vec<&'static ToolGroup>)> {
 }
 
 /// Height of a row of the All tools sidebar.
-const TOOL_ROW: f32 = 36.0;
+pub(super) const TOOL_ROW: f32 = 36.0;
 /// The size of a tool's icon in the sidebar, and its left inset.
 const TOOL_ICON: f32 = 18.0;
 const TOOL_INSET: f32 = 8.0;
@@ -122,7 +122,9 @@ const TOOL_LABEL_X: f32 = TOOL_INSET + TOOL_ICON + 10.0;
 /// them all.
 fn all_tools(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     // Labels distinct from the Combine grid's Expand and Collapse, which can show beside them.
-    let (expand, close) = panel_header(ui, t, "All tools", None, Some(tl!("Expand all tools")));
+    // On a phone the list has the whole screen already.
+    let tip = (!app.phone).then(|| tl!("Expand all tools"));
+    let (expand, close) = panel_header(ui, t, "All tools", None, tip);
     if expand {
         app.expand_all_tools();
     }
@@ -132,6 +134,8 @@ fn all_tools(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         clear_of_scrollbar(ui);
         ui.spacing_mut().item_spacing.y = 0.0;
+        // A finger needs more room than a pointer.
+        let height = if app.touch { TOOL_ROW + 8.0 } else { TOOL_ROW };
         let shown: Vec<&str> =
             TOOL_GROUPS.iter().take(if app.all_tools_expanded { TOOL_GROUPS.len() } else { COLLAPSED_TOOLS }).map(|g| g.id).collect();
         for (heading, tools) in tool_families() {
@@ -141,7 +145,7 @@ fn all_tools(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
             }
             family_heading(ui, t, tl!(heading));
             for g in tools {
-                let (resp, pin_clicked) = tool_row(ui, t, g, app.is_tool_pinned(g.id));
+                let (resp, pin_clicked) = tool_row(ui, t, g, app.is_tool_pinned(g.id), height);
                 if pin_clicked {
                     app.toggle_pin_tool(g.id);
                 } else if resp.clicked() {
@@ -151,7 +155,7 @@ fn all_tools(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
         }
         ui.add_space(psg_brand::space::XS);
         let (icon, more) = if app.all_tools_expanded { ("chevron-up", "View less") } else { ("chevron-down", "View more") };
-        if expander_row(ui, t, icon, tl!(more), app.all_tools_expanded).clicked() {
+        if expander_row(ui, t, icon, tl!(more), app.all_tools_expanded, height).clicked() {
             app.all_tools_expanded = !app.all_tools_expanded;
         }
     });
@@ -166,17 +170,17 @@ fn family_heading(ui: &mut egui::Ui, t: &Tokens, text: &str) {
 }
 
 /// A row that shows or hides more of a list: a chevron where the tools have their icons and the
-/// label in the muted text colour, the height of a tool row. A button for assistive tech, which
-/// also says whether the list is expanded.
-pub(crate) fn expander_row(ui: &mut egui::Ui, t: &Tokens, icon: &str, label: &str, expanded: bool) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), TOOL_ROW), Sense::click());
+/// label in the muted text colour, the height of a tool row ([`TOOL_ROW`] for a pointer). A button
+/// for assistive tech, which also says whether the list is expanded.
+pub(crate) fn expander_row(ui: &mut egui::Ui, t: &Tokens, icon: &str, label: &str, expanded: bool, height: f32) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, expanded, label));
     let press = theme::Press::track(ui, &resp);
     press.wash(ui, rect, psg_brand::radius::CONTROL, false);
     let body = rect.translate(press.offset());
     icons::paint(
         ui,
-        Rect::from_min_size(body.min + vec2(TOOL_INSET, (TOOL_ROW - TOOL_ICON) / 2.0), vec2(TOOL_ICON, TOOL_ICON)),
+        Rect::from_min_size(body.min + vec2(TOOL_INSET, (height - TOOL_ICON) / 2.0), vec2(TOOL_ICON, TOOL_ICON)),
         icon,
         16.0,
         t.text_muted,
@@ -204,13 +208,13 @@ pub(super) fn row_label(ui: &mut egui::Ui, text: &str, font: egui::FontId, color
 }
 
 /// Draw one tool-group row with its icon, label, badge and availability hint.
-fn tool_row(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, is_pinned: bool) -> (egui::Response, bool) {
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), TOOL_ROW), Sense::click());
+fn tool_row(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, is_pinned: bool, height: f32) -> (egui::Response, bool) {
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!(g.label)));
     let press = theme::Press::track(ui, &resp);
     press.wash(ui, rect, psg_brand::radius::CONTROL, false);
     let body = rect.translate(press.offset());
-    let icon = Rect::from_min_size(body.min + vec2(TOOL_INSET, (TOOL_ROW - TOOL_ICON) / 2.0), vec2(TOOL_ICON, TOOL_ICON));
+    let icon = Rect::from_min_size(body.min + vec2(TOOL_INSET, (height - TOOL_ICON) / 2.0), vec2(TOOL_ICON, TOOL_ICON));
     icons::paint(ui, icon, g.icon, TOOL_ICON, theme::tool_tint(t, false));
 
     let pin_rect = Rect::from_center_size(body.right_center() - vec2(14.0, 0.0), vec2(22.0, 22.0));
@@ -220,10 +224,12 @@ fn tool_row(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, is_pinned: bool) -> (e
 
     let pin_space = 26.0;
     let badge_or_hint_reserved = match (g.badge, g.availability) {
-        (Some(b), _) => ui.fonts_mut(|f| f.layout_no_wrap(tl!(b).to_owned(), theme::semibold(9.5), Color32::WHITE).size().x) + 18.0,
+        (Some(b), _) => {
+            ui.fonts_mut(|f| f.layout_no_wrap(tl!(b).to_owned(), theme::semibold(crate::theme::size::BADGE), Color32::WHITE).size().x) + 18.0
+        }
         (None, Availability::Planned(m)) if resp.hovered() => {
             let hint = format!("{} · {m}", tl!("Planned"));
-            ui.fonts_mut(|f| f.layout_no_wrap(hint, theme::medium(10.5), t.text_faint).size().x) + 10.0
+            ui.fonts_mut(|f| f.layout_no_wrap(hint, theme::medium(crate::theme::size::CAPTION), t.text_faint).size().x) + 10.0
         }
         _ => 0.0,
     };
@@ -238,11 +244,11 @@ fn tool_row(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, is_pinned: bool) -> (e
     );
     match (g.badge, g.availability) {
         (Some(b), _) => {
-            let font = theme::semibold(9.5);
+            let font = theme::semibold(crate::theme::size::BADGE);
             let badge = tl!(b);
             let w = ui.fonts_mut(|f| f.layout_no_wrap(badge.to_string(), font.clone(), Color32::WHITE).size().x);
             let r = Rect::from_center_size(body.right_center() - vec2(pin_space + w / 2.0 + 4.0, 0.0), vec2(w + 10.0, 16.0));
-            ui.painter().rect_filled(r, CornerRadius::same(4), t.badge_new);
+            ui.painter().rect_filled(r, CornerRadius::same(crate::theme::radius::SMALL), t.badge_new);
             ui.painter().text(r.center(), Align2::CENTER_CENTER, badge, font, Color32::WHITE);
         }
         // Planned tools: a quiet milestone hint instead of a chip, so the list stays calm.
@@ -251,7 +257,7 @@ fn tool_row(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, is_pinned: bool) -> (e
                 body.right_center() - vec2(pin_space + 4.0, 0.0),
                 Align2::RIGHT_CENTER,
                 format!("{} · {m}", tl!("Planned")),
-                theme::medium(10.5),
+                theme::medium(crate::theme::size::CAPTION),
                 t.text_faint,
             );
         }
@@ -261,7 +267,7 @@ fn tool_row(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, is_pinned: bool) -> (e
     let row_hovered = ui.rect_contains_pointer(rect) || resp.hovered();
     if is_pinned || row_hovered || pin_hovered {
         if pin_hovered {
-            ui.painter().rect_filled(pin_rect, CornerRadius::same(4), t.pressed);
+            ui.painter().rect_filled(pin_rect, CornerRadius::same(crate::theme::radius::SMALL), t.pressed);
         }
         let pin_tint = if is_pinned {
             t.accent_text
@@ -302,14 +308,18 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static
         app.left_open = false;
     }
     if let Availability::Planned(m) = g.availability {
-        egui::Frame::NONE.fill(t.accent_soft).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.label(
-                egui::RichText::new(format!("{} {m}. {}", tl!("Coming in milestone"), tl!("Items marked Ready work today.")))
-                    .color(t.text)
-                    .font(theme::regular(12.0)),
-            );
-        });
+        egui::Frame::NONE
+            .fill(t.accent_soft)
+            .corner_radius(CornerRadius::same(crate::theme::radius::CARD))
+            .inner_margin(egui::Margin::same(10))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(
+                    egui::RichText::new(format!("{} {m}. {}", tl!("Coming in milestone"), tl!("Items marked Ready work today.")))
+                        .color(t.text)
+                        .font(theme::regular(crate::theme::size::SMALL)),
+                );
+            });
     }
     if g.id == "measure" {
         crate::measure_ui::panel(app, ui, t);
@@ -357,11 +367,16 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static
                 if g.id == "fill_sign" && (item.command.starts_with("sign.fill.signature") || item.command.starts_with("sign.fill.initials")) {
                     continue;
                 }
-                let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
-                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!(item.label)));
+                // A planned item works in a later milestone: it shows greyed, says when on hover,
+                // and can't be pressed, rather than pressing into a notice that it doesn't work.
+                let planned = matches!(item.availability, Availability::Planned(_));
+                let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), if planned { Sense::hover() } else { Sense::click() });
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, !planned, tl!(item.label)));
                 let ready = item.availability == Availability::Ready;
                 let press = theme::Press::track(ui, &resp);
-                press.wash(ui, rect, 6, false);
+                if !planned {
+                    press.wash(ui, rect, 6, false);
+                }
                 let body = rect.translate(press.offset());
                 let fg = if ready { t.text } else { t.text_muted };
                 icons::paint(
@@ -372,17 +387,31 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static
                     if ready { theme::tool_tint(t, false) } else { t.text_faint },
                 );
                 let (chip, fill, cfg) = match item.availability {
-                    Availability::Ready => (tl!("Ready"), Color32::from_rgb(0xDD, 0xF3, 0xE4), Color32::from_rgb(0x1E, 0x7B, 0x43)),
+                    Availability::Ready => {
+                        let tone = psg_desktop_ui::Palette::new(crate::brand::PRODUCT, t.dark()).tone(psg_brand::Tone::Success);
+                        (tl!("Ready"), tone.soft, tone.text)
+                    }
                     Availability::Planned(m) => (m, t.pressed, t.text_muted),
                     Availability::Provider => ("AI", t.pressed, t.text_muted),
                 };
-                let font = theme::semibold(9.5);
+                let font = theme::semibold(crate::theme::size::BADGE);
                 let chip_label = tl!(chip).to_string();
                 let w = crate::widgets::text_width(ui, &chip_label, &font);
                 let r = Rect::from_center_size(body.right_center() - vec2(w / 2.0 + 10.0, 0.0), vec2(w + 10.0, 16.0));
-                row_label(ui, tl!(item.label), theme::regular(13.0), fg, body.left_center() + vec2(34.0, 0.0), r.left() - body.left() - 42.0);
-                ui.painter().rect_filled(r, CornerRadius::same(4), fill);
+                row_label(
+                    ui,
+                    tl!(item.label),
+                    theme::regular(crate::theme::size::BODY),
+                    fg,
+                    body.left_center() + vec2(34.0, 0.0),
+                    r.left() - body.left() - 42.0,
+                );
+                ui.painter().rect_filled(r, CornerRadius::same(crate::theme::radius::SMALL), fill);
                 ui.painter().text(r.center(), Align2::CENTER_CENTER, chip_label, font, cfg);
+                if let Availability::Planned(m) = item.availability {
+                    resp.on_hover_text(format!("{} {m}", tl!("Planned for milestone")));
+                    continue;
+                }
                 let resp = theme::hand(resp).on_hover_text(format!("{} — {}", tl!(item.label), item.command));
                 // An entry with further commands opens a menu; its caret goes before the chip.
                 if item.actions.is_empty() {
@@ -418,10 +447,10 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static
                 );
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add_enabled_ui(marks > 0, |ui| widgets::pill_button(ui, tl!("Redact all"), true)).inner.clicked() {
+                if widgets::pill_button_enabled(ui, marks > 0, tl!("Redact all"), true).clicked() {
                     run = Some("redact.apply");
                 }
-                if ui.add_enabled_ui(marks > 0, |ui| widgets::pill_button(ui, tl!("Clear all"), false)).inner.clicked() {
+                if widgets::pill_button_enabled(ui, marks > 0, tl!("Clear all"), false).clicked() {
                     run = Some("redact.clear");
                 }
             });

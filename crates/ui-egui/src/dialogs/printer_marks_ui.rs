@@ -67,23 +67,23 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
     let count = app.session.get(id).map(|d| d.info.pages.len()).unwrap_or(0);
     let current = app.views[i].current;
     let d = &mut app.printer_marks_draft;
-    ui.label(egui::RichText::new(tl!("Add printer marks")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Add printer marks")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     widgets::section_title(ui, tl!("Marks"));
     let mut all = d.all();
     if ui.add(widgets::checkbox(&mut all, tl!("All marks"))).changed() {
         d.set_all(all);
     }
-    ui.horizontal(|ui| {
+    widgets::row_or_wrap(ui, |ui| {
         ui.add(widgets::checkbox(&mut d.settings.trim, tl!("Trim marks")));
         ui.add(widgets::checkbox(&mut d.settings.bleed, tl!("Bleed marks")));
         ui.add(widgets::checkbox(&mut d.settings.registration, tl!("Registration marks")));
     });
-    ui.horizontal(|ui| {
+    widgets::row_or_wrap(ui, |ui| {
         ui.add(widgets::checkbox(&mut d.settings.color_bars, tl!("Colour bars")));
         ui.add(widgets::checkbox(&mut d.settings.page_info, tl!("Page information")));
     });
-    ui.horizontal(|ui| {
+    widgets::row_or_wrap(ui, |ui| {
         let weight_label = ui.label(tl!("Line weight"));
         let weights = [(0.25, "0.25 pt"), (0.5, "0.50 pt"), (1.0, "1.00 pt")];
         let shown = weights.iter().find(|(w, _)| (*w - d.settings.line_weight).abs() < 1e-6).map_or("0.25 pt", |(_, l)| l);
@@ -95,7 +95,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
         combo.response.labelled_by(weight_label.id);
     });
     widgets::section_title(ui, tl!("Page"));
-    ui.horizontal(|ui| {
+    widgets::row_or_wrap(ui, |ui| {
         ui.add(widgets::checkbox(&mut d.make_room, tl!("Widen the page to make room")));
         ui.add_enabled_ui(d.make_room, |ui| {
             let room_label = ui.label(tl!("Room on each side"));
@@ -104,7 +104,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
     });
     ui.label(egui::RichText::new(tl!("The trim box is kept where it is, so the printed page cuts the same.")).small().color(t.text_muted));
     widgets::section_title(ui, tl!("Pages"));
-    ui.horizontal(|ui| {
+    widgets::row_or_wrap(ui, |ui| {
         widgets::radio_value(ui, &mut d.range, Range::All, tl!("All"));
         widgets::radio_value(ui, &mut d.range, Range::Current, crate::i18n::fmt(tl!("Current page ({n})"), &[("n", &(current + 1).to_string())]));
         let (mut a, mut b) = match d.range {
@@ -126,7 +126,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
     let (mut go, mut cancel) = (false, false);
     let ready = d.any() && count > 0;
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if ui.add_enabled_ui(ready, |ui| widgets::pill_button(ui, tl!("Add"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, ready, tl!("Add"), true).clicked() {
             go = true;
         }
         if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {

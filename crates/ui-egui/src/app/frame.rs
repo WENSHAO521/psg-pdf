@@ -1,9 +1,40 @@
 use super::*;
 
+/// Takes the edges of the window that something else covers (a phone's system bars, a camera, the
+/// on-screen keyboard: `RawInput::safe_area_insets`) out of `ui`, and fills them with `ground`.
+///
+/// An edge that nothing covers uses up its panel's id all the same: the widgets after it are
+/// numbered on from there, and a text field with a new id loses the focus as the keyboard rises.
+pub(super) fn keep_clear(ui: &mut egui::Ui, ground: egui::Color32) {
+    let (window, clear) = ui.input(|i| (i.viewport_rect(), i.content_rect()));
+    if window != clear {
+        ui.painter().rect_filled(window, 0.0, ground);
+    }
+    let edges = [
+        (egui::Panel::top("covered_top"), clear.top() - window.top()),
+        (egui::Panel::bottom("covered_bottom"), window.bottom() - clear.bottom()),
+        (egui::Panel::left("covered_left"), clear.left() - window.left()),
+        (egui::Panel::right("covered_right"), window.right() - clear.right()),
+    ];
+    for (panel, size) in edges {
+        if size > 0.0 {
+            panel.exact_size(size).resizable(false).show_separator_line(false).frame(egui::Frame::NONE).show(ui, |_| {});
+        } else {
+            ui.skip_ahead_auto_ids(1);
+        }
+    }
+}
+
 impl PdfCraftApp {
     /// Draw the running job's progress card and pass a Cancel click on to the job.
     pub(super) fn show_progress(&mut self, ctx: &egui::Context) {
         if widgets::progress_notice(self, ctx) {
+            // Cancel goes to the job whose card it is: a print job's card is its own.
+            #[cfg(not(target_arch = "wasm32"))]
+            if self.print_card_shown() {
+                self.cancel_print();
+                return;
+            }
             self.cancel_optimize();
             self.cancel_scan_clean();
         }

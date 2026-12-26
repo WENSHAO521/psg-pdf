@@ -27,7 +27,7 @@ dmg_stem = "psg-pdf-suite"
 
 [[product]]
 id = "psg-pdf"
-name = "Pagewise"
+name = "Panopage"
 tagline = "Reading, organizing and protecting PDFs"
 # Cargo packages built into this product's installers; the first is the app.
 cargo_packages = ["psg-pdf", "pdfcraft-cli"]
@@ -39,7 +39,7 @@ app_id = "com.panoramascholarly.psgpdf"
 asset_stem = "psg-pdf"
 icon_dir = "assets/app-icon"
 icon_name = "psg-pdf"
-# Brand: Pagewise vermilion (the logo's level line, deepened for white text on it).
+# Brand: Panopage vermilion (the logo's level line, deepened for white text on it).
 accent = "#c8381f"
 # Windows
 msi_upgrade_code = "C984AB08-3E67-48B7-8DC2-6F1428165299"
@@ -51,7 +51,8 @@ windows_progid = "PSGPDF.Document"
 # macOS
 bundle_name = "PSG PDF"
 info_plist = "packaging/macos/Info.plist.in"
-dmg_volume = "Pagewise"
+# The DMG window's background and Finder layout (packaging/macos/dmg) are drawn for this name.
+dmg_volume = "Panopage"
 dmg_layout = "packaging/macos/dmg/dmg-layout.DS_Store"
 dmg_background = "packaging/macos/dmg/background.tiff"
 # Linux

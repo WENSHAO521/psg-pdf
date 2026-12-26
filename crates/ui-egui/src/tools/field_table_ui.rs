@@ -244,7 +244,7 @@ fn body(ui: &mut egui::Ui, d: &mut FieldTableDraft, info: &PageInfo, form: &[For
     ui.label(RichText::new(tl!("Field names")).strong());
     // How the names are worked out. Its tokens are the same in every language.
     let hint = tl!("N or {row} is the row number, {col} the column number, {seq} the cell number. With none of them, the row number goes last.");
-    ui.add(egui::Label::new(RichText::new(hint).color(t.text_muted).size(11.0)).wrap());
+    ui.add(egui::Label::new(RichText::new(hint).color(t.text_muted).size(crate::theme::size::CAPTION)).wrap());
     ui.add_space(4.0);
     // The widths shown don't depend on the names being typed below.
     let layout = d.laid(info, form);
@@ -260,7 +260,7 @@ fn body(ui: &mut egui::Ui, d: &mut FieldTableDraft, info: &PageInfo, form: &[For
                 column_label_response = Some(label.id);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let size = width.map_or_else(|| "—".to_owned(), |w| format!("{w:.1} pt · {:.0}%", share * 100.0));
-                    ui.label(RichText::new(size).color(t.text_muted).size(11.0));
+                    ui.label(RichText::new(size).color(t.text_muted).size(crate::theme::size::CAPTION));
                 });
             });
             let full = ui.available_width();
@@ -290,17 +290,17 @@ fn body(ui: &mut egui::Ui, d: &mut FieldTableDraft, info: &PageInfo, form: &[For
         };
         ui.horizontal(|ui| {
             ui.label(RichText::new(i18n::trn(i18n::current(), names.len() as u64, "{n} field", "{n} fields")).color(t.text_muted));
-            ui.add(egui::Label::new(RichText::new(shown).font(theme::medium(12.0))).truncate());
+            ui.add(egui::Label::new(RichText::new(shown).font(theme::medium(crate::theme::size::SMALL))).truncate());
         });
     }
     if let Err(e) = &laid.edit {
-        ui.add(egui::Label::new(RichText::new(e.said(&i18n::words)).color(ERROR_RED).size(11.0)).wrap());
+        ui.add(egui::Label::new(RichText::new(e.said(&i18n::words)).color(t.danger).size(crate::theme::size::CAPTION)).wrap());
     }
 
     ui.add_space(14.0);
     let mut choice = None;
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        if ui.add_enabled_ui(laid.edit.is_ok(), |ui| widgets::pill_button(ui, tl!("Add fields"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, laid.edit.is_ok(), tl!("Add fields"), true).clicked() {
             choice = Some(Choice::Add);
         }
         if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
@@ -321,11 +321,11 @@ fn stepper<N: egui::emath::Numeric>(ui: &mut egui::Ui, value: &mut N, range: Ran
     let before = *value;
     let (low, high) = (range.start().to_f64(), range.end().to_f64());
     ui.horizontal(|ui| {
-        if ui.button("-").clicked() {
+        if crate::widgets::pill_button(ui, "-", false).clicked() {
             *value = N::from_f64((value.to_f64() - step).max(low));
         }
         ui.add(egui::DragValue::new(value).range(range).speed(step / 2.0).suffix(suffix));
-        if ui.button("+").clicked() {
+        if crate::widgets::pill_button(ui, "+", false).clicked() {
             *value = N::from_f64((value.to_f64() + step).min(high));
         }
     });
@@ -360,11 +360,17 @@ fn column_bar(ui: &mut egui::Ui, d: &mut FieldTableDraft, t: &theme::Tokens) {
         let column = Rect::from_min_max(pos2(left, bar.top()), pos2(right, bar.bottom()));
         painter.rect_filled(column, CornerRadius::ZERO, crate::theme::PAGE_SELECTION.gamma_multiply(if c % 2 == 0 { 0.11 } else { 0.055 }));
         if column.width() > 32.0 {
-            painter.text(column.center(), egui::Align2::CENTER_CENTER, format!("{:.0}%", share * 100.0), theme::medium(11.0), t.text);
+            painter.text(
+                column.center(),
+                egui::Align2::CENTER_CENTER,
+                format!("{:.0}%", share * 100.0),
+                theme::medium(crate::theme::size::CAPTION),
+                t.text,
+            );
         }
         left = right;
     }
-    painter.rect_stroke(bar, CornerRadius::same(3), Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
+    painter.rect_stroke(bar, CornerRadius::same(crate::theme::radius::SMALL), Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
     for (i, &x) in edges(&shares).iter().enumerate().take(n.saturating_sub(1)) {
         let stroke = if active == Some(i) { Stroke::new(3.0, crate::theme::PAGE_SELECTION) } else { Stroke::new(1.5, t.border) };
         painter.line_segment([pos2(x, bar.top() + 1.0), pos2(x, bar.bottom() - 1.0)], stroke);
@@ -424,7 +430,7 @@ pub(crate) fn paint_preview(painter: &egui::Painter, xf: &PageXform, page: usize
         let galley = painter.layout_no_wrap(text, font.clone(), Color32::WHITE);
         let tag = Rect::from_center_size(area.center(), galley.size() + vec2(6.0, 2.0));
         let inside = painter.with_clip_rect(painter.clip_rect().intersect(area));
-        inside.rect_filled(tag, CornerRadius::same(1), fill);
+        inside.rect_filled(tag, CornerRadius::same(crate::theme::radius::PAPER), fill);
         inside.galley(tag.min + vec2(3.0, 1.0), galley, Color32::WHITE);
     };
     match &preview.laid.cells {
@@ -476,7 +482,7 @@ mod tests {
         ctx.run_ui(
             egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(400.0, 160.0))), events, ..Default::default() },
             |ui| {
-                let other = ui.button("Other control");
+                let other = crate::widgets::item_button(ui, "Other control");
                 if let Some(i) = focus {
                     ui.memory_mut(|memory| memory.request_focus(ui.scope_id().with(("field table divider", i))));
                 } else {

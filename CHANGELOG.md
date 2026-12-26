@@ -1,6 +1,6 @@
 # Changelog
 
-Changes to Pagewise (頁衡), called PSG PDF until 0.20.3, and until 0.20.2 also to PSG Academic
+Changes to Panopage (全景頁), called PSG PDF until 0.20.3 and Pagewise in 0.21.0, and until 0.20.2 also to PSG Academic
 PDF, which is now retired (until 0.18 the two shipped together as the PSG PDF Suite). Each section is written by
 `cargo xtask changelog release` from the Conventional Commits since the previous release, and may
 be reworded by hand before the release commit. See docs/releasing.md.
@@ -8,6 +8,86 @@ be reworded by hand before the release commit. See docs/releasing.md.
 History before the line below belongs to PdfCraft, the project both products are based on.
 
 <!-- changelog-base: d2916decb3d948b7e404ee839d7542692bf18d92 -->
+
+## v0.21.1 (2026-12-26)
+
+**Features**
+
+- **print** The Paper list shows the printer's own paper sizes on macOS and Linux, read from the printer's driver (80c126e76)
+- **print** The Paper list adds ISO and JIS B sizes, A7 to A10, C and DL envelopes, the Japanese postcard and photo paper (7cff1c46d)
+- **print** Print layouts can use the printer's real margins, and pages that would be cut off are reported. (6f626662a)
+- **print** On macOS and Linux, printing to a printer lays pages out inside that printer's own margins. (f192656d0)
+- **print** The Print dialog keeps pages inside the printer's own margins and warns when content would be cut off. (c87ba2a66)
+- **print** A print job the system spooler never takes is now stopped after 5 minutes, and Cancel on the progress card stops a print job that has not been sent yet. (2853e089e)
+- **print** Print jobs show whether they are getting ready, being sent, accepted by the print queue, failed or cancelled; automation can print in the background and check or cancel a job with print_job_status and print_job_cancel. (dd52ea7ac)
+- **print** A print job whose printer doesn't answer within 5 minutes is stopped and reported instead of waiting for good; nothing is sent. (248a3d89d)
+- **print** print_job_status reads a submitted job back from the CUPS print queue: waiting, held, printing or finished there. (a5d9dcb82)
+- **print** doc_print can print shipping labels, and says so when a booklet binding is not left or right. (bb544b15e)
+- **print** doc_print can shift the printed image on the sheet to line up with pre-printed paper. (3b76bbd6f)
+- **print** Each printer's state is read from the print queue. (c68f6cbde)
+- **automation** hotbar-side=default puts the quick tools bar back where it starts. (c9c72e2df)
+- **actions** Make Accessible and Archive Documents run as guided actions (221509701)
+- **sign** add a document timestamp from a timestamp server (cb42e82ba)
+- **print** doc_print's offset and margins accept lengths with units, such as "3mm" or "0.25in" (2156100a0)
+- **forms** run document actions on save and close (c140242af)
+- **standards** check PDF/UA-1 and save as PDF/UA (9f7ae04c5)
+- **standards** check PDF/X-4 and save as PDF/X (4ea50dae3)
+- **prepress** preflight with built-in profiles, fixups and a text report (ca54f87cf)
+- **print** choose colour or black and white in the Print dialog (bfbf4b8fa)
+- **brand** Panopage is the product's new name, in the app, the installers and the release notes. Installed copies update in place and keep their settings. (42d33e07e)
+- **brand** In Chinese the product is now called 全景頁 (Simplified 全景页). (6528846ed)
+- **brand** The app icon, the macOS disk image and the website show Panopage's new mark, the panorama. (8f2e6a8b8)
+- **ui** Errors are marked, stay until read or closed, and an internal error says what didn't finish and offers details to copy. (3ea9e3601)
+- **android** Panopage runs on Android phones and tablets, with a phone's own layout and gestures (fdc576030)
+- **ui** Error notices now say which action didn't work, not only why. (dcc958eaf)
+- **android** The Android app offers new versions and installs them. (437159493)
+
+**Bug Fixes**
+
+- **print** Posters keep their cut marks where the printer can print them, and narrow papers with uneven margins are no longer refused. (20967909f)
+- **print** A CUPS printer or instance set to its own paper now starts on that paper. (cb957b581)
+- **print** Printing on wide labels and metric stock keeps inside the printer's margins. (6ecd26d9a)
+- **print** Print dialog margins now follow the exact paper the job is sent on. (04b707833)
+- **pdf** Preferences: clicking Fill & Sign, JavaScript or AI assistant in the side list now marks that section. (0124d8abb)
+- **print** Borders and cut marks pushed off the sheet are reported. (c19711947)
+- **print** A print job already stopped is refused before it is read, on Windows too. (bb68f19d7)
+- **ui** Greyed icon buttons say what they are and why on hover, and the quick tools bar has Reset position. (cdd6888d2)
+- **ui** Sliders show their rail on cards and popups in the light theme. (08138091f)
+- **ui** Planned tools are greyed and say which milestone ships them, instead of opening a notice; the camera scan bar puts Cancel first. (f9becf21f)
+- **ui** Print readiness puts Close at the right of its footer, and Bates numbering opens under its own title. (d6415b46e)
+- **actions** recognize text reads scans with inline pictures (d9f80c07f)
+- **print** Save as PDF from the Print dialog no longer holds the window while the PDF is built, and can be cancelled from the progress card. (9fafdbfdc)
+- **print** The Print dialog stays inside narrow windows, with the preview under the settings when there isn't room beside them. (8ba0c9245)
+- **forms** keep chained document actions and run will close on every close (323dbbb8c)
+- **standards** read PDF/UA flags through references and refuse unfinished checks (3461e244b)
+- **standards** find JavaScript beyond the catalog and keep XMP trapping for PDF/X (8fc667eba)
+- **prepress** report fonts that aren't embedded in the print readiness profile (88b22bcdb)
+- **ui** Dialogs, document tabs and the home page now fit small windows instead of running past their edges. (6a5071cdd)
+- **ui** list a tool that two groups share once in View ▸ Tools (0101531eb)
+- **print** make a black-and-white saved PDF grey all through (ad8fc6644)
+- **ui** Every dialog and the home page now fit the smallest window. (3b4f73348)
+- **ui** Unticked checkboxes and radio buttons are now visible on the dark theme. (5b8ee6c8b)
+- **ui** The Preflight dialog stays inside a narrow window. (ec476e514)
+- **i18n** Untranslated Preferences and Korean form strings are translated, and long languages stay inside an 800x600 window. (e2a518e8b)
+- **ui** Dialogs no longer run past the smallest window in German, French, Spanish, Portuguese, Japanese, Korean or Vietnamese. (403a9dd0e)
+- **ui** The Accessibility Checker Options and Encrypt with certificate dialogs fit the smallest window in every language. (b8c3770fb)
+- **ui** The internal-error notice says unsaved changes were kept only when they were, and a form script's message after an error looks like news. (fcdccce03)
+- **a11y** The keyboard focus ring and unticked checkboxes stand out in both themes, and closing a dialog gives the focus back to where it was. (8f8f26bea)
+- **viewer** show Chinese and Korean text whose font isn't in the PDF (13b054206)
+- **ui** Fixed the flicker on All tools on Android phones. (494abedc1)
+
+**Performance**
+
+- **print** Print as image no longer holds every page in memory at once; a print too large for memory stops with a message saying to print fewer pages or lower the resolution. (fbfaeedc3)
+- **print** Printing a long document no longer freezes the window while the pages are prepared, and Cancel works while they are. (1100c27e7)
+
+**Other Changes**
+
+- **ui** Buttons and other controls show a vermilion focus ring when focused with the keyboard or held (3b617a635)
+- **ui** Interface text sizes follow one scale; dialog titles are one size. (db7f5923d)
+- **ui** Corners and status colours follow the design tokens. (9770def95)
+- **ui** Buttons in panels and dialogs now match the rounded buttons beside them, and the Measure and Tags panels no longer cut off controls. (87189c342)
+- **i18n** Translations now come from Panopage's craft-i18n fork; the interface text is unchanged. (d78a67090)
 
 ## v0.21.0 (2026-12-12)
 

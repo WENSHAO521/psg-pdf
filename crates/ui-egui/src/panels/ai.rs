@@ -668,7 +668,7 @@ impl PdfCraftApp {
             match self.ai.secrets.save(&profile.id, &key) {
                 Ok(Saved::Keychain) => {}
                 Ok(Saved::SessionOnly) => {
-                    self.ai.key_note = Some(tl!("The system keychain isn't available, so the key is kept only until Pagewise quits.").to_string());
+                    self.ai.key_note = Some(tl!("The system keychain isn't available, so the key is kept only until Panopage quits.").to_string());
                 }
                 Err(e) => return Err(error_text(&e)),
             }
@@ -732,9 +732,9 @@ impl PdfCraftApp {
 }
 
 fn notice(ui: &mut egui::Ui, t: &Tokens, fill: Color32, text: &str) {
-    egui::Frame::NONE.fill(fill).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
+    egui::Frame::NONE.fill(fill).corner_radius(CornerRadius::same(crate::theme::radius::CARD)).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(RichText::new(text).color(t.text).font(theme::regular(12.0)));
+        ui.label(RichText::new(text).color(t.text).font(theme::regular(crate::theme::size::SMALL)));
     });
 }
 
@@ -772,7 +772,7 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     let active = app.ai.settings.active.clone();
     let current = app.ai.settings.active_profile().map_or_else(|| tl!("None").to_string(), |p| p.display_name().to_string());
     ui.horizontal(|ui| {
-        let label = ui.label(RichText::new(tl!("Provider")).color(t.text_muted).font(theme::regular(12.0)));
+        let label = ui.label(RichText::new(tl!("Provider")).color(t.text_muted).font(theme::regular(crate::theme::size::SMALL)));
         let mut chosen = active.clone();
         craft_ui::ComboBox::from_id_salt("ai-provider")
             .selected_text(current)
@@ -794,7 +794,7 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     let Some(profile) = app.ai.settings.active_profile().cloned() else { return };
     let Some((_, id)) = app.active_ids() else {
         ui.add_space(6.0);
-        ui.label(RichText::new(tl!("Open a document to use the assistant.")).color(t.text_muted).font(theme::regular(12.0)));
+        ui.label(RichText::new(tl!("Open a document to use the assistant.")).color(t.text_muted).font(theme::regular(crate::theme::size::SMALL)));
         return;
     };
     ui.add_space(4.0);
@@ -812,7 +812,7 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             let code = app.ai_translate_code();
-            let label = ui.label(RichText::new(tl!("Translate into")).color(t.text_muted).font(theme::regular(12.0)));
+            let label = ui.label(RichText::new(tl!("Translate into")).color(t.text_muted).font(theme::regular(crate::theme::size::SMALL)));
             let mut to = code.to_string();
             let shown = psg_i18n::LANGUAGES.iter().find(|l| l.code == to).map_or("", |l| l.native_name);
             craft_ui::ComboBox::from_id_salt("ai-translate-to")
@@ -845,7 +845,7 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
                     &[("done", &done.min(total).saturating_add(1).min(total).to_string()), ("total", &total.to_string())],
                 )
             };
-            ui.label(RichText::new(text).color(t.text_muted).font(theme::regular(12.0)));
+            ui.label(RichText::new(text).color(t.text_muted).font(theme::regular(crate::theme::size::SMALL)));
         });
         if total > 0 {
             ui.add(egui::ProgressBar::new(done as f32 / total as f32).desired_height(6.0));
@@ -863,18 +863,26 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
         for turn in app.ai.chat(id) {
             let mine = turn.message.role == psg_ai::Role::User;
             let who = if mine { tl!("You") } else { profile.display_name() };
-            ui.label(RichText::new(who).color(if mine { t.text_muted } else { t.accent }).font(theme::semibold(11.0)));
+            ui.label(RichText::new(who).color(if mine { t.text_muted } else { t.accent }).font(theme::semibold(crate::theme::size::CAPTION)));
             let fill = if mine { t.pressed } else { t.card };
             egui::Frame::NONE
                 .fill(fill)
                 .stroke(egui::Stroke::new(1.0, t.border))
-                .corner_radius(CornerRadius::same(6))
+                .corner_radius(CornerRadius::same(crate::theme::radius::CONTROL))
                 .inner_margin(egui::Margin::same(8))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    ui.add(egui::Label::new(RichText::new(&turn.shown).color(t.text).font(theme::regular(12.5))).selectable(true).wrap());
+                    ui.add(
+                        egui::Label::new(RichText::new(&turn.shown).color(t.text).font(theme::regular(crate::theme::size::BODY)))
+                            .selectable(true)
+                            .wrap(),
+                    );
                     if turn.truncated {
-                        ui.label(RichText::new(tl!("The answer stopped at the length limit.")).color(t.warning).font(theme::regular(11.0)));
+                        ui.label(
+                            RichText::new(tl!("The answer stopped at the length limit."))
+                                .color(t.warning)
+                                .font(theme::regular(crate::theme::size::CAPTION)),
+                        );
                     }
                     if !mine && widgets::ghost_button(ui, "copy", tl!("Copy")).clicked() {
                         ui.ctx().copy_text(turn.message.content.clone());
@@ -891,12 +899,12 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
             });
         }
         if let Some(e) = app.ai.errors.get(&id) {
-            ui.label(RichText::new(e).color(t.danger).font(theme::regular(12.0)));
+            ui.label(RichText::new(e).color(t.danger).font(theme::regular(crate::theme::size::SMALL)));
         }
     });
     ui.separator();
     // Ask.
-    let label = ui.label(RichText::new(tl!("Ask about this document")).color(t.text_muted).font(theme::regular(12.0)));
+    let label = ui.label(RichText::new(tl!("Ask about this document")).color(t.text_muted).font(theme::regular(crate::theme::size::SMALL)));
     let field = ui
         .add_enabled(!busy, widgets::block(&mut app.ai.question).desired_rows(2).desired_width(f32::INFINITY).hint_text(tl!("Type a question")))
         .labelled_by(label.id);
@@ -908,7 +916,7 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
             }
         } else {
             let can_ask = !app.ai.question.trim().is_empty();
-            if (ui.add_enabled(can_ask, egui::Button::new(tl!("Ask"))).clicked() || (enter && can_ask)) && run.is_none() {
+            if (crate::widgets::pill_button_enabled(ui, can_ask, tl!("Ask"), false).clicked() || (enter && can_ask)) && run.is_none() {
                 run = Some(Task::Ask(std::mem::take(&mut app.ai.question).trim().to_string()));
             }
             if !app.ai.chat(id).is_empty() && widgets::ghost_button(ui, "trash-2", tl!("Clear")).clicked() {
@@ -917,7 +925,7 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
             }
         }
     });
-    ui.label(RichText::new(privacy_line(&profile)).color(t.text_faint).font(theme::regular(11.0)));
+    ui.label(RichText::new(privacy_line(&profile)).color(t.text_faint).font(theme::regular(crate::theme::size::CAPTION)));
     match run.filter(|_| !busy) {
         // Translate goes page by page, so a long document is translated whole.
         Some(Task::Translate(language)) => app.ai_translate_document(language),
@@ -937,12 +945,12 @@ fn translation_card(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, id: Do
     egui::Frame::NONE
         .fill(t.card)
         .stroke(egui::Stroke::new(1.0, t.border))
-        .corner_radius(CornerRadius::same(6))
+        .corner_radius(CornerRadius::same(crate::theme::radius::CONTROL))
         .inner_margin(egui::Margin::same(8))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.label(RichText::new(heading).color(t.accent).font(theme::semibold(12.0)));
+                ui.label(RichText::new(heading).color(t.accent).font(theme::semibold(crate::theme::size::SMALL)));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if widgets::ghost_button(ui, "x", "").on_hover_text(tl!("Close the translation")).clicked() {
                         close = true;
@@ -954,11 +962,11 @@ fn translation_card(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, id: Do
                 ui.label(
                     RichText::new(crate::i18n::fmt(tl!("The answer stopped at the length limit on pages {pages}."), &[("pages", &pages)]))
                         .color(t.warning)
-                        .font(theme::regular(11.0)),
+                        .font(theme::regular(crate::theme::size::CAPTION)),
                 );
             }
             egui::ScrollArea::vertical().id_salt("ai-translation").max_height(220.0).auto_shrink([false, true]).show(ui, |ui| {
-                ui.add(egui::Label::new(RichText::new(&text).color(t.text).font(theme::regular(12.5))).selectable(true).wrap());
+                ui.add(egui::Label::new(RichText::new(&text).color(t.text).font(theme::regular(crate::theme::size::BODY))).selectable(true).wrap());
             });
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
@@ -988,7 +996,7 @@ pub(crate) fn preferences_card(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
     ctx.label_secondary(
         ui,
         tl!(
-            "Off until you add a provider. Use your own API key with any AI service; the key is kept in your system's keychain, never in Pagewise's settings. Only the document you ask about is sent, and only when you ask."
+            "Off until you add a provider. Use your own API key with any AI service; the key is kept in your system's keychain, never in Panopage's settings. Only the document you ask about is sent, and only when you ask."
         ),
         t,
     );
@@ -1000,9 +1008,11 @@ pub(crate) fn preferences_card(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
     for p in &app.ai.settings.profiles {
         ui.horizontal(|ui| {
             widgets::radio_value(ui, &mut active, Some(p.id.clone()), p.display_name()).on_hover_text(tl!("Use this provider"));
-            ui.label(RichText::new(format!("{} · {}", p.model, wire_label(p.wire))).color(t.text_muted).font(theme::regular(11.5)));
+            ui.label(
+                RichText::new(format!("{} · {}", p.model, wire_label(p.wire))).color(t.text_muted).font(theme::regular(crate::theme::size::SMALL)),
+            );
             if !p.has_key && p.needs_key() {
-                ui.label(RichText::new(tl!("no key")).color(t.warning).font(theme::regular(11.5)));
+                ui.label(RichText::new(tl!("no key")).color(t.warning).font(theme::regular(crate::theme::size::SMALL)));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if widgets::ghost_button(ui, "trash-2", "").on_hover_text(tl!("Remove")).clicked() {
@@ -1024,7 +1034,7 @@ pub(crate) fn preferences_card(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
         app.ai.editor = Some(Editor { profile, key: String::new(), show_key: false, is_new: false, models: Vec::new(), check: None, status: None });
     }
     if let Some(note) = &app.ai.key_note {
-        ui.label(RichText::new(note).color(t.warning).font(theme::regular(11.5)));
+        ui.label(RichText::new(note).color(t.warning).font(theme::regular(crate::theme::size::SMALL)));
     }
     ui.add_space(4.0);
     if app.ai.editor.is_none() {
@@ -1061,12 +1071,14 @@ fn editor_form(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) {
     let Some(editor) = &mut app.ai.editor else { return };
     let busy = editor.check.is_some();
     let custom = editor.profile.preset == psg_ai::provider::CUSTOM;
-    egui::Frame::NONE.stroke(egui::Stroke::new(1.0, t.border)).corner_radius(CornerRadius::same(6)).inner_margin(egui::Margin::same(10)).show(
-        ui,
-        |ui| {
+    egui::Frame::NONE
+        .stroke(egui::Stroke::new(1.0, t.border))
+        .corner_radius(CornerRadius::same(crate::theme::radius::CONTROL))
+        .inner_margin(egui::Margin::same(10))
+        .show(ui, |ui| {
             ui.set_width(ui.available_width());
             let title = if editor.is_new { tl!("New provider") } else { tl!("Edit provider") };
-            ui.label(RichText::new(title).font(theme::semibold(12.5)).color(t.text));
+            ui.label(RichText::new(title).font(theme::semibold(crate::theme::size::BODY)).color(t.text));
             ui.add_space(4.0);
             egui::Grid::new("ai-editor").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
                 let label = ui.label(tl!("Name"));
@@ -1139,7 +1151,9 @@ fn editor_form(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) {
                 ui.horizontal(|ui| {
                     ui.add(egui::DragValue::new(&mut editor.profile.max_tokens).range(0..=psg_ai::provider::MAX_OUTPUT_TOKENS).speed(64))
                         .labelled_by(label.id);
-                    ui.label(RichText::new(tl!("tokens (0: the provider's default)")).color(t.text_muted).font(theme::regular(11.5)));
+                    ui.label(
+                        RichText::new(tl!("tokens (0: the provider's default)")).color(t.text_muted).font(theme::regular(crate::theme::size::SMALL)),
+                    );
                 });
                 ui.end_row();
             });
@@ -1147,15 +1161,15 @@ fn editor_form(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) {
                 ui.label(
                     RichText::new(tl!("This address isn't encrypted (http://): the key and the document cross the network as plain text."))
                         .color(t.warning)
-                        .font(theme::regular(11.5)),
+                        .font(theme::regular(crate::theme::size::SMALL)),
                 );
             }
             match &editor.status {
                 Some(Ok(note)) => {
-                    ui.label(RichText::new(note).color(t.success).font(theme::regular(11.5)));
+                    ui.label(RichText::new(note).color(t.success).font(theme::regular(crate::theme::size::SMALL)));
                 }
                 Some(Err(problem)) => {
-                    ui.label(RichText::new(problem).color(t.danger).font(theme::regular(11.5)));
+                    ui.label(RichText::new(problem).color(t.danger).font(theme::regular(crate::theme::size::SMALL)));
                 }
                 None => {}
             }
@@ -1181,8 +1195,7 @@ fn editor_form(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) {
                     }
                 });
             });
-        },
-    );
+        });
     if let Some(models) = check {
         app.ai_editor_check(models);
     }

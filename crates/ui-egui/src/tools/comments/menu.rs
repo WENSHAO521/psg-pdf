@@ -12,11 +12,11 @@ use super::{
 pub(crate) fn attachment_items(ui: &mut egui::Ui, view: &mut DocView, info: &DocInfo, a: &Annotation) {
     let source = pdfcraft_render::AttachmentSource::Annotation { page: a.page, index: a.index };
     let Some(file) = info.attachments.iter().find(|f| f.source == source) else { return };
-    if ui.button(tl!("Save attachment…")).clicked() {
+    if crate::widgets::item_button(ui, tl!("Save attachment…")).clicked() {
         view.comments.attachment_request = Some((a.page, a.index, false));
         ui.close();
     }
-    if file.name.to_lowercase().ends_with(".pdf") && ui.button(tl!("Open in a new tab")).clicked() {
+    if file.name.to_lowercase().ends_with(".pdf") && crate::widgets::item_button(ui, tl!("Open in a new tab")).clicked() {
         view.comments.attachment_request = Some((a.page, a.index, true));
         ui.close();
     }
@@ -57,11 +57,11 @@ pub(crate) fn context_menu(
             view.comments.finish_request = true;
             ui.close();
         }
-        if ui.button(tl!("Undo last point")).clicked() {
+        if crate::widgets::item_button(ui, tl!("Undo last point")).clicked() {
             view.comments.undo_point();
             ui.close();
         }
-        if ui.button(tl!("Cancel drawing")).clicked() {
+        if crate::widgets::item_button(ui, tl!("Cancel drawing")).clicked() {
             view.comments.gesture = None;
             ui.close();
         }
@@ -91,7 +91,7 @@ pub(crate) fn context_menu(
             ui.add_enabled_ui(allowed, |ui| {
                 ui.menu_button(tl!("Set status"), |ui| {
                     for s in [ReviewState::None, ReviewState::Accepted, ReviewState::Cancelled, ReviewState::Completed, ReviewState::Rejected] {
-                        if ui.button(tl!(s.name())).clicked() {
+                        if crate::widgets::item_button(ui, tl!(s.name())).clicked() {
                             action =
                                 Some(CanvasAction::Edit(Box::new(Edit::SetAnnotationStatus { page, index, state: s, author: prefs.author.clone() })));
                             ui.close();
@@ -125,7 +125,7 @@ pub(crate) fn context_menu(
                 action = Some(CanvasAction::Edit(Box::new(Edit::MarkAnnotation { page, index, marked: !marked, author: prefs.author.clone() })));
                 ui.close();
             }
-            if ui.button(tl!("Copy text")).clicked() {
+            if crate::widgets::item_button(ui, tl!("Copy text")).clicked() {
                 ui.ctx().copy_text(a.contents.clone().unwrap_or_default());
                 ui.close();
             }
@@ -167,7 +167,7 @@ pub(crate) fn context_menu(
                 view.comments.composer = Some(Composer { page, at, kind: ComposerKind::Note, text: String::new(), focus: true });
                 ui.close();
             }
-            if ui.button(tl!("Comments panel")).clicked() {
+            if crate::widgets::item_button(ui, tl!("Comments panel")).clicked() {
                 action = Some(CanvasAction::OpenComments);
                 ui.close();
             }
@@ -312,7 +312,7 @@ pub fn swatch_grid(ui: &mut egui::Ui, current: Option<Rgb>) -> Option<Rgb> {
         egui::widgets::color_picker::color_picker_color32(ui, &mut value, egui::widgets::color_picker::Alpha::Opaque);
         ui.data_mut(|d| d.insert_temp(value_id, value));
         // Dragging in the picker previews nothing; Apply commits once (one undo step).
-        if ui.button(tl!("Apply")).clicked() {
+        if crate::widgets::item_button(ui, tl!("Apply")).clicked() {
             let c = rgb_of(value);
             remember_custom_colour(ui.ctx(), c);
             picked = Some(c);
@@ -370,7 +370,7 @@ pub(crate) fn quick_bar_controls(ui: &mut egui::Ui, tool: CommentTool, prefs: &m
     if tool.has_fill() {
         let resp = fill_button(ui, style.fill);
         egui::Popup::menu(&resp).align(egui::RectAlign::RIGHT_START).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
-            ui.label(egui::RichText::new(tl!("Fill colour")).font(theme::semibold(12.0)));
+            ui.label(egui::RichText::new(tl!("Fill colour")).font(theme::semibold(crate::theme::size::SMALL)));
             if let Some(f) = fill_picker(ui, style.fill) {
                 prefs.set_fill(tool, f);
                 ui.close();
@@ -381,9 +381,9 @@ pub(crate) fn quick_bar_controls(ui: &mut egui::Ui, tool: CommentTool, prefs: &m
     egui::Popup::menu(&resp).align(egui::RectAlign::RIGHT_START).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         ui.set_min_width(180.0);
         let mut percent = (style.opacity * 100.0).round();
-        ui.label(egui::RichText::new(tl!("Opacity")).font(theme::semibold(12.0)));
+        ui.label(egui::RichText::new(tl!("Opacity")).font(theme::semibold(crate::theme::size::SMALL)));
         // The whole comment's: its fill and text take it too.
-        if ui.add(egui::Slider::new(&mut percent, 10.0..=100.0).step_by(5.0).suffix(" %")).changed() {
+        if crate::widgets::slider(ui, egui::Slider::new(&mut percent, 10.0..=100.0).step_by(5.0).suffix(" %")).changed() {
             prefs.set_opacity(tool, percent / 100.0);
             prefs.set_part_opacity(tool, None, None);
         }
@@ -393,8 +393,8 @@ pub(crate) fn quick_bar_controls(ui: &mut egui::Ui, tool: CommentTool, prefs: &m
         egui::Popup::menu(&resp).align(egui::RectAlign::RIGHT_START).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
             ui.set_min_width(180.0);
             let mut w = style.width;
-            ui.label(egui::RichText::new(tl!("Line thickness")).font(theme::semibold(12.0)));
-            if ui.add(egui::Slider::new(&mut w, tool.min_width()..=super::MAX_LINE_WIDTH).step_by(0.5).suffix(" pt")).changed() {
+            ui.label(egui::RichText::new(tl!("Line thickness")).font(theme::semibold(crate::theme::size::SMALL)));
+            if crate::widgets::slider(ui, egui::Slider::new(&mut w, tool.min_width()..=super::MAX_LINE_WIDTH).step_by(0.5).suffix(" pt")).changed() {
                 prefs.set_width(tool, w);
             }
         });
@@ -416,7 +416,7 @@ pub(crate) fn border_colour_button(ui: &mut egui::Ui, current: Option<Rgb>, text
     let resp = resp.on_hover_text(tl!("Border colour"));
     let mut picked = None;
     egui::Popup::menu(&resp).align(egui::RectAlign::RIGHT_START).show(|ui| {
-        ui.label(egui::RichText::new(tl!("Border colour")).font(theme::semibold(12.0)));
+        ui.label(egui::RichText::new(tl!("Border colour")).font(theme::semibold(crate::theme::size::SMALL)));
         if ui.add(egui::Button::new(tl!("Same as text")).selected(current.is_none())).clicked() {
             picked = Some(None);
             ui.close();

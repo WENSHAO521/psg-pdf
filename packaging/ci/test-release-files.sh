@@ -65,6 +65,16 @@ for tag in v99.0.0-beta.1 v99.0.0; do
   make_inventory "$tag" "$root/complete"
   check_inventory "$tag" "$root/complete" 'UPDATE_SIGNING_KEY secret is missing'
   [[ "$(wc -l <"$root/complete/SHA256SUMS.txt")" -eq 7 ]]
+
+  # With a signing key for Android, its package is required too, and is in the list.
+  make_inventory "$tag" "$root/android"
+  ANDROID_REQUIRED=1 check_inventory "$tag" "$root/android" "psg-pdf for android-arm64 is missing"
+  folder="$root/android/psg-pdf-android-arm64"
+  mkdir -p "$folder"
+  printf 'installer fixture\n' >"$folder/psg-pdf-${tag#v}-android-arm64.apk"
+  (cd "$folder" && sha256sum -- *.apk >SHA256SUMS-psg-pdf-android-arm64.txt)
+  ANDROID_REQUIRED=1 check_inventory "$tag" "$root/android" 'UPDATE_SIGNING_KEY secret is missing'
+  [[ "$(wc -l <"$root/android/SHA256SUMS.txt")" -eq 8 ]]
 done
 
 echo 'Both channels require checksummed installers for every product on all three platforms.'

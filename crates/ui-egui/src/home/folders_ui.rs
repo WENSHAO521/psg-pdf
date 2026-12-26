@@ -211,14 +211,15 @@ fn cloud_drive(folder: &str) -> String {
 impl PdfCraftApp {
     /// File ▸ Pin folder to Home…: choose a folder whose newest PDFs Home lists.
     pub fn pin_folder_dialog(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
         {
             let dialog = rfd::AsyncFileDialog::new().set_title(tl!("Pin a folder to Home").to_string());
             self.ask_one(crate::pickers::Ask::Folder(dialog), None, |app, dir| {
                 app.pin_folder(&dir.to_string_lossy());
             });
         }
-        #[cfg(target_arch = "wasm32")]
+        // Android lends a folder to save into, not one to list.
+        #[cfg(any(target_arch = "wasm32", target_os = "android"))]
         self.notify_tr("Pinned folders need the desktop app");
     }
 
@@ -340,7 +341,7 @@ pub(crate) fn section(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     app.refresh_pinned(ui.input(|i| i.time));
     let mut pin = false;
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new(tl!("Folders")).font(theme::semibold(17.0)));
+        ui.label(egui::RichText::new(tl!("Folders")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             pin = widgets::ghost_button(ui, "folder-plus", tl!("Pin a folder…")).clicked();
         });
@@ -380,13 +381,13 @@ pub(crate) fn section(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             icons::paint(ui, icon, "folder", 20.0, t.icon);
             // Folder names and paths are file/path chrome: explicitly left to right, so an
             // Arabic location keeps its `.pdf`/extension at the visual end.
-            widgets::label_ltr(ui, name.clone(), theme::semibold(14.0), t.text).on_hover_text(folder);
+            widgets::label_ltr(ui, name.clone(), theme::semibold(crate::theme::size::HEADING), t.text).on_hover_text(folder);
             ui.add_space(4.0);
             // Leave room for Unpin: a long location is cut short, never the button.
             let room = (ui.available_width() - 110.0).max(0.0);
             ui.scope(|ui| {
                 ui.set_max_width(room);
-                widgets::label_ltr(ui, location(folder), theme::regular(12.0), t.text_faint).on_hover_text(folder);
+                widgets::label_ltr(ui, location(folder), theme::regular(crate::theme::size::SMALL), t.text_faint).on_hover_text(folder);
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let resp = widgets::ghost_button(ui, "x", tl!("Unpin"));
@@ -423,7 +424,7 @@ pub(crate) fn section(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::click());
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &f.name));
             if resp.hovered() {
-                ui.painter().rect_filled(rect, CornerRadius::same(8), t.hover);
+                ui.painter().rect_filled(rect, CornerRadius::same(crate::theme::radius::CARD), t.hover);
             }
             icons::paint(
                 ui,
@@ -435,9 +436,15 @@ pub(crate) fn section(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             let size = crate::panels::human_size(usize::try_from(f.size).unwrap_or(usize::MAX));
             let when = f.modified.map(crate::combine_ui::ago).unwrap_or_default();
             let detail = if when.is_empty() { size } else { format!("{when}  ·  {size}") };
-            let detail = ui.painter().text(rect.right_center() - vec2(12.0, 0.0), Align2::RIGHT_CENTER, detail, theme::regular(12.0), t.text_muted);
+            let detail = ui.painter().text(
+                rect.right_center() - vec2(12.0, 0.0),
+                Align2::RIGHT_CENTER,
+                detail,
+                theme::regular(crate::theme::size::SMALL),
+                t.text_muted,
+            );
             let width = detail.left() - 16.0 - (rect.left() + 62.0);
-            widgets::row_text(ui, rect.min + vec2(62.0, 19.0), f.name.as_str(), theme::medium(13.0), t.text, width);
+            widgets::row_text(ui, rect.min + vec2(62.0, 19.0), f.name.as_str(), theme::medium(crate::theme::size::BODY), t.text, width);
             if resp.on_hover_text(&f.path).clicked() {
                 open = Some(f.path.clone());
             }

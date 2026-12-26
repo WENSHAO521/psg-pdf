@@ -33,8 +33,8 @@ fn alignment(ui: &mut egui::Ui, quadding: &mut i64) {
 /// Draw Field Properties; returns (apply, cancel).
 pub(crate) fn body(ui: &mut egui::Ui, d: &mut FieldDraft, t: &crate::theme::Tokens) -> (bool, bool) {
     use crate::widgets;
-    ui.set_width(600.0);
-    ui.label(egui::RichText::new(tl!(d.title())).font(theme::semibold(18.0)));
+    crate::widgets::fit_width(ui, 600.0);
+    ui.label(egui::RichText::new(tl!(d.title())).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
         for (tab, label) in d.tabs() {
@@ -271,10 +271,13 @@ pub(crate) fn body(ui: &mut egui::Ui, d: &mut FieldDraft, t: &crate::theme::Toke
                             ui.horizontal(|ui| {
                                 ui.label(o);
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    if ui.small_button(tl!("Delete")).on_hover_text(crate::i18n::fmt(tl!("Delete {o}"), &[("o", o)])).clicked() {
+                                    if crate::widgets::pill_button(ui, tl!("Delete"), false)
+                                        .on_hover_text(crate::i18n::fmt(tl!("Delete {o}"), &[("o", o)]))
+                                        .clicked()
+                                    {
                                         remove = Some(i);
                                     }
-                                    if i > 0 && ui.small_button(tl!("Up")).clicked() {
+                                    if i > 0 && crate::widgets::pill_button(ui, tl!("Up"), false).clicked() {
                                         up = Some(i);
                                     }
                                 });

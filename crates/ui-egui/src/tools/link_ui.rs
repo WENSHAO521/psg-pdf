@@ -312,8 +312,11 @@ impl PdfCraftApp {
 
 /// Link Properties. Returns (apply, cancel).
 pub(crate) fn body(ui: &mut egui::Ui, d: &mut LinkDraft, pages: usize, t: &Tokens) -> (bool, bool) {
-    ui.set_width(460.0);
-    ui.label(egui::RichText::new(if d.index.is_some() { tl!("Link Properties") } else { tl!("Create Link") }).font(theme::semibold(18.0)));
+    crate::widgets::fit_width(ui, 460.0);
+    ui.label(
+        egui::RichText::new(if d.index.is_some() { tl!("Link Properties") } else { tl!("Create Link") })
+            .font(theme::semibold(crate::theme::size::LARGE_HEADING)),
+    );
     ui.add_space(8.0);
     widgets::section_title(ui, tl!("Link Appearance"));
     egui::Grid::new("link-appearance").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
@@ -413,7 +416,7 @@ pub(crate) fn body(ui: &mut egui::Ui, d: &mut LinkDraft, pages: usize, t: &Token
     ui.add_space(12.0);
     let (mut a, mut c) = (false, false);
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if ui.add_enabled_ui(ok, |ui| widgets::pill_button(ui, tl!("OK"), true)).inner.clicked() {
+        if widgets::pill_button_enabled(ui, ok, tl!("OK"), true).clicked() {
             a = true;
         }
         if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {

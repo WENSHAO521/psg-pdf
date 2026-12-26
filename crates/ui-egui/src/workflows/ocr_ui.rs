@@ -248,14 +248,18 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
     let d = &mut app.ocr_draft;
     d.to = d.to.clamp(1, pages);
     d.from = d.from.clamp(1, d.to);
-    ui.label(egui::RichText::new(tl!("Recognize Text")).font(theme::semibold(18.0)));
+    ui.label(egui::RichText::new(tl!("Recognize Text")).font(theme::semibold(crate::theme::size::LARGE_HEADING)));
     ui.add_space(8.0);
     let group = |ui: &mut egui::Ui, title: &str, body: &mut dyn FnMut(&mut egui::Ui)| {
-        ui.label(egui::RichText::new(tl!(title)).font(theme::semibold(13.0)));
-        egui::Frame::new().fill(t.hover).corner_radius(egui::CornerRadius::same(6)).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            body(ui);
-        });
+        ui.label(egui::RichText::new(tl!(title)).font(theme::semibold(crate::theme::size::BODY)));
+        egui::Frame::new()
+            .fill(t.hover)
+            .corner_radius(egui::CornerRadius::same(crate::theme::radius::CONTROL))
+            .inner_margin(egui::Margin::same(10))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                body(ui);
+            });
         ui.add_space(8.0);
     };
     // The settings outgrow a short window or a large display scale (#6599): they scroll, and
@@ -369,7 +373,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
                 ui.horizontal(|ui| match &d.output_folder {
                     Some(f) => {
                         ui.monospace(f).on_hover_text(tl!("The searchable copies are written here under the source names"));
-                        if ui.small_button(tl!("Clear")).clicked() {
+                        if crate::widgets::pill_button(ui, tl!("Clear"), false).clicked() {
                             d.output_folder = None;
                         }
                     }
@@ -414,7 +418,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
         // notice users know; Tesseract's reasons are catalog keys of their own.
         let text = match d.engine {
             pdfcraft_engine::ocr::EngineChoice::Tesseract => crate::i18n::t(&why).to_string(),
-            _ => tl!("Text recognition isn't installed: its model files are missing. Reinstall Pagewise, or set PDFCRAFT_MODELS to the folder that holds them.")
+            _ => tl!("Text recognition isn't installed: its model files are missing. Reinstall Panopage, or set PDFCRAFT_MODELS to the folder that holds them.")
                 .to_string(),
         };
         ui.label(egui::RichText::new(text).small().color(t.text_muted));
@@ -425,7 +429,7 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
     let can_run = pdfcraft_engine::ocr::engine_unavailable_reason(d.engine).is_none();
     ui.horizontal(|ui| {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui.add_enabled_ui(can_run, |ui| widgets::pill_button(ui, tl!("Recognize text"), true)).inner.clicked() {
+            if widgets::pill_button_enabled(ui, can_run, tl!("Recognize text"), true).clicked() {
                 go = true;
             }
             if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
@@ -659,10 +663,13 @@ impl PdfCraftApp {
         // (or download under the same name): refused before anything is read.
         let twice = pdfcraft_engine::ocr::duplicate_output_names(files.iter().map(|(name, _)| name.as_str()));
         if !twice.is_empty() {
-            self.notify_error(crate::i18n::fmt(
-                tl!("Several files have the same name, so their results would overwrite each other; nothing was written: {list}"),
-                &[("list", &twice.join(", "))],
-            ));
+            self.notify_command_failed(
+                "ocr.recognize_batch",
+                crate::i18n::fmt(
+                    tl!("Several files have the same name, so their results would overwrite each other; nothing was written: {list}"),
+                    &[("list", &twice.join(", "))],
+                ),
+            );
             return;
         }
         // Collision pre-flight: a searchable copy never silently overwrites. Every target is
@@ -678,10 +685,13 @@ impl PdfCraftApp {
                 .take(5)
                 .collect();
             if !hits.is_empty() {
-                self.notify_error(crate::i18n::fmt(
-                    tl!("The output folder already holds files of these names; nothing was written: {list}"),
-                    &[("list", &hits.join(", "))],
-                ));
+                self.notify_command_failed(
+                    "ocr.recognize_batch",
+                    crate::i18n::fmt(
+                        tl!("The output folder already holds files of these names; nothing was written: {list}"),
+                        &[("list", &hits.join(", "))],
+                    ),
+                );
                 return;
             }
         }
@@ -751,7 +761,7 @@ impl PdfCraftApp {
         let recognizers = match pdfcraft_engine::ocr::recognizers(&settings) {
             Ok(r) => r,
             Err(why) => {
-                self.notify_error(why);
+                self.notify_command_failed("ocr.recognize_batch", why);
                 return;
             }
         };
@@ -949,7 +959,7 @@ impl PdfCraftApp {
         let found = match result {
             Ok(f) => f,
             Err(e) => {
-                self.notify_error(e);
+                self.notify_command_failed("ocr.recognize", e);
                 return;
             }
         };
@@ -999,7 +1009,7 @@ impl PdfCraftApp {
                 }
                 self.notify(msg);
             }
-            Err(e) => self.notify_error(e),
+            Err(e) => self.notify_command_failed("ocr.recognize", e),
         }
     }
 }

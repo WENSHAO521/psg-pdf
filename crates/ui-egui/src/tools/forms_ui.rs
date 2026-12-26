@@ -699,7 +699,7 @@ fn calendar(ctx: &egui::Context, view: &mut DocView, field: egui::Rect, fmt: &st
         .show(ctx, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    if ui.small_button("‹").on_hover_text(tl!("Previous month")).clicked() {
+                    if crate::widgets::pill_button(ui, "‹", false).on_hover_text(tl!("Previous month")).clicked() {
                         (y, m) = if m == 1 { (y - 1, 12) } else { (y, m - 1) };
                     }
                     ui.label(
@@ -709,7 +709,7 @@ fn calendar(ctx: &egui::Context, view: &mut DocView, field: egui::Rect, fmt: &st
                         ))
                         .strong(),
                     );
-                    if ui.small_button("›").on_hover_text(tl!("Next month")).clicked() {
+                    if crate::widgets::pill_button(ui, "›", false).on_hover_text(tl!("Next month")).clicked() {
                         // `y + 1` would overflow at `i32::MAX` (a date parsed or persisted with
                         // that year); stay put on December of the last year instead of panicking.
                         (y, m) = if m == 12 { y.checked_add(1).map_or((y, m), |next| (next, 1)) } else { (y, m + 1) };
@@ -761,7 +761,7 @@ fn calendar(ctx: &egui::Context, view: &mut DocView, field: egui::Rect, fmt: &st
                     ui.add_space(4.0);
                     // As wide as the grid, so the button sits centred under it without widening the popup.
                     ui.allocate_ui_with_layout(vec2(grid.response.rect.width(), 0.0), egui::Layout::top_down(egui::Align::Center), |ui| {
-                        let mut button = ui.small_button(tl!("Today"));
+                        let mut button = crate::widgets::pill_button(ui, tl!("Today"), false);
                         if let Some(month) = today.1.checked_sub(1).and_then(|i| MONTHS.get(i as usize)) {
                             button = button.on_hover_text(crate::i18n::fmt(
                                 tl!("{month} {day}, {y}"),
@@ -802,14 +802,19 @@ pub(crate) fn paint_page(
             let r = widget_rect(xf, info, page, w.rect);
             let focused = view.forms.focus.as_ref().is_some_and(|x| x.is_on(f, wi));
             if focused {
-                painter.rect_stroke(r.expand(1.0), CornerRadius::same(2), Stroke::new(2.0, crate::theme::PAGE_SELECTION), egui::StrokeKind::Outside);
+                painter.rect_stroke(
+                    r.expand(1.0),
+                    CornerRadius::same(crate::theme::radius::MARK),
+                    Stroke::new(2.0, crate::theme::PAGE_SELECTION),
+                    egui::StrokeKind::Outside,
+                );
             }
             if view.forms.unbaked.contains(&(f.name.clone(), page)) {
                 paint_unbaked_widget(painter, xf, TextFrame::of(xf, info, page, w, r), f, wi, w, r);
             } else if fillable(f) && hovered == Some((fi, wi)) {
                 painter.rect_stroke(
                     r,
-                    CornerRadius::same(1),
+                    CornerRadius::same(crate::theme::radius::PAPER),
                     Stroke::new(1.0, crate::theme::PAGE_SELECTION.gamma_multiply(0.8)),
                     egui::StrokeKind::Outside,
                 );
@@ -893,8 +898,13 @@ fn paint_unbaked_widget(painter: &egui::Painter, xf: &PageXform, frame: TextFram
     match f.kind {
         FormFieldKind::Text | FormFieldKind::Combo => {
             let text = f.value.first().map(String::as_str).unwrap_or("");
-            painter.rect_filled(r, CornerRadius::same(1), Color32::from_rgb(0xFF, 0xFF, 0xF4));
-            painter.rect_stroke(r, CornerRadius::same(1), Stroke::new(1.0, Color32::from_gray(180)), egui::StrokeKind::Inside);
+            painter.rect_filled(r, CornerRadius::same(crate::theme::radius::PAPER), Color32::from_rgb(0xFF, 0xFF, 0xF4));
+            painter.rect_stroke(
+                r,
+                CornerRadius::same(crate::theme::radius::PAPER),
+                Stroke::new(1.0, Color32::from_gray(180)),
+                egui::StrokeKind::Inside,
+            );
             if !text.is_empty() {
                 let unrotated_w = if xf.rot % 180 == 90 { xf.ph } else { xf.pw };
                 let zoom = xf.rect.width() / unrotated_w.max(1.0);
@@ -916,8 +926,13 @@ fn paint_unbaked_widget(painter: &egui::Painter, xf: &PageXform, frame: TextFram
             }
         }
         FormFieldKind::List => {
-            painter.rect_filled(r, CornerRadius::same(1), Color32::from_rgb(0xFF, 0xFF, 0xF4));
-            painter.rect_stroke(r, CornerRadius::same(1), Stroke::new(1.0, Color32::from_gray(180)), egui::StrokeKind::Inside);
+            painter.rect_filled(r, CornerRadius::same(crate::theme::radius::PAPER), Color32::from_rgb(0xFF, 0xFF, 0xF4));
+            painter.rect_stroke(
+                r,
+                CornerRadius::same(crate::theme::radius::PAPER),
+                Stroke::new(1.0, Color32::from_gray(180)),
+                egui::StrokeKind::Inside,
+            );
             let unrotated_w = if xf.rot % 180 == 90 { xf.ph } else { xf.pw };
             let zoom = (xf.rect.width() / unrotated_w.max(1.0)) as f64;
             let rows = w.list.unwrap_or(form_appearance::ListRows { top: 0, inset: 2.0, row: 12.0 * 1.15, size: 12.0 });
@@ -948,8 +963,13 @@ fn paint_unbaked_widget(painter: &egui::Painter, xf: &PageXform, frame: TextFram
             }
         }
         FormFieldKind::CheckBox => {
-            painter.rect_filled(r, CornerRadius::same(1), Color32::from_rgb(0xFF, 0xFF, 0xF4));
-            painter.rect_stroke(r, CornerRadius::same(1), Stroke::new(1.0, Color32::from_gray(180)), egui::StrokeKind::Inside);
+            painter.rect_filled(r, CornerRadius::same(crate::theme::radius::PAPER), Color32::from_rgb(0xFF, 0xFF, 0xF4));
+            painter.rect_stroke(
+                r,
+                CornerRadius::same(crate::theme::radius::PAPER),
+                Stroke::new(1.0, Color32::from_gray(180)),
+                egui::StrokeKind::Inside,
+            );
             let checked = if w.on_state.is_some() { f.widget_on(wi) } else { f.value.first().is_some_and(|v| v != "Off" && !v.is_empty()) };
             if checked {
                 let sz = (r.height() * 0.75).clamp(8.0, 32.0);
@@ -957,8 +977,13 @@ fn paint_unbaked_widget(painter: &egui::Painter, xf: &PageXform, frame: TextFram
             }
         }
         FormFieldKind::Radio => {
-            painter.rect_filled(r, CornerRadius::same(1), Color32::from_rgb(0xFF, 0xFF, 0xF4));
-            painter.rect_stroke(r, CornerRadius::same(1), Stroke::new(1.0, Color32::from_gray(180)), egui::StrokeKind::Inside);
+            painter.rect_filled(r, CornerRadius::same(crate::theme::radius::PAPER), Color32::from_rgb(0xFF, 0xFF, 0xF4));
+            painter.rect_stroke(
+                r,
+                CornerRadius::same(crate::theme::radius::PAPER),
+                Stroke::new(1.0, Color32::from_gray(180)),
+                egui::StrokeKind::Inside,
+            );
             let selected = f.widget_on(wi);
             if selected {
                 let radius = (r.height().min(r.width()) * 0.25).clamp(2.0, 16.0);

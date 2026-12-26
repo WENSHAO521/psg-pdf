@@ -59,6 +59,7 @@ pub(super) fn page_tool_input(ui: &mut egui::Ui, view: &mut DocView, frame: &mut
     let PageEnv {
         added,
         allowed,
+        reading_order,
         can_fill,
         can_modify,
         comments_hidden,
@@ -114,6 +115,7 @@ pub(super) fn page_tool_input(ui: &mut egui::Ui, view: &mut DocView, frame: &mut
         clip: ui.clip_rect(),
         text_links,
         tabs: &tabs,
+        reading_order,
     };
     if let Some(o) = ptr.pressed() {
         // A press with Shift or ⌘ in Edit text is the objects', whatever lies under it
@@ -203,9 +205,10 @@ pub(super) fn page_tool_input(ui: &mut egui::Ui, view: &mut DocView, frame: &mut
     let area_tool = tool == QuickTool::Redact && can_modify || tool == QuickTool::Comment(comments::CommentTool::Highlight) && allowed;
     let boxing = area_tool && {
         let text = view.page_text(i);
+        let touch = view.touch;
         let over_text = |p: Pos2| {
             let (vx, vy) = xf.screen_to_view(p);
-            text.as_ref().is_some_and(|t| t.glyph_at(vx, vy).is_some())
+            text.as_ref().is_some_and(|t| if touch { super::fingers::near_text(t, &xf, p) } else { t.glyph_at(vx, vy).is_some() })
         };
         crate::redact_ui::page_input(cx, over_text, press == PagePress::Free, view)
     };
@@ -506,6 +509,8 @@ struct PageHits<'a> {
     /// The sign tabs on empty signature fields, with the field each one signs: drawn over every
     /// field, so the pointer on one is on its own field.
     tabs: &'a [(&'a str, SignTab)],
+    /// Tags panel ▸ Show reading order: the tags' numbers are on the page, over everything else.
+    reading_order: bool,
 }
 
 impl PageHits<'_> {
@@ -589,6 +594,7 @@ impl PageHits<'_> {
             clip,
             text_links,
             tabs,
+            reading_order,
         } = *self;
         // A press with Shift or ⌘ is the objects' (`object_ui::modified_hit`), off crop mode's page.
         if let Some(objects) = objects {
@@ -647,7 +653,9 @@ impl PageHits<'_> {
         let text_link = (text_links && link.is_none()).then(|| text_link_hit(view, info, xf, page, p)).flatten();
         let on_link = link.is_some() || text_link.is_some();
         let comment = if context { comments::context_hit(pcx, p) } else { comments::hit(pcx, view, p, on_link) };
-        [link, text_link, comment, pictures, paragraphs, added, objects, grips, corner, fields].into_iter().flatten().collect()
+        // The reading order's numbers are drawn over everything else on the page.
+        let number = (reading_order && !context).then(|| crate::reading_order_ui::hit(xf, info, page, &view.reading_order, p)).flatten();
+        [link, text_link, comment, pictures, paragraphs, added, objects, grips, corner, fields, number].into_iter().flatten().collect()
     }
 }
 
@@ -699,18 +707,26 @@ fn paint_text_marks(ui: &egui::Ui, view: &DocView, text: &PageText, page: usize,
                 Color32::from_rgba_unmultiplied(255, 214, 0, 90)
             };
             for line_rect in text.line_rects(range.clone()) {
-                painter.rect_filled(to_screen(line_rect).expand(1.0), CornerRadius::same(2), fill);
+                painter.rect_filled(to_screen(line_rect).expand(1.0), CornerRadius::same(crate::theme::radius::MARK), fill);
             }
         }
     }
     if view.all_text {
         for line_rect in text.line_rects(0..text.glyphs.len()) {
-            painter.rect_filled(to_screen(line_rect), CornerRadius::same(1), Color32::from_rgba_unmultiplied(0x3A, 0x7B, 0xF0, 70));
+            painter.rect_filled(
+                to_screen(line_rect),
+                CornerRadius::same(crate::theme::radius::PAPER),
+                Color32::from_rgba_unmultiplied(0x3A, 0x7B, 0xF0, 70),
+            );
         }
     }
     if let Some(selection) = view.selection.filter(|selection| selection.page == page) {
         for line_rect in selection.rects(text) {
-            painter.rect_filled(to_screen(line_rect), CornerRadius::same(1), Color32::from_rgba_unmultiplied(0x3A, 0x7B, 0xF0, 70));
+            painter.rect_filled(
+                to_screen(line_rect),
+                CornerRadius::same(crate::theme::radius::PAPER),
+                Color32::from_rgba_unmultiplied(0x3A, 0x7B, 0xF0, 70),
+            );
         }
         if let Span::Column { rect } = selection.span
             && dragging
@@ -900,6 +916,7 @@ pub(super) fn page_overlays(ui: &mut egui::Ui, view: &mut DocView, frame: &mut P
         added,
         allowed,
         calc_order,
+        reading_order,
         can_modify,
         comments_hidden,
         doc,
@@ -978,6 +995,9 @@ pub(super) fn page_overlays(ui: &mut egui::Ui, view: &mut DocView, frame: &mut P
         crate::forms_ui::paint_page(painter, &xf, i, info, form, view, input.hover.as_ref());
         crate::forms_ui::tooltip(resp, form, input.hover.as_ref());
     }
+    if reading_order {
+        crate::reading_order_ui::paint_page(tool_cx, &mut view.reading_order, input.press);
+    }
 
     // Form-field highlight (Acrobat's "Highlight existing fields"); required fields get a
     // red border. Radio buttons and round XFA check boxes are round, and so is theirs (as
@@ -1016,7 +1036,7 @@ pub(super) fn page_overlays(ui: &mut egui::Ui, view: &mut DocView, frame: &mut P
     for (mp, mr, mc) in &view.compare_marks {
         if *mp == i {
             let sr = xf.user_rect(info, i, *mr).expand(1.5);
-            painter.rect_filled(sr, CornerRadius::same(2), mc.gamma_multiply(0.28));
+            painter.rect_filled(sr, CornerRadius::same(crate::theme::radius::MARK), mc.gamma_multiply(0.28));
         }
     }
     if let Some((fp, fr, t0)) = view.flash
@@ -1031,7 +1051,7 @@ pub(super) fn page_overlays(ui: &mut egui::Ui, view: &mut DocView, frame: &mut P
             let sr = xf.user_rect(info, i, fr).expand(4.0);
             painter.rect_stroke(
                 sr,
-                CornerRadius::same(3),
+                CornerRadius::same(crate::theme::radius::SMALL),
                 Stroke::new(2.5, Color32::from_rgba_unmultiplied(0x1B, 0x63, 0xE0, a)),
                 egui::StrokeKind::Outside,
             );
@@ -1059,7 +1079,7 @@ pub(super) fn page_overlays(ui: &mut egui::Ui, view: &mut DocView, frame: &mut P
             continue;
         }
         let (icon, color) = crate::sign_ui::signature_status_style(badge.status);
-        painter.rect_stroke(sr, CornerRadius::same(2), Stroke::new(1.5, color), egui::StrokeKind::Outside);
+        painter.rect_stroke(sr, CornerRadius::same(crate::theme::radius::MARK), Stroke::new(1.5, color), egui::StrokeKind::Outside);
         if let Some(mark) = verdict_mark_rect(sr, r, mark_anchor(&xf, info, i, badge.rect)) {
             icons::paint(ui, mark, icon, mark.width() * MARK_ICON_SHARE, color);
         }
@@ -1088,8 +1108,13 @@ fn paint_field_highlights(painter: &egui::Painter, xf: &PageXform, info: &DocInf
                 painter.circle_filled(screen_rect.center(), radius, tint);
                 painter.circle_stroke(screen_rect.center(), radius - width / 2.0, Stroke::new(width, color));
             } else {
-                painter.rect_filled(screen_rect, CornerRadius::same(1), tint);
-                painter.rect_stroke(screen_rect, CornerRadius::same(1), Stroke::new(width, color), egui::StrokeKind::Inside);
+                painter.rect_filled(screen_rect, CornerRadius::same(crate::theme::radius::PAPER), tint);
+                painter.rect_stroke(
+                    screen_rect,
+                    CornerRadius::same(crate::theme::radius::PAPER),
+                    Stroke::new(width, color),
+                    egui::StrokeKind::Inside,
+                );
             }
         }
     }

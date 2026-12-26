@@ -22,12 +22,16 @@ use pdfcraft_cos::{DecodeBudget, Dict, Document, ObjRef, Object, SaveOptions, St
 
 pub mod colour;
 mod font_names;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod jobs;
 pub mod range;
 pub mod spool;
 #[cfg(test)]
 mod tests;
+pub mod units;
 
 pub use range::{Subset, position, select_listed, select_pages};
+pub use units::{Unit, parse_length};
 
 mod error;
 mod imposition;
@@ -39,13 +43,15 @@ pub use error::{PrintError, WORDINGS, Words, in_english};
 use imposition::{PAGES_LISTED, appearance, appearance_matrix, decoded_contents, page_form, prints};
 pub use imposition::{impose, keep_printed, sheet_pages};
 pub use settings::{
-    Binding, BookletSubset, Content, Crop, LABEL_PAPER, Layout, MAX_GRID, Orientation, PAPERS, PageOrder, Raster, Settings, SizeMode, booklet_duplex,
-    booklet_job_duplex, cups_media, custom_media, driver_needs_grayscale, media_option, paper_media, paper_media_option,
+    Binding, BookletSubset, Content, Crop, LABEL_PAPER, Layout, MAX_GRID, MAX_MARGIN, MAX_OFFSET, Margins, Orientation, PAPERS, PageOrder, Raster,
+    Settings, SizeMode, booklet_duplex, booklet_job_duplex, cups_media, custom_media, driver_needs_grayscale, media_option, paper_media,
+    paper_media_option,
 };
 #[cfg(test)]
 use sheets::text_direction;
 pub use sheets::{
-    LABEL_MARGIN, MARGIN, MAX_CREEP, Placement, Sheet, add_cups_orientation, cups_orientation, layout, matching_paper, text_reads_up, texts_read_up,
+    LABEL_MARGIN, MARGIN, MAX_CREEP, Placement, Sheet, add_cups_orientation, beyond_printable_area, cups_orientation, layout, matching_paper,
+    text_reads_up, texts_read_up,
 };
 pub use spool::{open_printer_preferences, printer_default_paper, printer_paper_info, printer_papers, show_printer_properties};
 

@@ -42,9 +42,9 @@ fn segment_ids_are_stable_and_distinct() {
 
 #[test]
 fn protected_spans_are_masked_and_restored_exactly() {
-    let p = Protector::new(["Pagewise".to_owned()]);
+    let p = Protector::new(["Panopage".to_owned()]);
     let text = "See https://doi.org/10.1000/xyz123. Also doi:10.1002/(SICI)1097-4636(199706) and [3, 5–7], \
-                ORCID 0000-0002-1825-0097, ISSN 2049-3630, ISBN 978-3-16-148410-0, $E = mc^2$, a@b.org, Pagewise.";
+                ORCID 0000-0002-1825-0097, ISSN 2049-3630, ISBN 978-3-16-148410-0, $E = mc^2$, a@b.org, Panopage.";
     let m = p.mask(text);
     for kept in [
         "https://doi.org/10.1000/xyz123",
@@ -55,7 +55,7 @@ fn protected_spans_are_masked_and_restored_exactly() {
         "ISBN 978-3-16-148410-0",
         "$E = mc^2$",
         "a@b.org",
-        "Pagewise",
+        "Panopage",
     ] {
         assert!(m.spans.iter().any(|s| s == kept), "{kept} not protected: {:?}", m.spans);
         assert!(!m.text.contains(kept), "{kept} still sent: {}", m.text);

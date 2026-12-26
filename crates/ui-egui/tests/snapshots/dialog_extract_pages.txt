@@ -1,0 +1,10 @@
+Label = "Extract pages"
+Label = "Pages"
+TextInput "Pages"
+Label = "1 page selected."
+Label = "File name"
+TextInput "File name" = "sample"
+CheckBox "Delete pages after extracting" [off]
+CheckBox "Extract pages as separate files" [off]
+Button "Extract"
+Button "Cancel"
