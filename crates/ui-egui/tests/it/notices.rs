@@ -106,3 +106,41 @@ fn a_form_scripts_message_after_an_internal_error_is_not_dressed_as_it() {
     assert_eq!(h.state().toast_kind, NoticeKind::Info, "no warning mark or error's time");
     assert_eq!(h.state().toast_details, None, "no details of the earlier failure to copy");
 }
+
+#[test]
+fn a_command_that_did_not_work_is_named_in_its_notice() {
+    let mut h = harness();
+    h.state_mut().notify_command_failed("print.dialog", "the printer is offline");
+    h.run_steps(1);
+    assert_eq!(toast(&h).as_deref(), Some("“Print” didn't work: the printer is offline"));
+    assert_eq!(h.state().toast_kind, NoticeKind::Error);
+}
+
+#[test]
+fn a_failed_command_is_named_in_the_interface_language() {
+    if crate::support::skip_without_catalogs("a_failed_command_is_named_in_the_interface_language") {
+        return;
+    }
+    let mut h = harness();
+    h.state_mut().set_option("language", "zh-hant").unwrap();
+    h.run_steps(1);
+    h.state_mut().notify_command_failed("file.revert", "x");
+    h.run_steps(1);
+    let shown = toast(&h).unwrap_or_default();
+    assert!(shown.ends_with("沒有完成：x") && !shown.contains("Revert"), "{shown}");
+}
+
+/// A timestamp that can't start, pressed in its dialog, names the command as well as the reason.
+#[test]
+fn a_timestamp_that_cannot_start_says_which_command_did_not_work() {
+    let mut h = harness();
+    h.state_mut().open_bytes("a.pdf", None, crate::support::fixtures::pdf_pages(1)).unwrap();
+    crate::support::settle(&mut h);
+    h.state_mut().timestamp_server = "tsa.example.com".into();
+    assert!(h.state_mut().execute("sign.timestamp"));
+    h.run_steps(2);
+    h.get_by_label("Add timestamp…").click();
+    h.run_steps(2);
+    assert_eq!(toast(&h).as_deref(), Some("“Add a document timestamp” didn't work: a timestamp server's address starts with https:// or http://"));
+    assert_eq!(h.state().toast_kind, NoticeKind::Error);
+}

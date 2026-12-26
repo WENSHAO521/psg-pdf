@@ -734,7 +734,7 @@ impl PdfCraftApp {
         match result {
             Ok(msg) if msg.is_empty() => self.notify(crate::i18n::fmt(tl!("Sent to {printer}"), &[("printer", printer)])),
             Ok(msg) => self.notify(crate::i18n::fmt(tl!("Sent to {printer}: {msg}"), &[("printer", printer), ("msg", &msg)])),
-            Err(e) => self.notify_error(e),
+            Err(e) => self.notify_command_failed("print.dialog", e),
         }
     }
 
@@ -766,7 +766,7 @@ impl PdfCraftApp {
         let source = match self.session.print_source(id, &settings) {
             Ok(s) => s,
             Err(e) => {
-                self.notify_error(e);
+                self.notify_command_failed("print.dialog", e);
                 return false;
             }
         };
@@ -776,11 +776,11 @@ impl PdfCraftApp {
             Some(printer) if printer == crate::web_print::BROWSER_PRINTER => match (source.build(), print::layout(&sizes, &settings)) {
                 (Ok(bytes), Ok(sheets)) => self.print_in_browser(name, bytes, sheets.iter().map(|s| s.size).collect()),
                 (Err(e), _) => {
-                    self.notify_error(e);
+                    self.notify_command_failed("print.dialog", e);
                     false
                 }
                 (_, Err(e)) => {
-                    self.notify_error(e);
+                    self.notify_command_failed("print.dialog", e);
                     false
                 }
             },
@@ -797,7 +797,7 @@ impl PdfCraftApp {
             None => match source.build() {
                 Ok(bytes) => self.save_print_pdf(&name, bytes),
                 Err(e) => {
-                    self.notify_error(e);
+                    self.notify_command_failed("print.dialog", e);
                     false
                 }
             },
@@ -874,7 +874,7 @@ impl PdfCraftApp {
                 true
             }
             Err(e) => {
-                self.notify_error(e);
+                self.notify_command_failed("print.dialog", e);
                 false
             }
         }
@@ -891,7 +891,7 @@ impl PdfCraftApp {
         if !job.finished() {
             if let Err(e) = job.step(&mut crate::web_print::blob_url) {
                 self.print_tasks.web_job = None;
-                self.notify_error(e);
+                self.notify_command_failed("print.dialog", e);
                 return;
             }
             let (done, total) = (job.done().to_string(), job.total().to_string());
@@ -916,14 +916,14 @@ impl PdfCraftApp {
     #[cfg(target_arch = "wasm32")]
     fn web_print_failed(&mut self, error: &str) {
         let Some((name, pdf)) = self.print_tasks.web_last.take() else {
-            self.notify_error(error);
+            self.notify_command_failed("print.dialog", error);
             return;
         };
         let stem = name.trim_end_matches(".pdf").trim_end_matches(".PDF");
         let file = format!("{stem} (print).pdf");
         match crate::editing::download(&file, &pdf) {
             Ok(()) => self.notify_fmt("Couldn't print from the browser ({e}); downloaded {name} to print instead", &[("e", error), ("name", &file)]),
-            Err(_) => self.notify_error(error),
+            Err(_) => self.notify_command_failed("print.dialog", error),
         }
     }
 
@@ -964,7 +964,7 @@ impl PdfCraftApp {
             return match source.build().map_err(|e| e.to_string()).and_then(|bytes| greyed_for_save(bytes, grey)) {
                 Ok(bytes) => self.write_print_pdf(&path, &bytes),
                 Err(e) => {
-                    self.notify_error(e);
+                    self.notify_command_failed("print.dialog", e);
                     false
                 }
             };
@@ -1017,12 +1017,12 @@ impl PdfCraftApp {
                 Some(bytes) => {
                     self.write_print_pdf(&save.path, &bytes);
                 }
-                None => self.notify_error("the print job stopped unexpectedly"),
+                None => self.notify_command_failed("print.dialog", "the print job stopped unexpectedly"),
             },
             JobState::Cancelled => {
                 self.notify(crate::i18n::fmt(tl!("Print to {printer} cancelled. Nothing was sent."), &[("printer", tl!("Save as PDF"))]));
             }
-            JobState::Failed(error) => self.notify_error(error),
+            JobState::Failed(error) => self.notify_command_failed("print.dialog", error),
             JobState::Queued | JobState::Sending(_) => {}
         }
     }
@@ -1325,7 +1325,7 @@ mod tests {
         app.print_tasks.jobs.wait(id, STEP);
         app.poll_print();
         assert!(app.print_tasks.jobs.list().is_empty() && app.progress_notice.is_some());
-        assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("the print job stopped unexpectedly"));
+        assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("“Print” didn't work: the print job stopped unexpectedly"));
     }
 
     /// A printer's driver that never answers (a networked printer asleep, a hung driver) doesn't
@@ -1355,7 +1355,7 @@ mod tests {
         assert_eq!(
             app.toast.as_ref().map(|t| t.0.as_str()),
             Some(
-                "the printer's driver did not answer within 1 minute, so the job was stopped and nothing was sent; check that the printer is on and awake, then print again"
+                "“Print” didn't work: the printer's driver did not answer within 1 minute, so the job was stopped and nothing was sent; check that the printer is on and awake, then print again"
             )
         );
         // The driver answers at last: nothing more is reported.

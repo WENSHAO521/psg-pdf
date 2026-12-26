@@ -119,7 +119,7 @@ impl PdfCraftApp {
                 // A command stopped part way through closing or replacing a tab must not leave
                 // the next frame pointing past the last one (#3914).
                 self.keep_active_valid();
-                let action = commands::command(id).map(|spec| tl!(spec.label).trim_end_matches(['…', '.']).to_string());
+                let action = crate::app::command_label(id);
                 self.notify_internal(id, action.as_deref(), &m, false);
                 true
             }

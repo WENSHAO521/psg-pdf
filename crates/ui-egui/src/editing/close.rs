@@ -130,7 +130,7 @@ impl PdfCraftApp {
                 self.placed_signatures.remove(&id);
                 self.notify_tr("Reverted to the last saved version");
             }
-            Err(e) => self.notify_error(e),
+            Err(e) => self.notify_command_failed("file.revert", e),
         }
     }
 

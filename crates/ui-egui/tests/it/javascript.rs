@@ -292,7 +292,7 @@ fn merge_data_files_into_a_spreadsheet() {
     assert_eq!(std::fs::read_to_string(&out).unwrap(), "greeting\n\n");
     assert!(app.toast.clone().unwrap().0.starts_with("Merged 1 file"));
     app.merge_data_files(vec![("x.fdf".into(), b"junk".to_vec())]);
-    assert!(app.toast.clone().unwrap().0.starts_with("x.fdf:"));
+    assert!(app.toast.clone().unwrap().0.starts_with("“Merge data files into spreadsheet” didn't work: x.fdf:"));
 }
 
 #[test]

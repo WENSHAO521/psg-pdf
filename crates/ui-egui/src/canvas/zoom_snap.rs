@@ -209,7 +209,7 @@ impl PdfCraftApp {
         }
         #[cfg(target_arch = "wasm32")]
         if let Err(e) = crate::editing::download(&name, &png) {
-            self.notify_error(e);
+            self.notify_command_failed("edit.snapshot", e);
         }
     }
 

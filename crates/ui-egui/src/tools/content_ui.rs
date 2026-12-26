@@ -1055,7 +1055,7 @@ impl crate::PdfCraftApp {
     pub(crate) fn cut_page_image(&mut self, page: usize, index: usize) -> bool {
         let Some((view, id)) = self.active_ids() else { return false };
         if self.session.get(id).is_some_and(|doc| !doc.allows_modification()) {
-            self.notify_error(tl!("The document's security settings don't allow this change"));
+            self.notify_failed(tl!("Cut"), tl!("The document's security settings don't allow this change"));
             return false;
         }
         if !self.copy_page_image(page, index) || !self.apply_edit(Edit::EditPageImage { page, index, change: pdfcraft_engine::ImageEdit::Delete }) {
@@ -1164,7 +1164,7 @@ impl crate::PdfCraftApp {
             || pixels != Some(image.pixels.len())
             || bytes.is_none_or(|n| n > crate::create_ui::MAX_IMAGE_BYTES)
         {
-            self.notify_error("the clipboard image is empty, malformed or exceeds size limits");
+            self.notify_failed(tl!("Paste"), "the clipboard image is empty, malformed or exceeds size limits");
             return false;
         }
         let rgba = image.pixels.iter().flat_map(egui::Color32::to_srgba_unmultiplied).collect();
@@ -1212,7 +1212,7 @@ impl crate::PdfCraftApp {
         if let Some(doc) = self.session.get(id)
             && !doc.allows_modification()
         {
-            self.notify_error(tl!("The document's security settings don't allow this change"));
+            self.notify_failed(tl!("Paste"), tl!("The document's security settings don't allow this change"));
             return false;
         }
 

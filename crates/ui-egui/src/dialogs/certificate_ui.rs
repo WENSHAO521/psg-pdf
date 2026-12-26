@@ -81,7 +81,7 @@ impl PdfCraftApp {
         let bytes = match self.session.certificate_protected_copy(id, &protection) {
             Ok(b) => b,
             Err(e) => {
-                self.notify_error(e);
+                self.notify_command_failed("protect.certificate", e);
                 return false;
             }
         };
@@ -117,7 +117,7 @@ impl PdfCraftApp {
         #[cfg(target_arch = "wasm32")]
         match crate::editing::download(&name, &bytes) {
             Err(e) => {
-                self.notify_error(e);
+                self.notify_command_failed("protect.certificate", e);
                 false
             }
             Ok(()) => true,

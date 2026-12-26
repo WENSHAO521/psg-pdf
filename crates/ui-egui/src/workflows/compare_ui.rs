@@ -207,7 +207,7 @@ impl PdfCraftApp {
         let count = self.views.get(i).map_or(0, |v| v.page_count());
         let pages = match crate::page_selection_ui::parse(&self.compare_pages, count) {
             Ok(pages) => pages,
-            Err(e) => return self.notify_error(e.said(&|s| crate::i18n::t(s).to_string())),
+            Err(e) => return self.notify_command_failed("doc.compare", e.said(&|s| crate::i18n::t(s).to_string())),
         };
         match self.session.compare_pages(old, new, &pages) {
             Ok(result) => {
@@ -241,7 +241,7 @@ impl PdfCraftApp {
                     crate::i18n::fmt(tl!("{n} differences found"), &[("n", &n.to_string())])
                 });
             }
-            Err(e) => self.notify_error(e),
+            Err(e) => self.notify_command_failed("doc.compare", e),
         }
     }
 
@@ -285,15 +285,15 @@ impl PdfCraftApp {
                         crate::i18n::fmt(tl!("Added {n} comments"), &[("n", &n.to_string())])
                     });
                 }
-                Err(e) => self.notify_error(e),
+                Err(e) => self.notify_command_failed("doc.compare", e),
             },
             PanelAction::Report => match self.session.compare_report_of(old, new, &pages) {
                 Ok(bytes) => {
                     if let Err(e) = self.open_bytes("Compare Report.pdf", None, bytes.to_vec()) {
-                        self.notify_error(e);
+                        self.notify_command_failed("doc.compare", e);
                     }
                 }
-                Err(e) => self.notify_error(e),
+                Err(e) => self.notify_command_failed("doc.compare", e),
             },
             PanelAction::Clear => {
                 self.compare = None;

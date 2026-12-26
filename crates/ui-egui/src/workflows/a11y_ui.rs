@@ -506,7 +506,7 @@ impl PdfCraftApp {
                                     self.dialog = Some(Dialog::Properties(PropsTab::Description));
                                 }
                             }
-                            Some(Err(e)) => self.notify_error(e),
+                            Some(Err(e)) => self.notify_command_failed("a11y.check", e),
                             None => {}
                         }
                     }
