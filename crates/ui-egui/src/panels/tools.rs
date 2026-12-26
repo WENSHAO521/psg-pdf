@@ -122,7 +122,9 @@ const TOOL_LABEL_X: f32 = TOOL_INSET + TOOL_ICON + 10.0;
 /// them all.
 fn all_tools(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
     // Labels distinct from the Combine grid's Expand and Collapse, which can show beside them.
-    let (expand, close) = panel_header(ui, t, "All tools", None, Some(tl!("Expand all tools")));
+    // On a phone the list has the whole screen already.
+    let tip = (!app.phone).then(|| tl!("Expand all tools"));
+    let (expand, close) = panel_header(ui, t, "All tools", None, tip);
     if expand {
         app.expand_all_tools();
     }
