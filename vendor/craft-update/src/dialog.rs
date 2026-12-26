@@ -39,6 +39,8 @@ pub struct StartupPrompt {
     /// The update is ready and waits for the app to close: the main button reads "Restart to
     /// Update" and answers [`StartupPromptResponse::UpdateAndRestart`].
     pub is_ready: bool,
+    /// PSG patch: the system's installer installs the update, so the main button reads "Update".
+    pub by_system_installer: bool,
     /// Puts the card's words in the interface language ([`crate::translate`]); English by default.
     pub translate: Translate,
 }
@@ -57,6 +59,7 @@ impl StartupPrompt {
             status_note: None,
             is_installing: false,
             is_ready: false,
+            by_system_installer: false,
             translate: english,
         }
     }
@@ -125,7 +128,7 @@ impl StartupPrompt {
                     .corner_radius(egui::CornerRadius::ZERO)
                     .inner_margin(egui::Margin::symmetric(20, 18))
                     .show(ui, |ui| {
-                        ui.set_width(400.0);
+                        ui.set_width(card_width(ctx));
                         style_card(ui, &pal);
                         let version_line = t("v{from} to {to}", &[("from", &self.running_version), ("to", &version)]);
                         if card_header(ui, self.app, &pal, t, true, &version_line) {
@@ -197,12 +200,16 @@ impl StartupPrompt {
                                     }
                                 } else {
                                     if self.is_self_updating || self.is_ready {
-                                        let label = if self.is_ready { "Restart to Update" } else { "Update and Restart" };
+                                        let label = match (self.by_system_installer, self.is_ready) {
+                                            (true, _) => "Update",
+                                            (false, true) => "Restart to Update",
+                                            (false, false) => "Update and Restart",
+                                        };
                                         let update_btn =
                                             egui::Button::new(RichText::new(button(t, label)).size(10.5).strong().monospace().color(on_fill))
                                                 .fill(fill)
                                                 .corner_radius(egui::CornerRadius::ZERO)
-                                                .min_size(Vec2::new(140.0, 26.0));
+                                                .min_size(Vec2::new(if self.by_system_installer { 90.0 } else { 140.0 }, 26.0));
                                         if ui.add(update_btn).clicked() {
                                             response = StartupPromptResponse::UpdateAndRestart;
                                         }
@@ -257,7 +264,9 @@ struct Palette {
 
 impl Palette {
     fn new(ctx: &egui::Context, app: &App) -> Self {
-        let is_dark = ctx.theme() == egui::Theme::Dark;
+        // PSG patch: what the app draws in, not `ctx.theme()`: an app that has its own light and dark
+        // styles gives egui the one it uses for both, and the card came out dark in a light window.
+        let is_dark = ctx.global_style().visuals.dark_mode;
         let fill = app.accent.map_or(DEFAULT_ACCENT, |[r, g, b]| Color32::from_rgb(r, g, b));
         Self {
             is_dark,
@@ -271,6 +280,11 @@ impl Palette {
             alert_bg: if is_dark { Color32::from_rgb(44, 26, 18) } else { Color32::from_rgb(255, 242, 235) },
         }
     }
+}
+
+/// PSG patch: the width inside a card's margins, 400 points or what a phone's screen leaves.
+fn card_width(ctx: &egui::Context) -> f32 {
+    400.0_f32.min(ctx.content_rect().width() - 56.0)
 }
 
 /// The dimmed modal backdrop; it senses clicks so they don't reach widgets underneath. True when
@@ -456,7 +470,7 @@ impl CheckResultDialog {
                     .corner_radius(egui::CornerRadius::ZERO)
                     .inner_margin(egui::Margin::symmetric(20, 18))
                     .show(ui, |ui| {
-                        ui.set_width(400.0);
+                        ui.set_width(card_width(ctx));
                         style_card(ui, &pal);
                         if card_header(ui, self.app, &pal, t, false, &format!("v{}", self.running_version)) {
                             response = CheckResultResponse::Close;
@@ -651,6 +665,15 @@ mod tests {
         ctx
     }
 
+    /// PSG patch: a light app on a dark system.
+    #[test]
+    fn the_card_is_light_in_a_light_app() {
+        let ctx = dark_context();
+        assert!(Palette::new(&ctx, &crate::suite::PHOTOCRAFT).is_dark);
+        ctx.set_visuals_of(egui::Theme::Dark, egui::Visuals::light());
+        assert!(!Palette::new(&ctx, &crate::suite::PHOTOCRAFT).is_dark);
+    }
+
     /// A prompt in a known installation mode, without probing the host for a real install.
     fn prompt_for(is_self_updating: bool) -> StartupPrompt {
         let release = Release { version: crate::version::parse("0.2.0"), tag: "v0.2.0".to_string(), ..Release::default() };
@@ -664,6 +687,7 @@ mod tests {
             status_note: None,
             is_installing: false,
             is_ready: false,
+            by_system_installer: false,
             translate: english,
         }
     }

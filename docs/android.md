@@ -61,8 +61,12 @@ created in the picked folder.
 - **Typing** goes through an unseen view (`TypingView`), so input methods that compose (pinyin,
   zhuyin, Hangul, kana) work.
 - **Back** closes what is on top, then goes from a document to Home, then leaves the app.
-- **Updates**: Help ▸ Check for updates tells of a new version, but the app can't replace itself; the
-  new package is installed from the release page.
+- **Updates**: Panopage looks for a new version when it starts (Preferences turn that off) and
+  when asked in the menu. Update downloads the package, checks it against the release's signed list as on the
+  desktop ([update-signing.md](update-signing.md)), and opens Android's installer
+  (`Updater::set_system_installer`), which asks the first time whether Panopage may install apps. Android
+  itself takes only a package with the same signature. The installer of Android 5 and 6 can't read the
+  package; there the prompt opens the release page.
 - Not available: Tesseract text recognition (the built-in engine works), copying an image as a file,
   pinning a folder to Home, drag and drop from other apps, screen readers (TalkBack). accesskit_winit
   needs GameActivity for that.

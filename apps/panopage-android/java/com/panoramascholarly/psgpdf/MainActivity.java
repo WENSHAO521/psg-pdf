@@ -263,6 +263,13 @@ public final class MainActivity extends NativeActivity {
                 Uri shared = LentFiles.address(new File(args.getString("path")));
                 runOnUiThread(() -> share(shared));
                 break;
+            case "can_install":
+                // The installer of Android 5 and 6 can't read an app's private file.
+                return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N;
+            case "install":
+                Uri update = LentFiles.update(this, new File(args.getString("path")));
+                runOnUiThread(() -> install(update));
+                break;
             case "keyboard":
                 boolean shown = args.getBoolean("shown");
                 runOnUiThread(() -> showKeyboard(shown));
@@ -314,6 +321,18 @@ public final class MainActivity extends NativeActivity {
             list.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[] {getComponentName()});
         }
         startActivity(list);
+    }
+
+    /** Android's installer. It asks the user, and first to let Panopage install, and then closes Panopage. */
+    @SuppressWarnings("deprecation") // Its successor shows nothing when it is done: no way back into the app.
+    private void install(Uri update) {
+        Intent installer = new Intent(Intent.ACTION_INSTALL_PACKAGE).setDataAndType(update, LentFiles.PACKAGE)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(installer);
+        } catch (RuntimeException e) {
+            Log.e(TAG, "no installer", e);
+        }
     }
 
     // ---- Documents ---------------------------------------------------------------------------

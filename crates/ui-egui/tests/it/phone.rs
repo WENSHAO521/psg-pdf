@@ -381,6 +381,27 @@ fn all_tools_is_one_list_and_leaves_the_keyboard_down() {
     assert_eq!(h.ctx.memory(|m| m.focused()), None);
 }
 
+/// The desktop's prompt was wider than a phone, its Close and Update off the screen.
+#[test]
+fn an_update_is_offered_from_the_menu_and_fits_the_screen() {
+    for width in [320.0, 411.0] {
+        let mut h = phone(vec2(width, 780.0));
+        h.state_mut().set_update_source(std::sync::Arc::new(|| {
+            let tag = "v99.0.0".to_string();
+            Ok(Some(craft_update::Release { version: craft_update::parse_version(&tag), tag, ..Default::default() }))
+        }));
+        h.state_mut().set_system_installer(std::sync::Arc::new(|_: &std::path::Path| Ok(())));
+        press(&mut h, "Menu");
+        press(&mut h, "Check for updates…");
+        assert!(crate::support::step_until(&mut h, |h| h.query_by_label("LATER").is_some()), "the update is offered");
+        let screen = egui::Rect::from_min_size(Pos2::ZERO, vec2(width, 780.0));
+        for name in ["What's new", "UPDATE", "LATER", "Close"] {
+            let rect = h.get_all_by_label(name).last().unwrap().rect();
+            assert!(screen.contains_rect(rect), "{name} on {width} points: {rect:?}");
+        }
+    }
+}
+
 /// Pictures of the phone's screens for looking at: `PHONE_SHOTS=<folder> cargo test … -- --ignored`.
 #[test]
 #[ignore = "writes pictures, checks nothing"]

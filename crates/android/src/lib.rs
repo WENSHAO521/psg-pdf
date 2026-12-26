@@ -91,6 +91,21 @@ pub fn share(name: &str, pdf: &[u8]) -> Result<(), String> {
     request("share", &json!({ "path": path })).map(|_| ())
 }
 
+/// Whether Android can take an update from the app ([`install_update`]).
+pub fn can_install_updates() -> bool {
+    request("can_install", &Value::Null).is_ok_and(|answer| answer.as_bool() == Some(true))
+}
+
+/// Opens Android's installer with the downloaded `package`, a newer Panopage. The user confirms
+/// there; Android then closes the app to replace it.
+///
+/// # Errors
+/// When the installer couldn't be asked for.
+pub fn install_update(package: &std::path::Path) -> Result<(), String> {
+    let path = package.to_str().ok_or("the package's name isn't text")?;
+    request("install", &json!({ "path": path })).map(|_| ())
+}
+
 /// Shows or hides the on-screen keyboard.
 ///
 /// # Errors

@@ -16,11 +16,16 @@ import java.util.UUID;
 
 /**
  * What other apps may read, one file at a time: the picture last copied, and copies of shared
- * documents. Android passes both as addresses, {@code content://…/<folder>/<id>/<name>}.
+ * documents. Android passes both as addresses, {@code content://…/<folder>/<id>/<name>}. Android's
+ * installer reads a downloaded update where it is, {@code content://…/update/<name>}.
  */
 public final class LentFiles extends ContentProvider {
     static final String PICTURES = "clipboard";
     static final String DOCUMENTS = "share";
+    static final String PACKAGE = "application/vnd.android.package-archive";
+    private static final String UPDATES = "update";
+    /** Where the updater keeps what it downloads (vendor/craft-update, {@code Paths::downloads}). */
+    private static final String DOWNLOADS = ".cache/psg-pdf/downloads";
     private static final String AUTHORITY = "com.panoramascholarly.psgpdf.files";
     /** The app a document was shared with has read it by then. */
     private static final long KEPT = 24 * 60 * 60 * 1000L;
@@ -51,9 +56,22 @@ public final class LentFiles extends ContentProvider {
                 .appendPath(own.getName()).appendPath(file.getName()).build();
     }
 
+    /** The address of a downloaded update, for Android's installer. */
+    static Uri update(Context context, File downloaded) throws IOException {
+        File here = update(context, downloaded.getName());
+        if (!here.getCanonicalFile().equals(downloaded.getCanonicalFile())) throw new IOException("not an update: " + downloaded);
+        return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(UPDATES).appendPath(here.getName()).build();
+    }
+
+    private static File update(Context context, String name) throws FileNotFoundException {
+        if (!name.matches("[0-9A-Za-z][0-9A-Za-z._-]*\\.apk")) throw new FileNotFoundException(name);
+        return new File(new File(context.getFilesDir(), DOWNLOADS), name);
+    }
+
     /** The file at an address we made: never another one. */
     private File file(Uri uri) throws FileNotFoundException {
         List<String> parts = uri.getPathSegments();
+        if (parts.size() == 2 && parts.get(0).equals(UPDATES)) return update(getContext(), parts.get(1));
         boolean ours = parts.size() == 3 && (parts.get(0).equals(PICTURES) || parts.get(0).equals(DOCUMENTS))
                 && parts.get(1).matches("[0-9a-f-]{36}") && !parts.get(2).contains("/") && !parts.get(2).equals("..");
         if (!ours) throw new FileNotFoundException();
@@ -68,7 +86,14 @@ public final class LentFiles extends ContentProvider {
 
     @Override
     public String getType(Uri uri) {
-        return uri.getPathSegments().get(0).equals(PICTURES) ? "image/png" : "application/pdf";
+        switch (uri.getPathSegments().get(0)) {
+            case PICTURES:
+                return "image/png";
+            case UPDATES:
+                return PACKAGE;
+            default:
+                return "application/pdf";
+        }
     }
 
     @Override

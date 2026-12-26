@@ -104,7 +104,7 @@ pub(crate) fn top_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
 const MENU: [&[&str]; 3] = [
     &["view.palette", "file.open", "file.save", "file.save_as", "print.dialog", "file.properties"],
     &["view.full_screen", "view.layout.single", "view.layout.two_up", "view.continuous", "view.theme"],
-    &["app.preferences", "help.about"],
+    &["app.preferences", "help.check_updates", "help.about"],
 ];
 
 fn menu(app: &mut PdfCraftApp, ui: &mut egui::Ui) {

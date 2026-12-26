@@ -35,7 +35,12 @@ pub fn run(android: AndroidApp) -> eframe::Result {
             if let Some(json) = &saved {
                 app.restore(json);
             }
-            app.set_startup_update_check(false);
+            // As any app from a store does: a phone has no other sign of a new version. Preferences
+            // turn it off. The emulator test must not depend on what is released.
+            app.set_startup_update_check(std::env::var_os("PANOPAGE_CONTROL").is_none());
+            if psg_android::can_install_updates() {
+                app.set_system_installer(std::sync::Arc::new(psg_android::install_update));
+            }
             app.printer_source = Some(std::sync::Arc::new(printers));
             app.spooler = Some(std::sync::Arc::new(print));
             app.os_key_store_ids = false;
