@@ -1,0 +1,64 @@
+name: Android key check
+# Temporary, on this branch only: does the release key in the repository's secrets sign a package?
+# Publishes nothing and uploads nothing.
+on:
+  push:
+    branches: ["android/key-check"]
+permissions:
+  contents: read
+jobs:
+  key:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CRAFT_I18N_REQUIRED: "1"
+      CRAFT_FONTS_REQUIRED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The key opens
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          missing=
+          for name in KEYSTORE ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS; do
+            if [[ -n "${!name}" ]]; then echo "$name: there"; else echo "::error::$name is missing"; missing=1; fi
+          done
+          [[ -z "$missing" ]]
+          umask 077
+          base64 -d <<<"$KEYSTORE" >"$RUNNER_TEMP/panopage.keystore"
+          keytool -list -v -keystore "$RUNNER_TEMP/panopage.keystore" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" \
+            | grep -E "Entry type|Owner|Valid|SHA256:|Public Key"
+          rm -f "$RUNNER_TEMP/panopage.keystore"
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: build-android-arm64
+          save-if: false
+      - name: Build and sign the package
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          packaging/fetch-craft-i18n.sh "$RUNNER_TEMP/craft-i18n"
+          packaging/fetch-craft-fonts.sh "$RUNNER_TEMP/craft-fonts"
+          export CRAFT_I18N_DIR="$RUNNER_TEMP/craft-i18n" CRAFT_FONTS_DIR="$RUNNER_TEMP/craft-fonts"
+          (umask 077; base64 -d <<<"$KEYSTORE" >"$RUNNER_TEMP/panopage.keystore")
+          export ANDROID_KEYSTORE="$RUNNER_TEMP/panopage.keystore"
+          packaging/android/build.sh
+          rm -f "$RUNNER_TEMP/panopage.keystore"
+      - name: What signed it
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          ls -l dist/release
+          "$tools/apksigner" verify --verbose --print-certs dist/release/*.apk | grep -E "Verif|DN|SHA-256"
+          "$tools/aapt2" dump badging dist/release/*.apk | grep -E "^package|debuggable|minSdk|targetSdk" || true
