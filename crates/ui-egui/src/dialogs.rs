@@ -172,7 +172,7 @@ fn dialogs(app: &mut PdfCraftApp, ctx: &egui::Context) {
             Dialog::Print => crate::print_ui::dialog_width(ctx),
             Dialog::FieldProps | Dialog::BulkFieldProps => 600.0,
             Dialog::Preferences => PREFERENCES_NAV_WIDTH + 16.0 + 610.0,
-            Dialog::About => 820.0,
+            Dialog::About => 600.0,
             Dialog::PinTool => 540.0,
             Dialog::RedactProps => 780.0,
             Dialog::Marks(pdfcraft_engine::MarkKind::HeaderFooter) => 820.0,
