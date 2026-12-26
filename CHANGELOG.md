@@ -9,6 +9,16 @@ History before the line below belongs to PdfCraft, the project both products are
 
 <!-- changelog-base: d2916decb3d948b7e404ee839d7542692bf18d92 -->
 
+## v0.21.2 (2026-12-26)
+
+**Features**
+
+- **ui** The About window no longer has Contributors and Models tabs. (36fb46fea)
+
+**Bug Fixes**
+
+- **ui** The update window's corners now match the rest of the app. (4c9fc6a50)
+
 ## v0.21.1 (2026-12-26)
 
 **Features**
