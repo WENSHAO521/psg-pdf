@@ -44,11 +44,6 @@ PRODUCTS = {
         "id": "com.panoramascholarly.psgpdf",
         "hicolor": [16, 24, 32, 48, 64, 128, 256, 512],
     },
-    "psg-academic-pdf": {
-        "dir": "assets/app-icon-academic",
-        "id": "com.panoramascholarly.psgacademicpdf",
-        "hicolor": [16, 24, 32, 48, 64, 128, 256, 512],
-    },
 }
 SMALL = 48
 ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]

@@ -1,4 +1,4 @@
-//! Modal dialogs: Document Properties, Keyboard Shortcuts, About (with the Contributors and Models credits).
+//! Modal dialogs: Document Properties, Keyboard Shortcuts, About.
 
 use egui::{Align, Layout};
 
@@ -12,7 +12,6 @@ pub mod bookmark_styles_ui;
 pub(super) mod certificate_ui;
 pub(super) mod comment_props;
 pub(super) mod convert_colours_ui;
-pub(super) mod credits;
 pub(super) mod hairlines_ui;
 pub(super) mod marks_ui;
 pub(super) mod output_preview_ui;
@@ -173,7 +172,7 @@ fn dialogs(app: &mut PdfCraftApp, ctx: &egui::Context) {
             Dialog::Print => crate::print_ui::dialog_width(ctx),
             Dialog::FieldProps | Dialog::BulkFieldProps => 600.0,
             Dialog::Preferences => PREFERENCES_NAV_WIDTH + 16.0 + 610.0,
-            Dialog::About => 820.0,
+            Dialog::About => 600.0,
             Dialog::PinTool => 540.0,
             Dialog::RedactProps => 780.0,
             Dialog::Marks(pdfcraft_engine::MarkKind::HeaderFooter) => 820.0,
@@ -1818,50 +1817,29 @@ fn dialog_shortcuts(ui: &mut egui::Ui) -> bool {
 /// `Dialog::About` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_about(ui: &mut egui::Ui, req: &mut Pending) -> bool {
     let t = Tokens::get(ui.ctx());
-    // Tabs About · Contributors · Models.
-    let tab_id = egui::Id::unique("about_tab");
-    let mut tab = ui.data_mut(|d| d.get_temp::<u8>(tab_id)).unwrap_or(0);
-    ui.horizontal_wrapped(|ui| {
-        for (i, label) in ["About", "Contributors", "Models"].into_iter().enumerate() {
-            let i = i as u8;
-            if widgets::mode_tab(ui, tl!(label), tab == i).clicked() {
-                tab = i;
-            }
-        }
-    });
-    ui.data_mut(|d| d.insert_temp(tab_id, tab));
-    ui.separator();
-    match tab {
-        1 => crate::credits::contributors_ui(ui),
-        2 => crate::credits::models_ui(ui),
-        _ => {
+    ui.horizontal(|ui| {
+        widgets::psg_mark(ui, 40.0);
+        ui.vertical(|ui| {
             ui.horizontal(|ui| {
-                widgets::psg_mark(ui, 40.0);
-                ui.vertical(|ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new(crate::brand::lockup()).font(theme::semibold(crate::theme::size::TITLE)));
-                        crate::brand::badge(ui);
-                    });
-                    ui.label(crate::i18n::fmt(tl!("Version {v}"), &[("v", &crate::brand::display_version())]));
-                });
+                ui.label(egui::RichText::new(crate::brand::lockup()).font(theme::semibold(crate::theme::size::TITLE)));
+                crate::brand::badge(ui);
             });
-            ui.add_space(6.0);
-            ui.label(tl!("A clean-room, open-source PDF application written in Rust. MIT OR Apache-2.0."));
-            ui.label(
-                egui::RichText::new(
-                    "Rendering: hayro (bootstrap) · UI: egui · Icons: Lucide (ISC) · Fonts: Inter, JetBrains Mono, Dancing Script (OFL)",
-                )
-                .color(t.text_muted)
-                .small(),
-            );
-            ui.add_space(12.0);
-            ui.label(egui::RichText::new(crate::brand::byline()).color(t.text_muted));
-            ui.label(egui::RichText::new(crate::brand::BASED_ON).color(t.text_muted).small());
-            ui.add_space(6.0);
-            if let Some(cmd) = widgets::community_links(ui) {
-                req.link_command = Some(cmd);
-            }
-        }
+            ui.label(crate::i18n::fmt(tl!("Version {v}"), &[("v", &crate::brand::display_version())]));
+        });
+    });
+    ui.add_space(6.0);
+    ui.label(tl!("A clean-room, open-source PDF application written in Rust. MIT OR Apache-2.0."));
+    ui.label(
+        egui::RichText::new("Rendering: hayro (bootstrap) · UI: egui · Icons: Lucide (ISC) · Fonts: Inter, JetBrains Mono, Dancing Script (OFL)")
+            .color(t.text_muted)
+            .small(),
+    );
+    ui.add_space(12.0);
+    ui.label(egui::RichText::new(crate::brand::byline()).color(t.text_muted));
+    ui.label(egui::RichText::new(crate::brand::BASED_ON).color(t.text_muted).small());
+    ui.add_space(6.0);
+    if let Some(cmd) = widgets::community_links(ui) {
+        req.link_command = Some(cmd);
     }
     true
 }

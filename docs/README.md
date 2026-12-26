@@ -32,7 +32,6 @@ step, and `.nojekyll` keeps Pages from processing these notes.
 | [CI/CD](ci.md) | The single `build.yaml` workflow: checks, builds, install tests, release |
 | [Releasing](releasing.md) | Branches, commit messages, beta and stable releases, signing |
 | [Development notes](development.md) | Environment variables, logs, renderer fallbacks |
-| [Contributor credits](contributors.md) | How the About window credits contributors |
 | [Licensing self-check](licensing-self-check.md) | Checking the source's licences offline |
 | [AGENTS.md](../AGENTS.md) | Rules for every contributor and agent |
 

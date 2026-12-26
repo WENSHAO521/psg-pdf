@@ -79,24 +79,20 @@ take the tone colours through `Tokens::tone_text` or `Palette::tone`; colours th
 page or its marks (search highlights, redaction marks, comparison colours, measurement ink, form
 field fills) stay as they are.
 
-## Components (`psg_desktop_ui::widgets`, `layout`, `notice`)
+## Components (`psg_desktop_ui::widgets`)
 
 | Component | Use |
 |---|---|
-| `button` (`Primary`, `Secondary`, `Ghost`, `Danger`) | One primary action per screen. A disabled button says on hover what it is waiting for. |
-| `chip`, `status_dot`, `release_badge` | Status, counts, tags; the gold release badge. |
-| `card`, `selectable_card` | Grouped content; choosable items (templates, recent projects). |
-| `page_header`, `section_header`, `overline`, `muted` | The type hierarchy of a page. |
-| `empty_state` | What a page is for and the actions that start it, instead of a blank pane. |
-| `nav_item` + `layout::nav_rail` | The workspace navigation rail: a Lucide icon and label per area, with problem counts; collapses to the icons (label as tooltip) on narrow windows. |
-| `icons` | The Lucide icons the shared components draw, from `assets/icons/`, tinted per theme. Never use Unicode glyphs as icons. |
-| `segmented` | Mutually exclusive views ("Editor · Split · PDF"). |
-| `banner` | A message across a page in a tone, with an optional action. |
-| `form_grid`, `form_label`, `text_field` | Two-column forms with the shared spacing. |
-| `progress` | Determinate or running progress in the accent. |
-| `layout::toolbar`, `status_bar`, `side_panel`, `split`, `pane_header` | The workspace frame: toolbar, status bar, resizable panels, a two-pane split that is dragged, double-clicked to reset, and moved with the arrow keys. |
-| `notice::Notices` | Notifications in the window corner. Information and successes fade after six seconds; warnings and errors stay until dismissed. |
-| `keys::command` | Shortcuts written per platform: `⌘S` on macOS, `Ctrl+S` elsewhere. |
+| `pill_button`, `ghost_button`, `icon_pill` | Dialog and panel actions: a filled pill for the main action, outlined pills for the rest, a ghost button for icon-and-label commands. |
+| `button_large` (`Primary`, `Secondary`, `Ghost`, `Danger`) | The large buttons of the Home page. |
+| `mode_tab`, `mode_pill` | The workspace tabs and the centred mode bar. |
+| `search_box` | The command search field and the search fields in panels. |
+| `checkbox`, `radio`, `radio_value` | Choices, with the outlined box and ring that stay visible in both themes. |
+
+Panopage draws everything else (cards, banners, notices, panels, the frame) itself in
+`crates/ui-egui`, with the same tokens. The components that only the retired PSG Academic PDF
+used (navigation rail, segmented views, form grid, notification stack, workspace split) were
+removed in December 2026.
 
 ## Panopage's window: the "paper" frame
 
