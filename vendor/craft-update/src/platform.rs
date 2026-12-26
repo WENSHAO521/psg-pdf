@@ -168,7 +168,7 @@ impl Platform {
             (Os::FreeBsd, Arch::Arm64) => &["freebsd-aarch64"],
             (Os::FreeBsd, _) => &[],
             (Os::Android, Arch::Arm64) => &["android-arm64"],
-            (Os::Android, Arch::X64) => &["android-x86_64"],
+            (Os::Android, Arch::X64) => &["android-arm64"],
             (Os::Android, _) => &[],
         }
     }

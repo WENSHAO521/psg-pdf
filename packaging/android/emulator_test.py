@@ -463,6 +463,25 @@ def printing(app):
     wait("and closes", lambda: APP in resumed())
 
 
+def no_installer(app):
+    """Temporary: an update on a device whose installer can't open."""
+    name = next(line.split(":")[1].strip() for line in shell("pm list packages packageinstaller").splitlines() if ":" in line)
+    print("   ", name, shell(f"pm disable-user --user 0 {name}").strip())
+    app.ask("ui.set", key="beta_updates", value="true")
+    app.ask("ui.command", id="help.check_updates")
+    wait("a newer version is offered", lambda: app.named("UPDATE"), 60)
+    app.tap("UPDATE")
+    said = wait("it says why nothing opens", lambda: [w["label"] for w in app.widgets() if "didn't open" in (w.get("label") or "")], 300)
+    print("   ", said)
+    app.picture("no-installer")
+    print("   ", shell(f"pm enable {name}").strip())
+    app.tap("UPDATE")
+    wait("the installer opens now", lambda: "packageinstaller" in resumed(), 300)
+    time.sleep(2)
+    app.picture("installer-back")
+    start(app)
+
+
 # What each step is, and whether it needs a document open.
 STEPS = [
     ("a PDF from another app", from_another_app, False),
@@ -479,6 +498,7 @@ STEPS = [
     ("leaving and coming back", returning, False),
     ("printing", printing, True),
     ("every screen", every_screen, True),
+    ("no installer", no_installer, False),
 ]
 
 
