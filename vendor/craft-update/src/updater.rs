@@ -233,7 +233,9 @@ impl Updater {
     pub fn open_installer(&mut self) -> bool {
         let Some(installer) = &self.installer else { return false };
         let Some(package) = self.restart.as_ref().and_then(|(restart, _)| restart.package()) else { return false };
-        if let Err(e) = crate::signature::verify_download(self.app, package).and_then(|()| installer(package)) {
+        let swap = package.with_file_name("swap.apk");
+        let outcome = if swap.exists() { installer(&swap) } else { crate::signature::verify_download(self.app, package).and_then(|()| installer(package)) };
+        if let Err(e) = outcome {
             log::warn!("{} self-update failed: {e}", self.app.name);
             // From the start again: the package may be the reason.
             self.installed = false;

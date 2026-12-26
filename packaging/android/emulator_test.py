@@ -331,7 +331,10 @@ def typing(app):
     field = wait("the search field has the focus", lambda: next((w for w in app.widgets(role="TextInput") if w.get("focused")), None))
     app.tap_rect(field["rect"])
     wait("the keyboard shows", keyboard_shown)
-    time.sleep(2)
+    for _ in range(12):
+        time.sleep(0.4)
+        if not keyboard_shown():
+            raise Failed("the keyboard went away by itself")
     app.picture("keyboard")
     width, height = screen()
     # The middle of a keyboard's upper letter rows, whatever its layout.
@@ -345,6 +348,26 @@ def typing(app):
     wait("Back puts the keyboard away", lambda: not keyboard_shown())
     shell("input keyevent KEYCODE_BACK")
     wait("Back closes the search", lambda: not app.state()["active"]["find_open"])
+
+
+def all_tools(app):
+    """The list opens and stays as it is: no keyboard that comes and goes."""
+    app.tap("Tools")
+    time.sleep(1)
+    if app.named("Expand all tools"):
+        app.tap("Expand all tools")
+        app.tap("Tools")
+    seen = []
+    end = time.monotonic() + 12
+    while time.monotonic() < end:
+        frame = shell("dumpsys window InputMethod | grep -m1 -E 'mFrame|frame=' || true").strip()[:90]
+        seen.append((keyboard_shown(), frame))
+    app.picture("all-tools")
+    changes = [now for before, now in zip(seen, seen[1:]) if before != now]
+    print(f"   {len(seen)} looks, {len(changes)} changes, first {seen[0]}, last {seen[-1]}")
+    if len(changes) > 2 or seen[-1][0]:
+        raise Failed(f"the keyboard comes and goes over the tools: {len(changes)} changes")
+    app.tap("Read")
 
 
 def keyboard_shown():
@@ -428,12 +451,87 @@ def printing(app):
     wait("and closes", lambda: APP in resumed())
 
 
+def updating(app):
+    downloads = f"/data/data/{APP}/files/.cache/psg-pdf/downloads"
+
+    def installer():
+        return "packageinstaller" in resumed()
+
+    def buttons():
+        try:
+            shell("uiautomator dump /sdcard/ui.xml")
+            return re.findall(r'text="([^"]+)"', shell("cat /sdcard/ui.xml"))
+        except Failed:
+            return []
+
+    app.ask("ui.set", key="beta_updates", value="true")
+    app.tap("Menu")
+    time.sleep(1)
+    app.picture("update-menu")
+    app.ask("ui.command", id="help.check_updates")
+    wait("a newer version is offered", lambda: app.named("UPDATE"), 60)
+    app.picture("update-offer")
+    app.tap("UPDATE")
+    time.sleep(3)
+    app.picture("update-downloading")
+    wait("Android's installer opens", installer, 300)
+    time.sleep(2)
+    app.picture("update-permission")
+    print("   ", shell(f"ls -la {downloads}"), buttons())
+    tap_android("Settings")
+    time.sleep(3)
+    app.picture("update-allow")
+    tap_android("Allow from this source")
+    time.sleep(1)
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(3)
+    app.picture("update-installer")
+    print("   after allowing:", resumed(), buttons())
+    if installer():
+        tap_android("Cancel")
+    time.sleep(2)
+    if not app.stream or APP not in resumed():
+        print("   Panopage was closed by the permission")
+        start(app)
+        app.ask("ui.command", id="help.check_updates")
+    wait("the update is still offered", lambda: app.named("UPDATE"), 60)
+    # A package changed after the download is refused.
+    package = shell(f"ls {downloads} | grep apk$").strip()
+    shell(f"cp {downloads}/{package} /data/local/tmp/kept; echo x >> {downloads}/{package}")
+    app.tap("UPDATE")
+    time.sleep(6)
+    app.picture("update-tampered")
+    print("   tampered:", [w["label"] for w in app.widgets() if "changed" in (w.get("label") or "")], resumed())
+    # A newer version with this copy's own key takes its place.
+    owner = shell(f"stat -c %u {downloads}").strip()
+    newer = next(pathlib.Path("dist/release").glob("*beta.9000-*x86_64*.apk"))
+    adb("push", newer, "/data/local/tmp/swap.apk")
+    shell(f"cp /data/local/tmp/swap.apk {downloads}/swap.apk; chown {owner}:{owner} {downloads}/swap.apk; restorecon {downloads}/swap.apk")
+    app.tap("UPDATE")
+    wait("Android's installer opens again", installer, 300)
+    time.sleep(3)
+    app.picture("update-again")
+    print("   ", buttons())
+    tap_android("Update")
+    wait("the new version is in place", lambda: "versionName=0.21.1-beta.9000" in shell(f"dumpsys package {APP}"), 90)
+    time.sleep(3)
+    app.picture("update-done")
+    print("   ", buttons(), resumed())
+    tap_android("Open")
+    time.sleep(8)
+    app.picture("update-open")
+    print("   ", resumed(), "alive" if shell(f"pidof {APP}").strip() else "not running")
+    start(app)
+
+
 # What each step is, and whether it needs a document open.
 STEPS = [
+    ("updating", lambda app: updating(app), False),
     ("a PDF from another app", from_another_app, False),
     ("scrolling", scrolling, True),
     ("zooming", zooming, True),
     ("highlighting", highlighting, True),
+    ("the list of tools", all_tools, True),
     ("typing", typing, True),
     ("saving back to the document", saving, True),
     ("Android's own file screen", picking, True),

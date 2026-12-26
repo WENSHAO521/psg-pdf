@@ -95,9 +95,9 @@ if [[ -n "${ANDROID_KEYSTORE:-}" ]]; then
   keystore="$ANDROID_KEYSTORE"
 else
   apk="${apk%.apk}-testkey.apk"
-  keystore="$work/test.keystore" ANDROID_KEY_ALIAS=test
+  keystore="$RUNNER_TEMP/test.keystore" ANDROID_KEY_ALIAS=test
   export ANDROID_KEYSTORE_PASSWORD=testing
-  keytool -genkeypair -keystore "$keystore" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias test -keyalg RSA -keysize 2048 \
+  [[ -e "$keystore" ]] || keytool -genkeypair -keystore "$keystore" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias test -keyalg RSA -keysize 2048 \
     -validity 10000 -dname "CN=Panopage test build" 2>/dev/null
 fi
 "$tools/apksigner" sign --v4-signing-enabled false --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --out "$apk" "$work/aligned.apk"
