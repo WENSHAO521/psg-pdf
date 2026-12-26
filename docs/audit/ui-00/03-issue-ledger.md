@@ -655,3 +655,18 @@ Shortcuts are written the same way across the menus and tooltips; Rotate view cl
 - **Found:** 67 places reported an error with only its reason ("the printer is offline", "the page is gone"), so a notice that arrived after a background job (a print, a recognition run, a comparison) did not say which action it was about.
 - **Fix:** `notify_failed(action, reason)` and `notify_command_failed(command, reason)` write "“{action}” didn't work: {reason}", the action named as its command is in the menus, in the interface language. 63 places now name their action (Print, Recognize text, Correct recognized text, Compare files, Save, Revert, Copy, Paste, Cut, the exports, Encrypt with certificate, Add a document timestamp, Take a snapshot, Insert pages, Detect form fields, Check for accessibility, Undo, Redo, Lock now, Lock and save, Reveal in Finder / File Explorer). Four stay as they were, because they are not an action the user took: messages from a document's own scripts (three) and a page-menu change the document refuses. The new sentence is translated in the nine languages (craft-i18n pin updated).
 - **Test:** `notices::a_command_that_did_not_work_is_named_in_its_notice`, `notices::a_failed_command_is_named_in_the_interface_language` and `notices::a_timestamp_that_cannot_start_says_which_command_did_not_work` (presses Add timestamp… with a server address that lacks https://); the last fails with its call site reverted. Four existing tests now expect the action in the notice.
+
+## UI-046: leftovers after v0.21.1 (cleanup)
+
+- **About window**: the Contributors and Models tabs are removed with the list they read
+  (`contributors/`) and the build step that turned it into code. About keeps the version, licence,
+  credits and community links.
+- **Update window**: craft-update drew its cards, alert, buttons and badge with square corners.
+  They now take Panopage's radii (dialog 10, control 6, small 4), like every other dialog.
+- **Retired PSG Academic PDF**: its generated icons, README section, comparison table, website
+  screenshot and their attribution rows are gone. Kept on purpose: the Academic group in the brand
+  master, `docs/academic.md` (where Academic projects are), its reserved ids in `products.toml`,
+  and every upgrade and migration path.
+- **psg-desktop-ui**: the components only Academic used (navigation rail, segmented views, cards,
+  banners, form grid, notification stack, shortcut text, workspace split and the icon set behind
+  them) are removed; Panopage draws those itself. Their tests went with them.

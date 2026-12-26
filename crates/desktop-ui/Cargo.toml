@@ -1,6 +1,6 @@
 [package]
 name = "psg-desktop-ui"
-description = "The PSG Desktop Design System: the egui theme, fonts and components PSG PDF and PSG Academic PDF share"
+description = "The PSG Desktop Design System: the egui theme, fonts and shared controls Panopage draws"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -17,8 +17,7 @@ psg-i18n = { workspace = true }
 egui = { workspace = true, features = ["default_fonts"] }
 # Inter Regular is embedded once, by pdfcraft-fonts (also used for typed signatures).
 pdfcraft-fonts = { workspace = true }
-# Lucide icons are drawn through craft-ui's SVG icon set, rasterised by egui_extras (as in PSG PDF).
-craft-ui = { workspace = true }
+# SVG icons drawn by the app need egui_extras' image loaders, which `style::install` installs.
 egui_extras = { workspace = true }
 
 [dev-dependencies]
