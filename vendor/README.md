@@ -44,6 +44,8 @@ each marked `PSG patch` in the source:
 - `src/dialog.rs` and `src/updater.rs`: the cards are no wider than a phone, and light or dark as the
   app is; the update card reserves room for its close button and shows byte progress and installation
   phases from the self-update worker.
+- `src/dialog.rs`: the cards, buttons and badges use Panopage's corner radii (dialog 10, control 6,
+  small 4, from psg-brand) instead of square corners.
 
 Tests: `CARGO_TARGET_DIR=target/vendor-tests cargo test --manifest-path vendor/craft-update/Cargo.toml --lib`
 (`process::tests::running_paths_are_matched_literally` fails in containers whose process table
