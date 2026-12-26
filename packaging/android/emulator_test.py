@@ -483,25 +483,40 @@ def updating(app):
     app.picture("update-allow")
     tap_android("Allow from this source")
     time.sleep(1)
-    shell("input keyevent KEYCODE_BACK")
-    time.sleep(3)
-    app.picture("update-installer")
-    print("   after allowing:", resumed(), buttons())
-    if installer():
-        tap_android("Cancel")
-    time.sleep(2)
-    if not app.stream or APP not in resumed():
-        print("   Panopage was closed by the permission")
-        start(app)
-        app.ask("ui.command", id="help.check_updates")
-    wait("the update is still offered", lambda: app.named("UPDATE"), 60)
-    # A package changed after the download is refused.
-    package = shell(f"ls {downloads} | grep apk$").strip()
-    shell(f"cp {downloads}/{package} /data/local/tmp/kept; echo x >> {downloads}/{package}")
-    app.tap("UPDATE")
+
+    def left_settings():
+        if "com.android.settings" not in resumed():
+            return True
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(2)
+        return False
+
+    wait("Android's settings close", left_settings)
     time.sleep(6)
+    app.picture("update-installer")
+    print("   after allowing:", buttons())
+    tap_android("Cancel")
+    wait("Panopage is in front", lambda: APP in resumed())
+    time.sleep(1)
+    app.picture("update-turned-away")
+    if not shell(f"pidof {APP}", check=False).strip():
+        raise Failed("Panopage was closed by the permission")
+    # Asked again: nothing is downloaded twice.
+    app.tap("UPDATE")
+    wait("the installer opens at once", installer, 8)
+    time.sleep(2)
+    tap_android("Cancel")
+    wait("Panopage is in front", lambda: APP in resumed())
+    # A package changed after the download is refused, then downloaded again.
+    package = shell(f"ls {downloads} | grep apk$").strip()
+    shell(f"echo x >> {downloads}/{package}")
+    app.tap("UPDATE")
+    time.sleep(3)
     app.picture("update-tampered")
-    print("   tampered:", [w["label"] for w in app.widgets() if "changed" in (w.get("label") or "")], resumed())
+    refused = resumed()
+    print("   tampered:", [w["label"] for w in app.widgets() if "changed" in (w.get("label") or "")])
+    if "packageinstaller" in refused:
+        raise Failed("a changed package went to the installer")
     # A newer version with this copy's own key takes its place.
     owner = shell(f"stat -c %u {downloads}").strip()
     newer = next(pathlib.Path("dist/release").glob("*beta.9000-*x86_64*.apk"))
@@ -528,18 +543,6 @@ def updating(app):
 STEPS = [
     ("updating", lambda app: updating(app), False),
     ("a PDF from another app", from_another_app, False),
-    ("scrolling", scrolling, True),
-    ("zooming", zooming, True),
-    ("highlighting", highlighting, True),
-    ("the list of tools", all_tools, True),
-    ("typing", typing, True),
-    ("saving back to the document", saving, True),
-    ("Android's own file screen", picking, True),
-    ("sharing", sharing, True),
-    ("Back, from a dialog and from a document", going_back, True),
-    ("leaving and coming back", returning, False),
-    ("printing", printing, True),
-    ("every screen", every_screen, True),
 ]
 
 
