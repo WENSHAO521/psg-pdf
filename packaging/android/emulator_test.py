@@ -331,7 +331,10 @@ def typing(app):
     field = wait("the search field has the focus", lambda: next((w for w in app.widgets(role="TextInput") if w.get("focused")), None))
     app.tap_rect(field["rect"])
     wait("the keyboard shows", keyboard_shown)
-    time.sleep(2)
+    for _ in range(12):
+        time.sleep(0.4)
+        if not keyboard_shown():
+            raise Failed("the keyboard went away by itself")
     app.picture("keyboard")
     width, height = screen()
     # The middle of a keyboard's upper letter rows, whatever its layout.
@@ -345,6 +348,26 @@ def typing(app):
     wait("Back puts the keyboard away", lambda: not keyboard_shown())
     shell("input keyevent KEYCODE_BACK")
     wait("Back closes the search", lambda: not app.state()["active"]["find_open"])
+
+
+def all_tools(app):
+    """The list opens and stays as it is: no keyboard that comes and goes."""
+    app.tap("Tools")
+    time.sleep(1)
+    if app.named("Expand all tools"):
+        app.tap("Expand all tools")
+        app.tap("Tools")
+    seen = []
+    end = time.monotonic() + 12
+    while time.monotonic() < end:
+        frame = shell("dumpsys window InputMethod | grep -m1 -E 'mFrame|frame=' || true").strip()[:90]
+        seen.append((keyboard_shown(), frame))
+    app.picture("all-tools")
+    changes = [now for before, now in zip(seen, seen[1:]) if before != now]
+    print(f"   {len(seen)} looks, {len(changes)} changes, first {seen[0]}, last {seen[-1]}")
+    if len(changes) > 2 or seen[-1][0]:
+        raise Failed(f"the keyboard comes and goes over the tools: {len(changes)} changes")
+    app.tap("Read")
 
 
 def keyboard_shown():
@@ -434,6 +457,7 @@ STEPS = [
     ("scrolling", scrolling, True),
     ("zooming", zooming, True),
     ("highlighting", highlighting, True),
+    ("the list of tools", all_tools, True),
     ("typing", typing, True),
     ("saving back to the document", saving, True),
     ("Android's own file screen", picking, True),
