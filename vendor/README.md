@@ -38,8 +38,9 @@ each marked `PSG patch` in the source:
 - `Updater::set_prereleases` and `check_for_update_on`: the beta channel.
 - `Updater::set_system_installer`, `Install::SystemPackage` and `Os::Android`: on Android an update is an
   `.apk` that the app hands to Android's installer; the app stays open until that replaces it.
-- `src/dialog.rs` and `src/updater.rs`: the cards are no wider than a phone; the update card reserves room for its close button and
-  shows byte progress and installation phases from the self-update worker.
+- `src/dialog.rs` and `src/updater.rs`: the cards are no wider than a phone, and light or dark as the
+  app is; the update card reserves room for its close button and shows byte progress and installation
+  phases from the self-update worker.
 
 Tests: `CARGO_TARGET_DIR=target/vendor-tests cargo test --manifest-path vendor/craft-update/Cargo.toml --lib`
 (`process::tests::running_paths_are_matched_literally` fails in containers whose process table

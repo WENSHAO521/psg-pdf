@@ -264,7 +264,9 @@ struct Palette {
 
 impl Palette {
     fn new(ctx: &egui::Context, app: &App) -> Self {
-        let is_dark = ctx.theme() == egui::Theme::Dark;
+        // PSG patch: what the app draws in, not `ctx.theme()`: an app that has its own light and dark
+        // styles gives egui the one it uses for both, and the card came out dark in a light window.
+        let is_dark = ctx.global_style().visuals.dark_mode;
         let fill = app.accent.map_or(DEFAULT_ACCENT, |[r, g, b]| Color32::from_rgb(r, g, b));
         Self {
             is_dark,
@@ -661,6 +663,15 @@ mod tests {
         ctx.set_theme(egui::ThemePreference::Dark);
         ctx.global_style_mut(|style| style.animation_time = 0.0);
         ctx
+    }
+
+    /// PSG patch: a light app on a dark system.
+    #[test]
+    fn the_card_is_light_in_a_light_app() {
+        let ctx = dark_context();
+        assert!(Palette::new(&ctx, &crate::suite::PHOTOCRAFT).is_dark);
+        ctx.set_visuals_of(egui::Theme::Dark, egui::Visuals::light());
+        assert!(!Palette::new(&ctx, &crate::suite::PHOTOCRAFT).is_dark);
     }
 
     /// A prompt in a known installation mode, without probing the host for a real install.
