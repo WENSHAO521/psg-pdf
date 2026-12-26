@@ -8,6 +8,14 @@ use crate::release::Release;
 use crate::translate::{Note, Translate, button, english};
 use crate::updater::Status;
 
+// PSG patch: the cards, buttons and badges use Panopage's radii (psg-brand `radius`: dialog 10,
+// control 6, small 4) instead of square corners, so the update cards match the app's own dialogs.
+const DIALOG_RADIUS: egui::CornerRadius = egui::CornerRadius::same(10);
+const CONTROL_RADIUS: egui::CornerRadius = egui::CornerRadius::same(6);
+const SMALL_RADIUS: egui::CornerRadius = egui::CornerRadius::same(4);
+/// The keyboard focus ring sits 2 px outside a control, so it rounds 2 px more.
+const FOCUS_RING_RADIUS: egui::CornerRadius = egui::CornerRadius::same(8);
+
 /// What the user chose in the startup update prompt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StartupPromptResponse {
@@ -125,7 +133,7 @@ impl StartupPrompt {
                 egui::Frame::new()
                     .fill(card_bg)
                     .stroke(egui::Stroke::new(1.0, border_color))
-                    .corner_radius(egui::CornerRadius::ZERO)
+                    .corner_radius(DIALOG_RADIUS)
                     .inner_margin(egui::Margin::symmetric(20, 18))
                     .show(ui, |ui| {
                         ui.set_width(card_width(ctx));
@@ -141,7 +149,7 @@ impl StartupPrompt {
                             egui::Frame::new()
                                 .fill(alert_bg)
                                 .stroke(egui::Stroke::new(1.0, alert))
-                                .corner_radius(egui::CornerRadius::ZERO)
+                                .corner_radius(CONTROL_RADIUS)
                                 .inner_margin(egui::Margin::symmetric(10, 6))
                                 .show(ui, |ui| {
                                     ui.set_width(ui.available_width());
@@ -181,7 +189,7 @@ impl StartupPrompt {
                             // Keyboard focus (Tab, then Enter or Space opens it): the buttons' 2 px ring.
                             if link.has_focus() {
                                 let ring = egui::Stroke::new(2.0, text_primary);
-                                ui.painter().rect_stroke(link.rect.expand(2.0), egui::CornerRadius::ZERO, ring, egui::StrokeKind::Outside);
+                                ui.painter().rect_stroke(link.rect.expand(2.0), FOCUS_RING_RADIUS, ring, egui::StrokeKind::Outside);
                             }
                             // `Release`'s fields are public: an app may build one from its own feed or
                             // cache, so the link is checked here too, not only when parsed from GitHub.
@@ -193,7 +201,7 @@ impl StartupPrompt {
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 if self.is_installing {
                                     let dismiss_btn = egui::Button::new(RichText::new(button(t, "Dismiss")).size(10.5).monospace().color(text_muted))
-                                        .corner_radius(egui::CornerRadius::ZERO)
+                                        .corner_radius(CONTROL_RADIUS)
                                         .min_size(Vec2::new(72.0, 26.0));
                                     if ui.add(dismiss_btn).clicked() {
                                         response = StartupPromptResponse::Later;
@@ -208,7 +216,7 @@ impl StartupPrompt {
                                         let update_btn =
                                             egui::Button::new(RichText::new(button(t, label)).size(10.5).strong().monospace().color(on_fill))
                                                 .fill(fill)
-                                                .corner_radius(egui::CornerRadius::ZERO)
+                                                .corner_radius(CONTROL_RADIUS)
                                                 .min_size(Vec2::new(if self.by_system_installer { 90.0 } else { 140.0 }, 26.0));
                                         if ui.add(update_btn).clicked() {
                                             response = StartupPromptResponse::UpdateAndRestart;
@@ -217,7 +225,7 @@ impl StartupPrompt {
                                         let dl_btn =
                                             egui::Button::new(RichText::new(button(t, "Download")).size(10.5).strong().monospace().color(on_fill))
                                                 .fill(fill)
-                                                .corner_radius(egui::CornerRadius::ZERO)
+                                                .corner_radius(CONTROL_RADIUS)
                                                 .min_size(Vec2::new(90.0, 26.0));
                                         if ui.add(dl_btn).clicked() {
                                             response = StartupPromptResponse::Download;
@@ -225,7 +233,7 @@ impl StartupPrompt {
                                     }
 
                                     let later_btn = egui::Button::new(RichText::new(button(t, "Later")).size(10.5).monospace().color(text_primary))
-                                        .corner_radius(egui::CornerRadius::ZERO)
+                                        .corner_radius(CONTROL_RADIUS)
                                         .min_size(Vec2::new(65.0, 26.0));
                                     if ui.add(later_btn).clicked() {
                                         response = StartupPromptResponse::Later;
@@ -315,6 +323,10 @@ fn style_card(ui: &mut egui::Ui, pal: &Palette) {
     // egui draws a focused button (and a pressed one) in the active state: its border is
     // the focus ring, in the body text colour so it shows on the card and around a fill.
     widgets.active.bg_stroke = egui::Stroke::new(2.0, pal.text_primary);
+    // PSG patch: rounded like the app's controls.
+    for state in [&mut widgets.inactive, &mut widgets.hovered, &mut widgets.active] {
+        state.corner_radius = CONTROL_RADIUS;
+    }
     ui.spacing_mut().item_spacing = Vec2::new(8.0, 6.0);
 }
 
@@ -329,7 +341,7 @@ fn card_header(ui: &mut egui::Ui, app: &App, pal: &Palette, t: Translate, update
             let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
             ui.painter().image(icon.id(), badge_rect, uv, Color32::WHITE);
         } else {
-            ui.painter().rect_filled(badge_rect, egui::CornerRadius::ZERO, fill);
+            ui.painter().rect_filled(badge_rect, SMALL_RADIUS, fill);
             let initial = app.name.chars().next().map(|c| c.to_string()).unwrap_or_else(|| "A".to_string());
             ui.painter().text(badge_rect.center(), Align2::CENTER_CENTER, initial, egui::FontId::monospace(18.0), on_fill);
         }
@@ -350,7 +362,7 @@ fn card_header(ui: &mut egui::Ui, app: &App, pal: &Palette, t: Translate, update
                 closed = true;
             }
             if update_pill {
-                egui::Frame::new().fill(fill).inner_margin(egui::Margin::symmetric(4, 1)).show(ui, |ui| {
+                egui::Frame::new().fill(fill).corner_radius(SMALL_RADIUS).inner_margin(egui::Margin::symmetric(4, 1)).show(ui, |ui| {
                     ui.label(RichText::new(button(t, "Update")).size(10.0).monospace().color(on_fill));
                 });
             }
@@ -467,7 +479,7 @@ impl CheckResultDialog {
                 egui::Frame::new()
                     .fill(card_bg)
                     .stroke(egui::Stroke::new(1.0, border_color))
-                    .corner_radius(egui::CornerRadius::ZERO)
+                    .corner_radius(DIALOG_RADIUS)
                     .inner_margin(egui::Margin::symmetric(20, 18))
                     .show(ui, |ui| {
                         ui.set_width(card_width(ctx));
@@ -538,14 +550,14 @@ impl CheckResultDialog {
                                 ui.set_min_height(26.0);
                                 let ok = egui::Button::new(RichText::new(button(t, "OK")).size(10.5).strong().monospace().color(on_fill))
                                     .fill(fill)
-                                    .corner_radius(egui::CornerRadius::ZERO)
+                                    .corner_radius(CONTROL_RADIUS)
                                     .min_size(Vec2::new(65.0, 26.0));
                                 if ui.add(ok).clicked() {
                                     response = CheckResultResponse::Close;
                                 }
                                 if matches!(status, Status::Failed(_) | Status::InstallFailed(_)) {
                                     let again = egui::Button::new(RichText::new(button(t, "Check Again")).size(10.5).monospace().color(text_primary))
-                                        .corner_radius(egui::CornerRadius::ZERO)
+                                        .corner_radius(CONTROL_RADIUS)
                                         .min_size(Vec2::new(100.0, 26.0));
                                     if ui.add(again).clicked() {
                                         response = CheckResultResponse::CheckAgain;
@@ -554,7 +566,7 @@ impl CheckResultDialog {
                                 if matches!(status, Status::Ready) {
                                     let restart =
                                         egui::Button::new(RichText::new(button(t, "Restart to Update")).size(10.5).monospace().color(text_primary))
-                                            .corner_radius(egui::CornerRadius::ZERO)
+                                            .corner_radius(CONTROL_RADIUS)
                                             .min_size(Vec2::new(130.0, 26.0));
                                     if ui.add(restart).clicked() {
                                         response = CheckResultResponse::RestartToUpdate;

@@ -1,9 +1,8 @@
-# Panopage and PSG Academic PDF app icons
+# Panopage app icons
 
 <img src="psg-pdf.svg" alt="Panopage app icon: three paper panels round a vermilion horizon with the sun rising in the middle panel, on an ink tile" width="128">
-<img src="../app-icon-academic/psg-academic-pdf.svg" alt="PSG Academic PDF app icon: a cream P whose stem is a fountain pen and whose bowl is a curling page, in a gold keyline with corner ornaments, on academic purple" width="128">
 
-Both icons are rendered from one editable master, [`assets/brand/psg-logo-master.svg`](../brand/README.md).
+The icons are rendered from one editable master, [`assets/brand/psg-logo-master.svg`](../brand/README.md).
 The files keep the product id `psg-pdf` (and the app id `com.panoramascholarly.psgpdf`), which installs and
 updates still use; the product is called Panopage (全景頁) since December 2026.
 
@@ -44,9 +43,6 @@ like the repo).
 | `hicolor/<n>x<n>/apps/com.panoramascholarly.psgpdf.png` | Linux hicolor theme, 16–512 px |
 | `hicolor/scalable/apps/com.panoramascholarly.psgpdf.svg` | Linux scalable icon (copy of `psg-pdf.svg`) |
 | `pdfcraft-document.svg`, `pdfcraft-document.ico` | Windows PDF file icon (see below) |
-
-`assets/app-icon-academic/` holds the same set for PSG Academic PDF (`psg-academic-pdf.*`,
-`com.panoramascholarly.psgacademicpdf`).
 
 Windows PDF files use resource 2 when the app is chosen as the default reader. That document outline is
 adapted from Lucide `file-text` 1.49.0 (ISC); its badge and outlined lettering are original

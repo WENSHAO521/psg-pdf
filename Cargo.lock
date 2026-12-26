@@ -4826,7 +4826,6 @@ dependencies = [
  "serde_json",
  "skrifa 0.44.0",
  "sys-locale",
- "toml",
  "unicode-bidi",
  "ureq",
  "wasm-bindgen",
@@ -5334,7 +5333,6 @@ version = "0.21.1"
 name = "psg-desktop-ui"
 version = "0.21.1"
 dependencies = [
- "craft-ui",
  "egui",
  "egui_extras",
  "egui_kittest",
