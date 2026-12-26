@@ -13,6 +13,7 @@
 //! | Windows portable zip | after exit, unzip over this folder (settings in `ArtCraftLauncherData` stay) |
 //! | Linux AppImage | rename the new AppImage over this one (fine while running), start it |
 //! | Linux `.deb` / `.rpm` | the system package manager, with the password prompt; then restart |
+//! | Android package (PSG patch) | Android's own installer, which the app opens ([`Restart::package`]); it closes the app |
 //! | Linux Flatpak | reinstall the bundle on the same installation (per-user, or system-wide through `pkexec`); then restart |
 //!
 //! Anything else (FreeBSD, a development build) gets the download link instead.
@@ -49,6 +50,8 @@ pub enum Install {
     Package(PackageKind, PathBuf),
     /// A Flatpak application.
     Flatpak,
+    /// PSG patch: a package only the system's own installer replaces (Android).
+    SystemPackage,
     /// A standalone executable or unpacked tree.
     Standalone(PathBuf),
 }
@@ -62,6 +65,7 @@ impl Install {
             Self::AppImage(_) => PackageKind::AppImage,
             Self::Package(kind, _) => *kind,
             Self::Flatpak => PackageKind::Flatpak,
+            Self::SystemPackage => PackageKind::Apk,
             Self::Standalone(_) => {
                 #[cfg(windows)]
                 {
@@ -381,19 +385,32 @@ pub fn update(
 #[must_use = "the update only installs or restarts once the restart is started"]
 pub struct Restart {
     helper: Option<Box<dyn FnOnce() -> Result<(), String> + Send>>,
+    /// PSG patch: the package the system's installer still has to install.
+    package: Option<PathBuf>,
 }
 
 impl Restart {
     /// Nothing is left to start.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn scheduled() -> Self {
-        Self { helper: None }
+        Self { helper: None, package: None }
     }
 
     /// `start` runs when the app closes.
     #[cfg_attr(not(any(windows, unix, test)), allow(dead_code))]
     pub(crate) fn later(start: impl FnOnce() -> Result<(), String> + Send + 'static) -> Self {
-        Self { helper: Some(Box::new(start)) }
+        Self { helper: Some(Box::new(start)), package: None }
+    }
+
+    /// PSG patch: `package` is downloaded and checked; the system's installer does the rest.
+    pub(crate) fn by_system(package: PathBuf) -> Self {
+        Self { helper: None, package: Some(package) }
+    }
+
+    /// PSG patch: the package to open the system's installer with. [`Self::start`] does nothing for
+    /// it: the app has to be in front of the user then, not closing.
+    pub fn package(&self) -> Option<&Path> {
+        self.package.as_deref()
     }
 
     /// Starts the helper. Call it when the app's exit is certain: the helper waits only a minute
@@ -453,6 +470,7 @@ pub fn prepare_update(
     let pid = std::process::id();
     let scheduled = (|| -> Result<Restart, String> {
         match install {
+            Install::SystemPackage => Ok(Restart::by_system(file)),
             #[cfg(target_os = "macos")]
             Install::MacApp(bundle) => {
                 let existing = Installed { version: None, source: InstallSource::MacApp, location: bundle.display().to_string(), package: None };

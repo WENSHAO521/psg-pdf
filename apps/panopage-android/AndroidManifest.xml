@@ -3,8 +3,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.panoramascholarly.psgpdf">
     <!-- 21: Android 5, the oldest that Rust and the NDK build for. 35: what app stores ask of new apps. -->
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="35" />
-    <!-- Only when the user asks: updates, the AI assistant, translation, signature timestamps. -->
+    <!-- To see whether there is a new version, unless Preferences turn that off. Otherwise only when the
+         user asks: the update itself, the AI assistant, translation, signature timestamps. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To open Android's installer with that update. The user allows it, and each update, there. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <!-- allowBackup is off: the app's folder holds copies of the user's documents. -->

@@ -3,7 +3,7 @@
 //! `craft_update`'s `CheckResultDialog`.
 
 #[cfg(not(target_arch = "wasm32"))]
-use craft_update::updater::{Action, CheckSource, Status, Updater};
+use craft_update::updater::{Action, CheckSource, Status, SystemInstaller, Updater};
 #[cfg(not(target_arch = "wasm32"))]
 use craft_update::{CheckResultDialog, CheckResultResponse};
 
@@ -116,6 +116,13 @@ impl PdfCraftApp {
         self.updates.startup_check = on;
     }
 
+    /// Updates are packages that `installer` hands to the system, which closes the app when it
+    /// replaces it (the Android app sets this).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn set_system_installer(&mut self, installer: SystemInstaller) {
+        self.updates.updater.set_system_installer(installer);
+    }
+
     /// Replaces the network with `source` (tests).
     #[cfg(not(target_arch = "wasm32"))]
     pub fn set_update_source(&mut self, source: UpdateSource) {
@@ -166,7 +173,9 @@ pub(crate) fn dialog(app: &mut PdfCraftApp, ctx: &egui::Context) {
             Action::None => {}
             Action::OpenUrl(url) => app.open_url(&url),
             Action::Close => {
-                app.request_quit(ctx);
+                if !app.updates.updater.open_installer() {
+                    app.request_quit(ctx);
+                }
             }
         }
         // A requested check that found a release is answered by the prompt, not by this dialog.
