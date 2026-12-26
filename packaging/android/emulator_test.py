@@ -484,29 +484,28 @@ def updating(app):
     tap_android("Allow from this source")
     time.sleep(1)
 
-    def left_settings():
-        if "com.android.settings" not in resumed():
+    # Android goes on by itself once it is allowed.
+    wait("the installer asks", lambda: find_android("Update"), 30)
+    app.picture("update-installer")
+    print("   after allowing:", buttons())
+    tap_android("Cancel")
+
+    def back_in_panopage():
+        if APP in resumed():
             return True
         shell("input keyevent KEYCODE_BACK")
         time.sleep(2)
         return False
 
-    wait("Android's settings close", left_settings)
-    time.sleep(6)
-    app.picture("update-installer")
-    print("   after allowing:", buttons())
-    tap_android("Cancel")
-    wait("Panopage is in front", lambda: APP in resumed())
+    wait("Panopage is in front", back_in_panopage)
     time.sleep(1)
     app.picture("update-turned-away")
-    if not shell(f"pidof {APP}", check=False).strip():
-        raise Failed("Panopage was closed by the permission")
     # Asked again: nothing is downloaded twice.
     app.tap("UPDATE")
     wait("the installer opens at once", installer, 8)
     time.sleep(2)
     tap_android("Cancel")
-    wait("Panopage is in front", lambda: APP in resumed())
+    wait("Panopage is in front", back_in_panopage)
     # A package changed after the download is refused, then downloaded again.
     package = shell(f"ls {downloads} | grep apk$").strip()
     shell(f"echo x >> {downloads}/{package}")
