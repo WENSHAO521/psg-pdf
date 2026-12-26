@@ -528,9 +528,28 @@ impl PdfCraftApp {
     /// Notify with an error's own text. Engine and OS messages are not translated: matching their
     /// English wording would break silently whenever it changes. Shown as an error: marked, kept
     /// longer and closable (UI-12).
+    /// An error that is not the failure of an action the user took (a document's own script, a
+    /// refused change): shown longer than news and marked as one. When an action failed, use
+    /// [`Self::notify_failed`] or [`Self::notify_command_failed`], which name it.
     pub fn notify_error(&mut self, error: impl std::fmt::Display) {
         self.notify(error.to_string());
         self.toast_kind = NoticeKind::Error;
+    }
+
+    /// `action` (already in the interface language) didn't work, because of `reason`.
+    pub fn notify_failed(&mut self, action: &str, reason: impl std::fmt::Display) {
+        let reason = reason.to_string();
+        self.notify(i18n::fmt(tl!("“{action}” didn't work: {reason}"), &[("action", action), ("reason", &reason)]));
+        self.toast_kind = NoticeKind::Error;
+    }
+
+    /// Command `id` didn't work, because of `reason` ("“Print” didn't work: …"), whether it
+    /// failed while running or later (a print job, a recognition run, a save to a picked place).
+    pub fn notify_command_failed(&mut self, id: &str, reason: impl std::fmt::Display) {
+        match command_label(id) {
+            Some(action) => self.notify_failed(&action, reason),
+            None => self.notify_error(reason),
+        }
     }
 
     /// An internal error (a caught panic) stopped `action` in `module`: say so in plain words, never
@@ -1035,4 +1054,9 @@ impl PdfCraftApp {
             self.control = Some(control);
         }
     }
+}
+
+/// Command `id`'s name as menus show it, in the interface language, without a trailing "…".
+pub(crate) fn command_label(id: &str) -> Option<String> {
+    pdfcraft_engine::commands::command(id).map(|spec| tl!(spec.label).trim_end_matches(['…', '.']).to_string())
 }

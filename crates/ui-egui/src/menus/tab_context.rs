@@ -50,7 +50,7 @@ impl crate::PdfCraftApp {
                 if let Some(path) = self.session.get(id).and_then(|d| d.path.clone())
                     && let Err(e) = reveal(std::path::Path::new(&path))
                 {
-                    self.notify_error(e);
+                    self.notify_failed(if cfg!(target_os = "macos") { tl!("Reveal in Finder") } else { tl!("Reveal in File Explorer") }, e);
                 }
                 #[cfg(target_arch = "wasm32")]
                 let _ = id;

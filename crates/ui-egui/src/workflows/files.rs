@@ -684,7 +684,7 @@ impl PdfCraftApp {
                         at = at.saturating_add(pages);
                     }
                 }
-                Err(e) => self.notify_error(e),
+                Err(e) => self.notify_command_failed("page.insert", e),
             }
         }
         if at > start
@@ -1033,7 +1033,7 @@ impl PdfCraftApp {
         {
             let path = format!("{stem}.{ext}");
             match crate::editing::download(&path, &bytes) {
-                Err(e) => self.notify_error(e),
+                Err(e) => self.notify_command_failed(office_command(format), e),
                 Ok(()) => {
                     if let Some(pages) = pages {
                         self.notify_fmt("Exported to {path}. Content was omitted on pages {pages}.", &[("path", &path), ("pages", &pages)]);
@@ -1074,7 +1074,7 @@ impl PdfCraftApp {
     pub fn merge_data_files(&mut self, files: Vec<(String, Vec<u8>)>) {
         let csv = match pdfcraft_engine::merge_data_files(&files) {
             Ok(c) => c,
-            Err(e) => return self.notify_error(e),
+            Err(e) => return self.notify_command_failed("form.merge_data", e),
         };
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -1129,7 +1129,7 @@ impl PdfCraftApp {
                         Ok(()) => app.notify_fmt("Exported to {path}", &[("path", &path.display().to_string())]),
                         Err(e) => app.notify_fmt("Couldn't write {name}: {e}", &[("name", &path.display().to_string()), ("e", &e.to_string())]),
                     },
-                    Err(e) => app.notify_error(e),
+                    Err(e) => app.notify_command_failed(if comments { "comment.export" } else { "form.export_data" }, e),
                 }
             };
             match self.save_override.clone() {
@@ -1165,7 +1165,7 @@ impl PdfCraftApp {
             Ok(bytes) => {
                 let _ = crate::editing::download(&format!("{stem}.xfdf"), &bytes);
             }
-            Err(e) => self.notify_error(e),
+            Err(e) => self.notify_command_failed(if comments { "comment.export" } else { "form.export_data" }, e),
         }
     }
 }
@@ -1291,5 +1291,19 @@ mod font_scan_tests {
     #[test]
     fn a_panicking_font_scan_finishes_with_an_empty_list() {
         assert!(super::discover_fonts_safely(|| panic!("synthetic font scan failure")).is_empty());
+    }
+}
+
+/// The export command for an office format, whose name an error in that export carries.
+#[cfg(target_arch = "wasm32")]
+fn office_command(format: pdfcraft_engine::compare::OfficeFormat) -> &'static str {
+    use pdfcraft_engine::compare::OfficeFormat::*;
+    match format {
+        Docx => "export.docx",
+        Pptx => "export.pptx",
+        Xlsx => "export.xlsx",
+        Html | HtmlSimple => "export.html",
+        Rtf => "export.rtf",
+        Markdown => "export.text",
     }
 }

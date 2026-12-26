@@ -663,10 +663,13 @@ impl PdfCraftApp {
         // (or download under the same name): refused before anything is read.
         let twice = pdfcraft_engine::ocr::duplicate_output_names(files.iter().map(|(name, _)| name.as_str()));
         if !twice.is_empty() {
-            self.notify_error(crate::i18n::fmt(
-                tl!("Several files have the same name, so their results would overwrite each other; nothing was written: {list}"),
-                &[("list", &twice.join(", "))],
-            ));
+            self.notify_command_failed(
+                "ocr.recognize_batch",
+                crate::i18n::fmt(
+                    tl!("Several files have the same name, so their results would overwrite each other; nothing was written: {list}"),
+                    &[("list", &twice.join(", "))],
+                ),
+            );
             return;
         }
         // Collision pre-flight: a searchable copy never silently overwrites. Every target is
@@ -682,10 +685,13 @@ impl PdfCraftApp {
                 .take(5)
                 .collect();
             if !hits.is_empty() {
-                self.notify_error(crate::i18n::fmt(
-                    tl!("The output folder already holds files of these names; nothing was written: {list}"),
-                    &[("list", &hits.join(", "))],
-                ));
+                self.notify_command_failed(
+                    "ocr.recognize_batch",
+                    crate::i18n::fmt(
+                        tl!("The output folder already holds files of these names; nothing was written: {list}"),
+                        &[("list", &hits.join(", "))],
+                    ),
+                );
                 return;
             }
         }
@@ -755,7 +761,7 @@ impl PdfCraftApp {
         let recognizers = match pdfcraft_engine::ocr::recognizers(&settings) {
             Ok(r) => r,
             Err(why) => {
-                self.notify_error(why);
+                self.notify_command_failed("ocr.recognize_batch", why);
                 return;
             }
         };
@@ -953,7 +959,7 @@ impl PdfCraftApp {
         let found = match result {
             Ok(f) => f,
             Err(e) => {
-                self.notify_error(e);
+                self.notify_command_failed("ocr.recognize", e);
                 return;
             }
         };
@@ -1003,7 +1009,7 @@ impl PdfCraftApp {
                 }
                 self.notify(msg);
             }
-            Err(e) => self.notify_error(e),
+            Err(e) => self.notify_command_failed("ocr.recognize", e),
         }
     }
 }

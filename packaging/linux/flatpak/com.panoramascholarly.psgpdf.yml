@@ -129,6 +129,6 @@ modules:
       # The interface translations at the commit in craft-i18n.rev (a test keeps the two equal).
       - type: git
         url: https://github.com/WENSHAO521/craft-i18n
-        commit: 5d474aab2be64335709ddbbdccd11f732dc6d1e6
+        commit: b1564d3490ac9bded472833aa05670f3bceaceb1
         dest: craft-i18n
       - cargo-sources.json

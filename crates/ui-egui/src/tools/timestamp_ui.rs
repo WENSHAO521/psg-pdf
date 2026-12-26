@@ -63,7 +63,7 @@ impl PdfCraftApp {
         let server = match pdfcraft_engine::timestamp_server_url(&self.timestamp_server) {
             Ok(s) => s,
             Err(e) => {
-                self.notify_error(e);
+                self.notify_command_failed("sign.timestamp", e);
                 return false;
             }
         };
@@ -78,7 +78,7 @@ impl PdfCraftApp {
         let job = match self.session.timestamp_job(doc, String::new()) {
             Ok(j) => j,
             Err(e) => {
-                self.notify_error(e);
+                self.notify_command_failed("sign.timestamp", e);
                 return false;
             }
         };
@@ -97,7 +97,7 @@ impl PdfCraftApp {
             });
             match spawned {
                 Ok(_) => app.timestamp.waiting = Some(Waiting { job, path, server, answer }),
-                Err(e) => app.notify_error(e),
+                Err(e) => app.notify_command_failed("sign.timestamp", e),
             }
         };
         let name = self.session.get(doc).map(|d| d.name.clone()).unwrap_or_default();
@@ -150,7 +150,7 @@ impl PdfCraftApp {
         #[cfg(not(target_arch = "wasm32"))]
         self.watch.known_now(doc, &path);
         if let Err(e) = self.session.mark_signed(doc, stamped, Some(path.clone())) {
-            self.notify_error(e);
+            self.notify_command_failed("sign.timestamp", e);
             return;
         }
         #[cfg(target_os = "macos")]

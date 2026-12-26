@@ -237,7 +237,7 @@ impl PdfCraftApp {
                     self.notify_fmt("Detected {n} form fields", &[("n", &names.len().to_string())]);
                 }
             }
-            Err(e) => self.notify_error(e),
+            Err(e) => self.notify_command_failed("form.detect", e),
         }
     }
 

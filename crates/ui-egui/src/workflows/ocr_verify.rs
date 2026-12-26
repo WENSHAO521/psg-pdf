@@ -938,7 +938,7 @@ impl OcrVerify {
         }
         if let Some(region) = region {
             let Some(info) = app.session.get(doc).and_then(|d| d.info.pages.get(page)) else {
-                app.notify_error("the page is gone");
+                app.notify_command_failed("ocr.correct", "the page is gone");
                 return;
             };
             // Refuse before running: an empty, inverted or out-of-page rectangle never
@@ -947,12 +947,12 @@ impl OcrVerify {
             let (w, h) = (info.width * scale, info.height * scale);
             let px = [region[0] * scale, region[1] * scale, region[2] * scale, region[3] * scale];
             if clamp_region(px, w.max(1.0) as u32, h.max(1.0) as u32).is_none() {
-                app.notify_error("the selected region is empty or outside the page");
+                app.notify_command_failed("ocr.correct", "the selected region is empty or outside the page");
                 return;
             }
         }
         let Some(mut job) = app.session.ocr_job(doc, &[page], settings) else {
-            app.notify_error("the document is no longer open");
+            app.notify_command_failed("ocr.correct", "the document is no longer open");
             return;
         };
         if let Some(region) = region {
@@ -984,7 +984,7 @@ impl OcrVerify {
         // The OS can refuse a new thread: then nothing runs, and the page's words stay as they were.
         if let Err(e) = launch(app, "pdfcraft-ocr-reread", work) {
             self.message = format!("the re-read could not start: {e}");
-            app.notify_error(self.message.clone());
+            app.notify_command_failed("ocr.correct", self.message.clone());
             return;
         }
         self.reread = Some(Reread { page, region, progress });
@@ -1075,13 +1075,13 @@ impl OcrVerify {
         // it was read from, so it is refused with the reason and the words stay.
         if let Some(why) = self.guard.as_ref().and_then(|g| app.session.stale_reason(g)) {
             self.message = why.clone();
-            app.notify_error(why);
+            app.notify_command_failed("ocr.correct", why);
             return;
         }
         match result {
             Err(why) => {
                 self.message = why.clone();
-                app.notify_error(why);
+                app.notify_command_failed("ocr.correct", why);
             }
             Ok(words) => {
                 let applied = if let Some(region) = region {
@@ -1101,7 +1101,7 @@ impl OcrVerify {
                             app.notify_tr("The page was read again; its words were replaced (undo in the panel)");
                         };
                     }
-                    Err(why) => app.notify_error(why),
+                    Err(why) => app.notify_command_failed("ocr.correct", why),
                 }
             }
         }
@@ -1253,7 +1253,7 @@ impl OcrVerify {
             if self.phase == Phase::Idle {
                 self.phase = Phase::RecoverableError;
             }
-            app.notify_error(self.message.clone());
+            app.notify_command_failed("ocr.correct", self.message.clone());
             return;
         }
         self.dictionary_language = language;
@@ -2146,7 +2146,7 @@ fn apply(app: &mut PdfCraftApp, n: Intents) {
                     app.notify_fmt(tl!("The page's words were applied as one undoable step ({n} words)"), &[("n", &count.to_string())]);
                 }
                 Ok(_) => {}
-                Err(why) => app.notify_error(why),
+                Err(why) => app.notify_command_failed("ocr.correct", why),
             }
         }
         if n.reject_page {
@@ -2185,11 +2185,11 @@ fn do_accept(v: &mut OcrVerify, app: &mut PdfCraftApp) {
                     app.notify_fmt(tl!("Recognized text applied ({n} words, one undoable step)"), &[("n", &count.to_string())]);
                 }
             }
-            Err(why) => app.notify_error(why),
+            Err(why) => app.notify_command_failed("ocr.correct", why),
         },
         OutputMode::EditableText => match v.editable_output(&app.session) {
             Ok((bytes, name)) => save_editable(app, bytes, name, doc),
-            Err(why) => app.notify_error(why),
+            Err(why) => app.notify_command_failed("ocr.correct", why),
         },
     }
 }
@@ -2250,7 +2250,7 @@ fn save_editable(app: &mut PdfCraftApp, bytes: Arc<Vec<u8>>, name: String, doc: 
             }
         });
         if let Err(e) = saved {
-            app.notify_error(e);
+            app.notify_command_failed("ocr.correct", e);
         }
     }
 }
@@ -2268,7 +2268,7 @@ fn write_editable(app: &mut PdfCraftApp, target: &std::path::Path, bytes: Arc<Ve
         }
         Err(e) => {
             with_state(app, |v, _| v.phase = Phase::ReviewReady);
-            app.notify_error(e);
+            app.notify_command_failed("ocr.correct", e);
         }
     }
 }

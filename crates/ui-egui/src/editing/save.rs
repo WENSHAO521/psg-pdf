@@ -223,7 +223,7 @@ impl PdfCraftApp {
     /// succeeds, so a save that fails or is cancelled asks again too.
     pub(crate) fn answer_lock_signatures(&mut self, lock: bool, remember: bool) {
         let Some(p) = self.pending_lock.take() else { return };
-        if lock && !self.flatten_fill_sign_on_save && !self.flatten_fill_sign_in(p.id) {
+        if lock && !self.flatten_fill_sign_on_save && !self.flatten_fill_sign_in(p.id, tl!("Lock and save")) {
             return;
         }
         self.lock_answered = Some(p.id);
@@ -248,17 +248,18 @@ impl PdfCraftApp {
         if self.session.get(id).is_none_or(|d| d.is_signed()) {
             return;
         }
-        if self.flatten_fill_sign_in(id) {
+        if self.flatten_fill_sign_in(id, tl!("Lock now")) {
             self.notify_tr("Signature locked into the page.");
         }
     }
 
     /// Lock document `id`'s Fill & Sign marks into its pages (an undoable edit). Returns false,
     /// having told the user why, when that fails.
-    fn flatten_fill_sign_in(&mut self, id: pdfcraft_engine::DocId) -> bool {
+    /// `action` names what the user asked for, in the interface language, for the error.
+    fn flatten_fill_sign_in(&mut self, id: pdfcraft_engine::DocId, action: &str) -> bool {
         let before = self.session.get(id).map(|d| d.edit_generation());
         if let Err(e) = self.session.apply(id, pdfcraft_engine::Edit::FlattenFillSign) {
-            self.notify_error(e);
+            self.notify_failed(action, e);
             return false;
         }
         if before != self.session.get(id).map(|d| d.edit_generation())

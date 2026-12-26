@@ -429,7 +429,7 @@ impl PdfCraftApp {
                     self.notify_fmt("Redid {label}", &[("label", &label)]);
                 }
             }
-            Err(e) => self.notify_error(e),
+            Err(e) => self.notify_failed(if undo { tl!("Undo") } else { tl!("Redo") }, e),
         }
     }
 
@@ -1028,7 +1028,7 @@ impl PdfCraftApp {
         }
         let before = self.session.get(id).map(|d| d.edit_generation());
         if let Err(e) = self.session.apply(id, Edit::FlattenFillSign) {
-            self.notify_error(e);
+            self.notify_command_failed("file.save", e);
             return false;
         }
         let after = self.session.get(id).map(|d| d.edit_generation());
@@ -1304,7 +1304,7 @@ impl PdfCraftApp {
                 Some(tree.truncated)
             }
             Some(Err(e)) => {
-                self.notify_error(e);
+                self.notify_command_failed("edit.copy", e);
                 None
             }
             None => None,
@@ -1635,7 +1635,7 @@ mod revert_draft_tests {
             matches!(&app.views[0].pending_edit, Some(Edit::SetFieldValue { name, value: FieldValue::Text(text) }) if name == "name" && text == "Queued draft")
         );
         assert_eq!(app.active_ids(), Some((0, source)));
-        assert_eq!(app.toast.as_ref().unwrap().0, pdfcraft_engine::EditError::NoDocument.to_string());
+        assert_eq!(app.toast.as_ref().unwrap().0, format!("“Revert” didn't work: {}", pdfcraft_engine::EditError::NoDocument));
     }
 }
 
